@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-612",
-      "ref": "refs/pull/612/merge",
-      "sha": "fb8ba581ca58c32b39a34559dbb259ae3a78b2e7",
-      "timestamp": "2026-12-07T14:00:54.596Z",
-      "commits": [
-        {
-          "sha": "fb8ba581ca58c32b39a34559dbb259ae3a78b2e7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:58:11Z",
-          "message": "Merge 2f4f960bfce09c24b5f1d80996f3e595481774cf into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
-        },
-        {
-          "sha": "2f4f960bfce09c24b5f1d80996f3e595481774cf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:57:57-07:00",
-          "message": "e2e: the landing and rich-dash specs stop quoting copy this PR rewrote\n\nlanding.spec asserted the old hero text; what it tests is the order (the hero\nis on the page while the terminal is held), so it asserts the hero has text and\na link. rich-dash.spec asserted the old README's first line; it now reads the\nREADME's title from README.md, the file the panel's staging is taken from.\n"
-        },
-        {
-          "sha": "83155026318550b74fa58ef9ae4da97f4385e150",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:43:09-07:00",
-          "message": "Review pass 3: Tree.add builds a child from a node's fields, so a typed hideRoot never reaches it; scope two comments\n\nA TreeOptions-typed variable carrying hideRoot type-checks against\nOmit<TreeOptions, \"hideRoot\">, and a child drawn on its own then hid its label.\nThe test draws such a child alone and fails without the fix.\nparseManifest's comment says it proves name only; probe.mjs marks its copy of\nthe specifier rule as the one-source-of-truth exception it is.\n"
-        },
-        {
-          "sha": "a1710b39d4a94eb16d8713917f8ecc83f65b4b7a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:37:10-07:00",
-          "message": "Review pass 2: one pack directory, parsed manifest name, compiled hero code\n\n- Consumer action: one PACK_DIR for the tarball and npm's report of it;\n  plan.mjs requires exactly one packed tarball and names pack.json if not.\n- PackageManifest.name is required, parsed once in repo-facts; packageName\n  and the optional-name branch in declaredPackages are gone.\n- example-program is pure again: the runner hands it the main barrel's\n  specifier with its exports.\n- NO_STAND_IN refuses at load a file no package.json export resolves to.\n- The hero's code panel shows examples/readme-hero/releases.ts, compiled with\n  every other example, handed in by the test.\n- Tree.add takes no hideRoot and forwards its options whole.\n- Showcase uses the library's hslToRgb instead of a private copy.\n- Invented law tokens re-cited as [LAW:no-silent-failure].\n"
-        },
-        {
-          "sha": "33c96d9b78d0604e7fbc8fc53f2bd478bcee7294",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:23:57-07:00",
-          "message": "Review pass 1: read the package name from package.json, guideStyle, hero and quick-start checks\n\n- The published name is read from the manifest wherever it can be:\n  repo-facts gains publishedSpecifier and MAIN_BARREL; PEER_PROVIDERS names\n  exports subpaths; NO_STAND_IN names source files; the consumer action\n  carries the name and tarball from `npm pack --json` through the plan.\n  tsconfig.test.json's paths stay a checked copy, now marked as one.\n- Revert the stage-claude-sessions SESSIONS key: it is a Claude Code project\n  directory, not the package name.\n- TreeOptions.guide_style is guideStyle, the library's only snake_case option.\n- Hero: the color band is sized from the width it is offered, built with\n  Style.fromColor, progress labels derive from their values, one pair helper,\n  and an empty Console environment so the picture never reads the shell.\n- The quick-start test finds the fence under its heading with scanFences.\n- README links each subpath's page instead of restating it, and drops the\n  Windows claim no CI job checks; the chalk page drops a hand-measured size\n  and an opening that restated its closing.\n- publish.yml's history names @promptctl/rich-js, the package it is about.\n"
-        },
-        {
-          "sha": "2323c219e8a6ef9c96917e98583790b3bc572434",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:05:16-07:00",
-          "message": "Docs: Coming from chalk, boxen, cli-table3 and ora; landing page says what the library is\n\nEach familiar call beside its rich-ts equivalent, every example compiled\nand run by the docs build, the spinner live in the browser, and the size\ncost stated plainly.\n"
-        },
-        {
-          "sha": "e4fd02d86b227e8382a42da709145f29828d11a3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:05:15-07:00",
-          "message": "README: a hero image the library draws, a checked quick start, and a feature list pointing at the checked guides\n\nThe README's first screen was badges and a peer-dependency table. It now\nopens on a terminal frame rich-ts drew and exported as SVG\n(examples/readme-hero/hero.ts), held as a vitest file snapshot so it cannot\ndrift from what the library draws, then a pitch to Rich users, install, and\na quick start that is examples/quick-start/quick-start.ts quoted whole.\n\nThe collapsed feature tour is gone: its code was compiled by nothing and had\nalready drifted (Syntax took a theme option it does not have). Each feature\nnow links to its guide page, whose examples the docs build compiles and runs.\n"
-        },
-        {
-          "sha": "a2eb724eee2c5c7c40234b955ee052deba44fc1d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:05:14-07:00",
-          "message": "Publish as rich-ts: rename the package and every import of it, search keywords, homepage\n\n@promptctl/rich-js read as a sub-package of an unrelated project and is not\nwhat anyone searching for Python's Rich in TypeScript types. rich-ts is free\non npm. The repository and the docs URL keep the rich-js name; GitHub\nredirects nothing for Pages, so moving them would break every link already\npublished.\n\nProse that names the library says rich-ts; prose that names the repository,\nits paths and recorded fixture data keep rich-js.\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "f5d4a69daae9bad8f1c707db05c8f069b67ceba2",
-      "timestamp": "2026-12-07T11:23:17.432Z",
+      "sha": "aed903f285af02aa8a837cd12cfa3b2b6b5c569d",
+      "timestamp": "2026-12-07T14:12:45.493Z",
       "commits": [
         {
-          "sha": "f5d4a69daae9bad8f1c707db05c8f069b67ceba2",
+          "sha": "aed903f285af02aa8a837cd12cfa3b2b6b5c569d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T04:21:11-07:00",
-          "message": "README: badgen badges for npm version, CI checks, node, types, downloads, licence, docs and demos (#611)"
+          "timestamp": "2026-12-07T07:09:55-07:00",
+          "message": "Publish as rich-ts, README hero and storefront, Coming-from-chalk page (rich-discoverability-4fy8.124) (#612)\n\n* Publish as rich-ts: rename the package and every import of it, search keywords, homepage\n\n@promptctl/rich-js read as a sub-package of an unrelated project and is not\nwhat anyone searching for Python's Rich in TypeScript types. rich-ts is free\non npm. The repository and the docs URL keep the rich-js name; GitHub\nredirects nothing for Pages, so moving them would break every link already\npublished.\n\nProse that names the library says rich-ts; prose that names the repository,\nits paths and recorded fixture data keep rich-js.\n\n* README: a hero image the library draws, a checked quick start, and a feature list pointing at the checked guides\n\nThe README's first screen was badges and a peer-dependency table. It now\nopens on a terminal frame rich-ts drew and exported as SVG\n(examples/readme-hero/hero.ts), held as a vitest file snapshot so it cannot\ndrift from what the library draws, then a pitch to Rich users, install, and\na quick start that is examples/quick-start/quick-start.ts quoted whole.\n\nThe collapsed feature tour is gone: its code was compiled by nothing and had\nalready drifted (Syntax took a theme option it does not have). Each feature\nnow links to its guide page, whose examples the docs build compiles and runs.\n\n* Docs: Coming from chalk, boxen, cli-table3 and ora; landing page says what the library is\n\nEach familiar call beside its rich-ts equivalent, every example compiled\nand run by the docs build, the spinner live in the browser, and the size\ncost stated plainly.\n\n* Review pass 1: read the package name from package.json, guideStyle, hero and quick-start checks\n\n- The published name is read from the manifest wherever it can be:\n  repo-facts gains publishedSpecifier and MAIN_BARREL; PEER_PROVIDERS names\n  exports subpaths; NO_STAND_IN names source files; the consumer action\n  carries the name and tarball from `npm pack --json` through the plan.\n  tsconfig.test.json's paths stay a checked copy, now marked as one.\n- Revert the stage-claude-sessions SESSIONS key: it is a Claude Code project\n  directory, not the package name.\n- TreeOptions.guide_style is guideStyle, the library's only snake_case option.\n- Hero: the color band is sized from the width it is offered, built with\n  Style.fromColor, progress labels derive from their values, one pair helper,\n  and an empty Console environment so the picture never reads the shell.\n- The quick-start test finds the fence under its heading with scanFences.\n- README links each subpath's page instead of restating it, and drops the\n  Windows claim no CI job checks; the chalk page drops a hand-measured size\n  and an opening that restated its closing.\n- publish.yml's history names @promptctl/rich-js, the package it is about.\n\n* Review pass 2: one pack directory, parsed manifest name, compiled hero code\n\n- Consumer action: one PACK_DIR for the tarball and npm's report of it;\n  plan.mjs requires exactly one packed tarball and names pack.json if not.\n- PackageManifest.name is required, parsed once in repo-facts; packageName\n  and the optional-name branch in declaredPackages are gone.\n- example-program is pure again: the runner hands it the main barrel's\n  specifier with its exports.\n- NO_STAND_IN refuses at load a file no package.json export resolves to.\n- The hero's code panel shows examples/readme-hero/releases.ts, compiled with\n  every other example, handed in by the test.\n- Tree.add takes no hideRoot and forwards its options whole.\n- Showcase uses the library's hslToRgb instead of a private copy.\n- Invented law tokens re-cited as [LAW:no-silent-failure].\n\n* Review pass 3: Tree.add builds a child from a node's fields, so a typed hideRoot never reaches it; scope two comments\n\nA TreeOptions-typed variable carrying hideRoot type-checks against\nOmit<TreeOptions, \"hideRoot\">, and a child drawn on its own then hid its label.\nThe test draws such a child alone and fails without the fix.\nparseManifest's comment says it proves name only; probe.mjs marks its copy of\nthe specifier rule as the one-source-of-truth exception it is.\n\n* e2e: the landing and rich-dash specs stop quoting copy this PR rewrote\n\nlanding.spec asserted the old hero text; what it tests is the order (the hero\nis on the page while the terminal is held), so it asserts the hero has text and\na link. rich-dash.spec asserted the old README's first line; it now reads the\nREADME's title from README.md, the file the panel's staging is taken from."
         }
       ]
     },
