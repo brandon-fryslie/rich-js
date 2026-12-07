@@ -4,15 +4,22 @@
     {
       "version": "pr-615",
       "ref": "refs/pull/615/merge",
-      "sha": "0f1917102520102ab970111de5ff8e4757079670",
-      "timestamp": "2026-12-07T16:48:20.932Z",
+      "sha": "cd146d28b4a182a7b8b41b86cb2dac4ef3eacfcc",
+      "timestamp": "2026-12-07T17:03:13.583Z",
       "commits": [
         {
-          "sha": "0f1917102520102ab970111de5ff8e4757079670",
+          "sha": "cd146d28b4a182a7b8b41b86cb2dac4ef3eacfcc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:46:22-07:00",
-          "message": "Merge 711eb552d9ec25d96c3c74d8e81d6a5ce4f9f0f4 into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+          "timestamp": "2026-12-07T17:00:23Z",
+          "message": "Merge 8b6c5c0abbc98515ba84f02376e121d7c3c4612b into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+        },
+        {
+          "sha": "8b6c5c0abbc98515ba84f02376e121d7c3c4612b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:00:07-07:00",
+          "message": "Review pass 1 on #615: add's type refuses hideRoot, one fragment-layering helper, the manifest parse owns homepage and exports keys, isPathInside's dot-dot names\n"
         },
         {
           "sha": "711eb552d9ec25d96c3c74d8e81d6a5ce4f9f0f4",
