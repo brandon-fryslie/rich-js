@@ -4,15 +4,22 @@
     {
       "version": "pr-612",
       "ref": "refs/pull/612/merge",
-      "sha": "18c734444ec13ee6fa6ac6f30c5f2a07a82427f7",
-      "timestamp": "2026-12-07T13:27:03.298Z",
+      "sha": "fb80314dbea9ac63119a9efaeb25dede5f1ea219",
+      "timestamp": "2026-12-07T13:40:07.266Z",
       "commits": [
         {
-          "sha": "18c734444ec13ee6fa6ac6f30c5f2a07a82427f7",
+          "sha": "fb80314dbea9ac63119a9efaeb25dede5f1ea219",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:24:14Z",
-          "message": "Merge 33c96d9b78d0604e7fbc8fc53f2bd478bcee7294 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+          "timestamp": "2026-12-07T13:37:24Z",
+          "message": "Merge a1710b39d4a94eb16d8713917f8ecc83f65b4b7a into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+        },
+        {
+          "sha": "a1710b39d4a94eb16d8713917f8ecc83f65b4b7a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:37:10-07:00",
+          "message": "Review pass 2: one pack directory, parsed manifest name, compiled hero code\n\n- Consumer action: one PACK_DIR for the tarball and npm's report of it;\n  plan.mjs requires exactly one packed tarball and names pack.json if not.\n- PackageManifest.name is required, parsed once in repo-facts; packageName\n  and the optional-name branch in declaredPackages are gone.\n- example-program is pure again: the runner hands it the main barrel's\n  specifier with its exports.\n- NO_STAND_IN refuses at load a file no package.json export resolves to.\n- The hero's code panel shows examples/readme-hero/releases.ts, compiled with\n  every other example, handed in by the test.\n- Tree.add takes no hideRoot and forwards its options whole.\n- Showcase uses the library's hslToRgb instead of a private copy.\n- Invented law tokens re-cited as [LAW:no-silent-failure].\n"
         },
         {
           "sha": "33c96d9b78d0604e7fbc8fc53f2bd478bcee7294",
