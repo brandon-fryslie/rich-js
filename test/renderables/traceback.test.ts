@@ -354,4 +354,86 @@ describe("Traceback", () => {
     const text = collectText(tb, { maxWidth: 80 });
     expect(text).toContain("Error");
   });
+
+  // --- AggregateError members ---
+
+  /** An error with no frames, so a report of it is its header alone. */
+  function bare<E extends Error>(error: E): E {
+    error.stack = `${error.name}: ${error.message}`;
+    return error;
+  }
+
+  const lines = (tb: Traceback): string[] => collectText(tb, { maxWidth: 80 }).split("\n");
+
+  it("reports each member of an AggregateError in order, set in under its index", () => {
+    const group = bare(new AggregateError([bare(new Error("first")), bare(new TypeError("second"))], "two failed"));
+
+    expect(lines(new Traceback(group))).toEqual([
+      "AggregateError: two failed",
+      "",
+      "",
+      "  errors[0]:",
+      "    Error: first",
+      "",
+      "",
+      "  errors[1]:",
+      "    TypeError: second",
+      "",
+      "",
+    ]);
+  });
+
+  it("reports a member's own frames and members, nested under it", () => {
+    const deep = new RangeError("deep");
+    const group = bare(new AggregateError([bare(new AggregateError([deep], "inner"))], "outer"));
+    const text = collectText(new Traceback(group), { maxWidth: 200 });
+
+    expect(text).toContain("\n    AggregateError: inner\n");
+    expect(text).toContain("\n      errors[0]:\n        RangeError: deep\n");
+    expect(text).toMatch(/\n {10}\S.*traceback\.test\.ts:\d+\n/);
+  });
+
+  it("reports a member that is not an error as the value it is", () => {
+    const group = bare(new AggregateError(["a string", 42], "values"));
+    const text = collectText(new Traceback(group), { maxWidth: 80 });
+
+    expect(text).toContain('  errors[0]:\n    NonError: "a string"\n');
+    expect(text).toContain("  errors[1]:\n    NonError: 42\n");
+  });
+
+  it("marks a member that is the group itself, or a group above it, as circular", () => {
+    const inner = bare(new AggregateError([], "inner"));
+    const outer = bare(new AggregateError([inner], "outer"));
+    inner.errors.push(outer, inner);
+    const text = collectText(new Traceback(outer), { maxWidth: 80 });
+
+    expect(text).toContain("      errors[0]: [Circular]\n");
+    expect(text).toContain("      errors[1]: [Circular]\n");
+  });
+
+  it("shows the first hundred members and counts the rest", () => {
+    const members = Array.from({ length: 250 }, (_, i) => bare(new Error(`member ${i}`)));
+    const text = collectText(new Traceback(bare(new AggregateError(members, "many"))), { maxWidth: 80 });
+
+    expect(text).toContain("Error: member 99\n");
+    expect(text).not.toContain("member 100");
+    expect(text).toContain("  ... 150 more errors\n");
+  });
+
+  it("stops showing members sixteen groups deep, and counts the ones it stops at", () => {
+    let group = bare(new AggregateError([bare(new Error("bottom"))], "level 0"));
+    for (let level = 1; level < 20; level++) group = bare(new AggregateError([group], `level ${level}`));
+    const text = collectText(new Traceback(group), { maxWidth: 400 });
+
+    expect(text).toContain("AggregateError: level 4\n");
+    expect(text).not.toContain("level 3");
+    expect(text).toContain("... 1 more errors\n");
+  });
+
+  it("reads no members off an error whose errors is not an array", () => {
+    const error = bare(new Error("plain"));
+    Object.assign(error, { errors: "not a list" });
+
+    expect(collectText(new Traceback(error), { maxWidth: 80 })).not.toContain("errors[");
+  });
 });

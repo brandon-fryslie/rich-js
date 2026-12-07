@@ -2,6 +2,11 @@
  * A script of the `TerminalHost` contract: it records what is written and
  * whether the terminal is in raw mode, and the test fires its resize, exit,
  * resume and input by hand.
+ *
+ * Its exit keeps the contract `NodeTerminalHost` keeps: each handler runs
+ * once, and a handler that throws is contained — recorded in
+ * `exitFailures()`, where the node host would report it on stderr — and the
+ * handlers after it still run.
  */
 
 import type {
@@ -18,6 +23,8 @@ export interface ScriptedHost extends TerminalHost {
   readonly started: () => boolean;
   resize(size: TerminalSize): void;
   exit(): void;
+  /** What the exit handlers threw, in the order they threw it. */
+  readonly exitFailures: () => readonly unknown[];
   /** The pending `suspend()`, resolved by the test as a shell's `fg` would. */
   resume(): void;
   readonly suspends: () => number;
@@ -39,6 +46,7 @@ export function scriptedHost(initial: TerminalSize = { cols: 20, rows: 4 }): Scr
   const passed: number[] = [];
   const resizeHandlers = new Set<ResizeHandler>();
   const exitHandlers = new Set<() => void>();
+  const exitFailures: unknown[] = [];
   const dataHandlers = new Set<DataHandler>();
   return {
     inputChunks: "split",
@@ -55,8 +63,17 @@ export function scriptedHost(initial: TerminalSize = { cols: 20, rows: 4 }): Scr
       for (const h of resizeHandlers) h(next);
     },
     exit() {
-      for (const h of [...exitHandlers]) h();
+      const handlers = [...exitHandlers];
+      exitHandlers.clear();
+      for (const h of handlers) {
+        try {
+          h();
+        } catch (error) {
+          exitFailures.push(error);
+        }
+      }
     },
+    exitFailures: () => exitFailures,
     resume: () => resume(),
     type(data) {
       for (const h of [...dataHandlers]) h(data);

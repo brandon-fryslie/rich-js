@@ -56,7 +56,21 @@ interface Caught {
    */
   readonly message: (options: RenderOptions) => RichText;
   readonly frames: readonly StackFrame[];
+  /** The errors an `AggregateError` gathers: none for any other value. */
+  readonly members: Members;
 }
+
+/**
+ * An `AggregateError`'s `errors`, read once: as many as the report shows, and
+ * how many there are. The rest are counted, never read, so a group of a
+ * million members costs the report what a group of `maxLength` does.
+ */
+interface Members {
+  readonly shown: readonly unknown[];
+  readonly total: number;
+}
+
+const NO_MEMBERS: Members = { shown: [], total: 0 };
 
 /**
  * [LAW:parse-dont-validate] The checkpoint between whatever a `catch` caught —
@@ -81,9 +95,16 @@ function readCaught(value: unknown): Caught {
         ? prettyMessage(message)
         : () => new RichText(text, { style: "traceback.text", end: "" }),
       frames: parseStack(fields.stack, name, text),
+      members: fields.members,
     };
   }
-  return { name: "NonError", message: prettyMessage(value), frames: parseStack(fields?.stack ?? "", undefined, undefined) };
+  return {
+    name: "NonError",
+    message: prettyMessage(value),
+    frames: parseStack(fields?.stack ?? "", undefined, undefined),
+    // `Pretty` shows the whole value, `errors` included.
+    members: NO_MEMBERS,
+  };
 }
 
 interface Fields {
@@ -91,6 +112,7 @@ interface Fields {
   hasMessage: boolean;
   message: unknown;
   stack: string;
+  members: Members;
 }
 
 /**
@@ -103,13 +125,17 @@ interface Fields {
 function readFields(value: unknown): Fields | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   try {
-    const record = value as { name?: unknown; message?: unknown; stack?: unknown };
+    const record = value as { name?: unknown; message?: unknown; stack?: unknown; errors?: unknown };
     const stack = record.stack;
+    const errors = record.errors;
     return {
       name: record.name,
       hasMessage: "message" in record,
       message: record.message,
       stack: typeof stack === "string" ? stack : "",
+      members: Array.isArray(errors)
+        ? { shown: errors.slice(0, UNSEEN_DATA_BOUNDS.maxLength), total: errors.length }
+        : NO_MEMBERS,
     };
   } catch {
     return undefined;
@@ -257,61 +283,111 @@ export class Traceback implements Renderable {
     this.suppress = options?.suppress ?? [];
   }
 
-  // [LAW:single-enforcer] The report is `RichText`, so fitting it to the width
-  // is the one fitting every text in the library gets: a line wider than the
-  // report wraps, and a location wider than the report folds across lines
-  // whole, as Rich's does. Written as bare segments, each line was cropped at
-  // the edge instead, and a frame lost its file and line to a long path.
-  *render(options: RenderOptions): Iterable<Segment> {
-    const header = new RichText("", { end: "" });
-    const { name, message } = this.caught;
-    header.append(name, "traceback.exc_type");
-    header.append(": ");
-    // The message starts after the name, so a value `Pretty` lays out fits the
-    // width that is left on that line rather than overrunning it.
-    header.append(message({ ...options, maxWidth: Math.max(1, options.maxWidth - header.cellLength) }));
-    header.append("\n\n");
-    // The report sets its own lines: a right-to-left message line stays after the name it follows (`Segment.settled`).
-    yield* Segment.settled(render(header, options));
+  render(options: RenderOptions): Iterable<Segment> {
+    return report(this.caught, [this.error], this, options);
+  }
+}
 
-    // A suppressed frame keeps its place and shows its file and line only: it
-    // is the same frame with no function name to show.
-    const frames = this.caught.frames.map((frame) =>
-      this.suppress.some((s) => frame.location.includes(s)) ? { ...frame, function: undefined } : frame,
-    );
+/** The options that hold for an error and every member it gathers. */
+interface Settings {
+  readonly maxFrames: number;
+  readonly suppress: readonly string[];
+}
 
-    // One entry per row of the frame block, so a report with no frames has no
-    // rows: empty text is one line, as in Rich, and a block built as one text
-    // drew a blank indented row under every frameless report.
-    let entries: RichText[];
-    if (this.maxFrames > 0 && frames.length > this.maxFrames) {
-      // Spend the budget exactly: the tail takes `maxFrames - head` rather than
-      // a second `head`, so an odd budget shows every frame it counts, and it
-      // slices from an index because `slice(-0)` is the whole array.
-      const head = Math.floor(this.maxFrames / 2);
-      const omitted = frames.length - this.maxFrames;
-      entries = [
-        ...frames.slice(0, head).map(frameEntry),
-        new RichText(`... ${omitted} frames omitted ...`, { style: "traceback.text", end: "" }),
-        ...frames.slice(frames.length - (this.maxFrames - head)).map(frameEntry),
-      ];
-    } else {
-      entries = frames.map(frameEntry);
+// [LAW:single-enforcer] The report is `RichText`, so fitting it to the width
+// is the one fitting every text in the library gets: a line wider than the
+// report wraps, and a location wider than the report folds across lines
+// whole, as Rich's does. Written as bare segments, each line was cropped at
+// the edge instead, and a frame lost its file and line to a long path.
+//
+// `lineage` is the caught value and every group above it, outermost first: a
+// member that is one of them is a cycle, and its length is the nesting depth.
+function* report(caught: Caught, lineage: readonly unknown[], settings: Settings, options: RenderOptions): Iterable<Segment> {
+  const header = new RichText("", { end: "" });
+  const { name, message } = caught;
+  header.append(name, "traceback.exc_type");
+  header.append(": ");
+  // The message starts after the name, so a value `Pretty` lays out fits the
+  // width that is left on that line rather than overrunning it.
+  header.append(message({ ...options, maxWidth: Math.max(1, options.maxWidth - header.cellLength) }));
+  header.append("\n\n");
+  // The report sets its own lines: a right-to-left message line stays after the name it follows (`Segment.settled`).
+  yield* Segment.settled(render(header, options));
+
+  // A suppressed frame keeps its place and shows its file and line only: it
+  // is the same frame with no function name to show.
+  const frames = caught.frames.map((frame) =>
+    settings.suppress.some((s) => frame.location.includes(s)) ? { ...frame, function: undefined } : frame,
+  );
+
+  // One entry per row of the frame block, so a report with no frames has no
+  // rows: empty text is one line, as in Rich, and a block built as one text
+  // drew a blank indented row under every frameless report.
+  let entries: RichText[];
+  const { maxFrames } = settings;
+  if (maxFrames > 0 && frames.length > maxFrames) {
+    // Spend the budget exactly: the tail takes `maxFrames - head` rather than
+    // a second `head`, so an odd budget shows every frame it counts, and it
+    // slices from an index because `slice(-0)` is the whole array.
+    const head = Math.floor(maxFrames / 2);
+    const omitted = frames.length - maxFrames;
+    entries = [
+      ...frames.slice(0, head).map(frameEntry),
+      new RichText(`... ${omitted} frames omitted ...`, { style: "traceback.text", end: "" }),
+      ...frames.slice(frames.length - (maxFrames - head)).map(frameEntry),
+    ];
+  } else {
+    entries = frames.map(frameEntry);
+  }
+  yield* indented(entries.map((entry) => (inner) => render(entry, inner)), 2, options);
+
+  // An `AggregateError`'s members follow its frames, each a report of its own
+  // set in under a label naming it as JavaScript does, `errors[i]` — Rich's
+  // sub-exceptions of an exception group. Past `maxDepth` groups deep none is
+  // shown, so a chain of groups is as bounded as `Pretty` bounds nesting.
+  const shown = lineage.length < UNSEEN_DATA_BOUNDS.maxDepth ? caught.members.shown : [];
+  for (const [i, member] of shown.entries()) {
+    const circular = lineage.includes(member);
+    yield Segment.line();
+    yield* indented([(inner) => render(memberLabel(i, circular), inner)], 2, options);
+    if (!circular) {
+      yield* indented([(inner) => report(readCaught(member), [...lineage, member], settings, inner)], 4, options);
     }
+  }
+  const unshown = caught.members.total - shown.length;
+  if (unshown > 0) {
+    yield Segment.line();
+    const more = new RichText(`... ${unshown} more errors`, { style: "traceback.text", end: "" });
+    yield* indented([(inner) => render(more, inner)], 2, options);
+  }
+}
 
-    // The frames are one block set in from the report's edge, so a frame that
-    // wraps continues under itself instead of at the edge, where it read as a
-    // frame of its own. The width is divided as `Padding` divides it; the rows
-    // are not padded out on the right, as `Padding`'s are, because trailing
-    // blanks on every line of a crash report are bytes nobody asked for.
-    const frameOptions = { ...options, maxWidth: paddedContentWidth(options.maxWidth, 2, 0) };
-    const indent = new Segment("  ");
-    for (const entry of entries) {
-      for (const line of Segment.splitLines(render(entry, frameOptions))) {
-        yield indent;
-        yield* line;
-        yield Segment.line();
-      }
+function memberLabel(index: number, circular: boolean): RichText {
+  const label = new RichText(`errors[${index}]:`, { style: "traceback.title", end: "" });
+  if (circular) label.append(" [Circular]", "traceback.text");
+  return label;
+}
+
+/**
+ * Blocks set in `by` columns from the report's edge, so a line that wraps
+ * continues under itself instead of at the edge, where it read as a line of
+ * its own. The width is divided as `Padding` divides it; the rows are not
+ * padded out on the right, as `Padding`'s are, because trailing blanks on
+ * every line of a crash report are bytes nobody asked for.
+ */
+function* indented(
+  blocks: readonly ((options: RenderOptions) => Iterable<Segment>)[],
+  by: number,
+  options: RenderOptions,
+): Iterable<Segment> {
+  const inner = { ...options, maxWidth: paddedContentWidth(options.maxWidth, by, 0) };
+  const indent = new Segment(" ".repeat(by));
+  for (const block of blocks) {
+    for (const line of Segment.splitLines(block(inner))) {
+      // A blank line stays empty rather than becoming the indent alone.
+      if (line.length > 0) yield indent;
+      yield* line;
+      yield Segment.line();
     }
   }
 }

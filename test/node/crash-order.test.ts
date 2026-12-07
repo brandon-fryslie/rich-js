@@ -5,100 +5,24 @@
  * [LAW:verifiable-goals] The order that matters — the alternate screen left
  * before a report is written — is decided by node's crash sequence, which
  * `process.emit` in a unit test does not run. So each case runs
- * `fixtures/app-ending.ts` in a child `node` with stdout and stderr on one
- * file: file writes are synchronous, so the file holds the two streams in the
- * order they were written, and a report drawn inside the alternate screen
- * shows up ahead of the byte that leaves it.
+ * `fixtures/app-ending.ts` in a child `node` (`launch.ts`) with stdout and
+ * stderr on one file, and a report drawn inside the alternate screen shows up
+ * ahead of the byte that leaves it.
  *
  * The child's stdout is a file, not a terminal, so raw mode is a no-op there
  * and only the bytes are checked; raw mode's restoration is the unit suite's
  * (test/host/app.test.ts).
  */
 
-import { spawn } from "node:child_process";
-import { mkdtempSync, openSync, closeSync, existsSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, it, expect, onTestFinished } from "vitest";
+import { describe, it, expect } from "vitest";
 import { decodeAnsi } from "../../src/core/ansi.js";
+import { FIXTURES, launch } from "./launch.js";
 
-const FIXTURES = resolve(import.meta.dirname, "fixtures");
 const ALT_ON = "\x1b[?1049h";
 const ALT_OFF = "\x1b[?1049l";
-
-interface Ended {
-  readonly code: number | null;
-  readonly signal: NodeJS.Signals | null;
-  readonly output: string;
-}
-
-/** A running fixture: its group, its directory, how it ended, and how to end it. */
-interface Running {
-  readonly pid: number;
-  readonly dir: string;
-  readonly ended: Promise<Ended>;
-  /** Kill the fixture's group if it is still running, wait for its end, and remove its directory. Once. */
-  readonly stop: () => Promise<void>;
-}
-
-/** Kill every process in the group `pid` leads. An empty group is already the goal. */
-function killGroup(pid: number): void {
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-  }
-}
-
-/**
- * Start the fixture. `drive` is called with the output so far every few
- * milliseconds until the fixture exits and may signal the child; it returns
- * once it has nothing left to do. However the test ends — passed, failed, or
- * past its timeout — the fixture is stopped.
- */
-function launch(args: string[], drive: (output: string, child: { pid: number }) => boolean = () => true): Running {
-  const dir = mkdtempSync(join(tmpdir(), "rich-app-"));
-  const file = join(dir, "terminal");
-  const fd = openSync(file, "w");
-  const child = spawn(
-    process.execPath,
-    ["--import", join(FIXTURES, "ts-hooks.mjs"), join(FIXTURES, "app-ending.ts"), ...args],
-    // Its own process group: `suspend` stops the whole group, which would
-    // otherwise be the test runner's. Being outside the runner's group is also
-    // why nothing but `stop` ends it when a test fails before it exits.
-    { stdio: ["ignore", fd, fd], detached: true },
-  );
-  closeSync(fd);
-  const pid = child.pid!;
-  const read = (): string => readFileSync(file, "utf8");
-  let driving = true;
-  const timer = setInterval(() => {
-    if (driving) driving = !drive(read(), { pid });
-  }, 10);
-  const ended = new Promise<Ended>((done, fail) => {
-    child.on("error", fail);
-    child.on("exit", (code, signal) => {
-      clearInterval(timer);
-      done({ code, signal, output: read() });
-    });
-  });
-  let stopped: Promise<void> | undefined;
-  const stop = (): Promise<void> =>
-    (stopped ??= (async () => {
-      clearInterval(timer);
-      // The fixture starts no children, so its group is its leader alone: once
-      // the leader has exited the group is gone and `pid` is free for the
-      // system to hand to someone else's group.
-      if (child.exitCode === null && child.signalCode === null) killGroup(pid);
-      // The end is the test's to report; this waits for it, so the directory
-      // goes only once nothing in the group can write to it.
-      await Promise.allSettled([ended]);
-      rmSync(dir, { recursive: true });
-    })());
-  onTestFinished(stop);
-  return { pid, dir, ended, stop };
-}
 
 const count = (haystack: string, needle: string): number => haystack.split(needle).length - 1;
 

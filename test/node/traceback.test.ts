@@ -5,8 +5,8 @@
  * crash produces `Traceback`-shaped output on stderr rather than node's raw
  * stack dump, and the process exits 1. Dispatch is node's own — the tests
  * register through `process.on` and let the real `EventEmitter` deliver — so
- * what is stubbed is only the two edges (`stderr.write`, `exit`) that would
- * otherwise take the test runner down with them.
+ * what is stubbed is only the three edges (`stderr.write`, `writeReport`,
+ * `exit`) that would otherwise write into the test runner or take it down.
  *
  * The tell that output went through `Traceback` and not the raw `error.stack`
  * is the frame shape: `Traceback` renders `"  fn file:line"`, where a raw
@@ -18,12 +18,20 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import stripAnsi from "strip-ansi";
 
 import { installTraceback } from "../../src/node/traceback.js";
+import { writeReport } from "../../src/node/report.js";
 
-type WriteCall = { text: string; flush: () => void };
+// The report is written to fd 2 by `writeReport`, which would write into the
+// test runner's own stderr; it is recorded instead. `formatReport` is real.
+vi.mock("../../src/node/report.js", async (original) => ({
+  ...(await original<typeof import("../../src/node/report.js")>()),
+  writeReport: vi.fn(),
+}));
 
-/** Captured stderr writes, each holding the drain callback unfired so tests
- *  can observe what happens before and after the bytes land. */
-let writes: WriteCall[];
+/** The drain callbacks of the empty writes to `process.stderr`, held unfired so
+ *  tests can observe what happens before and after the program's output lands. */
+let drains: (() => void)[];
+/** Each report written, with the exit code set when it was written. */
+let reports: { text: string; exitCode: number | undefined }[];
 let exitCode: number | undefined;
 let savedListeners: {
   uncaughtException: NodeJS.UncaughtExceptionListener[];
@@ -32,8 +40,12 @@ let savedListeners: {
 let savedColumns: string | undefined;
 
 beforeEach(() => {
-  writes = [];
+  drains = [];
+  reports = [];
   exitCode = undefined;
+  vi.mocked(writeReport).mockImplementation((text) => {
+    reports.push({ text, exitCode });
+  });
 
   // Pin the width the installer's Console reads, so a narrow terminal cannot
   // wrap a frame path mid-token and break the assertions.
@@ -49,7 +61,8 @@ beforeEach(() => {
 
   vi.spyOn(process.stderr, "write").mockImplementation(
     ((text: string, flush: () => void) => {
-      writes.push({ text, flush });
+      expect(text).toBe("");
+      drains.push(flush);
       return true;
     }) as unknown as typeof process.stderr.write,
   );
@@ -75,10 +88,12 @@ afterEach(() => {
   }
 });
 
-/** The single stderr payload the installer produced, ANSI stripped. */
+/** The single report the installer wrote once stderr drained, ANSI stripped. */
 function reported(): string {
-  expect(writes).toHaveLength(1);
-  return stripAnsi(writes[0]!.text);
+  expect(drains).toHaveLength(1);
+  drains[0]!();
+  expect(reports).toHaveLength(1);
+  return stripAnsi(reports[0]!.text);
 }
 
 describe("installTraceback", () => {
@@ -121,7 +136,7 @@ describe("installTraceback", () => {
       thrown = caught;
     }
     expect(thrown).toBe(reason);
-    expect(writes).toHaveLength(0);
+    expect(drains).toHaveLength(0);
   });
 
   it("names a non-Error payload and shows no borrowed frames", () => {
@@ -238,21 +253,23 @@ describe("installTraceback", () => {
     process.emit("uncaughtException", new Error("the fault"), "uncaughtException");
     process.emit("uncaughtException", new Error("the wake"), "unhandledRejection");
 
-    expect(writes).toHaveLength(1);
-    expect(stripAnsi(writes[0]!.text)).toContain("the fault");
-    expect(stripAnsi(writes[0]!.text)).not.toContain("the wake");
+    const output = reported();
+    expect(output).toContain("the fault");
+    expect(output).not.toContain("the wake");
   });
 
-  it("exits 1 only once stderr has drained", () => {
+  it("writes the report and exits 1 only once the program's own stderr has drained", () => {
     installTraceback();
 
     process.emit("uncaughtException", new Error("boom"), "uncaughtException");
 
-    // The write is outstanding: exiting here truncates a piped stderr at the
-    // pipe buffer, losing the tail of exactly the report the operator needs.
+    // The program's output is outstanding: a report written now would land in
+    // the middle of it, and exiting now would cut it off.
+    expect(reports).toHaveLength(0);
     expect(exitCode).toBeUndefined();
 
-    writes[0]!.flush();
+    drains[0]!();
+    expect(reports).toEqual([expect.objectContaining({ exitCode: undefined })]);
     expect(exitCode).toBe(1);
   });
 });

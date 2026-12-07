@@ -28,9 +28,8 @@
  * `installTraceback` and a host happened to add their listeners.
  */
 
-import { Console } from "../core/console.js";
-import { Traceback } from "../renderables/traceback.js";
 import type { TracebackOptions } from "../renderables/traceback.js";
+import { formatReport, writeReport } from "./report.js";
 import { State } from "../core/state.js";
 
 /**
@@ -82,19 +81,17 @@ export function installTraceback(options?: TracebackOptions): void {
     crashing = true;
 
     // [LAW:effects-at-boundaries] Render to a string first, then perform one
-    // write. `beginCapture` redirects the console's sink without setting
-    // `file:`, so stderr's TTY status still drives color depth — a `file:`
-    // sink would report `isTTY === false` and silently strip color.
-    const out = new Console({ stderr: true });
-    out.beginCapture();
-    out.print(new Traceback(reason, options));
+    // write. `report.ts` owns how a report is rendered and written.
+    const text = formatReport(reason, options);
 
-    // [LAW:no-silent-failure] Exit only once the bytes have drained. When
-    // stderr is a pipe (CI logs, `2>&1 | tee`), writes are asynchronous and
-    // an immediate `process.exit(1)` truncates the traceback at the pipe
-    // buffer — the longer the traceback, the more of it is lost, which is
-    // the reverse of what a crash report should do.
-    process.stderr.write(out.endCapture(), () => {
+    // [LAW:no-silent-failure] Exit only once every byte has landed: what the
+    // program already wrote to stderr, then the report. When stderr is a pipe
+    // (CI logs, `2>&1 | tee`) the program's own writes are asynchronous, so the
+    // empty write's callback is where they have drained; an immediate
+    // `process.exit(1)` would cut them off, and a report written before them
+    // would land in the middle of them.
+    process.stderr.write("", () => {
+      writeReport(text);
       process.exit(1);
     });
   };

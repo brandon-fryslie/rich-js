@@ -38,6 +38,7 @@ import type {
 } from "../host/terminal-host.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import type { Env } from "../core/env.js";
+import { formatReport, writeReport } from "./report.js";
 
 /**
  * Subset of NodeJS stream API the node host actually depends on. Tests
@@ -258,9 +259,22 @@ export class NodeTerminalHost implements TerminalHost {
     // [LAW:single-enforcer] Every path detaches every listener before the
     // handler runs, which is what makes it run once: the second event of a
     // crash — the monitor, then `exit` — finds nothing left to call.
+    //
+    // A throw from the handler is reported and goes no further. Escaping, it
+    // would change the ending it ran in: a signal listener that throws leaves
+    // the signal unraised, a throwing monitor replaces the crash with its own,
+    // and a throwing `exit` listener skips the listeners after it. Nothing
+    // after the `try` depends on the handler, so the ending carries on as it
+    // would have without one. The report waits for stderr to take it
+    // (`report.ts`); a terminating signal sent while it waits finds no
+    // listener of ours left, so it ends the program then.
     const end = (): void => {
       detach();
-      handler();
+      try {
+        handler();
+      } catch (error) {
+        writeReport(formatReport(error, {}, "An exit handler threw as the program ended"));
+      }
     };
     // A signal a program listens for no longer terminates it, so the
     // listener owes the signal its outcome. Raised again once ours is gone,

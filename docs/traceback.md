@@ -50,6 +50,21 @@ try {
 
 A traceback shows only what the error's stack records. It cannot show source lines or local variables: an `Error` carries the location of each frame, not the code or the values that were in scope there. A frame with no line — `Promise.all (index 0)`, a builtin such as `Array.map` — shows the location the engine recorded in its place; a frame inside `eval` or `new Function` shows the file and line of the call that ran the code; and a stack written by Firefox or Safari is read as well as one written by V8. A stack line in no shape the traceback knows is shown as written rather than dropped.
 
+## An error that gathers errors
+
+An `AggregateError` carries the errors it gathers in its `errors` array: `Promise.any` rejects with one when every promise rejects. Its traceback shows the group's own frames, then each member as a traceback of its own, set in under the index it has in `errors`:
+
+```typescript
+const attempts = ["mirror-1 timed out", "mirror-2 refused the connection"].map((message) =>
+  withStack(new Error(message), ["fetchFrom (/app/src/mirrors.ts:18:9)"]),
+);
+const group = withStack(new AggregateError(attempts, "All promises were rejected"), ["main (/app/src/index.ts:7:3)"]);
+
+console.print(new Traceback(group));
+```
+
+A member that gathers errors shows its own members the same way. The first hundred members of a group are shown and the rest are counted, groups nested more than sixteen deep are counted rather than shown, and a member that is a group it sits inside is marked `[Circular]`.
+
 ## Installing as the global handler
 
 Register rich tracebacks for every crash — both uncaught exceptions and unhandled promise rejections. Put this at the entry point of your application:
