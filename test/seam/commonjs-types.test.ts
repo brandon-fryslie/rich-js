@@ -41,28 +41,47 @@ const TS1479: Outcome = () => "TS1479";
 /** `exports` is not read, so only the main entry point is found, through `types`. */
 const MAIN_ONLY: Outcome = (specifier) => (specifier === PACKAGE_NAME ? null : "TS2307");
 
-const OUTCOMES: Record<string, { readonly options: Record<string, string>; readonly outcome: Outcome }> = {
-  nodenext: { options: { module: "nodenext" }, outcome: CHECKS },
-  node20: { options: { module: "node20" }, outcome: CHECKS },
-  commonjs: { options: { module: "commonjs" }, outcome: CHECKS },
-  node18: { options: { module: "node18" }, outcome: TS1479 },
-  node16: { options: { module: "node16" }, outcome: TS1479 },
+/** A CommonJS file's two ways to write an import: ES syntax, or TypeScript's `import = require()`. */
+const FORMS = {
+  "import from": (specifier: string, i: number) => `import * as entry${i} from "${specifier}";`,
+  "import = require": (specifier: string, i: number) => `import entry${i} = require("${specifier}");`,
+};
+type Form = keyof typeof FORMS;
+
+interface Row {
+  readonly options: Record<string, string | boolean>;
+  readonly form: Form;
+  readonly outcome: Outcome;
+}
+
+/** What `tsc --init` writes that decides these imports. */
+const TSC_INIT = { module: "nodenext", verbatimModuleSyntax: true };
+
+const OUTCOMES: Record<string, Row> = {
+  nodenext: { options: { module: "nodenext" }, form: "import from", outcome: CHECKS },
+  node20: { options: { module: "node20" }, form: "import from", outcome: CHECKS },
+  commonjs: { options: { module: "commonjs" }, form: "import from", outcome: CHECKS },
+  node18: { options: { module: "node18" }, form: "import from", outcome: TS1479 },
+  node16: { options: { module: "node16" }, form: "import from", outcome: TS1479 },
   "commonjs, node10": {
     options: { module: "commonjs", moduleResolution: "node10", ignoreDeprecations: "6.0" },
+    form: "import from",
     outcome: MAIN_ONLY,
   },
+  // `verbatimModuleSyntax` refuses ES import syntax in any CommonJS file, whatever it imports.
+  "tsc --init, import from": { options: TSC_INIT, form: "import from", outcome: () => "TS1295" },
+  "tsc --init, import = require": { options: TSC_INIT, form: "import = require", outcome: CHECKS },
 };
 
-/** Every entry point, one import per line, so a diagnostic's line names its specifier. */
-const CONSUMER = [
-  ...SPECIFIERS.map((specifier, i) => `import * as entry${i} from "${specifier}";`),
-  `export const entries = [${SPECIFIERS.map((_, i) => `entry${i}`).join(", ")}];`,
-].join("\n");
+/** Every entry point written in `form`, one import per line, so a diagnostic's line names its specifier. */
+function consumerSource(form: Form): string {
+  return SPECIFIERS.map(FORMS[form]).join("\n");
+}
 
 let consumer: ConsumerProject;
 
-/** Each specifier's diagnostic code under `options`, or null where it type-checks. */
-function check(options: Record<string, string>): Record<string, string | null> {
+/** Each specifier's diagnostic code for `row`, or null where it type-checks. */
+function check({ options, form }: Row): Record<string, string | null> {
   const tsconfig = {
     compilerOptions: {
       ...options,
@@ -75,13 +94,12 @@ function check(options: Record<string, string>): Record<string, string | null> {
     files: ["consumer.ts"],
   };
   writeFileSync(path.join(consumer.root, "tsconfig.json"), JSON.stringify(tsconfig));
+  writeFileSync(path.join(consumer.root, "consumer.ts"), consumerSource(form));
   const { status, output } = tsc(consumer.root, "-p", ".");
   const errors = output.match(/error TS\d+/g)?.length ?? 0;
   // A compile that died prints no diagnostics, and would read as one that passed.
   if ((status === 0) !== (errors === 0)) throw new Error(`tsc exited ${status} with ${errors} errors:\n${output}`);
-  const onImports = [...output.matchAll(/^consumer\.ts\((\d+),\d+\): error (TS\d+)/gm)].filter(
-    (m) => Number(m[1]) <= SPECIFIERS.length,
-  );
+  const onImports = [...output.matchAll(/^consumer\.ts\((\d+),\d+\): error (TS\d+)/gm)];
   if (onImports.length !== errors) throw new Error(`tsc reported more than the imports' diagnostics:\n${output}`);
   return Object.fromEntries(
     SPECIFIERS.map((specifier, i) => {
@@ -95,16 +113,15 @@ beforeAll(() => {
   consumer = consumerProject("commonjs-types-");
   // What `npm init -y` writes, as far as a resolver reads it: no "type", so CommonJS.
   writeFileSync(path.join(consumer.root, "package.json"), JSON.stringify({ name: "consumer", version: "1.0.0" }));
-  writeFileSync(path.join(consumer.root, "consumer.ts"), CONSUMER);
   return consumer.dispose;
 }, TIMEOUT_MS);
 
 describe("a CommonJS TypeScript project importing every entry point", () => {
-  for (const [setting, { options, outcome }] of Object.entries(OUTCOMES)) {
+  for (const [setting, row] of Object.entries(OUTCOMES)) {
     it(
       `under ${setting}`,
       () => {
-        expect(check(options)).toEqual(Object.fromEntries(SPECIFIERS.map((s) => [s, outcome(s)])));
+        expect(check(row)).toEqual(Object.fromEntries(SPECIFIERS.map((s) => [s, row.outcome(s)])));
       },
       TIMEOUT_MS,
     );

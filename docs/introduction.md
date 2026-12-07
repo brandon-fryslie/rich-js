@@ -32,6 +32,8 @@ rich-js is published as ES modules, and both kinds of project load every entry p
 
 TypeScript in a CommonJS project type-checks every entry point under `"module": "nodenext"`, `"node20"` (TypeScript 5.9 or later) or `"commonjs"`. Under `node16` or `node18` it reports TS1479; switch to one of those three, or make the file an ES module as above. Before TypeScript 6, `"commonjs"` resolves with `node10`, which does not read `exports` and so finds the main entry point but reports TS2307 for each subpath; there, use `"nodenext"`, which needs TypeScript 5.8 or later.
 
+`tsc --init` also turns on `"verbatimModuleSyntax"`, which refuses `import … from` in any CommonJS file, whatever it imports (TS1295). There, write `import rich = require("@promptctl/rich-js");` and use `rich.Console`, or make the file an ES module.
+
 ## Quick start
 
 ```typescript
