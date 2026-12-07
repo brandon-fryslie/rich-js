@@ -15,21 +15,26 @@ import { test, expect } from "@playwright/test";
 import { PACKAGE_MANIFEST, REPO_ROOT } from "../scripts/repo-facts.js";
 
 const HOMEPAGE = PACKAGE_MANIFEST.homepage;
-if (HOMEPAGE === undefined) throw new Error("package.json has no `homepage`: the README's docs links have no site to resolve against");
 
 const README = readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
-const escaped = HOMEPAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const LINKS = [...new Set([...README.matchAll(new RegExp(`${escaped}[^\\s)"'<>]*`, "g"))].map((m) => m[0]))];
+/** Every absolute URL the README writes on the docs site's origin. */
+const ON_SITE = [...new Set(README.match(/https?:\/\/[^\s)"'<>]+/g) ?? [])].filter((url) => url.startsWith(new URL(HOMEPAGE).origin));
 
-test("the README links into the docs site", () => {
-  expect(LINKS.length).toBeGreaterThan(0);
+test("the README links into the docs site, and only under its homepage", () => {
+  expect(ON_SITE.length).toBeGreaterThan(0);
+  // A link on the site's origin outside the homepage is one this spec could not
+  // resolve against the preview, so it is refused rather than left unchecked.
+  expect(ON_SITE.filter((url) => !url.startsWith(HOMEPAGE))).toEqual([]);
 });
 
-for (const link of LINKS) {
+for (const link of ON_SITE.filter((url) => url.startsWith(HOMEPAGE))) {
   test(`the site serves ${link.slice(HOMEPAGE.length) || "/"}`, async ({ page }) => {
     const [route = "", anchor] = link.slice(HOMEPAGE.length).split("#");
     const response = await page.goto(route === "" ? "./" : route);
-    expect(response?.status(), link).toBe(200);
-    if (anchor !== undefined) await expect(page.locator(`[id="${anchor}"]`), link).toHaveCount(1);
+    if (response === null) throw new Error(`${link}: the preview gave no response`);
+    expect(response.status(), link).toBe(200);
+    if (anchor === undefined) return;
+    const id = decodeURIComponent(anchor);
+    expect(await page.evaluate((target) => document.getElementById(target) !== null, id), `${link}: no element has id "${id}"`).toBe(true);
   });
 }

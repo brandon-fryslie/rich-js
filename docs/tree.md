@@ -85,3 +85,17 @@ console.print(tree);
 ```
 
 Two attributes of a guide style choose the lines rather than styling them: `bold` draws heavy guides (`┣━━`) and `doubleUnderline` draws double ones (`╠══`), and the guides themselves are drawn without either: a double underline is taken off, which leaves the guide with no underline. Like the rest of the guide style, the weight a node sets reaches every guide beneath it.
+
+## Hiding the root
+
+`hideRoot` leaves out the root's own label and the column its children hang from, so the tree draws as a row of top-level branches:
+
+```typescript
+const tree = new Tree("Root", { hideRoot: true });
+tree.add("📂 src").add("📄 index.ts");
+tree.add("📄 package.json");
+
+console.print(tree);
+```
+
+Only a root is hidden. `add` takes the options every node has (`expanded`, `style` and `guideStyle`), and its type refuses `hideRoot`, even on a `TreeOptions` value held in a variable.

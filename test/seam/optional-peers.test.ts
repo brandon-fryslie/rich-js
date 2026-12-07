@@ -174,12 +174,13 @@ describe("what each published subpath costs to install", () => {
  */
 const MANIFEST = {
   name: "@scope/lib",
+  homepage: "https://example.test/",
   dependencies: { "string-width": "^8.0.0" },
   peerDependencies: { mobx: "^6.0.0", react: "^19.0.0" },
   peerDependenciesMeta: { mobx: { optional: true } },
 };
 
-const PROVIDERS: Readonly<Record<string, PeerProvider>> = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } };
+const PROVIDERS = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } } satisfies Readonly<Record<string, PeerProvider>>;
 
 function reach(entry: string, pkg: string): PackageReach {
   return { entry, package: pkg, file: "src/x.ts", line: 3, via: ["src/e.ts", "src/x.ts"] };

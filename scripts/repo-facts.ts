@@ -70,7 +70,8 @@ export function repoRelative(absPath: string): string {
  */
 export function isPathInside(root: string, target: string): boolean {
   const rel = path.relative(root, target);
-  return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
+  // `..cache` is a name inside root; only a first segment of exactly `..` leaves it.
+  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
@@ -91,8 +92,8 @@ const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
  */
 export interface PackageManifest {
   readonly name: string;
-  readonly homepage?: string;
-  readonly exports?: Readonly<Record<string, string | { import?: string }>>;
+  readonly homepage: string;
+  readonly exports?: Readonly<Record<ExportsKey, string | { import?: string }>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly peerDependenciesMeta?: Readonly<Record<string, { optional?: boolean }>>;
@@ -110,20 +111,28 @@ export interface PackageManifest {
 export const PACKAGE_MANIFEST: PackageManifest = parseManifest(readFileSync(PACKAGE_JSON_PATH, "utf-8"));
 
 /**
- * [LAW:parse-dont-validate] The one check of what every reader takes for
- * granted: a manifest has a name, and every specifier of the package starts
- * with it. Past here the type says so for `name`, and nothing asks again; the
- * other fields are read as the cast declares them.
+ * [LAW:parse-dont-validate] The one check of what readers take for granted: a
+ * manifest has a name, which every specifier of the package starts with; a
+ * homepage, the docs site the README links into; and exports keys Node resolves
+ * as the package or a subpath of it. Past here the type says so, and nothing
+ * asks again. The other fields are read as the cast declares them.
  */
 function parseManifest(text: string): PackageManifest {
-  const manifest = JSON.parse(text) as Omit<PackageManifest, "name"> & { readonly name?: unknown };
-  if (typeof manifest.name !== "string" || manifest.name === "") {
-    throw new Error(
-      `repo facts: ${PACKAGE_JSON_PATH} has no \`name\`; ` +
-        `cannot derive the specifier a reader would import from`,
-    );
-  }
-  return { ...manifest, name: manifest.name };
+  const manifest = JSON.parse(text) as Omit<PackageManifest, "name" | "homepage"> & {
+    readonly name?: unknown;
+    readonly homepage?: unknown;
+  };
+  const required = (field: "name" | "homepage", why: string): string => {
+    const value = manifest[field];
+    if (typeof value !== "string" || value === "") {
+      throw new Error(`repo facts: ${PACKAGE_JSON_PATH} has no \`${field}\`; ${why}`);
+    }
+    return value;
+  };
+  const name = required("name", "cannot derive the specifier a reader would import from");
+  const homepage = required("homepage", "the README's docs links have no site to resolve against");
+  for (const key of Object.keys(manifest.exports ?? {})) exportsKey(key);
+  return { ...manifest, name, homepage };
 }
 
 // [LAW:one-source-of-truth] The public entry-module set is derived from
@@ -163,10 +172,15 @@ export function publishedSpecifier(name: string, exposed: ExportsKey): string {
 /** A `package.json#exports` key: the package itself, or a subpath under it. */
 export type ExportsKey = "." | `./${string}`;
 
-/** `key` as an exports key, refused when Node would not resolve it as one. */
+/**
+ * `key` as an exports key: `.`, or `./` and a path whose segments are names —
+ * none empty, `.` or `..`, which no consumer's specifier can reach.
+ */
 export function exportsKey(key: string): ExportsKey {
-  if (key === "." || key.startsWith("./")) return key as ExportsKey;
-  throw new Error(`repo facts: package.json exports key '${key}' is neither "." nor a "./" subpath`);
+  if (key === "." || (key.startsWith("./") && key.slice(2).split("/").every((s) => s !== "" && s !== "." && s !== ".."))) {
+    return key as ExportsKey;
+  }
+  throw new Error(`repo facts: package.json exports key '${key}' is neither "." nor a "./" subpath of names`);
 }
 
 /** The main barrel's specifier — the package name itself. */
@@ -192,7 +206,8 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
     );
   }
   const entries = new Map<string, string>();
-  for (const [exposed, target] of Object.entries(pkg.exports)) {
+  // The keys are ExportsKeys: parseManifest refused any other.
+  for (const [exposed, target] of Object.entries(pkg.exports) as [ExportsKey, string | { import?: string }][]) {
     const importPath = typeof target === "string" ? target : target.import;
     if (!importPath) {
       throw new Error(
@@ -214,7 +229,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }
-    entries.set(publishedSpecifier(pkg.name, exportsKey(exposed)), srcPath);
+    entries.set(publishedSpecifier(pkg.name, exposed), srcPath);
   }
   return entries;
 }

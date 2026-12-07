@@ -157,13 +157,12 @@ export class Tree implements Renderable, Measurable {
   }
 
   /**
-   * A child node. Only a tree's root can be hidden, and a type cannot refuse an
-   * extra field on an options object that is not a literal, so `hideRoot` is
-   * taken off whatever arrives and every other field reaches the child.
+   * A child node, built from the options every node takes. Only a tree's root
+   * is hidden, so the type refuses `hideRoot` here, on a `TreeOptions` value as
+   * much as on a literal.
    */
-  add(label: string | RichText | Renderable, options?: TreeNodeOptions): Tree {
-    const { hideRoot: _root, ...node }: TreeOptions = options ?? {};
-    const child = new Tree(label, node);
+  add(label: string | RichText | Renderable, options?: TreeNodeOptions & { readonly hideRoot?: never }): Tree {
+    const child = new Tree(label, options);
     this._children.push(child);
     return child;
   }

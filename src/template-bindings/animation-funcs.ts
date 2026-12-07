@@ -87,7 +87,7 @@ import { marked, type EngineConfig, type Marked, type TemplateFunc } from "@prom
 import { Animation, frameTimeOf, validityOf, shownAt, stampValidity } from "../core/animation.js";
 import { WrapMode, stepSequence, finiteTime, parseEasing } from "../core/easing.js";
 import type { RenderOptions } from "../core/protocol.js";
-import { layerStyle, type ValidityInterval, type TextStyle } from "../core/style.js";
+import type { ValidityInterval } from "../core/style.js";
 import type { RichText } from "../core/text.js";
 import { Timeline } from "../core/timeline.js";
 import { tween } from "../core/tween.js";
@@ -97,7 +97,7 @@ import { reglyphText, type GlyphEffect } from "../renderables/glyph-effect.js";
 import { GLYPH_EFFECT_CATALOGUE, type GlyphLoopName, type GlyphTransitionName } from "../renderables/glyph-effects.js";
 import { FrameSequence, type Frame } from "../renderables/frames.js";
 import { asColor } from "./color-funcs.js";
-import { asFragment } from "./helpers.js";
+import { asFragment, layered } from "./helpers.js";
 
 /** What the animation functions are drawn on, beside the frame each evaluation is handed. */
 export interface AnimationOptions {
@@ -291,13 +291,8 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   // back as it came — the engine calls this for every emission — and one a
   // validity interval reaches is a copy, since the engine may hand the one fragment a
   // scope holds to more than one emission.
-  const stamped = (fragment: RichText, marks: ReadonlySet<unknown>): RichText => {
-    const marked = validityMarks(marks);
-    if (marked.length === 0) return fragment;
-    const result = fragment.copy();
-    result.style = marked.reduce<TextStyle>((style, mark) => layerStyle(style, stampValidity(mark.validity)), fragment.style);
-    return result;
-  };
+  const stamped = (fragment: RichText, marks: ReadonlySet<unknown>): RichText =>
+    validityMarks(marks).reduce((stamp, mark) => layered(stamp, stampValidity(mark.validity)), fragment);
   const told = (marks: ReadonlySet<unknown>): void => {
     for (const mark of validityMarks(marks)) mark.frame.onValidity?.(mark.validity);
   };
