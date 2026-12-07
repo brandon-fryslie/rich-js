@@ -1,377 +1,92 @@
-# rich-js
+# rich-ts
 
-[![npm](https://badgen.net/npm/v/@promptctl/rich-js?icon=npm)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![npm](https://badgen.net/npm/v/rich-ts?icon=npm)](https://www.npmjs.com/package/rich-ts)
 [![checks](https://badgen.net/github/checks/brandon-fryslie/rich-js/master?icon=github)](https://github.com/brandon-fryslie/rich-js/actions?query=branch%3Amaster)
-[![node](https://badgen.net/npm/node/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
-[![types](https://badgen.net/npm/types/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
-[![downloads](https://badgen.net/npm/dm/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
-[![license](https://badgen.net/npm/license/@promptctl/rich-js)](LICENSE)
+[![node](https://badgen.net/npm/node/rich-ts)](https://www.npmjs.com/package/rich-ts)
+[![types](https://badgen.net/npm/types/rich-ts)](https://www.npmjs.com/package/rich-ts)
+[![downloads](https://badgen.net/npm/dm/rich-ts)](https://www.npmjs.com/package/rich-ts)
+[![license](https://badgen.net/npm/license/rich-ts)](LICENSE)
 [![docs](https://badgen.net/badge/docs/guide/purple)](https://brandon-fryslie.github.io/rich-js/master/)
 [![demos](https://badgen.net/badge/demos/live%20in%20browser/cyan)](https://brandon-fryslie.github.io/rich-js/master/demos/)
 
-A TypeScript port of Python's wonderful [Rich](https://github.com/Textualize/rich) library by @willmcgugan.
+<p align="center">
+  <img src="https://brandon-fryslie.github.io/rich-js/master/readme-hero.svg" alt="A terminal window drawn by rich-ts: a truecolor spectrum, text styles, markup, a table beside a tree, syntax-highlighted TypeScript beside rendered Markdown, and progress bars." width="100%">
+</p>
 
-## Rich text and beautiful formatting in the terminal
+**Python's [Rich](https://github.com/Textualize/rich), for TypeScript.** Tables, panels, trees, progress bars, spinners, markdown, syntax highlighting, live displays and interactive widgets for your command-line tools: the API Rich users already know, no runtime dependencies, and every demo runnable [in your browser](https://brandon-fryslie.github.io/rich-js/master/demos/).
 
-The rich-js API makes it easy to add color and style to terminal output. It can also render pretty tables, progress bars, markdown, syntax highlighted source code, tracebacks, and more — out of the box.
+[**Documentation**](https://brandon-fryslie.github.io/rich-js/master/) · [**Live demos**](https://brandon-fryslie.github.io/rich-js/master/demos/) · [**Coming from chalk, boxen, cli-table3 or ora?**](https://brandon-fryslie.github.io/rich-js/master/coming-from-chalk)
 
-## Compatibility
-
-Works on Linux, macOS, and Windows. Requires Node.js >= 20. ESM-only.
-
-## Installing
+## Install
 
 ```sh
-npm install @promptctl/rich-js
+npm install rich-ts
 ```
 
-### Entry points
+Node.js >= 20, ESM, TypeScript types included. Works on Linux, macOS and Windows — and the main entry point runs in the browser too.
 
-Most of the library comes from the package name itself — `Console`, `Table`, `Panel`, `Tree`, and everything else in the snippets below. Four areas sit behind package subpaths instead — worth knowing before you go looking for one of them in the main entry point and find nothing there:
+## Quick start
+
+```typescript
+import { Console, Panel, Table } from "rich-ts";
+
+const console = new Console();
+
+console.print("Hello, [bold magenta]World[/]! :wave:");
+
+const table = new Table({ title: "Releases" });
+table.addColumn("Version", { style: "cyan" });
+table.addColumn("Status", { justify: "right" });
+table.addRow("1.2.0", "[green]✔ shipped[/]");
+table.addRow("1.3.0", "[yellow]● in review[/]");
+
+console.print(new Panel(table, { title: "rich-ts", expand: false }));
+```
+
+## What's in the box
+
+| | |
+|---|---|
+| [Console & markup](https://brandon-fryslie.github.io/rich-js/master/console) | `print` that word-wraps, `[bold red]bbcode-style[/]` markup, emoji, automatic highlighting, `log` with timestamps |
+| [Styles & color](https://brandon-fryslie.github.io/rich-js/master/style) | truecolor, 256 and 16 colors, downgraded to what the terminal supports; `NO_COLOR` and `FORCE_COLOR` honored |
+| [Tables](https://brandon-fryslie.github.io/rich-js/master/tables) | auto-sized columns, borders, wrapping, nested renderables, grids |
+| [Panels, columns, layout](https://brandon-fryslie.github.io/rich-js/master/panel) | boxes with titles, newspaper columns, split-screen layouts |
+| [Trees](https://brandon-fryslie.github.io/rich-js/master/tree) | guide lines for any hierarchy |
+| [Progress & status](https://brandon-fryslie.github.io/rich-js/master/progress) | flicker-free multi-task progress bars, `track()` over any iterable, spinners |
+| [Live displays](https://brandon-fryslie.github.io/rich-js/master/live) | redraw any renderable in place, at a frame rate |
+| [Markdown](https://brandon-fryslie.github.io/rich-js/master/markdown) | headings, lists, quotes, code blocks — drawn for the terminal |
+| [Syntax highlighting](https://brandon-fryslie.github.io/rich-js/master/syntax) | TypeScript, JavaScript, Python and Bash, with line numbers |
+| [Pretty & JSON](https://brandon-fryslie.github.io/rich-js/master/pretty) | any value, formatted and highlighted |
+| [Tracebacks](https://brandon-fryslie.github.io/rich-js/master/traceback) | readable stack traces, and a handler for every uncaught crash |
+| [Prompts](https://brandon-fryslie.github.io/rich-js/master/prompt) | typed questions with validation and defaults |
+| [Interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) | buttons, checkboxes, text inputs, dropdowns and sliders, with focus and mouse |
+| [Animation & effects](https://brandon-fryslie.github.io/rich-js/master/effects) | shimmer, gradients, typewriter, transitions, all time-driven and reduced-motion aware |
+| [Export](https://brandon-fryslie.github.io/rich-js/master/console#exporting) | record what was printed and save it as text, HTML or SVG — the picture above is one |
+
+Each link goes to a guide page whose examples are compiled and run when the documentation is built, with their output drawn underneath.
+
+## Coming from Python's Rich
+
+The classes and the markup are Rich's, so what you know carries over. Method names are camelCase and keyword arguments become an options object: `table.add_column("Date", style="dim")` is `table.addColumn("Date", { style: "dim" })`. The library is a port of [Rich](https://github.com/Textualize/rich) by Will McGugan; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+
+## Entry points
+
+Most of the library comes from the package name itself — `Console`, `Table`, `Panel`, `Tree`, and nearly everything else. Four areas sit behind package subpaths instead — worth knowing before you go looking for one of them in the main entry point and find nothing there:
 
 | Import from | What lives there | What you install yourself | Why it's separate |
 |---|---|---|---|
-| `@promptctl/rich-js/widgets` | Button, Checkbox, Toggle, TextInput, Dropdown, Slider, and the screen that mounts them | `mobx` | Carries a third-party runtime dependency of its own — MobX, for widget state |
-| `@promptctl/rich-js/template-bindings` | The styling vocabulary as Go-template functions, so styled text can be authored as a template | `@promptctl/go-template-js` | Carries a third-party runtime dependency of its own — the Go-template engine, for parsing and evaluating the templates |
-| `@promptctl/rich-js/host` | `TerminalHost`, `BrowserTerminalHost`, `hostEnvironment` — the seam between rendering and a terminal | Nothing | A program that just wants to write bytes through a host shouldn't pay for the widget set to do it |
-| `@promptctl/rich-js/node/save`, `/node/prompt`, `/node/traceback`, `/node/terminal-host` | File export, readline input, the crash handler, and the node TTY host | Nothing | Each one reads node built-ins, and keeping them off the main entry point is what keeps that entry point browser-safe |
+| `rich-ts/widgets` | Button, Checkbox, Toggle, TextInput, Dropdown, Slider, and the screen that mounts them | `mobx` | Carries a third-party runtime dependency of its own — MobX, for widget state |
+| `rich-ts/template-bindings` | The styling vocabulary as Go-template functions, so styled text can be authored as a template | `@promptctl/go-template-js` | Carries a third-party runtime dependency of its own — the Go-template engine, for parsing and evaluating the templates |
+| `rich-ts/host` | `TerminalHost`, `BrowserTerminalHost`, `hostEnvironment` — the seam between rendering and a terminal | Nothing | A program that just wants to write bytes through a host shouldn't pay for the widget set to do it |
+| `rich-ts/node/save`, `/node/prompt`, `/node/traceback`, `/node/terminal-host` | File export, readline input, the crash handler, and the node TTY host | Nothing | Each one reads node built-ins, and keeping them off the main entry point is what keeps that entry point browser-safe |
 
-Those two peer dependencies are yours to install — `npm install @promptctl/rich-js` deliberately fetches neither, because a program that prints a table shouldn't acquire a state library or a template engine to do it. Add the ones you need:
+Those two peer dependencies are yours to install — `npm install rich-ts` deliberately fetches neither, because a program that prints a table shouldn't acquire a state library or a template engine to do it. Add the ones you need:
 
 ```sh
-npm install @promptctl/rich-js mobx @promptctl/go-template-js
+npm install rich-ts mobx @promptctl/go-template-js
 ```
 
-Import `@promptctl/rich-js/widgets` without MobX, or `@promptctl/rich-js/template-bindings` without the engine, and the import itself fails, with `ERR_MODULE_NOT_FOUND`. The main entry point is unaffected — every snippet on this page that imports from `@promptctl/rich-js` runs on the plain install.
-
-## Using the Console
-
-Import and construct a `Console` object:
-
-```typescript
-import { Console } from "@promptctl/rich-js";
-
-const console = new Console();
-```
-
-The `Console` object has a `print` method similar to the built-in `console.log`. Rich will word-wrap your text to fit within the terminal width.
-
-```typescript
-console.print("Hello", "World!");
-```
-
-Add color and style with a `style` argument:
-
-```typescript
-console.print("Hello, World!", { style: "bold red" });
-```
-
-For finer-grained styling, Rich renders markup using a syntax similar to bbcode:
-
-```typescript
-console.print("Where there is a [bold cyan]Will[/bold cyan] there [u]is[/u] a [i]way[/i].");
-```
-
-## Rich Library
-
-Rich includes a number of built-in renderables for creating elegant terminal output.
-
-<details>
-<summary>Log</summary>
-
-The `Console` object has a `log()` method similar to `print()`, but adds a timestamp column on the left. Rich will syntax-highlight data structures automatically.
-
-```typescript
-import { Console } from "@promptctl/rich-js";
-
-const console = new Console();
-
-console.log("Server started");
-console.log({ status: 200, method: "GET", path: "/api/users" });
-```
-
-</details>
-
-<details>
-<summary>Emoji</summary>
-
-Insert an emoji in console output by placing the name between two colons:
-
-```typescript
-console.print(":smiley: :vampire: :pile_of_poo: :thumbs_up: :raccoon:");
-// 😃 🧛 💩 👍 🦝
-```
-
-</details>
-
-<details>
-<summary>Tables</summary>
-
-Rich can render flexible tables with unicode box characters. There is a large variety of formatting options for borders, styles, and cell alignment.
-
-```typescript
-import { Console, Table } from "@promptctl/rich-js";
-
-const console = new Console();
-
-const table = new Table({ title: "Star Wars Box Office" });
-table.addColumn("Date", { style: "dim", width: 12 });
-table.addColumn("Title");
-table.addColumn("Production Budget", { justify: "right" });
-table.addColumn("Box Office", { justify: "right" });
-
-table.addRow("Dec 20, 2019", "Star Wars: The Rise of Skywalker", "$275,000,000", "$375,126,118");
-table.addRow("May 25, 2018", "[red]Solo[/red]: A Star Wars Story", "$275,000,000", "$393,151,347");
-table.addRow("Dec 15, 2017", "Star Wars Ep. VIII: The Last Jedi", "$262,000,000", "[bold]$1,332,539,889[/bold]");
-
-console.print(table);
-```
-
-The `Table` class resizes columns to fit the available terminal width, wrapping text as required. Console markup is rendered inside cells, and any `Renderable` can be used as a cell value — including other tables.
-
-</details>
-
-<details>
-<summary>Progress Bars</summary>
-
-Rich can render multiple flicker-free progress bars to track long-running tasks.
-
-For basic usage, wrap any iterable with `track`:
-
-```typescript
-import { track } from "@promptctl/rich-js";
-
-for (const step of track(Array.from({ length: 100 }), { description: "Processing..." })) {
-  await doStep(step);
-}
-```
-
-For multiple progress bars and custom columns, use `Progress` directly:
-
-```typescript
-import { Progress, TextColumn, BarColumn, TaskProgressColumn, TimeRemainingColumn } from "@promptctl/rich-js";
-
-const progress = new Progress(
-  new TextColumn("{task.description}"),
-  new BarColumn(),
-  new TaskProgressColumn(),
-  new TimeRemainingColumn(),
-);
-
-await progress.run(async () => {
-  const task1 = progress.addTask("Downloading...", { total: 100 });
-  const task2 = progress.addTask("Processing...", { total: 200 });
-  // ... update tasks
-});
-```
-
-</details>
-
-<details>
-<summary>Status</summary>
-
-For situations where it is hard to calculate progress, use `Status` to display a spinner animation with a message:
-
-```typescript
-import { Console, Status } from "@promptctl/rich-js";
-
-const console = new Console();
-
-const status = new Status("[bold green]Working on tasks...", { console });
-status.start();
-
-for (const task of tasks) {
-  await processTask(task);
-  console.log(`${task} complete`);
-}
-
-status.stop();
-```
-
-</details>
-
-<details>
-<summary>Tree</summary>
-
-Rich can render a tree with guide lines — ideal for displaying file structures or any other hierarchical data:
-
-```typescript
-import { Console, Tree } from "@promptctl/rich-js";
-
-const console = new Console();
-
-const tree = new Tree(":open_file_folder: root");
-const branch = tree.add(":file_folder: src");
-branch.add(":page_facing_up: index.ts");
-branch.add(":page_facing_up: utils.ts");
-tree.add(":page_facing_up: package.json");
-
-console.print(tree);
-```
-
-Tree labels can be plain text, markup strings, or any `Renderable`.
-
-</details>
-
-<details>
-<summary>Columns</summary>
-
-Rich can render content in neat columns with equal or optimal width:
-
-```typescript
-import { Console, Columns } from "@promptctl/rich-js";
-
-const console = new Console();
-
-const items = ["apple", "banana", "cherry", "date", "elderberry", "fig", "grape"];
-console.print(new Columns(items));
-```
-
-</details>
-
-<details>
-<summary>Markdown</summary>
-
-Rich can render Markdown and translates the formatting to the terminal:
-
-```typescript
-import { Console, Markdown } from "@promptctl/rich-js";
-import { readFileSync } from "fs";
-
-const console = new Console();
-const md = new Markdown(readFileSync("README.md", "utf-8"));
-console.print(md);
-```
-
-</details>
-
-<details>
-<summary>Syntax Highlighting</summary>
-
-Rich can render syntax-highlighted source code:
-
-```typescript
-import { Console, Syntax } from "@promptctl/rich-js";
-
-const console = new Console();
-
-const code = `
-function greet(name: string): string {
-  return \`Hello, \${name}!\`;
-}
-`;
-
-const syntax = new Syntax(code, "typescript", { theme: "monokai", lineNumbers: true });
-console.print(syntax);
-```
-
-</details>
-
-<details>
-<summary>Tracebacks</summary>
-
-Rich can print an error as its name and message followed by one line per stack frame, with library frames suppressed on request:
-
-```typescript
-import { Console, Traceback } from "@promptctl/rich-js";
-
-const console = new Console();
-
-try {
-  riskyOperation();
-} catch (error) {
-  console.print(new Traceback(error));
-}
-```
-
-To format every crash — uncaught exceptions and unhandled promise rejections alike — install the handler at your entry point:
-
-```typescript
-import { installTraceback } from "@promptctl/rich-js/node/traceback";
-
-installTraceback();
-```
-
-`installTraceback` lives on the `node/traceback` subpath because it calls `process.on` and `process.exit`; the `Traceback` renderable itself stays in the main barrel, which remains browser-safe.
-
-</details>
-
-<details>
-<summary>Interactive Widgets</summary>
-
-Everything above draws once and returns. Widgets stay on screen and respond — a button that highlights under the cursor, a text field with a cursor you can move, a dropdown you filter by typing. They come from the `widgets` subpath and need MobX installed alongside the package (see [Entry points](#entry-points)).
-
-```typescript
-import { Group } from "@promptctl/rich-js";
-import { Button, TextInput, WidgetApp } from "@promptctl/rich-js/widgets";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
-
-const name = new TextInput({ placeholder: "your name" });
-const submit = new Button({ label: "Submit", variant: "primary" });
-const form = new Group(name, submit);
-
-const app = new WidgetApp({ host: new NodeTerminalHost(), surface: "alternate", view: () => form });
-
-submit.onSubmit(() => app.stop());
-
-// Raw mode swallows Ctrl+C, so the app has to handle it itself.
-app.onKey(
-  (event) => {
-    if (event.ctrl && event.key === "c") app.stop();
-  },
-  { priority: "high" },
-);
-
-await app.run();
-console.log(`hello, ${name.value}`);
-```
-
-Widgets go anywhere a renderable goes — a `Group`, a `Panel`, a `Layout` pane — and the app finds them on the frame it paints. The `TextInput` has focus before the user touches anything, Tab moves between the two widgets in the order they are drawn, and a change to a widget's state repaints with no explicit call. `app.stop()` — or a crash, or a signal — hands the terminal back. See [docs/widgets.md](docs/widgets.md) for the full widget set, key dispatch, layout, and how to write your own.
-
-</details>
-
-## Custom Renderables
-
-All Rich renderables use the `Renderable` protocol. You can implement your own:
-
-```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { Segment } from "@promptctl/rich-js";
-
-class Greeting implements Renderable {
-  render(options: RenderOptions): Iterable<Segment> {
-    return [new Segment("Hello, World!\n")];
-  }
-}
-
-console.print(new Greeting());
-```
-
-## Console Options
-
-```typescript
-const console = new Console({
-  colorSystem: "truecolor", // null | "auto" | "none" | "ansi" | "256" | "truecolor"
-  width: 120,               // override terminal width
-  stderr: true,             // write to stderr
-  record: true,             // record output for export
-  highlight: false,         // disable auto-highlighting
-  markup: false,            // disable markup processing
-});
-```
-
-When `record: true`, export output after the fact:
-
-```typescript
-import { SOLARIZED_LIGHT, SVG_EXPORT_THEME } from "@promptctl/rich-js";
-import { saveSvg } from "@promptctl/rich-js/node/save";
-
-const text = console.exportText({ clear: false });
-const html = console.exportHtml({ theme: SOLARIZED_LIGHT, clear: false });
-saveSvg(console, "output.svg", { theme: SVG_EXPORT_THEME });
-```
-
-`saveText`, `saveHtml` and `saveSvg` live on the `node/save` subpath because they import `node:fs`; the main barrel stays browser-safe. The [console guide](https://brandon-fryslie.github.io/rich-js/master/console#exporting) covers what each export draws, the themes it takes, and when it clears the recording.
+Import `rich-ts/widgets` without MobX, or `rich-ts/template-bindings` without the engine, and the import itself fails, with `ERR_MODULE_NOT_FOUND`. The main entry point is unaffected — everything imported from `rich-ts` itself runs on the plain install.
 
 ## Demos
 
