@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-619",
+      "ref": "refs/pull/619/merge",
+      "sha": "63711fb81ba526641e10073c57d255d4e6fb971b",
+      "timestamp": "2026-12-07T21:53:30.766Z",
+      "commits": [
+        {
+          "sha": "63711fb81ba526641e10073c57d255d4e6fb971b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:50:46-07:00",
+          "message": "Merge f20cb0500c1e56f7b28dc92ae681bdc18a1ccdb9 into cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb\n"
+        },
+        {
+          "sha": "f20cb0500c1e56f7b28dc92ae681bdc18a1ccdb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:50:25-07:00",
+          "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-618",
       "ref": "refs/pull/618/merge",
       "sha": "80cc7e8bcc19b6f5d4ea22a078f11e733393a695",
