@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-616",
+      "ref": "refs/pull/616/merge",
+      "sha": "9b19800dad3e9d3d937891f34c143532e85d11c3",
+      "timestamp": "2026-12-07T18:29:40.506Z",
+      "commits": [
+        {
+          "sha": "9b19800dad3e9d3d937891f34c143532e85d11c3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:26:55-07:00",
+          "message": "Merge 2d7565f6a59f83a2e59a355de46fa8b49598ff6b into c98c7dbac4eb7ac8322f8b46d0f7018d210e175a\n"
+        },
+        {
+          "sha": "2d7565f6a59f83a2e59a355de46fa8b49598ff6b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T11:26:39-07:00",
+          "message": "README: rich-js is ESM-only, and the quick start says how to run it (rich-discoverability-4fy8.b3x)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "c98c7dbac4eb7ac8322f8b46d0f7018d210e175a",
