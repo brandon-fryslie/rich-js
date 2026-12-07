@@ -4,15 +4,22 @@
     {
       "version": "pr-615",
       "ref": "refs/pull/615/merge",
-      "sha": "cd146d28b4a182a7b8b41b86cb2dac4ef3eacfcc",
-      "timestamp": "2026-12-07T17:03:13.583Z",
+      "sha": "2c2cda5d1be5e4d218183a2c6bd2896d628d8553",
+      "timestamp": "2026-12-07T17:11:15.475Z",
       "commits": [
         {
-          "sha": "cd146d28b4a182a7b8b41b86cb2dac4ef3eacfcc",
+          "sha": "2c2cda5d1be5e4d218183a2c6bd2896d628d8553",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:00:23Z",
-          "message": "Merge 8b6c5c0abbc98515ba84f02376e121d7c3c4612b into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+          "timestamp": "2026-12-07T17:09:00Z",
+          "message": "Merge eec4b888d1f98f811b5f1002233e9b5032eff6aa into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+        },
+        {
+          "sha": "eec4b888d1f98f811b5f1002233e9b5032eff6aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:08:48-07:00",
+          "message": "Review pass 2 on #615: a child is built with hideRoot off, exports keys parsed where they become entry points, homepage parsed as a directory URL, styleOver\n"
         },
         {
           "sha": "8b6c5c0abbc98515ba84f02376e121d7c3c4612b",
