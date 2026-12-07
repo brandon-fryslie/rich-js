@@ -25,8 +25,7 @@
  */
 
 import ts from "typescript";
-import path from "node:path";
-import { REPO_ROOT } from "../../scripts/repo-facts.js";
+import { repoRelative } from "../../scripts/repo-facts.js";
 import { runtimeModuleSpecifiers } from "./graph.js";
 import { isNameSlot } from "./identifiers.js";
 import { classifySpecifier } from "./specifiers.js";
@@ -64,7 +63,7 @@ export type SeamViolation =
 
 /** Every reason `sf` would fail to load in a browser, in source order. */
 export function browserSafetyViolations(sf: ts.SourceFile): SeamViolation[] {
-  const file = path.relative(REPO_ROOT, sf.fileName);
+  const file = repoRelative(sf.fileName);
   const lineOf = (node: ts.Node): number =>
     sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 

@@ -62,9 +62,10 @@ function leftOutPeer(error) {
 const subpaths = Object.keys(manifest.exports);
 // [LAW:one-source-of-truth] exception: this restates `publishedSpecifier` in
 // scripts/repo-facts.ts, which bare node cannot import here.
-const imports = await Promise.allSettled(
-  subpaths.map((subpath) => import(subpath === "." ? PACKAGE : `${PACKAGE}/${subpath.slice(2)}`)),
+const specifiers = Object.fromEntries(
+  subpaths.map((subpath) => [subpath, subpath === "." ? PACKAGE : `${PACKAGE}/${subpath.slice(2)}`]),
 );
+const imports = await Promise.allSettled(subpaths.map((subpath) => import(specifiers[subpath])));
 const loaded = {};
 const needsPeer = {};
 const failures = [];
@@ -80,38 +81,51 @@ if (failures.length > 0) {
 }
 
 /*
- * A CommonJS consumer's `require()` of every subpath that loaded. Node states
- * whether it can `require()` an ES module (`process.features.require_module`,
- * true from 20.19 and 22.12), and that statement picks the one outcome each
- * subpath must have.
+ * A CommonJS consumer's `require()` of every subpath. Node states whether it
+ * can `require()` an ES module (`process.features.require_module`), and that
+ * statement picks the one outcome each subpath must have.
  *
- * - With require(esm), `require()` must return the namespace `import()` just
- *   returned. That covers the CommonJS road all the way, because it is then the
- *   same module instance, and the renders below check it.
- * - Without require(esm), the floor end's case, it must throw ERR_REQUIRE_ESM,
- *   the error the docs promise names the problem on that Node. Any other error,
- *   ERR_PACKAGE_PATH_NOT_EXPORTED above all, is the newcomer's dead end the
- *   `default` condition in `exports` exists to remove.
+ * - Without require(esm), it must throw ERR_REQUIRE_ESM, the error the docs
+ *   promise names the problem on that Node. It throws on resolving the file,
+ *   before any peer is read, so a subpath whose peer was left out gets it too.
+ *   Any other error, ERR_PACKAGE_PATH_NOT_EXPORTED above all, is the
+ *   newcomer's dead end the `default` condition in `exports` exists to remove.
+ * - With require(esm), it must return the namespace `import()` returned. That
+ *   covers the CommonJS road all the way, because it is then the same module
+ *   instance, and the renders below check it. A subpath whose `import()`
+ *   failed on a left-out peer must fail on that same peer.
  */
 const require = createRequire(import.meta.url);
-const requireOutcome = process.features.require_module ? "loaded" : "ERR_REQUIRE_ESM";
-const required = {};
-const requireFailures = [];
-for (const [subpath, namespace] of Object.entries(loaded)) {
-  const specifier = subpath === "." ? PACKAGE : `${PACKAGE}/${subpath.slice(2)}`;
+const requireOf = (subpath) => {
   try {
-    const exports = require(specifier);
-    required[subpath] = exports === namespace ? "loaded" : "a different instance than import()";
+    return { exports: require(specifiers[subpath]) };
   } catch (error) {
-    required[subpath] = error?.code ?? String(error);
+    return { error };
   }
-  if (required[subpath] !== requireOutcome) {
-    requireFailures.push(`${subpath}: require() gave ${required[subpath]}, expected ${requireOutcome}`);
+};
+/** How `require()` of `subpath` departed from what this Node must give, or undefined. */
+function requireMismatch(subpath, { exports, error }) {
+  if (!process.features.require_module) {
+    return error?.code === "ERR_REQUIRE_ESM" ? undefined : "expected ERR_REQUIRE_ESM";
   }
+  if (subpath in needsPeer) {
+    return leftOutPeer(error) === needsPeer[subpath] ? undefined : `expected the left-out ${needsPeer[subpath]}`;
+  }
+  return error === undefined && exports === loaded[subpath] ? undefined : "expected the namespace import() returned";
 }
+const requires = subpaths.map((subpath) => [subpath, requireOf(subpath)]);
+const requireFailures = requires.flatMap(([subpath, outcome]) => {
+  const mismatch = requireMismatch(subpath, outcome);
+  if (mismatch === undefined) return [];
+  const got = "error" in outcome ? (outcome.error?.stack ?? String(outcome.error)) : "a different instance than import() returned";
+  return [`${subpath}: ${mismatch}, got ${got}`];
+});
 if (requireFailures.length > 0) {
   throw new Error(`CommonJS consumers on ${process.version}:\n${requireFailures.join("\n")}`);
 }
+const required = Object.fromEntries(
+  requires.map(([subpath, outcome]) => [subpath, "error" in outcome ? (outcome.error?.code ?? outcome.error?.name) : "loaded"]),
+);
 
 const plain = { width: 60, colorSystem: null };
 const { Panel, Table, renderToString } = loaded["."];
@@ -166,7 +180,9 @@ for (const [subpath, draw] of Object.entries(renders)) {
   checked.push(subpath);
 }
 
-// [LAW:nothing-unseen] One record per run: which end, which Node, which package and peers, what loaded, rendered and was skipped.
+// [LAW:nothing-unseen] A run that passes ends in this record: which end, which Node, which package and peers,
+// what loaded, what require() gave, rendered and was skipped. One that fails ends in its thrown error, after
+// `consumer-install` has said what was installed.
 process.stdout.write(
   `${JSON.stringify({
     event: "consumer-probe",

@@ -11,11 +11,9 @@
  * repository runs has Node's types loaded. Recorded on ticket rich-types-42o.
  *
  * [LAW:verifiable-goals] The claim is about what a consumer's compiler reads,
- * so the test makes that: the real `tsconfig.json` emits declarations into a
- * package laid out in a temp `node_modules`, beside every dependency and peer
- * the manifest names, and a consumer that imports each browser-facing entry by
- * its published specifier type-checks against it with `types: []`, a DOM lib
- * and `skipLibCheck: false`. The next `NodeJS.` or `Buffer` in a public
+ * so the test makes that (`published-declarations.ts`), and a consumer that
+ * imports each browser-facing entry by its published specifier type-checks
+ * against it with `types: []`, a DOM lib and `skipLibCheck: false`. The next `NodeJS.` or `Buffer` in a public
  * signature fails here, naming the `.d.ts` and the line.
  *
  * [LAW:behavior-not-structure] The second test is the guard on the guard: the
@@ -31,14 +29,12 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER, isBehindNodeAirlock } from "../../scripts/repo-facts.js";
+import { PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER, isBehindNodeAirlock } from "../../scripts/repo-facts.js";
+import { consumerProject, tsc, type ConsumerProject } from "./published-declarations.js";
 
 const PACKAGE_NAME = PACKAGE_MANIFEST.name;
-const TSC = path.join(REPO_ROOT, "node_modules", "typescript", "bin", "tsc");
 const TIMEOUT_MS = 120_000;
 
 /** Every published specifier a consumer may import without opting into Node. */
@@ -63,47 +59,23 @@ const CONSUMER_TSCONFIG = {
   files: ["consumer.ts"],
 };
 
-/** Run tsc, returning its exit status and everything it printed. */
-function tsc(cwd: string, ...args: string[]): { status: number | null; output: string } {
-  const run = spawnSync(process.execPath, [TSC, ...args], { cwd, encoding: "utf8" });
-  if (run.error !== undefined) throw run.error;
-  return { status: run.status, output: `${run.stdout}${run.stderr}` };
-}
-
-let consumer = "";
+let consumer: ConsumerProject;
 
 /** Every browser-facing entry, imported the way a consumer imports it. */
 const IMPORT_EVERY_ENTRY = BROWSER_SPECIFIERS.map((specifier) => `import "${specifier}";\n`).join("");
 
 /** Type-check `source` as the consumer's only file. */
 function checkConsumer(source: string): { status: number | null; output: string } {
-  writeFileSync(path.join(consumer, "consumer.ts"), source);
-  return tsc(consumer, "-p", ".");
+  writeFileSync(path.join(consumer.root, "consumer.ts"), source);
+  return tsc(consumer.root, "-p", ".");
 }
 
 beforeAll(() => {
-  consumer = mkdtempSync(path.join(tmpdir(), "browser-types-"));
-  const modules = path.join(consumer, "node_modules");
-  const pkg = path.join(modules, ...PACKAGE_NAME.split("/"));
-  mkdirSync(pkg, { recursive: true });
-  copyFileSync(path.join(REPO_ROOT, "package.json"), path.join(pkg, "package.json"));
-
-  const emit = tsc(REPO_ROOT, "-p", "tsconfig.json", "--emitDeclarationOnly", "--outDir", path.join(pkg, "dist"));
-  if (emit.status !== 0) throw new Error(`declaration emit failed\n${emit.output}`);
-
-  // What a consumer who installed every peer has beside the package.
-  const installed = Object.keys({ ...PACKAGE_MANIFEST.dependencies, ...PACKAGE_MANIFEST.peerDependencies });
-  for (const name of installed) {
-    const link = path.join(modules, ...name.split("/"));
-    mkdirSync(path.dirname(link), { recursive: true });
-    symlinkSync(path.join(REPO_ROOT, "node_modules", name), link, "dir");
-  }
-  writeFileSync(path.join(consumer, "tsconfig.json"), JSON.stringify(CONSUMER_TSCONFIG));
+  consumer = consumerProject("browser-types-");
+  writeFileSync(path.join(consumer.root, "tsconfig.json"), JSON.stringify(CONSUMER_TSCONFIG));
 }, TIMEOUT_MS);
 
-afterAll(() => {
-  if (consumer !== "") rmSync(consumer, { recursive: true, force: true });
-});
+afterAll(() => consumer.dispose());
 
 describe("the published declarations in a project with no Node types", () => {
   it("cover every entry outside the node airlock", () => {

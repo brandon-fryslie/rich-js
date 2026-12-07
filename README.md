@@ -23,7 +23,7 @@
 npm install @promptctl/rich-js
 ```
 
-Node.js >= 20, TypeScript types included. The main entry point runs in the browser too. An ES module imports it on any of those Node releases, and a CommonJS project loads it with `require()` on Node.js 20.19+ or 22.12+; [Installation](https://brandon-fryslie.github.io/rich-js/master/introduction#installation) has the details, TypeScript settings included.
+Node.js >= 20, TypeScript types included. The main entry point runs in the browser too. An ES module imports it, and so does `require()` in a CommonJS project on a Node.js that can load ES modules that way; [Installation](https://brandon-fryslie.github.io/rich-js/master/introduction#installation) says which releases, and which TypeScript settings.
 
 ## Quick start
 
