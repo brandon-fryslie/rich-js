@@ -4,15 +4,22 @@
     {
       "version": "pr-622",
       "ref": "refs/pull/622/merge",
-      "sha": "cd4520656713f80b5a08a9c905c4f7d6273e750b",
-      "timestamp": "2026-12-07T23:42:19.500Z",
+      "sha": "566227b765a013b5f4bb9fe7858f79f1d535e3fd",
+      "timestamp": "2026-12-07T23:59:42.844Z",
       "commits": [
         {
-          "sha": "cd4520656713f80b5a08a9c905c4f7d6273e750b",
+          "sha": "566227b765a013b5f4bb9fe7858f79f1d535e3fd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:39:39-07:00",
-          "message": "Merge 5b37fcc4336e6d0617c0dd2756f13419c3a85715 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
+          "timestamp": "2026-12-07T23:57:46Z",
+          "message": "Merge 66ecaa65fba9f49ff8272c551077db4836227174 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
+        },
+        {
+          "sha": "66ecaa65fba9f49ff8272c551077db4836227174",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:57:33-07:00",
+          "message": "Review pass 1 (rich-app-exit-nieh.vf0): one bound on a report's members, one set of report options, a tested writer\n\n- Traceback decides what a report shows in a pre-pass under one budget of\n  UNSEEN_DATA_BOUNDS.maxLength members for the whole report. A per-group\n  bound multiplied down the nesting: 17 objects sharing one member made a\n  report that never finished.\n- Members stop stepping in where the width would leave them under 20 cells,\n  so a deep group at a narrow width no longer drops its innermost error.\n- A depth cut reads \"nested too deep to show\", apart from the count cut.\n- The report is its blocks joined by one blank line: no doubled blanks\n  around a frameless member, and no trailing blank under a frameless report.\n- installTraceback's options are the process's report options\n  (setReportOptions in src/node/report.ts), so an exit handler's throw is\n  rendered as a crash would be.\n- formatReport's fallback gives the error itself as plain text.\n- writeAll takes its write as an argument and is tested in-process for\n  partial writes, EAGAIN and a dropped reader; the subprocess test no longer\n  bets on a 300 ms delay.\n- onExit's contract says the ending waits on stderr's reader and a returned\n  promise is not awaited; docs/app.md and docs/traceback.md say where the\n  report goes and what holds it.\n"
         },
         {
           "sha": "5b37fcc4336e6d0617c0dd2756f13419c3a85715",
