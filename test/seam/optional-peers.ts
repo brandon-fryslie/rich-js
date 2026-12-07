@@ -32,7 +32,7 @@
  * repository does not contain.
  */
 
-import { publishedSpecifier, type PackageManifest } from "../../scripts/repo-facts.js";
+import { publishedSpecifier, type ExportsKey, type PackageManifest } from "../../scripts/repo-facts.js";
 
 /**
  * The entry points that may reach one optional peer, and why it is theirs.
@@ -50,7 +50,7 @@ import { publishedSpecifier, type PackageManifest } from "../../scripts/repo-fac
  */
 export interface PeerProvider {
   /** `package.json#exports` keys (`./widgets`); the specifier is derived from the manifest's name. */
-  readonly subpaths: readonly string[];
+  readonly subpaths: readonly ExportsKey[];
   readonly why: string;
 }
 

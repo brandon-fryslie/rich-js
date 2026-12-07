@@ -56,11 +56,16 @@ function glyphsFor(options: RenderOptions, style: Style): GuideGlyphs {
   return drawable(options, weight, ASCII_GUIDES, guideGlyphs);
 }
 
-export interface TreeOptions {
+/** What every node of a tree is built with, its root's and each child's alike. */
+export interface TreeNodeOptions {
   expanded?: boolean;
-  hideRoot?: boolean;
   guideStyle?: string | Style;
   style?: string | Style;
+}
+
+/** A tree's root: a node, and whether its own label and column are hidden. */
+export interface TreeOptions extends TreeNodeOptions {
+  hideRoot?: boolean;
 }
 
 /**
@@ -152,15 +157,13 @@ export class Tree implements Renderable, Measurable {
   }
 
   /**
-   * A child node. Only the tree's root can be hidden, so a child is built from
-   * the fields a node has and never `hideRoot`, even when the options carry one.
+   * A child node. Only a tree's root can be hidden, and a type cannot refuse an
+   * extra field on an options object that is not a literal, so `hideRoot` is
+   * taken off whatever arrives and every other field reaches the child.
    */
-  add(label: string | RichText | Renderable, options?: Omit<TreeOptions, "hideRoot">): Tree {
-    const child = new Tree(label, {
-      expanded: options?.expanded,
-      guideStyle: options?.guideStyle,
-      style: options?.style,
-    });
+  add(label: string | RichText | Renderable, options?: TreeNodeOptions): Tree {
+    const { hideRoot: _root, ...node }: TreeOptions = options ?? {};
+    const child = new Tree(label, node);
     this._children.push(child);
     return child;
   }

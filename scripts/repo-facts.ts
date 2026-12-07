@@ -91,6 +91,7 @@ const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
  */
 export interface PackageManifest {
   readonly name: string;
+  readonly homepage?: string;
   readonly exports?: Readonly<Record<string, string | { import?: string }>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
@@ -155,8 +156,17 @@ export const ENTRY_BY_SPECIFIER: ReadonlyMap<string, string> =
  * `exports` key asks. A module that cannot import this one restates it: the
  * bare-node consumer probe does, over the name its install plan hands it.
  */
-export function publishedSpecifier(name: string, exposed: string): string {
+export function publishedSpecifier(name: string, exposed: ExportsKey): string {
   return name + exposed.slice(1);
+}
+
+/** A `package.json#exports` key: the package itself, or a subpath under it. */
+export type ExportsKey = "." | `./${string}`;
+
+/** `key` as an exports key, refused when Node would not resolve it as one. */
+export function exportsKey(key: string): ExportsKey {
+  if (key === "." || key.startsWith("./")) return key as ExportsKey;
+  throw new Error(`repo facts: package.json exports key '${key}' is neither "." nor a "./" subpath`);
 }
 
 /** The main barrel's specifier — the package name itself. */
@@ -204,7 +214,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }
-    entries.set(publishedSpecifier(pkg.name, exposed), srcPath);
+    entries.set(publishedSpecifier(pkg.name, exportsKey(exposed)), srcPath);
   }
   return entries;
 }

@@ -37,7 +37,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER, isBehindNodeAirlock } from "../../scripts/repo-facts.js";
 
-const PACKAGE_NAME = PACKAGE_MANIFEST.name ?? missing("package.json has no `name` to install the package under");
+const PACKAGE_NAME = PACKAGE_MANIFEST.name;
 const TSC = path.join(REPO_ROOT, "node_modules", "typescript", "bin", "tsc");
 const TIMEOUT_MS = 120_000;
 
@@ -62,10 +62,6 @@ const CONSUMER_TSCONFIG = {
   },
   files: ["consumer.ts"],
 };
-
-function missing(message: string): never {
-  throw new Error(message);
-}
 
 /** Run tsc, returning its exit status and everything it printed. */
 function tsc(cwd: string, ...args: string[]): { status: number | null; output: string } {

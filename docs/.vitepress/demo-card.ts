@@ -36,7 +36,7 @@
 import ts from "typescript";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { MAIN_BARREL, REPO_ROOT } from "../../scripts/repo-facts.js";
+import { MAIN_BARREL, REPO_ROOT, isPathInside } from "../../scripts/repo-facts.js";
 import { DEMO_ENTRY } from "./demo-entry.js";
 import { CONTRASTS, NO_SETUP, PLAIN_CARD, RUNNING, type CardData, type CardFile, type CardOptions, type CardProgram } from "./example-card.js";
 import { liveLibraryOnce, playgroundHref, refuseUnrunnable } from "./example-runner.js";
@@ -75,7 +75,7 @@ export function cardProgram(directory: string, entry: { readonly name: string; r
     files.push({ name, setup: NO_SETUP, code });
     for (const specifier of relativeImports(at(name), code)) {
       const reached = fileOf(specifier, name);
-      if (path.relative(path.dirname(directory), path.join(directory, reached)).startsWith("..")) {
+      if (!isPathInside(path.dirname(directory), path.join(directory, reached))) {
         throw new Error(`${at(name)}: ${specifier} is outside examples/; a demo imports the library by its published names, ${MAIN_BARREL} and its subpaths`);
       }
       reach(reached, readFileSync(path.join(directory, reached), "utf-8"));

@@ -1,9 +1,9 @@
 /**
  * Shared internal helpers for the rich-js template binding layer.
  *
- * [LAW:one-source-of-truth] `applyStyleToFragment` is the single implementation
- * of "apply a Style to an existing RichText fragment"; the style-function
- * registrations apply every style through it.
+ * `applyStyleToFragment` is how the style-function registrations apply a Style
+ * to an existing RichText fragment. What the animation functions layer onto a
+ * fragment's copy is a validity stamp, not a style, and they do that themselves.
  */
 
 import { layerStyle, type Style } from "../core/style.js";
