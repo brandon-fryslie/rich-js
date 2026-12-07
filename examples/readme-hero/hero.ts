@@ -8,9 +8,9 @@
  * it fails when the committed copy is no longer what this file draws, and
  * `npx vitest run test/examples/readme-hero.test.ts -u` rewrites it.
  *
- * [LAW:one-source-of-truth] The program the picture shows is handed in, and
- * the test hands in releases.ts beside this file, which is compiled with every
- * other example: the code on the README's first screen is code that compiles.
+ * [LAW:one-source-of-truth] The table in the picture is what releases.ts
+ * builds, and the code under it is releases.ts, handed in by the test: the code
+ * on the README's first screen compiles and draws the table in it.
  */
 import {
   ColorSpec,
@@ -28,6 +28,7 @@ import {
   withCellWidth,
   type Renderable,
 } from "@promptctl/rich-js";
+import { releases } from "./releases.js";
 
 /** The width the frame is drawn at, in cells. */
 export const HERO_WIDTH = 104;
@@ -47,17 +48,6 @@ const SPECTRUM: Renderable = {
     }
   },
 };
-
-function table(): Table {
-  const releases = new Table({ title: "Releases", borderStyle: "bright_black", titleStyle: "bold" });
-  releases.addColumn("Version", { style: "cyan" });
-  releases.addColumn("Date", { style: "dim" });
-  releases.addColumn("Status", { justify: "right" });
-  releases.addRow("1.2.0", "2026-11-30", "[green]✔ shipped[/]");
-  releases.addRow("1.3.0", "2026-12-14", "[yellow]● in review[/]");
-  releases.addRow("2.0.0", "2027-02-01", "[bright_black]○ planned[/]");
-  return releases;
-}
 
 function tree(): Tree {
   const root = new Tree("[bold]📁 my-cli[/]", { guideStyle: "bright_black" });
@@ -106,7 +96,7 @@ function features(code: string): Table {
       "[strike]strikethrough[/], [reverse]reverse[/] — and [curlyUnderline]curly underlines[/] where the terminal draws them.",
   );
   grid.addRow("Markup", "[bold magenta]bbcode-style[/] tags in any string: [b]bold[/b], [link=https://github.com/brandon-fryslie/rich-js]links[/link], emoji :sparkles:");
-  grid.addRow("Tables", pair(table(), tree()));
+  grid.addRow("Tables", pair(releases(), tree()));
   grid.addRow("Syntax", pair(new Syntax(code.trimEnd(), "typescript", { lineNumbers: true }), new Markdown(NOTES)));
   grid.addRow("Progress", progress());
   grid.addRow(
@@ -117,7 +107,7 @@ function features(code: string): Table {
   return grid;
 }
 
-/** Prints the hero frame on `console`, showing the program `code`. */
+/** Prints the hero frame on `console`, showing `code`: the source of releases.ts. */
 export function drawHero(console: Console, code: string): void {
   console.print(
     new Panel(features(code), {
@@ -129,7 +119,7 @@ export function drawHero(console: Console, code: string): void {
   );
 }
 
-/** The hero frame, showing the program `code`, as the SVG the README shows. */
+/** The hero frame, showing `code`, as the SVG the README shows. */
 export function heroSvg(code: string): string {
   // [LAW:effects-at-boundaries] An empty environment, so the committed picture
   // is what this file draws and never what the shell running it detects.

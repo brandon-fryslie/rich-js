@@ -41,17 +41,16 @@ const end = process.env.END;
 const planPath = process.env.PLAN_PATH;
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 const lockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
-// [LAW:one-source-of-truth] What was packed, as `npm pack --json` reports it in
-// PACK_DIR beside the tarball: the package's name and the file npm named, so
-// nothing downstream spells either.
+// [LAW:one-source-of-truth] The tarball is the file `npm pack --json` reports it
+// wrote to PACK_DIR, so nothing downstream spells its name; the package's name is
+// the manifest's.
 const packDir = process.env.PACK_DIR;
 const packReport = path.join(packDir, "pack.json");
 const packs = JSON.parse(readFileSync(packReport, "utf8"));
 if (packs.length !== 1) {
   throw new Error(`${packReport}: npm pack reported ${packs.length} tarballs, expected exactly one: ${JSON.stringify(packs.map((p) => p.filename))}`);
 }
-const [packed] = packs;
-const tarball = path.join(packDir, packed.filename);
+const tarball = path.join(packDir, packs[0].filename);
 
 const optionalPeers = Object.entries(manifest.peerDependenciesMeta ?? {})
   .filter(([, meta]) => meta.optional === true)
@@ -94,7 +93,7 @@ const plans = { floor: floorPlan, ceiling: ceilingPlan };
 if (!Object.hasOwn(plans, end)) {
   throw new Error(`END is ${JSON.stringify(end)}; it must be one of ${Object.keys(plans).join(", ")}`);
 }
-const plan = { end, package: packed.name, engines: manifest.engines.node, ...plans[end]() };
+const plan = { end, package: manifest.name, engines: manifest.engines.node, ...plans[end]() };
 writeFileSync(planPath, JSON.stringify(plan, null, 2));
 
 // [LAW:nothing-unseen] Which end, which Node, and why each peer is or is not installed.

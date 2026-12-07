@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from "vitest";
 import path from "node:path";
-import { REPO_ROOT, ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST, publishedSpecifier } from "../../scripts/repo-facts.js";
+import { REPO_ROOT, ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST, isBehindNodeAirlock, publishedSpecifier, type ExportsKey } from "../../scripts/repo-facts.js";
 import { reachableSourceModules, parseSourceFile, runtimeModuleSpecifiers } from "./graph.js";
 import { classifySpecifier } from "./specifiers.js";
 import {
@@ -23,6 +23,7 @@ import {
   peerViolations,
   describePeerViolation,
   type PackageReach,
+  type PeerProvider,
 } from "./optional-peers.js";
 
 /**
@@ -59,16 +60,20 @@ function gatherReaches(): PackageReach[] {
 
 const REACHES = gatherReaches();
 
-/** The distinct packages one published specifier obliges a consumer to have. */
 /**
  * What installing the export `subpath` (`.`, `./widgets`) obliges a consumer
  * to install. [LAW:no-silent-failure] A subpath the manifest does not export
  * throws: it reaches nothing, and an empty answer would pass every "costs
  * nothing" assertion for the wrong reason.
  */
-function packagesFor(subpath: string): string[] {
+function packagesFor(subpath: ExportsKey): string[] {
   const entry = publishedSpecifier(PACKAGE_MANIFEST.name, subpath);
   if (!ENTRY_BY_SPECIFIER.has(entry)) throw new Error(`package.json exports no ${subpath} (${entry})`);
+  return packagesAt(entry);
+}
+
+/** What importing the published specifier `entry` obliges a consumer to install. */
+function packagesAt(entry: string): string[] {
   return [...new Set(REACHES.filter((r) => r.entry === entry).map((r) => r.package))].sort();
 }
 
@@ -124,7 +129,7 @@ describe("what each published subpath costs to install", () => {
    * that gate protects. The two subpaths owe their package for the same
    * reason, so they are two values of one test rather than two copies of it.
    */
-  const SUBPATH_PEERS = [
+  const SUBPATH_PEERS: readonly { subpath: ExportsKey; pkg: string }[] = [
     { subpath: "./widgets", pkg: "mobx" },
     { subpath: "./template-bindings", pkg: "@promptctl/go-template-js" },
   ];
@@ -151,11 +156,13 @@ describe("what each published subpath costs to install", () => {
 
   it("keeps the node airlock an opt-in to builtins, not to new installs", () => {
     const barrel = packagesFor(".");
-    const nodeSubpaths = Object.keys(PACKAGE_MANIFEST.exports ?? {}).filter((subpath) => subpath.startsWith("./node/"));
-    expect(nodeSubpaths.length).toBeGreaterThan(0);
-    for (const subpath of nodeSubpaths) {
-      const beyondBarrel = packagesFor(subpath).filter((pkg) => !barrel.includes(pkg));
-      expect(beyondBarrel, `${subpath} costs a consumer more than the barrel does`).toEqual([]);
+    // [LAW:one-source-of-truth] Behind the airlock is where the source lives,
+    // the rule browser-safe and browser-types read too, not what the key spells.
+    const airlocked = [...ENTRY_BY_SPECIFIER].filter(([, source]) => isBehindNodeAirlock(source)).map(([entry]) => entry);
+    expect(airlocked.length).toBeGreaterThan(0);
+    for (const entry of airlocked) {
+      const beyondBarrel = packagesAt(entry).filter((pkg) => !barrel.includes(pkg));
+      expect(beyondBarrel, `${entry} costs a consumer more than the barrel does`).toEqual([]);
     }
   });
 });
@@ -167,12 +174,13 @@ describe("what each published subpath costs to install", () => {
  */
 const MANIFEST = {
   name: "@scope/lib",
+  homepage: "https://example.test/",
   dependencies: { "string-width": "^8.0.0" },
   peerDependencies: { mobx: "^6.0.0", react: "^19.0.0" },
   peerDependenciesMeta: { mobx: { optional: true } },
 };
 
-const PROVIDERS = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } };
+const PROVIDERS = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } } satisfies Readonly<Record<string, PeerProvider>>;
 
 function reach(entry: string, pkg: string): PackageReach {
   return { entry, package: pkg, file: "src/x.ts", line: 3, via: ["src/e.ts", "src/x.ts"] };

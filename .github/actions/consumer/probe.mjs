@@ -32,8 +32,6 @@ import path from "node:path";
 
 const plan = JSON.parse(readFileSync("install-plan.json", "utf8"));
 const PACKAGE = plan.package;
-// [LAW:one-source-of-truth] exception: the specifier rule below restates
-// `publishedSpecifier` in scripts/repo-facts.ts, which bare node cannot import here.
 // A probe that ran on whatever Node was on PATH would prove nothing about the floor.
 if (plan.node !== null && process.version !== `v${plan.node}`) {
   throw new Error(`running on ${process.version}, but the plan's Node is v${plan.node}`);
@@ -56,6 +54,8 @@ function leftOutPeer(error) {
 }
 
 const subpaths = Object.keys(manifest.exports);
+// [LAW:one-source-of-truth] exception: this restates `publishedSpecifier` in
+// scripts/repo-facts.ts, which bare node cannot import here.
 const imports = await Promise.allSettled(
   subpaths.map((subpath) => import(subpath === "." ? PACKAGE : `${PACKAGE}/${subpath.slice(2)}`)),
 );

@@ -1,9 +1,10 @@
 /**
  * Shared internal helpers for the rich-js template binding layer.
  *
- * [LAW:one-source-of-truth] `applyStyleToFragment` is the single implementation
- * of "apply a Style to an existing RichText fragment"; the style-function
- * registrations apply every style through it.
+ * [LAW:one-source-of-truth] `styleOver` is the one way a Style goes over an
+ * existing RichText fragment: on a copy, the new style on top. The style
+ * functions reach it through `applyStyleToFragment`, behind the fragment gate;
+ * the animation functions stamp validity through it directly.
  */
 
 import { layerStyle, type Style } from "../core/style.js";
@@ -25,7 +26,14 @@ import { RichText } from "../core/text.js";
  * before the render whose theme says what the name stands for.
  */
 export function applyStyleToFragment(child: unknown, style: Style): RichText {
-  const fragment = asFragment(child);
+  return styleOver(asFragment(child), style);
+}
+
+/**
+ * `fragment` with `style` laid over its own, as a copy: the engine may hand the
+ * one fragment a scope holds to more than one emission.
+ */
+export function styleOver(fragment: RichText, style: Style): RichText {
   const result = fragment.copy();
   result.style = layerStyle(fragment.style, style);
   return result;
