@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-612",
+      "ref": "refs/pull/612/merge",
+      "sha": "e7250c7295d5960f1e74d07e2c5c8ece8f6f21f9",
+      "timestamp": "2026-12-07T13:08:20.250Z",
+      "commits": [
+        {
+          "sha": "e7250c7295d5960f1e74d07e2c5c8ece8f6f21f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:05:42-07:00",
+          "message": "Merge 2323c219e8a6ef9c96917e98583790b3bc572434 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+        },
+        {
+          "sha": "2323c219e8a6ef9c96917e98583790b3bc572434",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:05:16-07:00",
+          "message": "Docs: Coming from chalk, boxen, cli-table3 and ora; landing page says what the library is\n\nEach familiar call beside its rich-ts equivalent, every example compiled\nand run by the docs build, the spinner live in the browser, and the size\ncost stated plainly.\n"
+        },
+        {
+          "sha": "e4fd02d86b227e8382a42da709145f29828d11a3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:05:15-07:00",
+          "message": "README: a hero image the library draws, a checked quick start, and a feature list pointing at the checked guides\n\nThe README's first screen was badges and a peer-dependency table. It now\nopens on a terminal frame rich-ts drew and exported as SVG\n(examples/readme-hero/hero.ts), held as a vitest file snapshot so it cannot\ndrift from what the library draws, then a pitch to Rich users, install, and\na quick start that is examples/quick-start/quick-start.ts quoted whole.\n\nThe collapsed feature tour is gone: its code was compiled by nothing and had\nalready drifted (Syntax took a theme option it does not have). Each feature\nnow links to its guide page, whose examples the docs build compiles and runs.\n"
+        },
+        {
+          "sha": "a2eb724eee2c5c7c40234b955ee052deba44fc1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:05:14-07:00",
+          "message": "Publish as rich-ts: rename the package and every import of it, search keywords, homepage\n\n@promptctl/rich-js read as a sub-package of an unrelated project and is not\nwhat anyone searching for Python's Rich in TypeScript types. rich-ts is free\non npm. The repository and the docs URL keep the rich-js name; GitHub\nredirects nothing for Pages, so moving them would break every link already\npublished.\n\nProse that names the library says rich-ts; prose that names the repository,\nits paths and recorded fixture data keep rich-js.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "f5d4a69daae9bad8f1c707db05c8f069b67ceba2",
