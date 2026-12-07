@@ -20,7 +20,7 @@ import {
   rgbToHsl,
   RichText,
   Style,
-} from "rich-ts";
+} from "@promptctl/rich-js";
 
 import { bgFgStyle, blank, blurb, bold, dim, sectionHeader, SEMANTIC_VARS } from "./look.js";
 

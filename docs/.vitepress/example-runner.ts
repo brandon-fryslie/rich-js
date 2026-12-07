@@ -18,7 +18,7 @@
  *      line of the block that caused an error, and type-check each block
  *      outside the chain (`live`, `shape`, `node`) the same way, as a program
  *      of its own;
- *   3. bundle it, `rich-ts` resolved to `src/`;
+ *   3. bundle it, `@promptctl/rich-js` resolved to `src/`;
  *   4. run it once under the simulated process, in one fixed terminal;
  *   5. cut the captured bytes into per-block output and hold each block to
  *      what its marker promised;
@@ -295,7 +295,7 @@ interface HostNodeEnv {
   inFlight: number;
   found: string | undefined;
 }
-const HOST_NODE_ENV = Symbol.for("rich-ts docs: the NODE_ENV a bundle found");
+const HOST_NODE_ENV = Symbol.for("rich-js docs: the NODE_ENV a bundle found");
 
 async function bundle(entry: Entry, shape: BundleShape): Promise<Bundled> {
   const host = ((globalThis as { [HOST_NODE_ENV]?: HostNodeEnv })[HOST_NODE_ENV] ??= { inFlight: 0, found: undefined });

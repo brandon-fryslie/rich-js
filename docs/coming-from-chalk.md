@@ -6,16 +6,16 @@ exampleContext: |
 
 # Coming from chalk, boxen, cli-table3 and ora
 
-A Node CLI usually styles its output with four packages: chalk for color, boxen for boxes, cli-table3 for tables, and ora for spinners. Each one returns a string or owns the cursor in its own way, and each measures text differently. rich-ts does all four jobs.
+A Node CLI usually styles its output with four packages: chalk for color, boxen for boxes, cli-table3 for tables, and ora for spinners. Each one returns a string or owns the cursor in its own way, and each measures text differently. rich-js does all four jobs.
 
-This page puts each familiar call beside its rich-ts equivalent. Every example after the first imports what it uses from `rich-ts` and prints on `console`, a `new Console()` ([Introduction](/introduction)).
+This page puts each familiar call beside its rich-js equivalent. Every example after the first imports what it uses from `@promptctl/rich-js` and prints on `console`, a `new Console()` ([Introduction](/introduction)).
 
 ## Color and style — chalk, picocolors, kleur
 
-chalk chains style names into a function: `chalk.bold.red("Error:") + " disk full"`. In rich-ts you write the style as markup inside the string, and `print` draws it:
+chalk chains style names into a function: `chalk.bold.red("Error:") + " disk full"`. In rich-js you write the style as markup inside the string, and `print` draws it:
 
 ```typescript
-import { Console } from "rich-ts";
+import { Console } from "@promptctl/rich-js";
 
 const console = new Console();
 
@@ -32,7 +32,7 @@ console.print("Deploy finished", { style: "bold white on dark_green" });
 chalk returns a string because the caller writes it. When you need that, for a logger or another library, `renderToString` returns the escape codes:
 
 ```typescript
-import { renderMarkup, renderToString } from "rich-ts";
+import { renderMarkup, renderToString } from "@promptctl/rich-js";
 
 const line = renderToString(renderMarkup("[bold red]Error:[/] disk full"));
 console.print(JSON.stringify(line));
@@ -45,7 +45,7 @@ Color depth is detected once, on the `Console`: truecolor, 256 colors, 16, or no
 `boxen("Hello", { padding: 1, borderStyle: "round", title: "greeting" })` becomes a `Panel`. Its border is rounded by default, and `expand: false` sizes it to its content as boxen does:
 
 ```typescript
-import { Panel } from "rich-ts";
+import { Panel } from "@promptctl/rich-js";
 
 console.print(new Panel("Hello", { padding: 1, title: "greeting", expand: false }));
 ```
@@ -53,7 +53,7 @@ console.print(new Panel("Hello", { padding: 1, title: "greeting", expand: false 
 Unlike boxen, a `Panel` holds any renderable, not only a string, and its title is markup:
 
 ```typescript
-import { Panel, Table } from "rich-ts";
+import { Panel, Table } from "@promptctl/rich-js";
 
 const stats = Table.grid({ padding: [0, 2] });
 stats.addRow("[dim]files[/]", "[bold]1,024[/]");
@@ -65,10 +65,10 @@ Border styles are values of one `Box` type — `ROUNDED`, `SQUARE`, `HEAVY`, `DO
 
 ## Tables — cli-table3
 
-cli-table3 takes a `head` array and rows pushed as arrays, and `toString()` draws them. A rich-ts `Table` names its columns, and each column can carry its own style and justification:
+cli-table3 takes a `head` array and rows pushed as arrays, and `toString()` draws them. A rich-js `Table` names its columns, and each column can carry its own style and justification:
 
 ```typescript
-import { Table } from "rich-ts";
+import { Table } from "@promptctl/rich-js";
 
 const table = new Table();
 table.addColumn("Package");
@@ -86,7 +86,7 @@ Columns are sized to the terminal, and the text in a cell wraps to fit. Cells ar
 `ora("Installing").start()` then `spinner.succeed("Installed")` becomes a `Status` while the work runs, then a line printed once it ends. This one runs in your browser:
 
 ```typescript live
-import { Console, Status } from "rich-ts";
+import { Console, Status } from "@promptctl/rich-js";
 
 const console = new Console();
 const status = new Status("Installing dependencies…", { console, spinner: "dots" });
@@ -106,4 +106,4 @@ For work you can count, use `track()` or `Progress`: several bars with time rema
 - **One style vocabulary.** The same `"bold red on white"` works in markup, in a table column, on a panel border and in a theme.
 - **More beyond those four:** [Markdown](/markdown), [syntax highlighting](/syntax), [tree views](/tree), [layouts](/layout), [live displays](/live), [tracebacks](/traceback), [prompts](/prompt), [interactive widgets](/widgets), and [export to HTML and SVG](/console#exporting).
 
-It costs size. chalk is a few kilobytes and rich-ts is many times that, though a bundler keeps only the parts you import. For a program that runs in a terminal this rarely matters. If all you need is color on a string, picocolors is smaller.
+It costs size. chalk is a few kilobytes and rich-js is many times that, though a bundler keeps only the parts you import. For a program that runs in a terminal this rarely matters. If all you need is color on a string, picocolors is smaller.

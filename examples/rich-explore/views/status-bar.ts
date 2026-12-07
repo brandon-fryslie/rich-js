@@ -1,5 +1,5 @@
-import { RichText } from "rich-ts";
-import type { Renderable } from "rich-ts";
+import { RichText } from "@promptctl/rich-js";
+import type { Renderable } from "@promptctl/rich-js";
 
 const HINTS: ReadonlyArray<[string, string]> = [
   ["↑↓/jk", "move"],

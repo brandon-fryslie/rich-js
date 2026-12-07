@@ -1,5 +1,5 @@
 {
-  "name": "rich-ts",
+  "name": "@promptctl/rich-js",
   "version": "0.30.0",
   "description": "Python's Rich for TypeScript: tables, panels, trees, progress bars, spinners, markdown, syntax highlighting and live displays in the terminal",
   "repository": {

@@ -12,7 +12,7 @@
  * passed in is the variability.
  */
 
-import { RichText, Style, Table, type Renderable } from "rich-ts";
+import { RichText, Style, Table, type Renderable } from "@promptctl/rich-js";
 import type { SystemInfo } from "../../_capabilities/system-info.js";
 import { defineWidget } from "../widget.js";
 

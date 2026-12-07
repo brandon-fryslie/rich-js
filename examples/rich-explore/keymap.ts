@@ -5,7 +5,7 @@
  * and never reaches the table.
  */
 
-import { keyName, type KeyEvent } from "rich-ts/host";
+import { keyName, type KeyEvent } from "@promptctl/rich-js/host";
 
 export type Action =
   | { type: "move"; delta: number }

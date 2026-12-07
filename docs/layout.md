@@ -30,7 +30,7 @@ placeholder of its own. The border below is the `Panel`'s. The name is for
 nothing at all:
 
 ```typescript
-import { Layout, Panel } from "rich-ts";
+import { Layout, Panel } from "@promptctl/rich-js";
 
 const leaf = new Layout(
   new Panel("[bold]Hello[/], [magenta]Layout[/]", { expand: true, borderStyle: "cyan" }),
@@ -168,7 +168,7 @@ The primary use case for `Layout` is driving a fullscreen application with `Live
 stretches to fill what the 3-row header leaves:
 
 ```typescript live
-import { Live, Layout, Panel } from "rich-ts";
+import { Live, Layout, Panel } from "@promptctl/rich-js";
 
 const layout = new Layout();
 layout.splitColumn(

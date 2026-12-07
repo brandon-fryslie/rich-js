@@ -1,16 +1,16 @@
-# rich-ts
+# rich-js
 
-[![npm](https://badgen.net/npm/v/rich-ts?icon=npm)](https://www.npmjs.com/package/rich-ts)
+[![npm](https://badgen.net/npm/v/@promptctl/rich-js?icon=npm)](https://www.npmjs.com/package/@promptctl/rich-js)
 [![checks](https://badgen.net/github/checks/brandon-fryslie/rich-js/master?icon=github)](https://github.com/brandon-fryslie/rich-js/actions?query=branch%3Amaster)
-[![node](https://badgen.net/npm/node/rich-ts)](https://www.npmjs.com/package/rich-ts)
-[![types](https://badgen.net/npm/types/rich-ts)](https://www.npmjs.com/package/rich-ts)
-[![downloads](https://badgen.net/npm/dm/rich-ts)](https://www.npmjs.com/package/rich-ts)
-[![license](https://badgen.net/npm/license/rich-ts)](LICENSE)
+[![node](https://badgen.net/npm/node/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![types](https://badgen.net/npm/types/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![downloads](https://badgen.net/npm/dm/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![license](https://badgen.net/npm/license/@promptctl/rich-js)](LICENSE)
 [![docs](https://badgen.net/badge/docs/guide/purple)](https://brandon-fryslie.github.io/rich-js/master/)
 [![demos](https://badgen.net/badge/demos/live%20in%20browser/cyan)](https://brandon-fryslie.github.io/rich-js/master/demos/)
 
 <p align="center">
-  <img src="https://brandon-fryslie.github.io/rich-js/master/readme-hero.svg" alt="A terminal window drawn by rich-ts: a truecolor spectrum, text styles, markup, a table beside a tree, syntax-highlighted TypeScript beside rendered Markdown, and progress bars." width="100%">
+  <img src="https://brandon-fryslie.github.io/rich-js/master/readme-hero.svg" alt="A terminal window drawn by rich-js: a truecolor spectrum, text styles, markup, a table beside a tree, syntax-highlighted TypeScript beside rendered Markdown, and progress bars." width="100%">
 </p>
 
 **Python's [Rich](https://github.com/Textualize/rich), for TypeScript.** Tables, panels, trees, progress bars, spinners, markdown, syntax highlighting, live displays and interactive widgets for your command-line tools: the API Rich users already know, no runtime dependencies, and every demo runnable [in your browser](https://brandon-fryslie.github.io/rich-js/master/demos/).
@@ -20,7 +20,7 @@
 ## Install
 
 ```sh
-npm install rich-ts
+npm install @promptctl/rich-js
 ```
 
 Node.js >= 20, ESM, TypeScript types included. The main entry point runs in the browser too.
@@ -28,7 +28,7 @@ Node.js >= 20, ESM, TypeScript types included. The main entry point runs in the 
 ## Quick start
 
 ```typescript
-import { Console, Panel, Table } from "rich-ts";
+import { Console, Panel, Table } from "@promptctl/rich-js";
 
 const console = new Console();
 
@@ -40,7 +40,7 @@ table.addColumn("Status", { justify: "right" });
 table.addRow("1.2.0", "[green]✔ shipped[/]");
 table.addRow("1.3.0", "[yellow]● in review[/]");
 
-console.print(new Panel(table, { title: "rich-ts", expand: false }));
+console.print(new Panel(table, { title: "rich-js", expand: false }));
 ```
 
 ## What's in the box
@@ -71,7 +71,7 @@ The classes and the markup are Rich's, so what you know carries over. Method nam
 
 ## Entry points
 
-Most of the library comes from `rich-ts` itself. A few parts sit behind subpaths of their own, so a program that only prints a table never loads them: [interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) at `rich-ts/widgets` and [template bindings](https://brandon-fryslie.github.io/rich-js/master/template-bindings) at `rich-ts/template-bindings`, each with a peer dependency its page tells you to install, and the Node-only pieces under `rich-ts/node/`, imported by the guide pages that use them.
+Most of the library comes from `@promptctl/rich-js` itself. A few parts sit behind subpaths of their own, so a program that only prints a table never loads them: [interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) at `@promptctl/rich-js/widgets` and [template bindings](https://brandon-fryslie.github.io/rich-js/master/template-bindings) at `@promptctl/rich-js/template-bindings`, each with a peer dependency its page tells you to install, and the Node-only pieces under `@promptctl/rich-js/node/`, imported by the guide pages that use them.
 
 ## Demos
 

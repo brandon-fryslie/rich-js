@@ -1,5 +1,5 @@
-import { Syntax } from "rich-ts";
-import type { Renderable, SyntaxLanguage } from "rich-ts";
+import { Syntax } from "@promptctl/rich-js";
+import type { Renderable, SyntaxLanguage } from "@promptctl/rich-js";
 import type { FileSystem } from "../../_capabilities/file-system.js";
 import type { Entry } from "../fs/walk.js";
 

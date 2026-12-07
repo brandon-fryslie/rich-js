@@ -14,7 +14,7 @@
  */
 
 import { runInAction, observable, action } from "mobx";
-import { Segment, Style, ColorSpec, Group, Layout, type Renderable, type RenderOptions } from "rich-ts";
+import { Segment, Style, ColorSpec, Group, Layout, type Renderable, type RenderOptions } from "@promptctl/rich-js";
 import {
   Dropdown,
   WidgetApp,
@@ -24,8 +24,8 @@ import {
   widgetAt,
   WidgetKeyEvent,
   type InteractiveWidget,
-} from "rich-ts/widgets";
-import type { TerminalHost } from "rich-ts/host";
+} from "@promptctl/rich-js/widgets";
+import type { TerminalHost } from "@promptctl/rich-js/host";
 
 const SHORT_OPTIONS = ["Red", "Green", "Blue"];
 
