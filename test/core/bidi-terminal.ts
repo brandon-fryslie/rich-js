@@ -1,5 +1,5 @@
 /**
- * Terminals, modelled over the bytes rich-js writes: what each shows, as rows of
+ * Terminals, modelled over the bytes rich-ts writes: what each shows, as rows of
  * characters left to right. The tests that read a row do it here, so "reads
  * correctly" is a fact about the wire and not about a drawing step.
  *

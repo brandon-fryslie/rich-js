@@ -10,7 +10,7 @@ import {
   emojiReplace,
   renderMarkup,
   type Renderable,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 // Singleton highlighters
 const iso8601 = new ISO8601Highlighter();

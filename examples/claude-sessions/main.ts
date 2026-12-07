@@ -7,7 +7,7 @@
  * so it reads the real sessions staged under `staging/`; `npm run sessions`
  * runs `node.ts`, which reads `~/.claude/projects/`.
  */
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { MemoryFileSystem } from "../_capabilities/memory-file-system.js";
 import { run } from "./app.js";
 import { STAGED_HOME } from "./staging/projects.js";

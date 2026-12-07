@@ -1,5 +1,5 @@
-import { Panel, RichText, Constrain } from "@promptctl/rich-js";
-import type { Renderable, Viewport } from "@promptctl/rich-js";
+import { Panel, RichText, Constrain } from "rich-ts";
+import type { Renderable, Viewport } from "rich-ts";
 import type { FileSystem } from "../../_capabilities/file-system.js";
 import type { Entry } from "../fs/walk.js";
 import type { FileKind } from "../fs/kinds.js";
@@ -49,7 +49,7 @@ export function buildPreviewPane(
 
   // Coverage mode: show the kitchen-sink renderable exercising all exports
   if (mode === "coverage") {
-    return wrap(new CoverageRenderable(), "Coverage — all rich-js exports", "yellow");
+    return wrap(new CoverageRenderable(), "Coverage — all rich-ts exports", "yellow");
   }
 
   if (!entry) {

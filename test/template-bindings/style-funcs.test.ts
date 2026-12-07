@@ -23,7 +23,7 @@ import { baseStyleOf } from "../core/base-style.js";
 // produced by template evaluation are equivalent to fragments produced by
 // directly constructing the corresponding Style chain, and colors produced by
 // template evaluation are equivalent to colors produced by calling the
-// underlying rich-js color function directly.
+// underlying rich-ts color function directly.
 //
 // The color surface is three separable pieces and the tests follow that split:
 //   `color "name"`  (palette-dependent)  → a hex string

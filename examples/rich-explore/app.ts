@@ -7,8 +7,8 @@
  * the `FileSystem` they pass.
  */
 
-import { App, type TerminalHost } from "@promptctl/rich-js/host";
-import { moveSelection, type Viewport } from "@promptctl/rich-js";
+import { App, type TerminalHost } from "rich-ts/host";
+import { moveSelection, type Viewport } from "rich-ts";
 import type { FileSystem } from "../_capabilities/file-system.js";
 import {
   initialState,

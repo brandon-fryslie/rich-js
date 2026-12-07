@@ -3,7 +3,7 @@
  *
  * The proof that the one way to write an animation needs nothing from the
  * container it sits in: `Box` below is declared here, not imported from
- * rich-js, and draws its children through their own `render`, as a
+ * rich-ts, and draws its children through their own `render`, as a
  * third-party container would. An animation and an effect placed in it are
  * drawn by an `App` on a fake clock and draw at the frame's time, wake the
  * app at the soonest change, sleep where nothing can move, hold under a

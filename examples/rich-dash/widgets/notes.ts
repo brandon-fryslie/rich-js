@@ -14,7 +14,7 @@
  * wrong path behind a dashboard that looks fine.
  */
 
-import { Markdown, type Renderable } from "@promptctl/rich-js";
+import { Markdown, type Renderable } from "rich-ts";
 import type { FileSystem } from "../../_capabilities/file-system.js";
 import { defineWidget } from "../widget.js";
 

@@ -5,7 +5,7 @@ Many renderables — `Panel`, `Layout`, and others — accept only a **single** 
 ## Several renderables in one Panel
 
 ```typescript
-import { Console, Group, Panel, RichText } from "@promptctl/rich-js";
+import { Console, Group, Panel, RichText } from "rich-ts";
 
 const console = new Console();
 const first = new RichText("First line", { style: "bold orchid" });
@@ -21,7 +21,7 @@ console.print(new Panel(new Group(first, second), { borderStyle: "spring_green3"
 The constructor is variadic and takes `Renderable` values only. Unlike `Panel`, `Group` will not accept a bare string — pass markup through `renderMarkup`, which parses it into a `RichText`:
 
 ```typescript
-import { Console, Group, Panel, renderMarkup } from "@promptctl/rich-js";
+import { Console, Group, Panel, renderMarkup } from "rich-ts";
 
 const console = new Console();
 
@@ -47,7 +47,7 @@ Some renderables are line fragments instead, drawn to sit inside a line somethin
 For a dynamic or large set of items, yield them from a generator and spread the result into the constructor:
 
 ```typescript
-import { Console, Group, Panel, renderMarkup } from "@promptctl/rich-js";
+import { Console, Group, Panel, renderMarkup } from "rich-ts";
 
 const console = new Console();
 

@@ -1,5 +1,5 @@
 /**
- * Animation registrations for the rich-js template binding: what a template
+ * Animation registrations for the rich-ts template binding: what a template
  * draws for the moment it is evaluated at.
  *
  * A host that builds its cells in templates — cc-candybar's statusline, say —
@@ -117,8 +117,8 @@ export interface AnimationOptions {
  * [LAW:one-source-of-truth]
  *
  * `time` is on the clock `AnimationOptions.timeline` maps from, and
- * `onValidity` hears on that clock. A host outside rich-js hands its own clock's
- * time. Inside a rich-js frame the time is the frame's, which its host's
+ * `onValidity` hears on that clock. A host outside rich-ts hands its own clock's
+ * time. Inside a rich-ts frame the time is the frame's, which its host's
  * timeline has already mapped, so a template drawn there registers no
  * `timeline` and is handed `templateFrame(options)`.
  */

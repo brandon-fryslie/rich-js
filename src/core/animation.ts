@@ -1,6 +1,6 @@
 /**
  * Animation — a value for a time, and when it next changes: the one type
- * anything in rich-js that changes with time is an instance of.
+ * anything in rich-ts that changes with time is an instance of.
  *
  * `at(t)` is the value at `t` seconds. `validUntil(t)` is the first moment,
  * on `t`'s own timeline, at which the value may stop being `at(t)`: never

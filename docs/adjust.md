@@ -7,7 +7,7 @@ exampleContext: |
 
 # Theme Adjustment
 
-Treat a color theme like a piece of music. A melody can be **adjusted** to a different key — every note shifts by the same interval, so the tune is preserved but its tonal center moves. rich-js can do the same to a palette: rotate every color by a fixed amount in a perceptually-uniform space and you get the *same theme* in a different key. Adjust the built-in themes and you have effectively unlimited themes that still feel coherent.
+Treat a color theme like a piece of music. A melody can be **adjusted** to a different key — every note shifts by the same interval, so the tune is preserved but its tonal center moves. rich-ts can do the same to a palette: rotate every color by a fixed amount in a perceptually-uniform space and you get the *same theme* in a different key. Adjust the built-in themes and you have effectively unlimited themes that still feel coherent.
 
 The machinery has three layers: the **OKLCH** color space (the substrate), the **`ColorAdjustment`** transform (the "key signature"), and **`adjustPalette`** (applying a key to a whole palette). A musical helper, **`adjustmentForRoot`**, lets you pick a destination color instead of an interval.
 
@@ -16,7 +16,7 @@ The machinery has three layers: the **OKLCH** color space (the substrate), the *
 Hue rotation only "feels even" if equal numerical steps look like equal perceptual steps. In HSL they don't — a 60° turn through green looks nothing like 60° through blue. [OKLCH](https://bottosson.github.io/posts/oklab/) (the polar form of OKLab) is built for exactly this: lightness `L ∈ [0,1]`, chroma `C ≥ 0`, hue `H ∈ [0,360)`, and equal deltas are perceptually even.
 
 ```typescript
-import { Oklch, ColorRgba } from "@promptctl/rich-js";
+import { Oklch, ColorRgba } from "rich-ts";
 
 const blue = Oklch.fromRgba(new ColorRgba(60, 90, 200));
 const { l, c, h } = blue; // lightness, chroma, hue in degrees
@@ -45,7 +45,7 @@ interface ColorAdjustment {
 Lightness is `L' = clamp01(L * lightnessScale + lightnessShift)`, which makes "invert" expressible without a boolean flag — note that inversion needs *both* axes: `lightnessScale: -1` with `lightnessShift: 1` gives `L' = 1 - L` (a `-1` scale alone would clamp everything to black). Two keys ship built-in:
 
 ```typescript
-import { IDENTITY, INVERT_LIGHTNESS, isIdentityKey } from "@promptctl/rich-js";
+import { IDENTITY, INVERT_LIGHTNESS, isIdentityKey } from "rich-ts";
 
 console.print(IDENTITY);
 console.print(INVERT_LIGHTNESS); // flips L→1-L; turns a dark theme into its light "octave"
@@ -89,7 +89,7 @@ console.print(`[on ${surface.hex}]      [/] surface  [on ${tint.hex}]      [/] t
 `darken(c, n)` lowers a color's HSL lightness by `0.1` per level, clamped to black, and `lighten(c, n)` is `darken(c, -n)`. They work in HSL, not OKLCH, and `rgbToHsl` and `hslToRgb` are that conversion. An `Hsl` holds `h` in degrees and `s` and `l` in [0, 1]. `rgbToHsl` returns a hue in [0, 360) and drops alpha. `hslToRgb` returns an opaque color. A hue is an angle, so `hslToRgb` takes any finite `h` mod 360. An `s` or `l` outside [0, 1], or a hue that is not finite, throws a `RangeError`.
 
 ```ts
-import { rgbToHsl, hslToRgb, ColorRgba } from "@promptctl/rich-js";
+import { rgbToHsl, hslToRgb, ColorRgba } from "rich-ts";
 
 const base = new ColorRgba(200, 50, 50);
 const hsl = rgbToHsl(base);
@@ -106,7 +106,7 @@ A palette holds the same roles whichever way it was made: a bundled theme from `
 `buildPalette` needs the eight base colors and derives the rest with Textual's formulas. Any other role you state keeps its color, and what is derived from it follows. A stated `text-*` is the exception: it is moved as far as it must go to read on its `*-muted`.
 
 ```ts silent
-import { buildPalette, parseRgbHex } from "@promptctl/rich-js";
+import { buildPalette, parseRgbHex } from "rich-ts";
 
 const palette = buildPalette("indigo-night", true, {
   primary: parseRgbHex("4f46e5"),
@@ -131,7 +131,7 @@ palette.get("surface-lighten-2"); // derived
 `adjustPalette(palette, key, name?)` returns a new `Palette` with every color adjusted. It is pure, and `IDENTITY` is byte-exact (no lossy round-trip):
 
 ```typescript
-import { getThemePalette, adjustPalette } from "@promptctl/rich-js";
+import { getThemePalette, adjustPalette } from "rich-ts";
 
 const gruvbox = getThemePalette("gruvbox")!;
 
@@ -159,7 +159,7 @@ The resulting palette's `dark` flag is derived from the **actual lightness of th
 Rotating *every* hue would make a UI lie: an error message must look red, success green, warning amber, no matter the key. Those roles are **hue-locked** — their hue is fixed while lightness and chroma still transform (so they still invert correctly and respond to chroma scaling). The family goes with them: `error-muted`, and the `text-error` drawn on it.
 
 ```typescript
-import { isHueLocked, HUE_LOCKED_ROOTS } from "@promptctl/rich-js";
+import { isHueLocked, HUE_LOCKED_ROOTS } from "rich-ts";
 
 console.print(HUE_LOCKED_ROOTS);                // a ReadonlySet
 console.print(isHueLocked("error"));
@@ -175,7 +175,7 @@ This is what lets you spin the decorative palette through every key while the st
 Thinking in raw `hueShift` degrees is like adjusting by counting semitones. Usually you'd rather say "play this in the key of teal." `adjustmentForRoot(palette, tonicVar, targetHueDeg)` builds the `ColorAdjustment` that lands a chosen **tonic** var on a target hue:
 
 ```typescript
-import { getThemePalette, adjustmentForRoot, adjustPalette } from "@promptctl/rich-js";
+import { getThemePalette, adjustmentForRoot, adjustPalette } from "rich-ts";
 
 const gruvbox = getThemePalette("gruvbox")!;
 

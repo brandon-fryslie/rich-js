@@ -6,7 +6,7 @@
  * line that changes every few seconds is one transition per change, each from
  * the status before it, played in turn by `Animation.repeat`.
  */
-import { Animation, RichText, crossfade, cyclic, wipe } from "@promptctl/rich-js";
+import { Animation, RichText, crossfade, cyclic, wipe } from "rich-ts";
 import { CHANGE, STAY, kind, type Kind } from "./look.js";
 
 const STATUSES = [

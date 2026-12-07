@@ -1,5 +1,5 @@
 /**
- * animation-playground: every kind of motion rich-js has, under pause,
+ * animation-playground: every kind of motion rich-ts has, under pause,
  * reverse, scrub, speed, reduced motion, color depth and frame rate.
  *
  * THIS IS A DEMO. The entry for `npm run animation-playground` and for the
@@ -8,8 +8,8 @@
  * the card's keys and pointer. The app hands the terminal back on every path
  * out, so there is nothing to restore here.
  */
-import { systemClock } from "@promptctl/rich-js";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { systemClock } from "rich-ts";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { run } from "./playground.js";
 
 const host = new NodeTerminalHost();

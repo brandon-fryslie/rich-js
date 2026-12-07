@@ -5,7 +5,7 @@
  * alike. In the card it runs on the page's stand-in process, so the terminal
  * it builds is the card's.
  */
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { runDemo } from "./app.js";
 
 const host = new NodeTerminalHost();

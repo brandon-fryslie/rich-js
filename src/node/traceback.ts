@@ -6,7 +6,7 @@
  * rendering and stays in the browser-safe barrel; installing it as a global
  * handler is a node capability, so it is a node subpath:
  *
- *     import { installTraceback } from "@promptctl/rich-js/node/traceback";
+ *     import { installTraceback } from "rich-ts/node/traceback";
  *     installTraceback({ suppress: ["node_modules"] });
  *
  * [LAW:dataflow-not-control-flow] Every crash is reported from one channel,

@@ -1,5 +1,5 @@
-import { Panel, RichText, Traceback } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Panel, RichText, Traceback } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { ErrorBlock } from "../../data/types.js";
 import { styledTimestamp, borderFor, emoji } from "./_common.js";
 import type { RenderOpts } from "./index.js";

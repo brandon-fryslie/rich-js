@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Tree } from "../../src/renderables/tree.js";
+import { Tree, type TreeOptions } from "../../src/renderables/tree.js";
 import { RichText } from "../../src/core/text.js";
 import { Segment } from "../../src/core/segment.js";
 import { Style } from "../../src/core/style.js";
@@ -127,9 +127,18 @@ describe("Tree", () => {
       expect(tree.measure({ maxWidth: 40 }).maximum).toBe(5);
     });
 
-    it("applies guide_style to guide segments", () => {
-      // [SPEC] guide_style — Style for the guide lines
-      const tree = new Tree("Root", { guide_style: "bold green" });
+    it("never hides a child's label, even when the options it is added with carry hideRoot", () => {
+      const options: TreeOptions = { hideRoot: true };
+      const child = new Tree("Root").add("child", options);
+      child.add("grandchild");
+      // Drawn on its own, a child is the top of its tree: the one place hideRoot is read.
+      const lines = collectLines(child, { maxWidth: 40 });
+      expect(lines.map((l) => l.trimEnd())).toEqual(["child", "└── grandchild"]);
+    });
+
+    it("applies guideStyle to guide segments", () => {
+      // [SPEC] guideStyle — Style for the guide lines
+      const tree = new Tree("Root", { guideStyle: "bold green" });
       tree.add("Child");
       const segs = collectSegments(tree, { maxWidth: 40 });
       // A bold guide draws heavy (┗━━), so the guide segment is found by that glyph.
@@ -164,7 +173,7 @@ describe("Tree", () => {
   // Python Rich 9d8f9a3 draws this tree the same way. Rows below the first level
   // once carried only the continuation rail — `│   b` — and no guide style.
   it("draws a branch on every row, at every depth, in the guide style", () => {
-    const tree = new Tree("root", { guide_style: "red" });
+    const tree = new Tree("root", { guideStyle: "red" });
     const a = tree.add("a");
     a.add("b").add("c");
     a.add("d");
@@ -188,8 +197,8 @@ describe("Tree", () => {
   });
 
   it("stacks a node's guide style onto its ancestors' for the guides it opens", () => {
-    const tree = new Tree("root", { guide_style: "red" });
-    tree.add("a", { guide_style: "italic" }).add("b");
+    const tree = new Tree("root", { guideStyle: "red" });
+    tree.add("a", { guideStyle: "italic" }).add("b");
     const lines = Segment.splitLines(collectSegments(tree, { maxWidth: 40 }));
     const [rail, branch] = lines[2]!;
     expect(rail!.text).toBe("    ");
@@ -206,8 +215,8 @@ describe("Tree", () => {
     ["bold", "┗━━ ", "not bold red"],
     ["doubleUnderline", "╚══ ", "not bold not underline red"],
   ])("draws a %s guide with its glyph set, and without the attribute", (weight, branch, drawn) => {
-    const tree = new Tree("root", { guide_style: "red" });
-    tree.add("a", { guide_style: weight }).add("b");
+    const tree = new Tree("root", { guideStyle: "red" });
+    tree.add("a", { guideStyle: weight }).add("b");
     const lines = Segment.splitLines(collectSegments(tree, { maxWidth: 40 }));
     expect(lines.map((line) => line.map((s) => s.text).join(""))).toEqual(["root", "└── a", `    ${branch}b`]);
     // The root's guides are red alone; the branch `a` opens carries the weight.
@@ -223,7 +232,7 @@ describe("Tree", () => {
     ["bold", ["root", "┣━━ a", "┃   a2", "┃   ┗━━ x", "┗━━ b"]],
     ["doubleUnderline", ["root", "╠══ a", "║   a2", "║   ╚══ x", "╚══ b"]],
   ])("draws every role of a %s guide in one weight", (weight, rows) => {
-    const tree = new Tree("root", { guide_style: weight });
+    const tree = new Tree("root", { guideStyle: weight });
     tree.add("a\na2").add("x");
     tree.add("b");
     expect(collectLines(tree, { maxWidth: 40 }).map((l) => l.trimEnd())).toEqual(rows);
@@ -231,7 +240,7 @@ describe("Tree", () => {
   });
 
   it("draws a bold guide in ASCII when the terminal cannot draw heavy lines", () => {
-    const tree = new Tree("root", { guide_style: "bold" });
+    const tree = new Tree("root", { guideStyle: "bold" });
     tree.add("a");
     tree.add("b");
     expect(collectLines(tree, { maxWidth: 40, asciiOnly: true }).map((l) => l.trimEnd())).toEqual(["root", "+-- a", "`-- b"]);
@@ -262,7 +271,7 @@ describe("Tree", () => {
   });
 
   it("lays a node's background under every guide on every line of its row, and nothing else of its style", () => {
-    const tree = new Tree("root", { guide_style: "red" });
+    const tree = new Tree("root", { guideStyle: "red" });
     tree.add("a").add("x\ny", { style: "bold on blue" });
     tree.add("sibling");
     const lines = Segment.splitLines(collectSegments(tree, { maxWidth: 40 }));
@@ -310,7 +319,7 @@ describe("Tree", () => {
 
     it("measures a guide style name no theme defines as it measures no guide style", () => {
       // Only a render's theme can resolve the name, and a width needs none.
-      const named = new Tree("Root", { guide_style: "my.guide" });
+      const named = new Tree("Root", { guideStyle: "my.guide" });
       named.add("Child");
       const plain = new Tree("Root");
       plain.add("Child");

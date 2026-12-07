@@ -1,10 +1,14 @@
 {
-  "name": "@promptctl/rich-js",
+  "name": "rich-ts",
   "version": "0.30.0",
-  "description": "Rich text and beautiful formatting in the terminal — a TypeScript port of Python's Rich",
+  "description": "Python's Rich for TypeScript: tables, panels, trees, progress bars, spinners, markdown, syntax highlighting and live displays in the terminal",
   "repository": {
     "type": "git",
     "url": "https://github.com/brandon-fryslie/rich-js"
+  },
+  "homepage": "https://brandon-fryslie.github.io/rich-js/master/",
+  "bugs": {
+    "url": "https://github.com/brandon-fryslie/rich-js/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -97,15 +101,30 @@
   "keywords": [
     "terminal",
     "rich",
+    "python-rich",
+    "cli",
+    "tui",
+    "console",
     "ansi",
     "color",
+    "colors",
     "table",
     "panel",
+    "box",
     "tree",
-    "syntax",
-    "markdown",
     "progress",
-    "cli"
+    "progress-bar",
+    "spinner",
+    "markdown",
+    "syntax-highlighting",
+    "live",
+    "traceback",
+    "terminal-ui",
+    "typescript",
+    "chalk",
+    "boxen",
+    "cli-table",
+    "ora"
   ],
   "license": "MIT",
   "devEngines": {

@@ -628,7 +628,7 @@ describe("Console.print() justify places the block", () => {
     expect(print(12, "aaaa bbbb cccc dddd", { justify: "center" })).toBe(" aaaa bbbb  \n cccc dddd  \n");
   });
 
-  // Rich's cells and styles; the bytes differ only where rich-js writes the
+  // Rich's cells and styles; the bytes differ only where rich-ts writes the
   // three same-styled runs of a line as one.
   it("styles the padding with the line and never the break", () => {
     const { console: c, chunks } = makeConsole({ width: 12, colorSystem: "truecolor" });
@@ -1796,7 +1796,7 @@ describe("Console theme resolution", () => {
       label: "Tree guide",
       name: "my.guide",
       make: (name) => {
-        const tree = new Tree("root", { guide_style: name });
+        const tree = new Tree("root", { guideStyle: name });
         tree.add("leaf");
         return tree;
       },

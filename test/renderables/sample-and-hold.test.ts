@@ -26,7 +26,7 @@ const PLAIN = cellAttributes(Style.null());
 // [LAW:behavior-not-structure] What is asserted is the color a terminal is
 // sent at each handed time: held within a step, moved at each step's start.
 
-const label = new RichText(" rich-js ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
+const label = new RichText(" rich-ts ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
 /** A wheel turning the whole way round in six seconds: a sixth of a turn a second, far from the catalogue's drift. */
 const quick = wheel({ seconds: 6, ease: EASES.linear, swing: 0 }, 0);
 

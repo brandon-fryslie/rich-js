@@ -18,7 +18,7 @@
  *      line of the block that caused an error, and type-check each block
  *      outside the chain (`live`, `shape`, `node`) the same way, as a program
  *      of its own;
- *   3. bundle it, `@promptctl/rich-js` resolved to `src/`;
+ *   3. bundle it, `rich-ts` resolved to `src/`;
  *   4. run it once under the simulated process, in one fixed terminal;
  *   5. cut the captured bytes into per-block output and hold each block to
  *      what its marker promised;
@@ -42,7 +42,7 @@ import ts from "typescript";
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST, REPO_ROOT, listTypeScriptFiles, loadCompilerOptions } from "../../scripts/repo-facts.js";
+import { ENTRY_BY_SPECIFIER, MAIN_BARREL, PACKAGE_MANIFEST, REPO_ROOT, listTypeScriptFiles, loadCompilerOptions } from "../../scripts/repo-facts.js";
 import { resolveAlias } from "../../scripts/resolve-alias.js";
 import { tscTransform } from "../../scripts/tsc-transform.js";
 import { EXAMPLE_TERMINAL, STATIC_RUN_LIMIT_MS } from "./example-terminal.js";
@@ -63,13 +63,12 @@ import {
   type MarkerRule,
 } from "./example-markers.js";
 import {
-  MAIN_BARREL,
   buildBlockProgram,
   buildProgram,
   exampleContext,
   splitRecords,
   thrownLine,
-  type BarrelExport,
+  type Barrel,
   type BlockRecord,
   type ExampleContext,
   type ExampleProgram,
@@ -113,15 +112,16 @@ export class ExampleCompiler {
     return this.previous;
   }
 
-  /** The main barrel's exports, by the name a reader imports them under. */
-  barrelExports(): BarrelExport[] {
+  /** The main barrel, its exports by the name a reader imports them under. */
+  barrel(): Barrel {
     const program = this.compile(`import {} from ${JSON.stringify(MAIN_BARREL)};`);
     const checker = program.getTypeChecker();
     const barrel = program.getSourceFile(path.join(REPO_ROOT, ENTRY_BY_SPECIFIER.get(MAIN_BARREL)!))!;
-    return checker
+    const exports = checker
       .getExportsOfModule(checker.getSymbolAtLocation(barrel)!)
       .map((symbol) => ({ name: symbol.name, typeOnly: (resolveAlias(symbol, checker).flags & ts.SymbolFlags.Value) === 0 }))
       .sort((a, b) => (a.name < b.name ? -1 : 1));
+    return { specifier: MAIN_BARREL, exports };
   }
 
   /**
@@ -207,15 +207,31 @@ const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolu
 
 /**
  * What a live block may import: every entry point of this package but the two
- * that need a Node built-in the worker has no stand-in for (`node:fs`,
- * `node:util`), and the optional peers the entry points import, which
- * package.json's `peerDependencies` names.
+ * that need a part of Node the worker has no stand-in for (`node:fs` for
+ * `save`, the process's crash hooks for `traceback`), named by source file so
+ * the package's name stays in `package.json`, and the optional peers the entry
+ * points import, which package.json's `peerDependencies` names.
  */
-const NO_STAND_IN = new Set(["@promptctl/rich-js/node/save", "@promptctl/rich-js/node/traceback"]);
+const NO_STAND_IN: ReadonlySet<string> = entryFiles(["src/node/save.ts", "src/node/traceback.ts"]);
+
+/**
+ * `files`, each the source file of an entry point. [LAW:no-silent-failure] One
+ * that no `package.json` export resolves to would exempt nothing, and the
+ * entry it meant to name would rejoin the live library unnoticed, so it is
+ * refused when this module loads.
+ */
+function entryFiles(files: readonly string[]): ReadonlySet<string> {
+  const entries = new Set(ENTRY_BY_SPECIFIER.values());
+  const stale = files.filter((file) => !entries.has(file));
+  if (stale.length > 0) {
+    throw new Error(`example-runner: NO_STAND_IN names ${stale.join(", ")}, which no package.json export resolves to`);
+  }
+  return new Set(files);
+}
 
 /** The entry points the live library holds, each by the file under `src/` it is. */
 const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
-  [...ENTRY_BY_SPECIFIER].filter(([specifier]) => !NO_STAND_IN.has(specifier)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
+  [...ENTRY_BY_SPECIFIER].filter(([, file]) => !NO_STAND_IN.has(file)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
 );
 
 const LIVE_LIBRARY_PACKAGES: readonly string[] = [
@@ -279,7 +295,7 @@ interface HostNodeEnv {
   inFlight: number;
   found: string | undefined;
 }
-const HOST_NODE_ENV = Symbol.for("rich-js docs: the NODE_ENV a bundle found");
+const HOST_NODE_ENV = Symbol.for("rich-ts docs: the NODE_ENV a bundle found");
 
 async function bundle(entry: Entry, shape: BundleShape): Promise<Bundled> {
   const host = ((globalThis as { [HOST_NODE_ENV]?: HostNodeEnv })[HOST_NODE_ENV] ??= { inFlight: 0, found: undefined });
@@ -763,7 +779,7 @@ export async function runPageExamples(
   refuseCutOff(fences);
   const chain = fences.filter(runsAtBuild);
   const context = exampleContext(page, markdown);
-  const barrel = compiler.barrelExports();
+  const barrel = compiler.barrel();
   const program = buildProgram(page, context, chain, barrel);
   const checked = compiler.check(program);
   // [LAW:single-enforcer] Every block outside the chain is checked here, each

@@ -126,7 +126,7 @@ describe("the example widget", () => {
   });
 
   it("hands a card the setup its block runs on, and the edited block runs in its place", async () => {
-    const result = await run(page(fence('const title = "shared";', "ts silent"), fence('import { Rule } from "@promptctl/rich-js";\nconsole.print(new Rule(title));')));
+    const result = await run(page(fence('const title = "shared";', "ts silent"), fence('import { Rule } from "rich-ts";\nconsole.print(new Rule(title));')));
     const [, card] = cards(result);
     expect(setupLines(card!.program.files[0].setup).join("\n")).toContain('const title = "shared";');
     // The block's own lines are the card's code, not part of its setup.
@@ -141,29 +141,29 @@ describe("the example widget", () => {
     );
     const [, card] = cards(result);
     expect(card!.program.files[0].setup.before).toEqual([
-      { origin: "imports", lines: ['import { Console, Rule } from "@promptctl/rich-js";', ""] },
+      { origin: "imports", lines: ['import { Console, Rule } from "rich-ts";', ""] },
       { origin: "assumed by every example", lines: ["const console = new Console();", ""] },
       { origin: "from 'Basic usage'", lines: ['const title = "shared";', ""] },
     ]);
   });
 
   it("gives a block that imports everything it uses no setup, and leaves a block's own imports to the block", async () => {
-    const own = 'import { Console, Rule } from "@promptctl/rich-js";\nconst console = new Console();\nconsole.print(new Rule("one"));';
-    const second = 'import { Panel } from "@promptctl/rich-js";\nconsole.print(new Panel(new Rule("two")));';
+    const own = 'import { Console, Rule } from "rich-ts";\nconst console = new Console();\nconsole.print(new Rule("one"));';
+    const second = 'import { Panel } from "rich-ts";\nconsole.print(new Panel(new Rule("two")));';
     const [first, next] = cards(await run(page(fence(own), fence(second))));
     expect(first!.program.files[0].setup).toEqual({ before: [], after: [] });
     expect(next!.program.files[0].setup.before).toEqual([
-      { origin: "imports", lines: ['import { Console, Rule } from "@promptctl/rich-js";', ""] },
+      { origin: "imports", lines: ['import { Console, Rule } from "rich-ts";', ""] },
       { origin: "from above", lines: ["const console = new Console();", ""] },
     ]);
   });
 
   it("leaves a block's own bare imports to the block, and labels a group by its heading as the page shows it", async () => {
     const [first, next] = cards(
-      await run(page("## Using `track()` \\*here\\*", fence('import "@promptctl/rich-js";\nconst title = "shared";\nconsole.print(title);'), fence("console.print(title);"))),
+      await run(page("## Using `track()` \\*here\\*", fence('import "rich-ts";\nconst title = "shared";\nconsole.print(title);'), fence("console.print(title);"))),
     );
-    expect(setupLines(first!.program.files[0].setup)).not.toContain('import "@promptctl/rich-js";');
-    expect(setupLines(next!.program.files[0].setup)).toContain('import "@promptctl/rich-js";');
+    expect(setupLines(first!.program.files[0].setup)).not.toContain('import "rich-ts";');
+    expect(setupLines(next!.program.files[0].setup)).toContain('import "rich-ts";');
     expect(next!.program.files[0].setup.before.map((group) => group.origin)).toContain("from 'Using track() *here*'");
   });
 
@@ -226,8 +226,8 @@ describe("one page, one program", () => {
     const drawn = shown(
       await run(
         page(
-          fence('import { BrowserTerminalHost } from "@promptctl/rich-js/host";\nconsole.print(typeof BrowserTerminalHost);'),
-          fence('import type { BrowserTerminalHost } from "@promptctl/rich-js/host";\nconst host: BrowserTerminalHost | null = null;\nconsole.print(String(host));'),
+          fence('import { BrowserTerminalHost } from "rich-ts/host";\nconsole.print(typeof BrowserTerminalHost);'),
+          fence('import type { BrowserTerminalHost } from "rich-ts/host";\nconst host: BrowserTerminalHost | null = null;\nconsole.print(String(host));'),
         ),
       ),
     );
@@ -248,7 +248,7 @@ describe("one page, one program", () => {
 
   it("lets a block import a barrel type it also uses as a value", async () => {
     const drawn = shown(
-      await run(fence('import type { Console } from "@promptctl/rich-js";\nconst c: Console = new Console({ width: 20 });\nc.print("typed");')),
+      await run(fence('import type { Console } from "rich-ts";\nconst c: Console = new Console({ width: 20 });\nc.print("typed");')),
     )[0]!;
     expect(drawn).toContain("typed");
   });
@@ -335,15 +335,15 @@ describe("a live block", () => {
   });
 
   it("runs a block importing another entry point, a peer, or a module by import(), on the one library", async () => {
-    const widgets = 'import { Checkbox } from "@promptctl/rich-js/widgets";\nimport { observable } from "mobx";\nconsole.print(typeof Checkbox, typeof observable);';
-    const dynamic = 'const { Panel } = await import("@promptctl/rich-js");\nconsole.print(new Panel("boxed"));';
+    const widgets = 'import { Checkbox } from "rich-ts/widgets";\nimport { observable } from "mobx";\nconsole.print(typeof Checkbox, typeof observable);';
+    const dynamic = 'const { Panel } = await import("rich-ts");\nconsole.print(new Panel("boxed"));';
     const [other, imported] = liveCards(await run(page(fence(widgets, "ts live"), fence(dynamic, "ts live"))));
     expect(await liveCardOutput(other!)).toContain("function function");
     expect(await liveCardOutput(imported!)).toContain("boxed");
   });
 
   // A file past the entry points, an entry point the worker cannot run, and an entry point by its file.
-  it.each(["../src/renderables/panel.js", "@promptctl/rich-js/node/save", "../src/index.js"])("refuses a block importing %s, which the library does not hold", async (specifier) => {
+  it.each(["../src/renderables/panel.js", "rich-ts/node/save", "../src/index.js"])("refuses a block importing %s, which the library does not hold", async (specifier) => {
     const deep = `import * as m from "${specifier}";\nconsole.print(Object.keys(m));`;
     await expect(run(page("# t", fence(deep, "ts live")))).rejects.toThrow(`fixture.md:3: a live example cannot import ${specifier}; it may import`);
   });
@@ -386,9 +386,9 @@ describe("Try it", () => {
   it("opens every block that runs as the block, under what it names from above it", async () => {
     const result = await run(page(fence('const title = "shared";\nconsole.print("first");'), fence("console.print(title);")));
     const [first, second] = await tried(result);
-    expect(first!.program).toBe(['import { Console } from "@promptctl/rich-js";', "", "const console = new Console();", "", 'const title = "shared";\nconsole.print("first");'].join("\n"));
+    expect(first!.program).toBe(['import { Console } from "rich-ts";', "", "const console = new Console();", "", 'const title = "shared";\nconsole.print("first");'].join("\n"));
     // What the first block printed is not the second's to print again.
-    expect(second!.program).toBe(['import { Console } from "@promptctl/rich-js";', "", "const console = new Console();", "", 'const title = "shared";', "", "console.print(title);"].join("\n"));
+    expect(second!.program).toBe(['import { Console } from "rich-ts";', "", "const console = new Console();", "", 'const title = "shared";', "", "console.print(title);"].join("\n"));
     expect(cards(result)[1]!.tryIt.playground).toBe("playground");
   });
 
@@ -403,7 +403,7 @@ describe("Try it", () => {
     const blocks = scanFences("panel.md", PANEL);
     const [first, second] = await tried(await run(PANEL, "panel.md"));
     expect(first!.program).toBe(blocks[0]!.code);
-    expect(second!.program).toBe(['import { Console, Panel } from "@promptctl/rich-js";', "", "const console = new Console();", "", blocks[1]!.code].join("\n"));
+    expect(second!.program).toBe(['import { Console, Panel } from "rich-ts";', "", "const console = new Console();", "", blocks[1]!.code].join("\n"));
   });
 
   it("carries a statement above the block that changes what the block prints", async () => {
@@ -419,14 +419,14 @@ describe("Try it", () => {
     const context = ["---", "exampleContext: |", "  const rows: string[] = [];", "  const add = (row: string) => rows.push(row);", '  add("q");', '  const unused = "n";', "---", ""].join("\n");
     const [only] = await tried(await run(context + fence('console.print(rows.join(","));')));
     expect(only!.program).toBe(
-      ['import { Console } from "@promptctl/rich-js";', "", "const console = new Console();", "", "const rows: string[] = [];", "const add = (row: string) => rows.push(row);", 'add("q");', 'const unused = "n";', "", 'console.print(rows.join(","));'].join("\n"),
+      ['import { Console } from "rich-ts";', "", "const console = new Console();", "", "const rows: string[] = [];", "const add = (row: string) => rows.push(row);", 'add("q");', 'const unused = "n";', "", 'console.print(rows.join(","));'].join("\n"),
     );
   });
 
   it("carries every bare import the page ran by the block's end", async () => {
-    const context = ["---", "exampleContext: |", '  import "@promptctl/rich-js";', '  const used = "u";', "---", ""].join("\n");
+    const context = ["---", "exampleContext: |", '  import "rich-ts";', '  const used = "u";', "---", ""].join("\n");
     const [only] = await tried(await run(context + fence("console.print(used);")));
-    expect(only!.program.split("\n")[0]).toBe('import "@promptctl/rich-js";');
+    expect(only!.program.split("\n")[0]).toBe('import "rich-ts";');
   });
 
   it("opens a scope where the block redeclares a name it carries, as the page does", async () => {
@@ -434,7 +434,7 @@ describe("Try it", () => {
       await run(page(fence('const t = "a";\nconst p = new Panel(t);', "ts silent"), fence('const t = "b";\nconst console = new Console({ width: 30 });\nconsole.print(p, t);'))),
     );
     expect(second!.program).toBe(
-      ['import { Console, Panel } from "@promptctl/rich-js";', "", 'const t = "a";', "const p = new Panel(t);", "", "{", 'const t = "b";', "const console = new Console({ width: 30 });", "console.print(p, t);", "}"].join("\n"),
+      ['import { Console, Panel } from "rich-ts";', "", 'const t = "a";', "const p = new Panel(t);", "", "{", 'const t = "b";', "const console = new Console({ width: 30 });", "console.print(p, t);", "}"].join("\n"),
     );
   });
 
@@ -448,7 +448,7 @@ describe("Try it", () => {
     const result = await run(page(fence('const above = "above";\nconsole.print(above);'), fence('console.print("live");', "ts live"), fence("process.exit(1);", "ts node")));
     const links = await tried(result);
     expect(links).toHaveLength(2);
-    expect(links[1]!.program).toBe(['import { Console } from "@promptctl/rich-js";', "", "const console = new Console();", "", 'console.print("live");'].join("\n"));
+    expect(links[1]!.program).toBe(['import { Console } from "rich-ts";', "", "const console = new Console();", "", 'console.print("live");'].join("\n"));
   });
 
   it("links to the playground from a page in a folder", async () => {
@@ -524,8 +524,8 @@ describe("a page that breaks its contract fails the build", () => {
     ["a shape block that does not compile, at its page line", page("# t", fence('new Table("Name");', "ts shape")), /fixture\.md:4: Type '"Name"' has no properties in common with type 'TableOptions'/],
     ["a node block that does not compile, at its page line", page("# t", fence("new Console({ widht: 80 });", "ts node")), /fixture\.md:4: Object literal may only specify known properties/],
     // The two ways a page names a symbol the library does not have.
-    ["an import its entry point does not export", fence('import { RenderGroup } from "@promptctl/rich-js";\nconsole.print(new RenderGroup());'), /fixture\.md:2: Module '"@promptctl\/rich-js"' has no exported member 'RenderGroup'/],
-    ["an import from a subpath, in a block that runs nowhere", fence('import { RichHandler } from "@promptctl/rich-js/node/traceback";\nnew RichHandler();', "ts shape"), /fixture\.md:2: Module '"@promptctl\/rich-js\/node\/traceback"' has no exported member 'RichHandler'/],
+    ["an import its entry point does not export", fence('import { RenderGroup } from "rich-ts";\nconsole.print(new RenderGroup());'), /fixture\.md:2: Module '"rich-ts"' has no exported member 'RenderGroup'/],
+    ["an import from a subpath, in a block that runs nowhere", fence('import { RichHandler } from "rich-ts/node/traceback";\nnew RichHandler();', "ts shape"), /fixture\.md:2: Module '"rich-ts\/node\/traceback"' has no exported member 'RichHandler'/],
     ["a member its class does not have", fence('console.status("working");'), /fixture\.md:2: Property 'status' does not exist on type 'Console'/],
     ["a build block that exits", fence("process.exit(2);", "ts silent"), /docs\/fixture\.md: an example calls process\.exit\(2\)/],
     ["a throws block that exits", fence("process.exit(1);", "ts throws"), /docs\/fixture\.md: an example calls process\.exit\(1\)/],
@@ -541,12 +541,12 @@ describe("a page that breaks its contract fails the build", () => {
     ],
     [
       "two imports binding one name differently",
-      page(fence('import { Panel as P } from "@promptctl/rich-js";\nconsole.print(P.fit("a"));'), fence('import { Rule as P } from "@promptctl/rich-js";\nconsole.print(new P());')),
+      page(fence('import { Panel as P } from "rich-ts";\nconsole.print(P.fit("a"));'), fence('import { Rule as P } from "rich-ts";\nconsole.print(new P());')),
       /fixture\.md:7: imports P, which docs\/fixture\.md:2 already imports differently/,
     ],
     [
       "a barrel type import and another import binding the same name",
-      page(fence('import type { Panel } from "@promptctl/rich-js";\nconsole.print(Panel.fit("a") satisfies Panel);'), fence('import { Rule as Panel } from "@promptctl/rich-js";\nconsole.print(new Panel());')),
+      page(fence('import type { Panel } from "rich-ts";\nconsole.print(Panel.fit("a") satisfies Panel);'), fence('import { Rule as Panel } from "rich-ts";\nconsole.print(new Panel());')),
       /fixture\.md:7: imports Panel, which docs\/fixture\.md:2 already imports differently/,
     ],
     [
@@ -558,7 +558,7 @@ describe("a page that breaks its contract fails the build", () => {
     // prelude does not import `Panel` a second time: the one error is the page's.
     [
       "a default import the barrel does not have, and nothing blamed on generated code",
-      fence('import Rich, { Panel } from "@promptctl/rich-js";\nconsole.print(Panel.fit(String(Rich)));'),
+      fence('import Rich, { Panel } from "rich-ts";\nconsole.print(Panel.fit(String(Rich)));'),
       /^docs example does not compile:\ndocs\/fixture\.md:2: [^\n]*has no default export[^\n]*$/,
     ],
   ];
@@ -600,7 +600,7 @@ describe("the plugin", () => {
     const [, librarySpecifier] = /^export \{ default \} from ("[^"]+");$/.exec(module)!;
     const library = (await plugin.load.call(context, plugin.resolveId(JSON.parse(librarySpecifier!) as string)!))!;
     const [, script] = /^export default (".*");$/s.exec(library)!;
-    expect(await liveOutput(playgroundScript(programFiles(oneFile(NO_SETUP, 'import { Console } from "@promptctl/rich-js";\nnew Console().print("served");')), JSON.parse(script!) as string))).toContain("served");
+    expect(await liveOutput(playgroundScript(programFiles(oneFile(NO_SETUP, 'import { Console } from "rich-ts";\nnew Console().print("served");')), JSON.parse(script!) as string))).toContain("served");
     expect(plugin.resolveId("./elsewhere.js")).toBeNull();
     await expect(plugin.load.call(context, `\0${LIVE_MODULE_PREFIX}0000`)).rejects.toThrow(/no live library was served under this id/);
   });
@@ -680,7 +680,7 @@ describe("the plugin", () => {
   });
 
   it.each(["node", "shape", "throws"])("refuses a start block marked %s, which does not run to an end", (marker) => {
-    const markdown = page("# Start", fence('import { Console } from "@promptctl/rich-js";\nnew Console().print("hi");', `ts ${marker}`));
+    const markdown = page("# Start", fence('import { Console } from "rich-ts";\nnew Console().print("hi");', `ts ${marker}`));
     expect(() => playgroundStart(compiler, markdown)).toThrow(`docs/${PLAYGROUND_START_PAGE}:3: the playground opens on this block, and a "${marker}" block`);
   });
 

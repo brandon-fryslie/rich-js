@@ -32,7 +32,7 @@
  * repository does not contain.
  */
 
-import { type PackageManifest } from "../../scripts/repo-facts.js";
+import { publishedSpecifier, type PackageManifest } from "../../scripts/repo-facts.js";
 
 /**
  * The entry points that may reach one optional peer, and why it is theirs.
@@ -49,14 +49,14 @@ import { type PackageManifest } from "../../scripts/repo-facts.js";
  * copied by the next person who needs one.
  */
 export interface PeerProvider {
-  /** Published specifiers, as `ENTRY_BY_SPECIFIER` keys them. */
-  readonly entries: readonly string[];
+  /** `package.json#exports` keys (`./widgets`); the specifier is derived from the manifest's name. */
+  readonly subpaths: readonly string[];
   readonly why: string;
 }
 
 export const PEER_PROVIDERS: Readonly<Record<string, PeerProvider>> = {
   "@promptctl/go-template-js": {
-    entries: ["@promptctl/rich-js/template-bindings"],
+    subpaths: ["./template-bindings"],
     why:
       "The engine is the grammar this subsystem binds styling functions into, " +
       "and nothing outside `src/template-bindings/` imports it. It costs a " +
@@ -64,7 +64,7 @@ export const PEER_PROVIDERS: Readonly<Record<string, PeerProvider>> = {
       "and buys nothing at all for a program that never authored a template.",
   },
   mobx: {
-    entries: ["@promptctl/rich-js/widgets"],
+    subpaths: ["./widgets"],
     why:
       "The widget layer's observable state is mobx's, and nothing outside " +
       "`src/widgets/` imports it. A consumer who only wanted a Table pays " +
@@ -130,13 +130,13 @@ export function optionalPeers(manifest: PackageManifest): ReadonlySet<string> {
  * Every package name the manifest promises a consumer will have on hand.
  *
  * The package's own name is one of them, and not as an exemption: a module
- * here that imports `@promptctl/rich-js/host` is resolved by node through
+ * here that imports `rich-ts/host` is resolved by node through
  * this package's own `exports` map, so there is nothing for a consumer to
  * install and nothing for the manifest to declare.
  */
 function declaredPackages(manifest: PackageManifest): ReadonlySet<string> {
   return new Set([
-    ...(manifest.name === undefined ? [] : [manifest.name]),
+    manifest.name,
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.peerDependencies ?? {}),
   ]);
@@ -157,10 +157,12 @@ export function peerViolations(
 ): PeerViolation[] {
   const declared = declaredPackages(manifest);
   const optional = optionalPeers(manifest);
+  const entriesOf = (provider: PeerProvider): readonly string[] =>
+    provider.subpaths.map((subpath) => publishedSpecifier(manifest.name, subpath));
   // A package with no row is allowed nowhere. Absence maps onto the
   // strictest answer rather than a permissive one, so forgetting the row
   // reports every reach and names the fix instead of passing silently.
-  const allowedEntries = (name: string): readonly string[] => providers[name]?.entries ?? [];
+  const allowedEntries = (name: string): readonly string[] => (providers[name] ? entriesOf(providers[name]) : []);
 
   const undeclared = reaches
     .filter((reach) => !declared.has(reach.package))
@@ -173,7 +175,7 @@ export function peerViolations(
     .map((reach): PeerViolation => ({ rule: "optional-peer-on-default-path", ...reach }));
 
   const stale = Object.entries(providers).flatMap(([name, provider]) =>
-    provider.entries
+    entriesOf(provider)
       .filter((entry) => !reaches.some((r) => r.package === name && r.entry === entry))
       .map((entry): PeerViolation => ({ rule: "stale-provider-entry", package: name, entry })),
   );

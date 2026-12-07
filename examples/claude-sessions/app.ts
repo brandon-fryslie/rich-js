@@ -9,7 +9,7 @@
  * capabilities are the values that differ between `main.ts` and `node.ts`.
  */
 
-import { App, keyName, type KeyEvent, type TerminalHost } from "@promptctl/rich-js/host";
+import { App, keyName, type KeyEvent, type TerminalHost } from "rich-ts/host";
 import type { FileSystem } from "../_capabilities/file-system.js";
 import {
   initialState,

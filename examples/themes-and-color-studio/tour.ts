@@ -5,7 +5,7 @@
  * same print runs each one. Whoever calls it decides where `out` writes, so
  * the card and `npm run` print the same tour. [LAW:dataflow-not-control-flow]
  */
-import { Console, RichText, type TextIntent } from "@promptctl/rich-js";
+import { Console, RichText, type TextIntent } from "rich-ts";
 import { blank, dim } from "./look.js";
 import { section1ColorValues, section2ColorSpec, section3ColorSystem } from "./values.js";
 import { section4ThemeRegistry, section5ColorRefs, section6TerminalThemes } from "./themes.js";

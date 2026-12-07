@@ -5,7 +5,7 @@
  * answer, choice checking, default fallback, the retry loop and the message
  * each rejected answer prints) — but not where the answer comes from. The
  * input source is a required `PromptInput` capability passed at the call site.
- * Node consumers pass `nodeAsk` from `@promptctl/rich-js/node/prompt`; tests
+ * Node consumers pass `nodeAsk` from `rich-ts/node/prompt`; tests
  * pass a fake; the browser bundle gets the classes without dragging
  * `node:readline` into the main barrel.
  *
@@ -118,7 +118,7 @@ async function run<T>(promptText: string, input: PromptInput, kind: PromptKind<T
   if (typeof input !== "function") {
     throw new TypeError(
       "Prompt: `input` must be a `PromptInput` function. Pass `nodeAsk` from " +
-        "`@promptctl/rich-js/node/prompt` for Node, or supply a custom " +
+        "`rich-ts/node/prompt` for Node, or supply a custom " +
         "`PromptInput` for tests/browsers.",
     );
   }

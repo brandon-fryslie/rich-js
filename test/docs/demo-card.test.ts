@@ -55,10 +55,10 @@ describe("a demo's program", { timeout: 60_000 }, () => {
   });
 
   it("imports a package only from the live library, but for types, which running drops", async () => {
-    const ok = demo({ [DEMO_ENTRY]: 'import { Console } from "@promptctl/rich-js";\nimport type { save } from "@promptctl/rich-js/node/save";\nnew Console();' });
+    const ok = demo({ [DEMO_ENTRY]: 'import { Console } from "rich-ts";\nimport type { save } from "rich-ts/node/save";\nnew Console();' });
     expect((await programOf(ok)).files).toHaveLength(1);
-    await expect(programOf(demo({ [DEMO_ENTRY]: 'import { saveText } from "@promptctl/rich-js/node/save";\nsaveText;' }))).rejects.toThrow(
-      /demo\/main\.ts: a live example cannot import @promptctl\/rich-js\/node\/save/,
+    await expect(programOf(demo({ [DEMO_ENTRY]: 'import { saveText } from "rich-ts/node/save";\nsaveText;' }))).rejects.toThrow(
+      /demo\/main\.ts: a live example cannot import rich-ts\/node\/save/,
     );
   });
 

@@ -374,7 +374,7 @@ test("the animation playground's card: its kinds are files, its editor scrolls, 
 
   // Every card's editor, not only the playground page's, is capped and scrolls.
   await tab(page, "playground.ts").click();
-  await expect(editor(page)).toContainText("every kind of motion rich-js has", LOADED);
+  await expect(editor(page)).toContainText("every kind of motion rich-ts has", LOADED);
   const sizes = await card(page).locator(".rich-example-editor > .cm-editor").evaluate((element) => {
     const scroller = element.querySelector(".cm-scroller")!;
     return { height: element.getBoundingClientRect().height, viewport: window.innerHeight, scrolls: scroller.scrollHeight > scroller.clientHeight };

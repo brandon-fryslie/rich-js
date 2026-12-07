@@ -27,8 +27,8 @@ import {
   WidgetApp,
   StaticItem,
   type InteractiveWidget,
-} from "@promptctl/rich-js/widgets";
-import type { TerminalHost } from "@promptctl/rich-js/host";
+} from "rich-ts/widgets";
+import type { TerminalHost } from "rich-ts/host";
 import {
   Segment,
   Style,
@@ -64,7 +64,7 @@ import {
   type ColorRgba,
   type Renderable,
   type RenderOptions,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 export interface DemoHandle {
   stop(): void;
@@ -191,7 +191,7 @@ export function runDemo(host: TerminalHost): DemoHandle {
   const dimStyle = new Style({ dim: true });
   const sectionHeadStyle = new Style({ color: ColorSpec.fromRgb(220, 200, 80), bold: true });
 
-  const headerItem = new StaticItem({ id: "static-header", render: styledLine("rich-js Theme + Widgets Explorer", headerStyle) });
+  const headerItem = new StaticItem({ id: "static-header", render: styledLine("rich-ts Theme + Widgets Explorer", headerStyle) });
   const subtitleItem = new StaticItem({ id: "static-subtitle", render: styledLine("Tab · Space/Enter · Click · Ctrl-C to exit", dimStyle) });
 
   const spacer = (id: string): StaticItem =>

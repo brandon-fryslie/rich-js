@@ -29,11 +29,11 @@ import {
   type Renderable,
   type RenderOptions,
   type TerminalTheme,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 const STRIP_LABELS = [
   "main", "+3 ~2", "claude.ai", "opus", "3.4k tok", "12%",
-  "$0.42", "ctx 61%", "rich-js", "effects", "14:02", "ok",
+  "$0.42", "ctx 61%", "rich-ts", "effects", "14:02", "ok",
 ];
 const STRIP_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"] as const;
 

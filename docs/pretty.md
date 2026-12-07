@@ -7,7 +7,7 @@ The first snippet pins its console to a width of 43, and every snippet after it 
 ## Formatting a value
 
 ```typescript
-import { Console, Pretty } from "@promptctl/rich-js";
+import { Console, Pretty } from "rich-ts";
 
 const console = new Console({ width: 43 });
 const data = { name: "Alice", scores: [98, 87, 95], active: true, manager: null };

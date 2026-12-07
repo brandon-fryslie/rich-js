@@ -7,7 +7,7 @@
 Pass a string (markup supported) to the constructor and print it:
 
 ```typescript
-import { Console, Panel } from "@promptctl/rich-js";
+import { Console, Panel } from "rich-ts";
 
 const console = new Console();
 
@@ -83,7 +83,7 @@ Both `title` and `subtitle` support markup. A newline in either reads as a space
 Change the box-drawing characters by passing a box constant:
 
 ```typescript
-import { ROUNDED, HEAVY, DOUBLE } from "@promptctl/rich-js";
+import { ROUNDED, HEAVY, DOUBLE } from "rich-ts";
 
 console.print(new Panel("[dodger_blue1]ROUNDED[/dodger_blue1]", { box: ROUNDED, expand: false }));  // ╭──╮
 console.print(new Panel("[orchid]HEAVY[/orchid]",           { box: HEAVY,   expand: false }));  // ┏━━┓

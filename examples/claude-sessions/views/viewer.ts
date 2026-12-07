@@ -3,8 +3,8 @@
  * block in view.
  */
 
-import { ListView, Panel, RichText } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { ListView, Panel, RichText } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { AppState } from "../state.js";
 import type { SessionsView } from "./shell.js";
 import { renderBlock } from "./block-renderers/index.js";

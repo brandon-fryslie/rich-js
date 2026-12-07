@@ -7,7 +7,7 @@
  * The app hands the terminal back on every path out — Ctrl-C inside the demo,
  * a signal, a crash — so there is nothing to restore here.
  */
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { runDemo } from "./app.js";
 
 const host = new NodeTerminalHost();

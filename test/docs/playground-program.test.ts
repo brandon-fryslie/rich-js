@@ -37,8 +37,8 @@ describe("the playground's program", { timeout: 60_000 }, () => {
   it("imports the library by its published names, types and all, and prints on its own Console", async () => {
     const { output, error } = await play(
       [
-        'import { Console, Table, type TableOptions } from "@promptctl/rich-js";',
-        'import { TextInput } from "@promptctl/rich-js/widgets";',
+        'import { Console, Table, type TableOptions } from "rich-ts";',
+        'import { TextInput } from "rich-ts/widgets";',
         "const options: TableOptions = { title: 'Planets' };",
         "const table = new Table(options);",
         'table.addColumn("Name");',
@@ -99,7 +99,7 @@ describe("the playground's program", { timeout: 60_000 }, () => {
 
   it("refuses a module the library does not carry, at the import's line, naming what it may import", async () => {
     const { error } = await play('const a = 1;\nimport { chunk } from "lodash";\nchunk([1], 1);');
-    expect((error as Error).message).toMatch(/^Cannot find module 'lodash'\. The playground can import .*@promptctl\/rich-js\/widgets/);
+    expect((error as Error).message).toMatch(/^Cannot find module 'lodash'\. The playground can import .*rich-ts\/widgets/);
     expect(lines(error)).toEqual([2]);
   });
 });
@@ -107,7 +107,7 @@ describe("the playground's program", { timeout: 60_000 }, () => {
 describe("a program of several files", { timeout: 60_000 }, () => {
   const shared: ProgramFiles = [
     { name: "main.ts", source: 'import { greet } from "./app.js";\nimport { name } from "../_shared/name.js";\nprocess.stdout.write(greet(name));' },
-    { name: "app.ts", source: 'import { Console } from "@promptctl/rich-js";\nexport const greet = (who: string): string => `${typeof Console}:${who}`;' },
+    { name: "app.ts", source: 'import { Console } from "rich-ts";\nexport const greet = (who: string): string => `${typeof Console}:${who}`;' },
     { name: "../_shared/name.ts", source: 'export const name: string = "Mercury";' },
   ];
 

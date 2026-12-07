@@ -7,8 +7,8 @@ Any object can opt into rich formatting by implementing the `Renderable` interfa
 A renderable has one method, `render`, which is handed the space it may draw in and yields the `Segment`s that draw it. It rarely builds those segments by hand: to show markup, a `Table`, a `Panel` or any other renderable inside yours, draw the child with `render(child, options)`, passing the options you were given, and yield what it yields with `yield*`. `render` is Rich's `Console.render`: under one column it draws nothing, as the library does for every child it draws, so a child you squeeze to no width leaves no stray rows behind:
 
 ```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { ROUNDED, Segment, Table, render, renderMarkup } from "@promptctl/rich-js";
+import type { Renderable, RenderOptions } from "rich-ts";
+import { ROUNDED, Segment, Table, render, renderMarkup } from "rich-ts";
 
 class UserReport implements Renderable {
   constructor(private users: Array<{ name: string; score: number }>) {}
@@ -46,8 +46,8 @@ The `render` method:
 A hidden renderable is still drawn, and what it draws is dropped. So what a hidden container reports hidden is what its `render` draws through `render`, under the options it hands each child, and each of those is reported hidden as well, whatever width it was handed. A container of your own needs nothing beyond its `render` for a widget inside it to keep its place in a `WidgetApp` while it is squeezed to nothing; it does need to draw without throwing under one column.
 
 ```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { RichText, Segment, render } from "@promptctl/rich-js";
+import type { Renderable, RenderOptions } from "rich-ts";
+import { RichText, Segment, render } from "rich-ts";
 
 class Labeled implements Renderable {
   constructor(private label: string, private body: Renderable) {}
@@ -68,8 +68,8 @@ Nothing a hidden renderable learns by drawing is kept: what it hands to `afterPa
 The segments do not have to come from a child. For complete character-level control, build them yourself — each `Segment` is a text string paired with an optional style. The text is what prints: [a control in it is deleted on the way out](/control-codes):
 
 ```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { Segment, Style } from "@promptctl/rich-js";
+import type { Renderable, RenderOptions } from "rich-ts";
+import { Segment, Style } from "rich-ts";
 
 class Checkerboard implements Renderable {
   constructor(private rows: number, private cols: number) {}
@@ -98,8 +98,8 @@ This bypasses higher-level layout and is only needed for precise character-level
 `options.theme` is the `Theme` of the console doing the printing. It is absent when nothing supplied one — a `renderToString` call given no `theme`, say — and then the built-in names apply. A `Segment` takes a `Style` that is already resolved, so to draw with a name — a built-in like `repr.number`, or one the user's theme adds — resolve it with `getStyle`, passing it the options you were given. The options are how the name reaches the theme:
 
 ```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { Console, Segment, Theme, getStyle } from "@promptctl/rich-js";
+import type { Renderable, RenderOptions } from "rich-ts";
+import { Console, Segment, Theme, getStyle } from "rich-ts";
 
 class Health implements Renderable {
   constructor(private up: boolean) {}
@@ -123,8 +123,8 @@ console.print(new Health(true), new Health(false));
 Components like `Table` need to know how wide a renderable is before they can compute column widths. If you embed a custom renderable inside a `Table` or `Layout`, it must declare its width range by implementing `Measurable`:
 
 ```typescript
-import type { Measurable, Renderable, RenderOptions } from "@promptctl/rich-js";
-import { Measurement, Segment, Style, Table } from "@promptctl/rich-js";
+import type { Measurable, Renderable, RenderOptions } from "rich-ts";
+import { Measurement, Segment, Style, Table } from "rich-ts";
 
 class ChessBoard implements Renderable, Measurable {
   // Eight squares of two cells each: always exactly 16 cells wide
@@ -162,7 +162,7 @@ Without `measure()`, a custom renderable inside a `Table` column or `Layout` reg
 Implement both interfaces together for a fully composable renderable. Each method parses the width first, and they parse it differently: `measure` is asked what your content wants, so it uses `withCellWidth` and clamps its own answer to the offer; `render` is asked to draw, so it uses `withBoundedWidth`, which calls your `measure` when the offer has no upper bound. Report a range derived from your content — a fixed range ignores the space the parent actually has, and once the offer drops below the minimum you report, you are claiming to need more than you can use:
 
 ```typescript
-import type { Renderable, Measurable, RenderOptions } from "@promptctl/rich-js";
+import type { Renderable, Measurable, RenderOptions } from "rich-ts";
 import {
   Measurement,
   Panel,
@@ -172,7 +172,7 @@ import {
   render,
   withBoundedWidth,
   withCellWidth,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 class MyWidget implements Renderable, Measurable {
   constructor(private readonly lines: string[]) {}
@@ -243,8 +243,8 @@ Four functions carry the rules, so a renderable that composes children calls the
 - `fitHeight(lines, height)` — lines held to a region, padded or cropped; left alone for anything else. Call it on what comes back from a child whose region you set.
 
 ```typescript
-import type { Renderable, RenderOptions } from "@promptctl/rich-js";
-import { Layout, Panel, Segment, Style, fitHeight, insetHeight, render } from "@promptctl/rich-js";
+import type { Renderable, RenderOptions } from "rich-ts";
+import { Layout, Panel, Segment, Style, fitHeight, insetHeight, render } from "rich-ts";
 
 // A title row, and a body in the rows it leaves.
 class Titled implements Renderable {

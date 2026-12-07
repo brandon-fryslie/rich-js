@@ -9,7 +9,7 @@
  * themes-and-color-studio` runs `node.ts`, the same tour with the option to
  * save it to a file, which a page cannot do.
  */
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 import { printTour } from "./tour.js";
 
 printTour(new Console());

@@ -1,5 +1,5 @@
-import { Table } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Table } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import { formatSize, type Entry } from "../fs/walk.js";
 
 export function renderBinary(entry: Entry): Renderable {

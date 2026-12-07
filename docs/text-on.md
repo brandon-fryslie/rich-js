@@ -1,11 +1,11 @@
 # Text on a Ground
 
-A theme's colors come in two kinds, and Textual, whose themes rich-js bundles, keeps them apart. An accent such as `primary`, `secondary` or `error` is a fill or a border. Text is drawn in a text color: `foreground` and its muted and disabled forms, an accent's own `text-primary`, or Textual's `text`, which is not a color at all but a rule — a slightly translucent black or white, whichever reads on the ground the text sits on.
+A theme's colors come in two kinds, and Textual, whose themes rich-ts bundles, keeps them apart. An accent such as `primary`, `secondary` or `error` is a fill or a border. Text is drawn in a text color: `foreground` and its muted and disabled forms, an accent's own `text-primary`, or Textual's `text`, which is not a color at all but a rule — a slightly translucent black or white, whichever reads on the ground the text sits on.
 
 `textOn(palette, intent, ground)` is the color a theme's text draws in on any ground. Text that reads there is drawn exactly as the theme names it; text that does not is handed to a **fit**, which decides what it becomes.
 
 ```typescript
-import { getThemePalette, textOn } from "@promptctl/rich-js";
+import { getThemePalette, textOn } from "rich-ts";
 
 const palette = getThemePalette("dracula");
 for (const role of ["primary", "secondary", "accent", "error"] as const) {
@@ -44,7 +44,7 @@ A fit is what text becomes on a ground it does not read on. Three ship:
 A fit is any function from a `TextRequest` — the candidate that missed, the ground, the floor, where it is drawn, the color it is tinted toward, and the shades the theme names for it — to a color. Here are the three, and one written in place, on the shades of Dracula's `primary` with an error's text:
 
 ```typescript
-import { contrastFor, getThemePalette, textOn, TEXT_FITS, type TextFit } from "@promptctl/rich-js";
+import { contrastFor, getThemePalette, textOn, TEXT_FITS, type TextFit } from "rich-ts";
 
 const palette = getThemePalette("dracula");
 const pole: TextFit = ({ ground }) => contrastFor(ground);
@@ -66,7 +66,7 @@ The [Themes & Color Studio](/demos/themes-and-color-studio) draws every bundled 
 A floor is measured on the pair the terminal draws. Below truecolor a pair is written as two colors of the table the terminal shows, so `textOn` takes the same `drawnAt` that [`ensureContrast`](/contrast) does — the depth and the terminal, the VGA sixteen where none is named — and returns the color the terminal shows for the text's slot. The ground is the slot that stands for it, never the terminal's default and never a hue a grey ground lacks; text is never its ground's color, and is held to its floor among the table's colors through the fit, or is the most legible one where none reads. Muted text recedes: a slot that stands off its ground less than its body text and is neither that text's color nor the default — at sixteen colors the terminal's stated `mutedSlot` first. Disabled text goes under the slot muted text takes, by the same 0.25: a table has no room to lift muted text past disabled and still have it recede, and disabled text has no floor to keep. Every slot is the one the writer's own downgrade rounds to — RGB distance with a cost for hue the color lacks, so a dark grey ground is black, never maroon or navy — so a caller that rounds `textOn`'s color itself lands on the same slot. Widgets write these same slots, and the template `textOn` returns the color each shows. A widget's muted text with no slot to recede in is drawn as its body text with SGR dim, Disabled text may be a slot dimmed, whichever stands nearest its stated color that far under muted, every dimmed option measured as an export draws dim, 40% toward the ground; the legacy Windows console draws no dim, so there it is never one. That attribute is the widget path's alone, and `textOn` returns the slot's undimmed color there.
 
 ```typescript
-import { ColorDepth, getThemePalette, textOn } from "@promptctl/rich-js";
+import { ColorDepth, getThemePalette, textOn } from "rich-ts";
 
 const palette = getThemePalette("nord");
 const ground = palette.get("secondary-lighten-2");
@@ -81,8 +81,8 @@ console.print(`text-error at 256 colors is shown as ${text.hex}`);
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { Console, RichText, NORD, TEXT_FITS } from "@promptctl/rich-js";
-import { richTextFuncs, paletteFuncs } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText, NORD, TEXT_FITS } from "rich-ts";
+import { richTextFuncs, paletteFuncs } from "rich-ts/template-bindings";
 
 const console = new Console();
 let fit: keyof typeof TEXT_FITS = "tinted";

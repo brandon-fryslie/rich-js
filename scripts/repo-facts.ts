@@ -90,7 +90,7 @@ const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
  * exists to remove.
  */
 export interface PackageManifest {
-  readonly name?: string;
+  readonly name: string;
   readonly exports?: Readonly<Record<string, string | { import?: string }>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
@@ -106,9 +106,24 @@ export interface PackageManifest {
  * what the package promises a consumer; a second `readFileSync` would be a
  * second reading of a file that is already the authority.
  */
-export const PACKAGE_MANIFEST: PackageManifest = JSON.parse(
-  readFileSync(PACKAGE_JSON_PATH, "utf-8"),
-) as PackageManifest;
+export const PACKAGE_MANIFEST: PackageManifest = parseManifest(readFileSync(PACKAGE_JSON_PATH, "utf-8"));
+
+/**
+ * [LAW:parse-dont-validate] The one check of what every reader takes for
+ * granted: a manifest has a name, and every specifier of the package starts
+ * with it. Past here the type says so for `name`, and nothing asks again; the
+ * other fields are read as the cast declares them.
+ */
+function parseManifest(text: string): PackageManifest {
+  const manifest = JSON.parse(text) as Omit<PackageManifest, "name"> & { readonly name?: unknown };
+  if (typeof manifest.name !== "string" || manifest.name === "") {
+    throw new Error(
+      `repo facts: ${PACKAGE_JSON_PATH} has no \`name\`; ` +
+        `cannot derive the specifier a reader would import from`,
+    );
+  }
+  return { ...manifest, name: manifest.name };
+}
 
 // [LAW:one-source-of-truth] The public entry-module set is derived from
 // the `exports` field of `package.json` at load time — never a
@@ -120,8 +135,8 @@ export const PACKAGE_MANIFEST: PackageManifest = JSON.parse(
 // from every check that walks it.
 /**
  * The published import specifier of each entry module, paired with the source
- * file it resolves to — `@promptctl/rich-js` -> `src/index.ts`,
- * `@promptctl/rich-js/widgets` -> `src/widgets/index.ts`.
+ * file it resolves to — `rich-ts` -> `src/index.ts`,
+ * `rich-ts/widgets` -> `src/widgets/index.ts`.
  *
  * [LAW:one-source-of-truth] `ENTRY_MODULES` is the values of this map. The
  * specifier is what a *reader* of the docs types; the source path is what the
@@ -130,6 +145,25 @@ export const PACKAGE_MANIFEST: PackageManifest = JSON.parse(
  */
 export const ENTRY_BY_SPECIFIER: ReadonlyMap<string, string> =
   deriveEntryModules(PACKAGE_MANIFEST);
+
+/**
+ * The specifier a reader imports the export `exposed` (`.`, `./widgets`) by:
+ * the package name with the same suffix, as Node resolves it.
+ *
+ * [LAW:one-source-of-truth] The one spelling of that rule. `ENTRY_BY_SPECIFIER`
+ * keys by it, and the lists here that name an entry point (`PEER_PROVIDERS`,
+ * `NO_STAND_IN`, the docs' main barrel) name it by its `exports` key or its
+ * source file and ask this for the specifier. Copies remain where the reader
+ * cannot import this module: tsconfig.test.json's `paths` (held by
+ * test-resolution), the published-name imports the seam tests make, and the
+ * bare-node consumer probe, which restates this rule over the name it is handed.
+ */
+export function publishedSpecifier(name: string, exposed: string): string {
+  return name + exposed.slice(1);
+}
+
+/** The main barrel's specifier — the package name itself. */
+export const MAIN_BARREL: string = publishedSpecifier(PACKAGE_MANIFEST.name, ".");
 
 export const ENTRY_MODULES: readonly string[] = Object.freeze([
   ...new Set(ENTRY_BY_SPECIFIER.values()),
@@ -144,12 +178,6 @@ export const ENTRY_MODULES: readonly string[] = Object.freeze([
  * from the temporal dead zone, at load, in every suite at once.
  */
 function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
-  if (!pkg.name) {
-    throw new Error(
-      `repo facts: ${PACKAGE_JSON_PATH} has no \`name\` field; ` +
-        `cannot derive the specifier a reader would import from`,
-    );
-  }
   if (!pkg.exports) {
     throw new Error(
       `repo facts: ${PACKAGE_JSON_PATH} has no \`exports\` field; ` +
@@ -179,9 +207,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }
-    // `exports` keys are `.` and `./sub`; the specifier a reader writes is the
-    // package name with the same suffix.
-    entries.set(pkg.name + exposed.slice(1), srcPath);
+    entries.set(publishedSpecifier(pkg.name, exposed), srcPath);
   }
   return entries;
 }
@@ -246,7 +272,7 @@ export function loadCompilerOptions(): ts.CompilerOptions {
  * [LAW:one-source-of-truth] The compiler's view of the published names, read
  * off `ENTRY_BY_SPECIFIER`: the coverage verifier, the docs' example
  * compiler and the demo build (scripts/build-demos.ts) all resolve
- * `@promptctl/rich-js/…` through it, so none of them carries a list of its
+ * `rich-ts/…` through it, so none of them carries a list of its
  * own. A coverage program without it would leave every published-name import
  * in `examples/` unresolved, and the exports it names undemonstrated.
  */

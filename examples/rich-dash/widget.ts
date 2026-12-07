@@ -10,7 +10,7 @@
  * State is the only thing that varies between widgets.
  */
 
-import type { Renderable } from "@promptctl/rich-js";
+import type { Renderable } from "rich-ts";
 
 export interface WidgetSpec<S> {
   /** Stable identifier; must match the `name` of a Layout cell. */

@@ -12,7 +12,7 @@
  * The second argument is where a wheel turn the program moves nothing with
  * goes: here, the page scrolls by that many of the terminal's rows.
  */
-import { BrowserTerminalHost, type XtermTerminal } from "@promptctl/rich-js/host";
+import { BrowserTerminalHost, type XtermTerminal } from "rich-ts/host";
 import { inspectKeys } from "./app.js";
 
 export async function mountInPage(terminal: XtermTerminal, passWheel: (lines: number) => void): Promise<void> {

@@ -5,10 +5,11 @@
  * run stops being evidence that the tested API still exists in that shape.
  *
  * [LAW:single-enforcer] The root config owns every compiler option; this file
- * only widens the inspected region to `test/` and turns emit off. The two
- * overrides below are forced: the root pins `rootDir` to `src`, which would
- * reject `test/` before type-checking it, and emitting test declarations into
- * `dist/` is not a thing anyone wants.
+ * only widens the inspected region to `test/`, turns emit off, and resolves
+ * the published names to `src/`. Each override below is forced: the root pins
+ * `rootDir` to `src`, which would reject `test/` before type-checking it,
+ * emitting test declarations into `dist/` is not a thing anyone wants, and
+ * `paths` is argued where it sits.
  */
 {
   "extends": "./tsconfig.json",
@@ -20,18 +21,19 @@
     // `src/` file it publishes, as every other in-repo reader resolves it
     // (`PUBLISHED_PATHS` in scripts/repo-facts.ts). Node would self-resolve
     // them to `dist/`, which lint runs before anything builds.
-    // test/seam/test-resolution.test.ts holds this list to that one.
+    // [LAW:one-source-of-truth] exception: a tsconfig cannot derive, so this
+    // is a copy of that list, and test/seam/test-resolution.test.ts holds it there.
     "paths": {
-      "@promptctl/rich-js": ["./src/index.ts"],
-      "@promptctl/rich-js/themes/data": ["./src/themes/data/index.ts"],
-      "@promptctl/rich-js/themes/registry": ["./src/themes/registry.ts"],
-      "@promptctl/rich-js/host": ["./src/host/index.ts"],
-      "@promptctl/rich-js/widgets": ["./src/widgets/index.ts"],
-      "@promptctl/rich-js/template-bindings": ["./src/template-bindings/index.ts"],
-      "@promptctl/rich-js/node/save": ["./src/node/save.ts"],
-      "@promptctl/rich-js/node/prompt": ["./src/node/prompt.ts"],
-      "@promptctl/rich-js/node/traceback": ["./src/node/traceback.ts"],
-      "@promptctl/rich-js/node/terminal-host": ["./src/node/terminal-host.ts"]
+      "rich-ts": ["./src/index.ts"],
+      "rich-ts/themes/data": ["./src/themes/data/index.ts"],
+      "rich-ts/themes/registry": ["./src/themes/registry.ts"],
+      "rich-ts/host": ["./src/host/index.ts"],
+      "rich-ts/widgets": ["./src/widgets/index.ts"],
+      "rich-ts/template-bindings": ["./src/template-bindings/index.ts"],
+      "rich-ts/node/save": ["./src/node/save.ts"],
+      "rich-ts/node/prompt": ["./src/node/prompt.ts"],
+      "rich-ts/node/traceback": ["./src/node/traceback.ts"],
+      "rich-ts/node/terminal-host": ["./src/node/terminal-host.ts"]
     }
   },
   "include": ["test"]

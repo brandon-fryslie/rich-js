@@ -14,8 +14,8 @@
  * for is `requested`, the time to seek to given the time now; the session
  * seeks the app's timeline there on every change.
  */
-import { Animation, RichText, Segment, render, type RenderOptions } from "@promptctl/rich-js";
-import { WidgetBase, type WidgetKeyEvent, type WidgetMouseEvent } from "@promptctl/rich-js/widgets";
+import { Animation, RichText, Segment, render, type RenderOptions } from "rich-ts";
+import { WidgetBase, type WidgetKeyEvent, type WidgetMouseEvent } from "rich-ts/widgets";
 
 /** The seconds the bar spans: the window of the timeline the time is in. */
 export const WINDOW = 30;

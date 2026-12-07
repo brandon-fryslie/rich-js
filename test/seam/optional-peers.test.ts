@@ -79,7 +79,7 @@ describe("PEER_PROVIDERS", () => {
   it("gives every row a reason", () => {
     for (const [name, provider] of Object.entries(PEER_PROVIDERS)) {
       expect(provider.why.length, `PEER_PROVIDERS.${name} needs a why`).toBeGreaterThan(40);
-      expect(provider.entries.length, `PEER_PROVIDERS.${name} needs an entry`).toBeGreaterThan(0);
+      expect(provider.subpaths.length, `PEER_PROVIDERS.${name} needs a subpath`).toBeGreaterThan(0);
     }
   });
 });
@@ -107,7 +107,7 @@ describe("the published surface declares what it needs", () => {
  */
 describe("what each published subpath costs to install", () => {
   it("charges the main barrel nothing", () => {
-    expect(packagesFor("@promptctl/rich-js")).toEqual([]);
+    expect(packagesFor("rich-ts")).toEqual([]);
   });
 
   /**
@@ -117,8 +117,8 @@ describe("what each published subpath costs to install", () => {
    * reason, so they are two values of one test rather than two copies of it.
    */
   const SUBPATH_PEERS = [
-    { entry: "@promptctl/rich-js/widgets", pkg: "mobx" },
-    { entry: "@promptctl/rich-js/template-bindings", pkg: "@promptctl/go-template-js" },
+    { entry: "rich-ts/widgets", pkg: "mobx" },
+    { entry: "rich-ts/template-bindings", pkg: "@promptctl/go-template-js" },
   ];
 
   it.each(SUBPATH_PEERS)("charges $pkg to $entry and to nothing else", ({ entry, pkg }) => {
@@ -141,7 +141,7 @@ describe("what each published subpath costs to install", () => {
   });
 
   it("keeps the node airlock an opt-in to builtins, not to new installs", () => {
-    const barrel = packagesFor("@promptctl/rich-js");
+    const barrel = packagesFor("rich-ts");
     const nodeEntries = [...ENTRY_BY_SPECIFIER.keys()].filter((e) => e.includes("/node/"));
     expect(nodeEntries.length).toBeGreaterThan(0);
     for (const entry of nodeEntries) {
@@ -163,7 +163,7 @@ const MANIFEST = {
   peerDependenciesMeta: { mobx: { optional: true } },
 };
 
-const PROVIDERS = { mobx: { entries: ["@scope/lib/widgets"], why: "the widget layer's state" } };
+const PROVIDERS = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } };
 
 function reach(entry: string, pkg: string): PackageReach {
   return { entry, package: pkg, file: "src/x.ts", line: 3, via: ["src/e.ts", "src/x.ts"] };

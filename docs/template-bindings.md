@@ -1,12 +1,12 @@
 # Template Bindings
 
-rich-js can hand its entire styling vocabulary to a template engine, so styled text is authored as a template instead of assembled in code. Colors, attributes, and links become ordinary template functions:
+rich-ts can hand its entire styling vocabulary to a template engine, so styled text is authored as a template instead of assembled in code. Colors, attributes, and links become ordinary template functions:
 
 ```handlebars
 {{ "deploy paused" | fg (color "text-warning") | bold }}
 ```
 
-There is no second markup grammar here. The syntax is standard [Go template](https://pkg.go.dev/text/template) syntax, parsed by [`@promptctl/go-template-js`](https://www.npmjs.com/package/@promptctl/go-template-js) — one parser, one AST, one error dialect. This module contributes only the styling functions. The engine is a peer dependency rather than a bundled one, so you install it alongside rich-js — `npm install @promptctl/rich-js @promptctl/go-template-js` — before reaching for this subpath. Without it, the import itself fails with `ERR_MODULE_NOT_FOUND`; the main entry point is unaffected.
+There is no second markup grammar here. The syntax is standard [Go template](https://pkg.go.dev/text/template) syntax, parsed by [`@promptctl/go-template-js`](https://www.npmjs.com/package/@promptctl/go-template-js) — one parser, one AST, one error dialect. This module contributes only the styling functions. The engine is a peer dependency rather than a bundled one, so you install it alongside rich-ts — `npm install rich-ts @promptctl/go-template-js` — before reaching for this subpath. Without it, the import itself fails with `ERR_MODULE_NOT_FOUND`; the main entry point is unaffected.
 
 Use [markup](/markup) instead when a human writes the string and the styling is inline: `[bold red]alert[/]` is shorter and needs no engine. Reach for template bindings when the text is assembled from data, when the styling itself is computed, or when the template lives in a config file an author edits without redeploying.
 
@@ -15,8 +15,8 @@ Use [markup](/markup) instead when a human writes the string and the styling is 
 Complete — save it and run it:
 
 ```typescript
-import { Console, RichText } from "@promptctl/rich-js";
-import { createRichTextEngine } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText } from "rich-ts";
+import { createRichTextEngine } from "rich-ts/template-bindings";
 
 const console = new Console();
 const engine = createRichTextEngine();
@@ -47,8 +47,8 @@ Animation is not a third map to merge. It answers a different question — what 
 
 ```typescript silent
 import { createEngine, type Engine } from "@promptctl/go-template-js";
-import { RichText, GRUVBOX } from "@promptctl/rich-js";
-import { richTextFuncs, paletteFuncs } from "@promptctl/rich-js/template-bindings";
+import { RichText, GRUVBOX } from "rich-ts";
+import { richTextFuncs, paletteFuncs } from "rich-ts/template-bindings";
 
 let theme = GRUVBOX;
 
@@ -108,8 +108,8 @@ Each of the eleven text attributes registers as a one-argument function: `bold`,
 Piping four attributes onto every one of a dozen fragments spreads one decision across a dozen edit sites. `style` collapses a whole bundle into a single call, and because the bundle is an ordinary string it flows through Go-template variables with no extra machinery:
 
 ```typescript
-import { Console, RichText } from "@promptctl/rich-js";
-import { createRichTextEngine } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText } from "rich-ts";
+import { createRichTextEngine } from "rich-ts/template-bindings";
 
 const console = new Console();
 const engine = createRichTextEngine();
@@ -153,8 +153,8 @@ A color crosses the template seam as a `#RRGGBB` string, not an opaque object, a
 Because a color is a value, a scale is one function applied with different numbers:
 
 ```typescript
-import { Console, RichText } from "@promptctl/rich-js";
-import { createRichTextEngine } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText } from "rich-ts";
+import { createRichTextEngine } from "rich-ts/template-bindings";
 
 const console = new Console();
 const engine = createRichTextEngine();
@@ -169,8 +169,8 @@ console.print(RichText.fromFragments(engine.compile(scale)({})));
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { Console, RichText, GRUVBOX } from "@promptctl/rich-js";
-import { richTextFuncs, paletteFuncs } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText, GRUVBOX } from "rich-ts";
+import { richTextFuncs, paletteFuncs } from "rich-ts/template-bindings";
 
 const console = new Console();
 // `ramp` is a palette function — its stops may be palette names — so it is
@@ -198,8 +198,8 @@ Stops are color references, resolved through the same path as `color` (see below
 Holding the result of `contrastOn` in a variable is what makes a swatch that cannot be unreadable — the same color feeds both the background and the choice of ink over it:
 
 ```typescript
-import { Console, RichText } from "@promptctl/rich-js";
-import { createRichTextEngine } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText } from "rich-ts";
+import { createRichTextEngine } from "rich-ts/template-bindings";
 
 const console = new Console();
 const engine = createRichTextEngine();
@@ -222,8 +222,8 @@ Each OKLCH axis function round-trips sRGB → OKLCH → sRGB, so chaining three 
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { Console, RichText, GRUVBOX } from "@promptctl/rich-js";
-import { richTextFuncs, paletteFuncs } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText, GRUVBOX } from "rich-ts";
+import { richTextFuncs, paletteFuncs } from "rich-ts/template-bindings";
 
 const console = new Console();
 let theme = GRUVBOX;
@@ -263,8 +263,8 @@ Passing a palette name where a color belongs is the other common slip, and it na
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { Console, RichText, GRUVBOX } from "@promptctl/rich-js";
-import { paletteFuncs, richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText, GRUVBOX } from "rich-ts";
+import { paletteFuncs, richTextFuncs, withAnimation } from "rich-ts/template-bindings";
 
 const console = new Console();
 let frameTime = 0;
@@ -293,12 +293,12 @@ for (frameTime of [10, 10.2, 10.4, 10.6, 11, 12]) {
 
 The tween changes with every frame and the typewriter stops changing once the text is typed. Every function says when what it drew will next change, so a host that schedules redraws knows when to look again, and it says so only for output that depends on it. A number or a color has no cells to carry that moment, so each function marks its value instead, and the engine carries the mark beside the value through every variable, `printf`, comparison and `template` invocation it passes. `emitted` then stamps the cells of every fragment whose action read a marked value with the validity interval it is in, the way a placed [frame sequence](/frames) stamps its own cells, and `decided` tells the frame's `onValidity` of a mark the output may depend on with no cell to say so yet: one an `if`, `with` or `range` decided on, whichever arm it took, and by the same rule one a writing function or a throwing action read; the engine's `decided` is the authority on when it is called. A value a template computes and never draws or decides on, <code v-pre>{{ $t := tween 2 "linear" 0 0 1 }}still</code>, reports nothing, so a still bar never claims to move.
 
-A template evaluated inside a rich-js frame, by a renderable in an [`App`](/app#animating-at-a-frame-rate) or a `Live`, hands on the frame it is drawn in. `templateFrame(options)` reads it off that renderable's render options. The app then paints while a tween moves, stops once it lands, and draws it reduced when the app's `reducedMotion` says so. The frame's time is already on the app's timeline, so register no `timeline` of your own here:
+A template evaluated inside a rich-ts frame, by a renderable in an [`App`](/app#animating-at-a-frame-rate) or a `Live`, hands on the frame it is drawn in. `templateFrame(options)` reads it off that renderable's render options. The app then paints while a tween moves, stops once it lands, and draws it reduced when the app's `reducedMotion` says so. The frame's time is already on the app's timeline, so register no `timeline` of your own here:
 
 ```ts silent
 import { createEngine } from "@promptctl/go-template-js";
-import { RichText, type Renderable } from "@promptctl/rich-js";
-import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "@promptctl/rich-js/template-bindings";
+import { RichText, type Renderable } from "rich-ts";
+import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "rich-ts/template-bindings";
 
 let drawnIn: TemplateFrame = { time: 0 };
 const engine = createEngine<RichText>(
@@ -315,12 +315,12 @@ const gauge: Renderable = {
 
 ### Pausing, reversing and reduced motion
 
-A host outside rich-js plays its own clock through a timeline. The second argument's `timeline` is a getter for the [timeline](/animation#playback-a-timeline) every function is drawn on, mapping the frame's `time`; it defaults to that time as it is. Return a paused timeline to freeze a session's animations, or a reversed one to run them backwards, with nothing recompiled; a frame drawn on a paused timeline says it will never change. A frame that says `reducedMotion: true` has every animation drawn [reduced](/animation#reduced-motion): a tween jumps to its target when it starts, a loop holds at its start, and a typewriter shows its text whole. A frame that says `asciiOnly: true` makes the glyphs an effect picks for itself, such as rain, ASCII:
+A host outside rich-ts plays its own clock through a timeline. The second argument's `timeline` is a getter for the [timeline](/animation#playback-a-timeline) every function is drawn on, mapping the frame's `time`; it defaults to that time as it is. Return a paused timeline to freeze a session's animations, or a reversed one to run them backwards, with nothing recompiled; a frame drawn on a paused timeline says it will never change. A frame that says `reducedMotion: true` has every animation drawn [reduced](/animation#reduced-motion): a tween jumps to its target when it starts, a loop holds at its start, and a typewriter shows its text whole. A frame that says `asciiOnly: true` makes the glyphs an effect picks for itself, such as rain, ASCII:
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { Console, RichText, Timeline } from "@promptctl/rich-js";
-import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
+import { Console, RichText, Timeline } from "rich-ts";
+import { richTextFuncs, withAnimation } from "rich-ts/template-bindings";
 
 const console = new Console();
 let host = 0;
@@ -345,8 +345,8 @@ for (host of [5.25, 5.5]) draw(`reversed ${host}s`);
 `renderTemplate` is the shortcut for the live-render case — a preview pane, a status line, anything that recompiles a template the user is currently editing. It compiles, flattens the fragments, renders to a `Segment[]`, and a template that fails to parse or evaluate degrades instead of throwing:
 
 ```typescript
-import { segmentsToString, resolveOutputTarget } from "@promptctl/rich-js";
-import { createRichTextEngine, renderTemplate } from "@promptctl/rich-js/template-bindings";
+import { segmentsToString, resolveOutputTarget } from "rich-ts";
+import { createRichTextEngine, renderTemplate } from "rich-ts/template-bindings";
 
 const engine = createRichTextEngine();
 
@@ -361,8 +361,8 @@ process.stdout.write(segmentsToString(segments, resolveOutputTarget("auto")) + "
 On a parse or evaluation failure it returns a single segment reading `[error: …]`, dim red unless `errorStyle` says otherwise — one line, drawn to the same `maxWidth` as a successful render and ending in `…` where the message had to be cut — which a caller can drop into their layout unchanged. Even a malformed `errorStyle` cannot break that promise — an unparseable spec falls back to the built-in style rather than propagating the failure it was supposed to report.
 
 ```typescript
-import { segmentsToString, resolveOutputTarget } from "@promptctl/rich-js";
-import { createRichTextEngine, renderTemplate } from "@promptctl/rich-js/template-bindings";
+import { segmentsToString, resolveOutputTarget } from "rich-ts";
+import { createRichTextEngine, renderTemplate } from "rich-ts/template-bindings";
 
 const engine = createRichTextEngine();
 

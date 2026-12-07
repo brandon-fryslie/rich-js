@@ -12,7 +12,7 @@ import { EXAMPLE_SIZE, MAX_TERMINAL_CELLS } from "../../docs/.vitepress/terminal
 
 const SETUP: CardSetup = {
   before: [
-    { origin: "imports", lines: ['import { Console } from "@promptctl/rich-js";', ""] },
+    { origin: "imports", lines: ['import { Console } from "rich-ts";', ""] },
     { origin: "from 'Basic usage'", lines: ["const console = new Console();", "", "{"] },
   ],
   after: ["}"],

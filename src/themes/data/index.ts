@@ -32,7 +32,7 @@ import textualLight from "./textual-light.js";
 import tokyoNight from "./tokyo-night.js";
 
 /**
- * All bundled theme palettes, keyed by name (20 Textual-ported + 2 rich-js
+ * All bundled theme palettes, keyed by name (20 Textual-ported + 2 rich-ts
  * synthetic: `default` and `svg-export`). `as const` preserves the literal-
  * type keys so `ThemeName` (below) is `"atom-one-dark" | "..."`, not
  * `string`. Callers must type their input as `ThemeName` explicitly to get

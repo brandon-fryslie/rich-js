@@ -44,7 +44,7 @@ export default defineComponent({
         "section",
         {
           class: "rich-showcase",
-          "aria-label": "rich-js, running live",
+          "aria-label": "rich-ts, running live",
           // The terminal the card runs its program in, for the stylesheet to size it by.
           style: { "--rich-example-columns": EXAMPLE_TERMINAL.columns, "--rich-example-rows": EXAMPLE_TERMINAL.rows },
         },

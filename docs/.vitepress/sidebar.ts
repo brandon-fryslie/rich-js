@@ -41,6 +41,7 @@ export const guideSidebar: SidebarGroup[] = [
     text: 'Getting Started',
     items: [
       { text: 'Introduction', link: '/introduction' },
+      { text: 'Coming from chalk, boxen, cli-table3, ora', link: '/coming-from-chalk' },
       { text: 'Console', link: '/console' },
       { text: 'Styles', link: '/style' },
       { text: 'Markup', link: '/markup' },

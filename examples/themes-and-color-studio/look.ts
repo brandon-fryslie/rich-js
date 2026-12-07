@@ -1,5 +1,5 @@
 /** The look every section shares: how a swatch is painted, and the text around it. */
-import { ColorRgba, ensureContrast, graphemes, RichText, Style } from "@promptctl/rich-js";
+import { ColorRgba, ensureContrast, graphemes, RichText, Style } from "rich-ts";
 
 /**
  * Build a `Style` that paints `fg` text on `bg`, flattening alpha against

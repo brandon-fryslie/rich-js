@@ -6,7 +6,7 @@ that tag with its closing tag, it calls the handler with the text between them,
 and the `RichText` the handler returns takes the pair's place:
 
 ```typescript
-import { MarkupRegistry, RichText, renderMarkup } from "@promptctl/rich-js";
+import { MarkupRegistry, RichText, renderMarkup } from "rich-ts";
 
 const tags = new MarkupRegistry();
 tags.register("kbd", ({ children }) => {

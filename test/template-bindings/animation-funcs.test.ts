@@ -382,7 +382,7 @@ describe("a validity interval reaches the frame only through what is drawn or de
     it.each([
       [`a color sink`, `{{ fg (${STEPPED}) "x" }}`],
       [`a variable`, `{{ $c := ${STEPPED} }}{{ fg $c "x" }}`],
-      [`printf, a function rich-js does not own`, `{{ $c := ${STEPPED} }}{{ printf "%s" $c }}`],
+      [`printf, a function rich-ts does not own`, `{{ $c := ${STEPPED} }}{{ printf "%s" $c }}`],
       [`an emission of the bare value`, `{{ $c := ${STEPPED} }}{{ $c }}`],
       [`a comparison`, `{{ $c := ${STEPPED} }}{{ eq $c "#ff0000" }}`],
       [`the dot of a template invocation`, `{{ define "paint" }}{{ fg . "x" }}{{ end }}{{ $c := ${STEPPED} }}{{ template "paint" $c }}`],

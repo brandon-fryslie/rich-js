@@ -3,7 +3,7 @@
 A terminal can do more than draw cells: show a progress indicator in its tab
 or dock, change its tab color, raise a notification. Each terminal spells these
 differently, some not at all, and a multiplexer such as tmux sits between and
-decides what reaches the terminal behind it. rich-js chooses what to send from
+decides what reaches the terminal behind it. rich-ts chooses what to send from
 **capabilities**, not terminal names. A name is evidence toward a capability,
 and how good that evidence is goes with it.
 
@@ -59,7 +59,7 @@ back — keeps it.
 
 ## Asking the terminal who it is
 
-`askTerminalIdentity(app)`, from `@promptctl/rich-js/host`, asks the terminal
+`askTerminalIdentity(app)`, from `rich-ts/host`, asks the terminal
 an `App` runs on with XTVERSION (`CSI > 0 q`) and returns the app's features
 with the answer weighed in, to set as `app.terminalFeatures`, or `undefined`
 when it learned nothing. A terminal that
@@ -91,7 +91,7 @@ Every decision is reported to `onSend`, including the ones that write nothing,
 each with its reason:
 
 ```ts
-import { Console, Progress, declareCapabilities, type TerminalSend } from "@promptctl/rich-js";
+import { Console, Progress, declareCapabilities, type TerminalSend } from "rich-ts";
 
 const log: TerminalSend[] = [];
 const console = new Console({
@@ -140,9 +140,9 @@ sent only when it changes, and given back on every way the app ends or
 suspends. A field left out is the terminal's own.
 
 ```ts silent
-import { ColorRgba, RichText } from "@promptctl/rich-js";
-import { App } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { ColorRgba, RichText } from "rich-ts";
+import { App } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const app = new App({ host: new NodeTerminalHost(), surface: "alternate", view: new RichText("deploying…") });
 const amber = new ColorRgba(224, 160, 32);
@@ -231,7 +231,7 @@ them, a curly, dotted or dashed underline is written as a plain one and the
 color is left out:
 
 ```ts
-import { Console, declareCapabilities } from "@promptctl/rich-js";
+import { Console, declareCapabilities } from "rich-ts";
 
 const markup = "[curlyUnderline underlineColor red]spelled wrong[/]";
 for (const declared of [[], ["SGR 4:n", "SGR 58"]]) {

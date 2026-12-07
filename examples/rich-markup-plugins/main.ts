@@ -5,7 +5,7 @@
  * The entry for `npm run markup-plugins` and for the demo's card on the docs
  * site alike. Edit a sample or a handler and the card draws it again.
  */
-import { Console, MarkupRegistry, globalMarkupRegistry, renderMarkup, RichText, Style } from "@promptctl/rich-js";
+import { Console, MarkupRegistry, globalMarkupRegistry, renderMarkup, RichText, Style } from "rich-ts";
 
 const console = new Console();
 

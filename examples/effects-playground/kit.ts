@@ -11,7 +11,7 @@
  * names.
  */
 
-import { Animation, CATPPUCCIN_MOCHA, ColorDepth, ColorSpec, Console, Effected, Group, Live, Padding, RichText, Style, frameRate, systemClock, type Effect } from "@promptctl/rich-js";
+import { Animation, CATPPUCCIN_MOCHA, ColorDepth, ColorSpec, Console, Effected, Group, Live, Padding, RichText, Style, frameRate, systemClock, type Effect } from "rich-ts";
 import { drawnSubject, stripSubject, textSubject, type DrawnSubject } from "../effects-feel/subjects.js";
 
 export { pulsedOn, type DrawnSubject } from "../effects-feel/subjects.js";

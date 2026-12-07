@@ -26,7 +26,7 @@ describe("published names in the test suite", () => {
   });
 
   it("vitest imports a published name as the src/ module itself", async () => {
-    const [published, source] = await Promise.all([import("@promptctl/rich-js"), import("../../src/index.js")]);
+    const [published, source] = await Promise.all([import("rich-ts"), import("../../src/index.js")]);
     expect(published.Console).toBe(source.Console);
   });
 });

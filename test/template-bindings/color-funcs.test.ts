@@ -20,7 +20,7 @@ import { ink } from "../../src/widgets/ink.js";
 import { baseStyleOf } from "../core/base-style.js";
 
 // [LAW:behavior-not-structure] Every assertion below compares what a template
-// produces against what the underlying rich-js function produces for the same
+// produces against what the underlying rich-ts function produces for the same
 // inputs. The binding's contract is "the template surface is a faithful,
 // composable view of the color math" — not any particular registration shape.
 

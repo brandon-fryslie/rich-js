@@ -28,7 +28,7 @@ Endpoints (`null` left or right) are explicit positions in the protocol — ever
 ## Basic use
 
 ```typescript
-import { Console, Strip, RichText, SEPARATOR_STYLES, separatorNamed, Style } from "@promptctl/rich-js";
+import { Console, Strip, RichText, SEPARATOR_STYLES, separatorNamed, Style } from "rich-ts";
 
 const console = new Console();
 
@@ -65,7 +65,7 @@ Every built-in separator is a `CellSeparator`, and what tells them apart is data
 Any seam ends in any caps. `SEPARATORS` and `END_CAPS` are the bundled halves by name, and `new CellSeparator(seam, caps)` puts two of them together:
 
 ```typescript
-import { END_CAPS, CellSeparator, SEPARATORS } from "@promptctl/rich-js";
+import { END_CAPS, CellSeparator, SEPARATORS } from "rich-ts";
 
 // prism's three stepping arrows between the cells, ended in bubble's caps.
 console.print(
@@ -105,7 +105,7 @@ A separator is checked once, when it is built, and the constructor throws on any
 - a non-ASCII glyph in an `ascii` form.
 
 ```typescript
-import { END_CAPS, CellSeparator, type SeparatorSeam } from "@promptctl/rich-js";
+import { END_CAPS, CellSeparator, type SeparatorSeam } from "rich-ts";
 
 // A seam the table does not bundle: two arrows meeting point to point, the
 // right background reaching back into the left. Ended in powerline's caps.
@@ -174,7 +174,7 @@ console.print(
   new Strip(
     [
       cell(" ~/code ", "#dbeafe on #2563eb"),
-      cell(" rich-js ", "bold #ffffff on #2563eb"),
+      cell(" rich-ts ", "bold #ffffff on #2563eb"),
       cell(" master ", "#052e16 on #4ade80"),
       cell(" ✎ 2 ", "#422006 on #facc15"),
     ],
@@ -299,7 +299,7 @@ console.print(
 A seam and its caps cover any join drawn as fixed runs of cells. Underneath them, a separator is a pure function `(leftItem | null, rightItem | null, { index }) -> Renderable`, and implementing that interface defines a separator no seam and caps can express. `index` counts joins from the strip's start: the join before item `i` is `i`, and the end after the last of `n` items is `n`. Where a `FlexStrip` wraps, the end cap and the next line's lead both carry the index of the seam they replace, so every seam keeps its index however the strip wraps.
 
 ```typescript
-import type { Separator, Renderable, RenderOptions, StyledRenderable } from "@promptctl/rich-js";
+import type { Separator, Renderable, RenderOptions, StyledRenderable } from "rich-ts";
 
 // One cell split down the middle: its left half in the left item's
 // background, its right half in the right item's.
@@ -352,7 +352,7 @@ status.stylize("bright_green", 6, 7);   // "S"
 status.stylize("bright_green", 8, 10);  // "+3"
 status.stylize("bright_red",   11, 13); // "-2"
 
-console.print(new Strip([status, cell(" rich-js ", "#ffffff on #9333ea")], SEPARATOR_STYLES.powerline));
+console.print(new Strip([status, cell(" rich-ts ", "#ffffff on #9333ea")], SEPARATOR_STYLES.powerline));
 ```
 
 The cell's left and right edges both report `white on blue` (the base style), so the powerline arrows on either side stay consistent. The `S`/`+3`/`-2` runs in the interior have their own fg without touching the separator.
@@ -372,7 +372,7 @@ If the leftmost and rightmost columns of a cell carry different backgrounds (e.g
 `FlexStrip` packs styled items into as many fit on a line and breaks to the next, like CSS `flex-wrap`. It uses the same `Separator` protocol — every line is its own sub-strip, so a line break is just a pair of endpoints.
 
 ```typescript
-import { FlexStrip, RichText, SEPARATOR_STYLES, Style } from "@promptctl/rich-js";
+import { FlexStrip, RichText, SEPARATOR_STYLES, Style } from "rich-ts";
 
 const strip = new FlexStrip(
   tags.map(

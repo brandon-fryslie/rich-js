@@ -14,7 +14,7 @@ import { setupRegions, type SetupStart } from "../../docs/.vitepress/theme/setup
 
 const SETUP: CardSetup = {
   before: [
-    { origin: "imports", lines: ['import { Console, Table } from "@promptctl/rich-js";', ""] },
+    { origin: "imports", lines: ['import { Console, Table } from "rich-ts";', ""] },
     { origin: "from 'Basic usage'", lines: ["const console = new Console();", "", "{"] },
   ],
   after: ["}"],

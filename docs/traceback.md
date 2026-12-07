@@ -37,7 +37,7 @@ A rich traceback prints an error as its name and message, followed by one line p
 Catch an error and print a rich traceback. Here `processUser(user)` stands for your own code, and it throws:
 
 ```typescript
-import { Traceback } from "@promptctl/rich-js";
+import { Traceback } from "rich-ts";
 
 try {
   processUser(user);
@@ -55,7 +55,7 @@ A traceback shows only what the error's stack records. It cannot show source lin
 Register rich tracebacks for every crash — both uncaught exceptions and unhandled promise rejections. Put this at the entry point of your application:
 
 ```typescript node
-import { installTraceback } from "@promptctl/rich-js/node/traceback";
+import { installTraceback } from "rich-ts/node/traceback";
 
 // All crashes now use rich formatting
 installTraceback();
@@ -72,11 +72,11 @@ To cover that window too, put the call in its own module:
 
 ```typescript node
 // crash-reporting.ts
-import { installTraceback } from "@promptctl/rich-js/node/traceback";
+import { installTraceback } from "rich-ts/node/traceback";
 installTraceback();
 ```
 
-Then make `import "./crash-reporting.js";` the first import of your entry file. A module's imports evaluate in the order they are written, so every module the entry file imports after it evaluates with the handler installed. The exception is what `crash-reporting.js` itself imports — rich-js and its dependencies — which has already evaluated by then.
+Then make `import "./crash-reporting.js";` the first import of your entry file. A module's imports evaluate in the order they are written, so every module the entry file imports after it evaluates with the handler installed. The exception is what `crash-reporting.js` itself imports — rich-ts and its dependencies — which has already evaluated by then.
 
 Node's `--import ./crash-reporting.js` flag does the same thing from outside the module graph.
 :::

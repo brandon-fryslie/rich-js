@@ -2,7 +2,7 @@
  * terminal-host on this process's terminal: the entry for `npm run
  * terminal-host` and for the demo's card, where the terminal is the card's.
  */
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { inspectKeys } from "./app.js";
 
 const host = new NodeTerminalHost();

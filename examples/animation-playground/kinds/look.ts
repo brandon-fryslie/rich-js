@@ -9,7 +9,7 @@
  * program places one in any container. Nothing a kind file writes reads the
  * frame's time; the panel draws the animation at it.
  */
-import { CATPPUCCIN_MOCHA, EASES, Panel, type Renderable } from "@promptctl/rich-js";
+import { CATPPUCCIN_MOCHA, EASES, Panel, type Renderable } from "rich-ts";
 
 /** One kind of motion: what it is called, and the titled panel it is shown in. */
 export interface Kind {

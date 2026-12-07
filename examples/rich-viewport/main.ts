@@ -14,9 +14,9 @@
  * scrolls the window with no code here: `WidgetApp` does that for any viewport
  * under the pointer.
  */
-import { Group, Panel, RichText, SCROLLBAR, Viewport, moveSelection } from "@promptctl/rich-js";
-import { WidgetApp } from "@promptctl/rich-js/widgets";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { Group, Panel, RichText, SCROLLBAR, Viewport, moveSelection } from "rich-ts";
+import { WidgetApp } from "rich-ts/widgets";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const ENTRIES = Array.from({ length: 40 }, (_, i) => {
   const method = ["GET", "POST", "PUT", "DELETE"][i % 4]!;

@@ -35,7 +35,7 @@ const OPTIONS = { maxWidth: 40, colorSystem: ColorDepth.TRUECOLOR, terminal: CAT
 const NEVER = Number.POSITIVE_INFINITY;
 const EVER = Number.NEGATIVE_INFINITY;
 
-const label = new RichText(" rich-js ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
+const label = new RichText(" rich-ts ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
 /** Reads every frame, promising no validity interval. */
 const drifting: Effect = () => Animation.continuous((t) => (look) => ({ ...look, fg: new ColorRgba(Math.floor(t * 50) % 256, 0, 0) }));
 /** Reads every frame where the element sets a color of its own, and holds where it sets none. */

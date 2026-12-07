@@ -132,7 +132,7 @@ describe("installTraceback", () => {
     const output = reported();
     expect(output).toContain("NonError");
     expect(output).toContain("code: 42");
-    // A thrown plain object has no call site; rich-js's own frames would be
+    // A thrown plain object has no call site; rich-ts's own frames would be
     // a lie about where the fault is.
     expect(output).not.toContain("src/node/traceback");
   });

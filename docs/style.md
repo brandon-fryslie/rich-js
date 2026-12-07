@@ -1,6 +1,6 @@
 # Styles
 
-A **style** describes visual appearance: color, background color, and text attributes like bold or italic. Styles appear throughout rich-js wherever visual presentation is configured.
+A **style** describes visual appearance: color, background color, and text attributes like bold or italic. Styles appear throughout rich-ts wherever visual presentation is configured.
 
 ## Style definitions (string syntax)
 
@@ -25,7 +25,7 @@ for (const [style, meaning] of forms) {
 
 The first two are ANSI magenta, so the terminal's theme picks the shade; the next two are the same exact purple wherever they are drawn. `blend(a,b,t)` is the color `t` of the way from `a` to `b`, for any two colors but `default`. A mix reaching a theme's own color takes that theme's shade: exported under a theme, it is mixed from the theme's `magenta`, while a live terminal is sent the mix of the standard `magenta`.
 
-Hex and RGB give access to the full 16.7 million truecolor range. rich-js automatically downsamples to the nearest available color when the terminal doesn't support truecolor.
+Hex and RGB give access to the full 16.7 million truecolor range. rich-ts automatically downsamples to the nearest available color when the terminal doesn't support truecolor.
 
 ### Background color
 
@@ -60,7 +60,7 @@ for (const style of ["red on white", "#ff0000 on #ffffff", "bold cyan on dark_bl
 A terminal draws one underline under a cell, so a style holds one: `underline` (`u`), `doubleUnderline` (`uu`), `curlyUnderline`, `dottedUnderline` or `dashedUnderline`. A style laid over another replaces its underline whole, and `not` with one of the five spellings takes that kind off: `underline not doubleUnderline` keeps its plain line, as in Rich. A `not` with no other underline before it in the definition means no underline at all, so `not dottedUnderline` laid over a plain underline removes it too. `underlineColor` takes a color for the line alone; without it the line is drawn in the text's color.
 
 ```typescript
-import { Console, declareCapabilities } from "@promptctl/rich-js";
+import { Console, declareCapabilities } from "rich-ts";
 
 // The example terminal draws them, so say so: a console sends them only where it is told.
 const drawing = new Console({ terminalFeatures: { capabilities: declareCapabilities(["SGR 4:n", "SGR 58"]) } });
@@ -107,7 +107,7 @@ Links are written as OSC 8 hyperlinks, each carrying an `id` derived from its UR
 The string definition is parsed into a `Style` object. You can construct one directly instead:
 
 ```typescript
-import { Style } from "@promptctl/rich-js";
+import { Style } from "rich-ts";
 
 const s = new Style({ bold: true, color: "red", bgcolor: "white" });
 console.print(" built from an options object ", { style: s });
@@ -136,7 +136,7 @@ console.print(` ${full} `, { style: full }); // bold red on white
 If styles are scattered through code as strings, changing a color means hunting down every occurrence. **Themes** solve this by naming styles centrally.
 
 ```typescript
-import { Console, Theme } from "@promptctl/rich-js";
+import { Console, Theme } from "rich-ts";
 
 const theme = new Theme({
   "my.header":  "bold magenta",
@@ -157,10 +157,10 @@ A name is looked up when it is printed, in the theme of the console doing the pr
 
 ### Customizing defaults
 
-A `Theme` starts from the built-in styles and overrides any names it defines. The built-in names are what rich-js itself draws with — `ReprHighlighter` styles numbers as `repr.number`, and a `Table` header is `table.header` — so redefining one changes how every console given the theme draws it:
+A `Theme` starts from the built-in styles and overrides any names it defines. The built-in names are what rich-ts itself draws with — `ReprHighlighter` styles numbers as `repr.number`, and a `Table` header is `table.header` — so redefining one changes how every console given the theme draws it:
 
 ```typescript
-import { Console, Theme } from "@promptctl/rich-js";
+import { Console, Theme } from "rich-ts";
 
 const theme = new Theme({
   // The ReprHighlighter styles every number it finds as "repr.number"
@@ -187,7 +187,7 @@ Text forgives a missing name, but a renderable may not: a `Table` looks up `tabl
 ## When a style is invalid
 
 If styled text printed plain, a style in it probably failed to parse. A style
-inside text that rich-js cannot parse does not throw: the text prints unstyled,
+inside text that rich-ts cannot parse does not throw: the text prints unstyled,
 and by default nothing reports it. The whole style string is dropped, not only
 the word that failed, so `[bold rd]typo color[/]` prints neither red nor bold. A
 name the console's theme does not define is dropped the same way.
@@ -218,7 +218,7 @@ Pass `onStyleError` to the `Console` to hear about each style it drops.
 `StyleSyntaxError` and the whole style string that failed:
 
 ```typescript
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 
 const stderr = new Console({ stderr: true });
 

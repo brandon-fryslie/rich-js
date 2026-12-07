@@ -26,7 +26,7 @@ exampleContext: |
 A common use case is laying out a directory listing — the same way `ls` does. Here `entries` is what `readdirSync(".", { withFileTypes: true })` returns, and directories are colored the way `ls --color` colors them:
 
 ```typescript
-import { Console, Columns } from "@promptctl/rich-js";
+import { Console, Columns } from "rich-ts";
 
 const console = new Console();
 
@@ -74,7 +74,7 @@ console.print(new Columns(files, { expand: true }));
 Columns can contain any renderable, not just strings — `Panel`, `Table`, `Tree`, etc.:
 
 ```typescript
-import { Panel } from "@promptctl/rich-js";
+import { Panel } from "rich-ts";
 
 const cards = items.map((item) =>
   new Panel(`[italic]${item.description}[/]`, {

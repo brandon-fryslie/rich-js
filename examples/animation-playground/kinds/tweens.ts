@@ -7,7 +7,7 @@
  * `Animation.repeat(period, cyclic(turns))`, so a value moves to the next
  * target every few seconds, and back again when the timeline runs backwards.
  */
-import { Animation, ColorRamp, ColorRgba, EASES, ProgressBar, RichText, cyclic, spring, tween } from "@promptctl/rich-js";
+import { Animation, ColorRamp, ColorRgba, EASES, ProgressBar, RichText, cyclic, spring, tween } from "rich-ts";
 import { SLOT, kind, type Kind } from "./look.js";
 
 const COUNTS = [120, 870, 430, 1204, 60, 655];

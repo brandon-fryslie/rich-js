@@ -2,9 +2,15 @@
  * The rich-dash demo in its card on the demo page: every panel draws from its
  * staging, the dashboard keeps repainting, and `q` ends it.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { REPO_ROOT } from "../scripts/repo-facts.js";
 import { card, cardRows } from "./card-screen.js";
+
+/** The README's title, which the README panel draws from the staged copy of it. */
+const README_TITLE = /^# (.+)$/m.exec(readFileSync(path.join(REPO_ROOT, "README.md"), "utf8"))![1]!;
 
 const screen = async (page: Page) => (await cardRows(page)).join("\n");
 const LOADED = { timeout: 20_000 };
@@ -18,7 +24,7 @@ test("every panel draws from the staging", async ({ page }) => {
   const shown = await screen(page);
   expect(shown).toContain("ci-runner-07"); // sysinfo: the staged runner
   expect(shown).toContain("docs:build"); // build: this repository's pipeline
-  expect(shown).toContain("A TypeScript port"); // README: this repository's
+  expect(shown).toContain(README_TITLE); // README: this repository's
 });
 
 test("the dashboard keeps repainting", async ({ page }) => {

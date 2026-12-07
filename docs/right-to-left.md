@@ -2,7 +2,7 @@
 
 Arabic, Persian, Urdu and Hebrew read right to left, and a terminal draws cells
 left to right. Something has to put the letters in the order a reader expects,
-and only some terminals do it themselves. rich-js finds out what it can about
+and only some terminals do it themselves. rich-ts finds out what it can about
 the terminal and writes accordingly, and a bidirectional control in your content
 can never reach past the content that holds it.
 
@@ -13,17 +13,17 @@ console.print("مرحبا بالعالم");
 The terminal on this page runs in your browser, which orders the row itself:
 
 ```typescript live
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 
 const console = new Console();
 console.print("אבגדה");
 ```
 
 Most programs need nothing more. Set `textOrder` when you know your terminal
-better than rich-js can:
+better than rich-ts can:
 
 ```typescript
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 
 const output = new Console({ textOrder: "logical" });
 output.print("שלום עולם");
@@ -34,7 +34,7 @@ output.print("שלום עולם");
 `textOrder` is one of four values, and it says what the destination does with
 direction. `Console`, `App` and `renderToString` all take it.
 
-| Order | The destination | What rich-js writes |
+| Order | The destination | What rich-ts writes |
 | --- | --- | --- |
 | `plain` | Is not a display, or nothing is known about it | The characters in logical order, with no bidi control |
 | `logical` | Reorders text itself and takes the controls at zero width | Logical order, each row sealed in an isolate |
@@ -44,9 +44,9 @@ direction. `Console`, `App` and `renderToString` all take it.
 Each order above `plain` is a claim about the terminal. Visual order on a
 terminal that also reorders reverses the text twice. Isolates on a terminal
 whose width table predates them take up cells, which moves a table's border. So
-rich-js uses `plain` unless it has evidence.
+rich-ts uses `plain` unless it has evidence.
 
-## What rich-js detects
+## What rich-ts detects
 
 The order comes from the environment, and a terminal's own `TERM` outranks a
 variable it may have inherited from the program that started it.
@@ -76,7 +76,7 @@ the same bytes everywhere.
 PDI) as characters, and their effect ends with the content that holds them:
 
 - Under `logical` they reach the terminal, balanced and closed inside the row's
-  isolate. Under `visual` rich-js applies them itself.
+  isolate. Under `visual` rich-ts applies them itself.
 - Under `plain` they are deleted before wrapping.
 - A control in a segment no `RichText` drew is deleted in every order, so a raw
   `Segment` cannot carry one to the terminal.
@@ -93,7 +93,7 @@ Trojan Source attack, and Markdown's inline code deletes them.
 
 ## Wrapping and truncation
 
-rich-js resolves direction over a whole line, then cuts it, then orders each row.
+rich-ts resolves direction over a whole line, then cuts it, then orders each row.
 Cuts fall on logical offsets in every order, so what survives truncation is the
 start of the sentence. In right-to-left text that is its right-hand side, and the
 `…` sits on the left.
@@ -110,7 +110,7 @@ text finds its own direction, so an English line and an Arabic line in one text
 each start at their own edge.
 
 ```typescript
-import { Console, RichText, Table } from "@promptctl/rich-js";
+import { Console, RichText, Table } from "rich-ts";
 
 const output = new Console({ width: 30, textOrder: "visual" });
 output.print(new RichText("مرحبا بالعالم"));
@@ -142,7 +142,7 @@ it. So do the lines of a `Pretty` value, JSON, a traceback's message and a
 edges whatever the direction, and a stated `direction` decides the edge as it
 decides the order.
 
-Under `plain`, rich-js writes logical order. There a line's start is its first
+Under `plain`, rich-ts writes logical order. There a line's start is its first
 character, so padding goes after the text, as it always has. The terminal's own
 bidi, if it has any, decides which side that is.
 

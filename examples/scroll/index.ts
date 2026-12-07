@@ -27,7 +27,7 @@ import {
 
 const WIDTH = 40;
 
-const NEWS = "rich-js 1.0 · tables, panels, trees and live displays · every motion one Animation ·";
+const NEWS = "rich-ts 1.0 · tables, panels, trees and live displays · every motion one Animation ·";
 const marquee = scroll(new RichText(NEWS, { style: "bold #f9e2af" }), {
   width: WIDTH,
   height: 1,

@@ -102,7 +102,7 @@ export function makeProgram(): {
 /**
  * Precondition for any analysis on the program: it must compile cleanly.
  *
- * [LAW:no-silent-fallbacks] If `getSymbolAtLocation` returns `undefined`
+ * [LAW:no-silent-failure] If `getSymbolAtLocation` returns `undefined`
  * because of an upstream TS error (broken import, missing type,
  * resolution failure), `collectReferencedOrigins` would silently skip
  * that binding — recording the affected symbol as *uncovered* even

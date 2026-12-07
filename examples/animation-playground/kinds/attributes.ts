@@ -7,7 +7,7 @@
  * under reduced motion as every other kind does — not the terminal's own
  * blink, which nothing can pause.
  */
-import { ATTRIBUTE_DEFAULTS, Effected, RichText, blink } from "@promptctl/rich-js";
+import { ATTRIBUTE_DEFAULTS, Effected, RichText, blink } from "rich-ts";
 import { kind, type Kind } from "./look.js";
 
 export const ATTRIBUTES: readonly Kind[] = [

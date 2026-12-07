@@ -12,8 +12,8 @@
  * the demo body has no environment-aware branches.
  */
 
-import { Layout, Panel, RichText, Style, frameRate, type Renderable } from "@promptctl/rich-js";
-import { App, keyName, type TerminalHost } from "@promptctl/rich-js/host";
+import { Layout, Panel, RichText, Style, frameRate, type Renderable } from "rich-ts";
+import { App, keyName, type TerminalHost } from "rich-ts/host";
 import { buildWidgets, LAYOUT, type DashboardCapabilities } from "./config.js";
 import { buildLayout } from "./layout.js";
 import type { Widget } from "./widget.js";

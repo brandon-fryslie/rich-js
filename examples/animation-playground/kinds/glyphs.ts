@@ -25,7 +25,7 @@ import {
   throughGlyphs,
   typewriter,
   type Renderable,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 import { MUTED, SLOT, TEXT, kind, panel, type Kind } from "./look.js";
 
 // Each line leaves so it is gone just as its turn ends, and gone, a lifecycle

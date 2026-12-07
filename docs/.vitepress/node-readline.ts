@@ -1,7 +1,7 @@
 /**
  * `node:readline` for a program run under the simulated process: what
  * `bundleExample` resolves that specifier to, so `nodeAsk` from
- * `@promptctl/rich-js/node/prompt` runs unchanged in a live terminal and a
+ * `rich-ts/node/prompt` runs unchanged in a live terminal and a
  * prompt on a page is answered by what the reader types.
  *
  * It is `createInterface` and `question` and nothing else, the part of readline

@@ -11,8 +11,8 @@
  * on is not a second answer: it is the step whose overlay detection reads as
  * the same depth as the host's environment untouched.
  */
-import { detectColorSystem, type Env } from "@promptctl/rich-js";
-import type { TerminalHost } from "@promptctl/rich-js/host";
+import { detectColorSystem, type Env } from "rich-ts";
+import type { TerminalHost } from "rich-ts/host";
 
 export const DEPTHS = {
   truecolor: { FORCE_COLOR: "3", NO_COLOR: undefined },

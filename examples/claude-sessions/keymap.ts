@@ -4,7 +4,7 @@
  * ones. Ctrl+C is the app's own quit key and never reaches either.
  */
 
-import { keyName, type KeyEvent } from "@promptctl/rich-js/host";
+import { keyName, type KeyEvent } from "rich-ts/host";
 
 export type Action =
   | { type: "move"; delta: number }

@@ -7,7 +7,7 @@
 Construct a tree with a root label. Add branches with `add()`. `add()` returns a new `Tree` — chain it to build depth:
 
 ```typescript
-import { Console, Tree } from "@promptctl/rich-js";
+import { Console, Tree } from "rich-ts";
 
 const console = new Console();
 
@@ -31,7 +31,7 @@ console.print(tree);
 Labels can be plain strings (markup is supported), `RichText` objects, or **any renderable** — panels, tables, grids:
 
 ```typescript
-import { Panel, Table } from "@promptctl/rich-js";
+import { Panel, Table } from "rich-ts";
 
 const tree = new Tree("[bold orchid]Servers[/bold orchid]");
 
@@ -73,10 +73,10 @@ A style's background reaches under the node's guide lines too, so the row is fil
 
 ## Guide style
 
-Style the guide lines independently of the labels with `guide_style`:
+Style the guide lines independently of the labels with `guideStyle`:
 
 ```typescript
-const tree = new Tree("[bold]Root[/bold]", { guide_style: "bold dodger_blue1" });
+const tree = new Tree("[bold]Root[/bold]", { guideStyle: "bold dodger_blue1" });
 tree.add("[deep_sky_blue3]Branch one[/deep_sky_blue3]");
 tree.add("[deep_sky_blue3]Branch two[/deep_sky_blue3]");
 tree.add("[spring_green3]Leaf[/spring_green3]");

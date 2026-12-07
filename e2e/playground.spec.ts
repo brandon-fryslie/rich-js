@@ -45,7 +45,7 @@ const OPENING = { timeout: 15_000 };
 // A live terminal loads the xterm.js chunk.
 const LIVE = { timeout: 20_000 };
 
-const HELLO_AGAIN = ['import { Console } from "@promptctl/rich-js";', 'new Console().print("[bold]Hello again[/]");'].join("\n");
+const HELLO_AGAIN = ['import { Console } from "rich-ts";', 'new Console().print("[bold]Hello again[/]");'].join("\n");
 
 test("the nav reaches it, and it opens on the start example, drawn as a docs card draws it", async ({ page }) => {
   const errors = await open(page, "introduction.html");

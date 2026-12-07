@@ -25,7 +25,7 @@
  *     thing a bundler is entitled to drop. Its opposite is the wholly type-only
  *     clause, which binds nothing either and is erased before the module runs.
  *
- * [LAW:enumeration-gap] The accept list is the declaration kinds, and every
+ * [LAW:no-silent-failure] The accept list is the declaration kinds, and every
  * other kind reports. Written the other way — a list of effectful kinds — a
  * grammar form nobody thought of would pass, and a scan that passes by not
  * recognising something reports "safe" for the reason it should have reported

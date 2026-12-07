@@ -42,7 +42,7 @@ const OPTIONS = { maxWidth: 40, colorSystem: ColorDepth.TRUECOLOR, terminal: CAT
 const frames = (steps: readonly number[]): FrameSequence => new FrameSequence(steps.map((seconds, i) => ({ text: new RichText("abcd"[i]!), seconds })));
 const validUntilOf = (renderable: Renderable, options: Parameters<Renderable["render"]>[0] = OPTIONS): number => Segment.validUntil(renderable.render(options));
 const lit = (child: Renderable, effect: Effect, t: number): Renderable => inFrame(new Effected(child, effect, { key: "k" }), t);
-const label = new RichText(" rich-js ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
+const label = new RichText(" rich-ts ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
 /** A loop that moves every frame: a continuous function of t, promising no validity interval. */
 const drifting: Effect = () => Animation.continuous((t) => (colors) => ({ ...colors, fg: new ColorRgba(Math.floor(t * 50) % 256, 0, 0) }));
 
