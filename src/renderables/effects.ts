@@ -1,6 +1,6 @@
 /**
- * The effect catalogue: shimmer, pulse, sparkle and wheel, which loop for as
- * long as they are drawn, fade-in and dissolve-out, which run once and are
+ * The effect catalogue: shimmer, pulse, sparkle, wheel, tide, ember and
+ * dapple, which loop for as long as they are drawn, fade-in and dissolve-out, which run once and are
  * done, a blink and a bold pulse, which move an attribute on a step sequence, and a
  * gradient, which lays a color ramp across an element and may move it. Each is an `Effect` for `Effected` (`./effect.ts`); the defaults
  * in `EFFECT_CURVES` are the ones signed off by eye in the effects-feel demo
@@ -8,7 +8,8 @@
  * `EFFECT_CATALOGUE` makes every one of them at those, by name, one way.
  *
  * Each effect is something a first-time observer already knows from life —
- * a slow glow, sunlight moving on water, the colors of daylight, fireflies, ink
+ * a slow glow, sunlight moving on water, the colors of daylight, fireflies,
+ * moonlit waves on a shore, a hearth's coals, sunlight through leaves, ink
  * blooming in water, mist lifting — because a motion the eye recognises
  * reads as calm and alive, where a motion it has to learn reads as a widget.
  * One effect here is not ambience but a signal, and keeps none of this on
@@ -388,14 +389,26 @@ export const EFFECT_CURVES = {
   pulse: { seconds: 53, ease: EASES.linear, swing: 0.85 },
   sparkle: { seconds: 163, ease: EASES.linear, swing: 0.95 },
   wheel: { seconds: 907, ease: EASES.linear, swing: 1 },
+  tide: { seconds: 307, ease: EASES.linear, swing: 0.85 },
+  ember: { seconds: 83, ease: EASES.linear, swing: 0.9 },
+  dapple: { seconds: 131, ease: EASES.linear, swing: 0.85 },
   fade: { seconds: 20, ease: EASES["ease-in-out"], swing: 1 },
   dissolve: { seconds: 30, ease: EASES["ease-in-out"], swing: 1 },
 } as const satisfies Record<LoopName | TransitionName, Curve>;
 
-/** The lights the loops were signed off casting, warm as sunlight and fireflies are. */
+/**
+ * The lights the loops were signed off casting. Two loops casting one light
+ * compose the same in either order — light moves a color straight toward
+ * its own, and two moves toward one point commute — so a loop cast in a
+ * light of its own is one whose place in a `layered` stack shows: moon,
+ * ember and leaf are far apart on the hue circle and from sun and firefly.
+ */
 export const EFFECT_LIGHTS = {
   sun: new ColorRgba(255, 228, 176),
   firefly: new ColorRgba(222, 245, 140),
+  moon: new ColorRgba(196, 214, 255),
+  ember: new ColorRgba(255, 140, 70),
+  leaf: new ColorRgba(160, 232, 170),
 } as const satisfies Record<string, ColorRgba>;
 
 /** How far a shimmer's light reaches either side of its centre, in columns, as signed off. */
@@ -706,6 +719,117 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
         }
       return curve.swing * curve.ease(shine);
     };
+  };
+  return { touch: light(glow), field };
+}
+
+/** How many columns a tide's edge ramps over, from lit behind its front to dark ahead of it. */
+const SHORE_RAMP = 16;
+
+/**
+ * Tide, as moonlight on a shore. Swing: how far into `light` the water by
+ * the shore goes at the strongest wave, 0–1. One soft front washes in from
+ * the first column a frame lists (`Drawn.cells`), the shore, toward the
+ * last, then draws back to the shore. Behind the front the cells are lit,
+ * brightest by the shore; ahead of it they are dark; between, the edge is a
+ * smooth ramp `SHORE_RAMP` columns wide. Each wave is an event of its own,
+ * one to a slot of half a period, as shimmer's passes are: its own reach,
+ * from a third of the element to nearly all of it, its own strength and its
+ * own moment in its slot. A wave reaching `STRIDE` columns lasts a period,
+ * so a wave reaching further lasts longer rather than running faster, and
+ * the front moves at one pace on every element. A wave sets off and comes
+ * home at the shore, at rest, so nothing jumps between waves; where two
+ * waves overlap the brighter wins, so light never doubles up. Before the
+ * first wave the shore is dark.
+ */
+export function tide(curve: Curve, glow: ColorRgba, z: number): Loop {
+  requireCurve(curve);
+  requireZ("tide", z);
+  const P = curve.seconds;
+  const SLOT = P / 2;
+  const SETS_OFF = 0.6;
+  const [NEAREST, FURTHEST] = [0.33, 0.95];
+  // Wave `j` on an element `width` columns wide at `t`: how strong, how far
+  // it reaches, and where its front stands, in columns from the shore.
+  const wave = (j: number, t: number, width: number): { strength: number; reach: number; front: number } => {
+    const reach = width * (NEAREST + (FURTHEST - NEAREST) * hash(j, 1.5 + z));
+    const strength = 0.55 + 0.45 * hash(j, 2.5 + z);
+    const s = clamp01((t - (j + SETS_OFF * hash(j, 3.5 + z)) * SLOT) / ((P * reach) / STRIDE));
+    return { strength, reach, front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
+  };
+  const field: Field = (t, drawn) => {
+    // [LAW:one-source-of-truth] The shore is where the frame lists its first
+    // column, and the element as wide as the cells it lists, as shimmer reads it.
+    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
+    const width = right - left + 1;
+    // Every wave that may still be out: one sets off within its slot and is
+    // home by a period per `STRIDE` columns of its reach.
+    const up = SETS_OFF + (P * FURTHEST * width) / STRIDE / SLOT;
+    const last = Math.floor(t / SLOT);
+    const first = Math.max(0, Math.ceil(last - up));
+    const waves = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => wave(first + i, t, width));
+    return (cell) => {
+      const x = cell.col - left + 0.5;
+      let lit = 0;
+      for (const { strength, reach, front } of waves) lit = Math.max(lit, strength * (1 - (0.5 * x) / reach) * smoothstep(0, SHORE_RAMP, front - x));
+      return curve.swing * curve.ease(lit);
+    };
+  };
+  return { touch: light(glow), field };
+}
+
+/**
+ * Ember, as a hearth's coals. Swing: how far into `light` the hottest coal
+ * goes, 0–1. The element glows low and unevenly — a dim level that varies
+ * in soft patches along it and breathes on slow noise — and one hotter
+ * patch, a few columns wide and wider on a wider element, wanders along the
+ * row. It kindles from rest over its first period, so `t = 0` draws the
+ * element untouched.
+ */
+export function ember(curve: Curve, glow: ColorRgba, z: number): Loop {
+  requireCurve(curve);
+  requireZ("ember", z);
+  const P = curve.seconds;
+  // How bright the coals glow at their dimmest, and how much hotter the hot patch is.
+  const [LOW, HOT] = [0.45, 0.55];
+  const field: Field = (t, drawn) => {
+    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
+    const width = right - left + 1;
+    const kindled = smoothstep(0, P, t);
+    // The hot patch's half-width grows with the element, so on any element
+    // it crosses a cell no quicker however far along the row it wanders.
+    const reach = Math.max(4, 0.15 * width);
+    const centre = left + (width - 1) * clamp01(0.5 + 0.8 * noise(t / (2 * P), 4.1, 0.5 + z));
+    return (cell) => {
+      const coals = LOW * (0.55 + 0.45 * noise(cell.col * 0.15, cell.row * 0.6 + 7.3, t / P + z));
+      const hot = HOT * bump((cell.col + 0.5 - centre) / reach);
+      return curve.swing * curve.ease(kindled * clamp01(coals + hot));
+    };
+  };
+  return { touch: light(glow), field };
+}
+
+/** How many columns dapple's pools drift along the row in a period. */
+const DAPPLE_DRIFT = 4;
+
+/**
+ * Dapple, as sunlight through leaves. Swing: how far into `light` the
+ * brightest pool goes, 0–1. Soft pools of light a few columns wide, from
+ * noise over the element's columns and rows shaped into pools, drift slowly
+ * along the row and reshape as the leaves sway. The pattern rises in from
+ * nothing over the first period, so `t = 0` draws the element untouched.
+ */
+export function dapple(curve: Curve, glow: ColorRgba, z: number): Loop {
+  requireCurve(curve);
+  requireZ("dapple", z);
+  const P = curve.seconds;
+  // How many pools to a column: a pool and the shade beside it span about seven.
+  const SCALE = 0.14;
+  const field: Field = (t) => {
+    const risen = smoothstep(0, P, t);
+    const drift = (DAPPLE_DRIFT * t) / P;
+    const sway = t / P;
+    return (cell) => curve.swing * curve.ease(risen * smoothstep(-0.05, 0.55, noise((cell.col - drift) * SCALE, cell.row * 0.5 + 2.3 + z, sway)));
   };
   return { touch: light(glow), field };
 }
@@ -1585,7 +1709,7 @@ export interface EffectTarget {
 }
 
 /** The names of the effects that loop. */
-export type LoopName = "shimmer" | "pulse" | "sparkle" | "wheel";
+export type LoopName = "shimmer" | "pulse" | "sparkle" | "wheel" | "tide" | "ember" | "dapple";
 
 /** The names of the effects that run once. */
 export type TransitionName = "fade" | "dissolve";
@@ -1611,6 +1735,9 @@ export const EFFECT_CATALOGUE: {
     pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS.sun, element.z)),
     sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS.firefly, element.z)),
     wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
+    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS.moon, element.z)),
+    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS.ember, element.z)),
+    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS.leaf, element.z)),
   },
   transitions: {
     fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),

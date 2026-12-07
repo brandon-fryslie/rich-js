@@ -330,7 +330,9 @@ export {
   EFFECT_CURVES,
   EFFECT_LIGHTS,
   blink,
+  dapple,
   dissolveOut,
+  ember,
   fadeIn,
   gradient,
   sampleAndHold,
@@ -340,6 +342,7 @@ export {
   shimmer,
   sparkle,
   steppedInk,
+  tide,
   wheel,
 } from "./renderables/effects.js";
 export type { AttributeLoopName, Blink, ColorStep, Curve, EffectTarget, Field, Loop, LoopName, ColorModifier, Transition, TransitionName } from "./renderables/effects.js";

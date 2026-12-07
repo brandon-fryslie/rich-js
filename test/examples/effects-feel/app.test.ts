@@ -42,7 +42,7 @@ const joined = (style: Style): boolean => {
 
 function started(argv: string[] = [], sampling?: ContrastSampling) {
   const settings = parseSettings(["--fps", "30", ...argv])!;
-  const base = scriptedHost({ cols: 110, rows: 40 });
+  const base = scriptedHost({ cols: 110, rows: 60 });
   const host = { ...base, env: envAtDepth(base.env, settings.depth) };
   return { host: base, demo: runDemo(host, settings, sampling) };
 }
@@ -82,12 +82,16 @@ describe("effects-feel", () => {
     // the demo is not allowed to do.
     expect(host.output()).toContain("measuring contrast…");
     // The test's own budget is the hang detector; this wait only must not end first.
-    await shown(host, measured("wheel"), task.timeout);
+    // Loops are measured in catalogue order, so the last one measured is the last listed.
+    await shown(host, measured(LOOPS.at(-1)!), task.timeout);
     host.type("q");
     await demo.done;
     const out = host.output();
     for (const name of TRANSITIONS) expect(out).toContain(name);
     for (const loop of LOOPS) expect(out).toMatch(measured(loop));
+    // Two loops layered one way and the other, each saying which is on top.
+    expect(out).toContain("tide · ember  layered, ember painted on top");
+    expect(out).toContain("ember · tide  layered, tide painted on top");
   });
 
   it("says no color is drawn when there is none to measure", async () => {
@@ -113,7 +117,7 @@ describe("effects-feel", () => {
   });
 
   it("replays the transitions each cycle, the longest loop's period, without a key", async () => {
-    const periods = ["shimmer", "pulse", "sparkle", "wheel"].flatMap((loop) => [`--${loop}-period`, "0.5"]);
+    const periods = LOOPS.flatMap((loop) => [`--${loop}-period`, "0.5"]);
     const { host, demo } = started([...periods, "--fade-duration", "0.1", "--dissolve-duration", "0.1"]);
     await shown(host, "done — f replays");
     const before = host.output().length;
@@ -295,8 +299,8 @@ describe("a strip under a pulse", () => {
 describe("every loop keeps the words readable", () => {
   const AA = 4.5;
   const { curves } = parseSettings([])!;
-  // The loops that light, as the catalogue makes them, at full swing: the most any moves.
-  const lights = ["shimmer", "pulse", "sparkle"] as const;
+  // The loops that light, as the catalogue makes them, at full swing: the most any moves. The wheel turns hue instead.
+  const lights = LOOPS.filter((loop) => loop !== "wheel");
   const grounds = [["dark", CATPPUCCIN_MOCHA], ["light", CATPPUCCIN_LATTE]] as const;
   const depths = [["truecolor", ColorDepth.TRUECOLOR, "truecolor"], ["256", ColorDepth.EIGHT_BIT, "256"], ["16", ColorDepth.STANDARD, "ansi"]] as const;
 

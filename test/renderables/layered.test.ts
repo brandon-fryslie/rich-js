@@ -19,8 +19,10 @@ import {
   TOKYO_NIGHT,
   confined,
   contrastRatio,
+  dapple,
   dissolveOut,
   drawnOf,
+  ember,
   fadeIn,
   gradient,
   layered,
@@ -29,16 +31,19 @@ import {
   shimmer,
   sparkle,
   steppedInk,
+  tide,
   wheel,
   type Effect,
   type EffectFrame,
+  type LoopName,
   type Pair,
   type Renderable,
   type RenderOptions,
   type TerminalColors,
   type TerminalTheme,
 } from "../../src/index.js";
-import { stripSubject } from "../../examples/effects-feel/subjects.js";
+import { stripSubject, textSubject } from "../../examples/effects-feel/subjects.js";
+import { JOIN } from "../../src/core/strip.js";
 import { render } from "../../src/core/protocol.js";
 import { ATTRIBUTE_DEFAULTS, SHIMMER_WIDTH, blink, light } from "../../src/renderables/effects.js";
 
@@ -80,6 +85,9 @@ const shimmering = onColors(shimmer(EFFECT_CURVES.shimmer, SHIMMER_WIDTH, EFFECT
 const pulsing = onColors(pulse(EFFECT_CURVES.pulse, EFFECT_LIGHTS.sun, z));
 const sparkling = onColors(sparkle(EFFECT_CURVES.sparkle, EFFECT_LIGHTS.firefly, z));
 const turning = wheel(EFFECT_CURVES.wheel, z);
+const tiding = onColors(tide(EFFECT_CURVES.tide, EFFECT_LIGHTS.moon, z));
+const embering = onColors(ember(EFFECT_CURVES.ember, EFFECT_LIGHTS.ember, z));
+const dappling = onColors(dapple(EFFECT_CURVES.dapple, EFFECT_LIGHTS.leaf, z));
 const ramp = gradient(Animation.constant(new ColorRamp(EASES.linear, [{ at: 0, color: new ColorRgba(255, 30, 20) }, { at: 1, color: new ColorRgba(255, 200, 40) }])));
 const blinking = blink({ attribute: "blink", off: 1, on: 1 });
 const stepped = steppedInk([{ color: new ColorRgba(255, 30, 20), seconds: 5 }, { color: new ColorRgba(30, 200, 255), seconds: 5 }]);
@@ -97,6 +105,9 @@ const compositions = [
   ["stepped, pulse", [stepped, pulsing]],
   ["sparkle, pulse", [sparkling, pulsing]],
   ["stepped, shimmer", [stepped, shimmering]],
+  ["tide, ember", [tiding, embering]],
+  ["ember, tide", [embering, tiding]],
+  ["dapple, wheel, tide", [dappling, turning, tiding]],
 ] as const;
 const times = Array.from({ length: 30 }, (_, i) => 11 + i * 37);
 
@@ -145,7 +156,7 @@ describe("layered", () => {
   });
 
   describe.each(everyDepth)("at %s", (_name, depth) => {
-    it.each([["shimmer", shimmering], ["pulse", pulsing], ["sparkle", sparkling], ["wheel", turning], ["gradient", ramp], ["steppedInk", stepped], ["blink", blinking]] as const)("%s beside an identity layer draws what it draws alone", (_n, effect) => {
+    it.each([["shimmer", shimmering], ["pulse", pulsing], ["sparkle", sparkling], ["wheel", turning], ["tide", tiding], ["ember", embering], ["dapple", dappling], ["gradient", ramp], ["steppedInk", stepped], ["blink", blinking]] as const)("%s beside an identity layer draws what it draws alone", (_n, effect) => {
       for (const [, theme] of themes) {
         for (const seed of [3, 19, 101, 7, 53, 211, 307, 409, 503, 601]) {
           const subject = element(words(5, seed));
@@ -170,6 +181,60 @@ describe("layered", () => {
   it("the catalogue's loops all compose", () => {
     const of = Object.values(EFFECT_CATALOGUE.loops).map((make) => make({ z }));
     expect(() => drawn(element(words(3, 5)), layered(...of), 100, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA)).not.toThrow();
+  });
+
+  describe("the order a person stacks two loops in shows", () => {
+    // Light moves a color straight toward its own color, and every layer
+    // takes the share of the color the element drew, so two layers of one
+    // light are two moves toward one point: they commute, and stacked either
+    // way they differ by rounding alone. Every other pair of the catalogue's
+    // loops draws differently stacked one way and the other — a loop added in
+    // a light another already casts fails here, and a light changed so that
+    // one of these pairs no longer shares it moves the pair out of this list.
+    const ONE_LIGHT: readonly (readonly [LoopName, LoopName])[] = [["shimmer", "pulse"]];
+    // What 8-bit rounding between layers can leave between two orders of one light, in OKLab; measured at half this.
+    const ROUNDING = 0.01;
+    const theme = CATPPUCCIN_MOCHA;
+    // The effects-feel demo's subjects: a strip of every fill of a palette, lettered, and a dim status line.
+    const subjects = [stripSubject(theme).renderable, textSubject(theme, ColorDepth.TRUECOLOR).renderable];
+    const names = Object.keys(EFFECT_CATALOGUE.loops) as LoopName[];
+    const pairs = names.flatMap((a, i) => names.slice(i + 1).map((b) => [a, b] as const));
+    /** Whether a strip's separator drew the cell: its ink is a color no word sits on, which a light takes whole. */
+    const seam = (style: Style | undefined): boolean => {
+      for (let anchor = style?.anchor; anchor; anchor = anchor.inner) if (anchor.owner === JOIN) return true;
+      return false;
+    };
+    /** Every word's and fill's ink and ground as written, in the order drawn, so two frames line up cell for cell. */
+    const cells = (effect: Effect, t: number): ColorRgba[] =>
+      subjects.flatMap((subject) =>
+        [...render(new Recolored(subject, effect, { t, key: "order" }), { ...options(ColorDepth.TRUECOLOR), maxWidth: 200, terminal: theme })]
+          .filter(({ style }) => !seam(style))
+          .flatMap(({ text, style }) =>
+            [...text].filter((ch) => ch !== "\n").flatMap(() => [style?.color?.getTruecolor(theme, true) ?? theme.foregroundColor, style?.bgcolor?.getTruecolor(theme, false) ?? theme.backgroundColor]),
+          ),
+      );
+    /** The most any cell differs, in OKLab, between `a` over `b` and `b` over `a`, over a half-hour sitting. */
+    const apart = (a: LoopName, b: LoopName): number => {
+      const [under, over] = [EFFECT_CATALOGUE.loops[a]({ z }), EFFECT_CATALOGUE.loops[b]({ z })];
+      const [stacked, flipped] = [layered(under, over), layered(over, under)];
+      let most = 0;
+      for (let t = 15; t < 1800; t += 15) {
+        const [one, other] = [cells(stacked, t), cells(flipped, t)];
+        expect(one.length).toBe(other.length);
+        one.forEach((color, i) => (most = Math.max(most, Oklch.fromRgba(color).deltaE(Oklch.fromRgba(other[i]!)))));
+      }
+      return most;
+    };
+
+    it.each(pairs)("%s and %s", (a, b) => {
+      if (ONE_LIGHT.some((pair) => pair.includes(a) && pair.includes(b))) expect(apart(a, b)).toBeLessThan(ROUNDING);
+      else expect(apart(a, b)).toBeGreaterThan(ROUNDING);
+    });
+
+    it("tide and ember, the demo's pair, differ plainly: by a few just-noticeable steps", () => {
+      // A just-noticeable difference is about 0.02 in OKLab, the unit effects.test.ts counts its step bar in.
+      expect(apart("tide", "ember")).toBeGreaterThan(0.06);
+    });
   });
 
   it("wheel and shimmer both move the frame", () => {

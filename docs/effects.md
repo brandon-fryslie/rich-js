@@ -30,7 +30,7 @@ for (const t of [0, 0.5, 0.9]) {
 
 ## Ready-made effects
 
-The library ships six, and one [signal](#a-signal-steps). Four loop for as long as they are drawn, and two run once:
+The library ships nine, and one [signal](#a-signal-steps). Seven loop for as long as they are drawn, and two run once:
 
 | Effect | What it looks like |
 | --- | --- |
@@ -38,12 +38,15 @@ The library ships six, and one [signal](#a-signal-steps). Four loop for as long 
 | `pulse` | a slow glow on an element, warming into the light and settling back, the way an indicator breathes |
 | `sparkle` | fireflies: short glowing strokes, each a few cells long, flashing and gone |
 | `wheel` | the color of daylight going round: every hue turns once a period, far too slowly to see moving |
+| `tide` | moonlight on a shore: a cool front washes in from the element's first column, brightest by the shore, and draws back, each wave reaching its own distance |
+| `ember` | a hearth's coals: a low, uneven orange glow that breathes, with one hotter patch wandering along the row |
+| `dapple` | sunlight through leaves: soft green-gold pools a few columns wide, drifting along the row and reshaping as the leaves sway |
 | `fadeIn` | ink blooming in water: patches of the element surface first and the rest follows |
 | `dissolveOut` | mist lifting: the element thins in drifting patches until nothing is left |
 
 Each takes a `Curve`: `seconds` (a loop's period, or a transition's duration), an `ease`, and a `swing`, how far the move goes at full strength. `EFFECT_CURVES` holds the curves each effect was tuned to by eye, at 30 frames a second and at one. They are slow on purpose. At one frame a second, no cell's color moves more than a barely noticeable step from one frame to the next, so the motion reads as drift rather than as ticks.
 
-`EFFECT_CATALOGUE` makes each of them by its name in `EFFECT_CURVES`, all the same way, with the curve and the light it was tuned with. `EFFECT_CATALOGUE.loops` holds the four loops, each made into an `Effect`, and `EFFECT_CATALOGUE.transitions` holds `fade` and `dissolve`, each made into a `Transition`. Every entry takes the element it is for, as an `EffectTarget`: its `z`, which places it in the noise the effect is drawn from, so two elements given different values do not move in lockstep. How wide the element is, an effect reads off what it draws in each frame, so a shimmer crosses a padded, wrapped or confined element where it shows. An entry also takes an optional curve to use in place of the tuned one. To offer a choice of effects, list `Object.keys(EFFECT_CATALOGUE.loops)`; `LoopName` is the type of that choice. An effect added to the library then appears in the list without any change to your code.
+`EFFECT_CATALOGUE` makes each of them by its name in `EFFECT_CURVES`, all the same way, with the curve and the light it was tuned with. `EFFECT_CATALOGUE.loops` holds the seven loops, each made into an `Effect`, and `EFFECT_CATALOGUE.transitions` holds `fade` and `dissolve`, each made into a `Transition`. Every entry takes the element it is for, as an `EffectTarget`: its `z`, which places it in the noise the effect is drawn from, so two elements given different values do not move in lockstep. How wide the element is, an effect reads off what it draws in each frame, so a shimmer crosses a padded, wrapped or confined element where it shows. An entry also takes an optional curve to use in place of the tuned one. To offer a choice of effects, list `Object.keys(EFFECT_CATALOGUE.loops)`; `LoopName` is the type of that choice. An effect added to the library then appears in the list without any change to your code.
 
 Here is a status line under a shimmer, drawn at three moments:
 
@@ -66,7 +69,7 @@ Every effect runs on its own clock from `t = 0`: draw it at the time since it be
 
 ### A loop lights the element's own colors
 
-`shimmer`, `pulse` and `sparkle` return a `Loop`: what the light does to one color, and how strongly it acts on each cell at each moment. `onColors` turns a loop into an `Effect` on the colors the element sets itself, each at its own share of the light, and that is how the catalogue makes them. The terminal's own colors are left alone, even where one has the hex of a color the element sets. Call the functions yourself to light with another color than the catalogue's (`EFFECT_LIGHTS`); a `shimmer` made that way also takes how many columns its light reaches either side of its centre, which the catalogue's entry chooses for you. Or call them to light only some of the element's colors, passed by hex as a second argument: `onColors(loop, new Set([fill.hex]))`.
+`shimmer`, `pulse`, `sparkle`, `tide`, `ember` and `dapple` return a `Loop`: what the light does to one color, and how strongly it acts on each cell at each moment. `onColors` turns a loop into an `Effect` on the colors the element sets itself, each at its own share of the light, and that is how the catalogue makes them. The terminal's own colors are left alone, even where one has the hex of a color the element sets. Call the functions yourself to light with another color than the catalogue's (`EFFECT_LIGHTS`); a `shimmer` made that way also takes how many columns its light reaches either side of its centre, which the catalogue's entry chooses for you. Or call them to light only some of the element's colors, passed by hex as a second argument: `onColors(loop, new Set([fill.hex]))`.
 
 The shares keep the words readable. `Effected` measures every ink and ground pair the element draws its words in, and hands that measurement to the effect as `drawn`. Each color gets the largest share at which every pair it appears in still reads at its resting contrast, or at WCAG AA (4.5:1) if it rested above that, in the colors the output's depth writes it in. Below truecolor that is the color `Effected` writes for the cell's glyph or ground slot, so the promise holds at 256 colors as it does in truecolor. At 16 colors a loop holds still, as [What an effect cannot change](#what-an-effect-cannot-change) says, so it takes no contrast away. A color with contrast to spare glows brightly; one with none barely moves. Settling the shares is costly, so make the effect once and draw it in every frame: a frame that draws the colors an earlier frame drew reuses that frame's shares.
 
@@ -131,6 +134,22 @@ for (const t of [0, 40, 80]) {
 ```
 
 A `gradient` or a `steppedInk` paints its ink over whatever is beneath it, so a light that should reach the letters goes after one.
+
+Where two lights fall on one cell, the one painted last tints it, so the order of the layers shows. It shows only between lights of different colors. Light moves a color straight toward its own color, and two moves toward one point end in the same place either way, so `shimmer` and `pulse`, both in `EFFECT_LIGHTS.sun`, draw the same stacked either way, to within rounding. The loops that cast lights of their own are the ones to stack when the order should be seen: `tide` in the cool `moon`, `ember` in a deep orange `ember`, and `dapple` in a green-gold `leaf`.
+
+```typescript
+import { EFFECT_CATALOGUE, Effected, RichText, Style, layered } from "@promptctl/rich-js";
+
+const element = { z: 3 };
+const line = new RichText("Thinking about how a band of light should cross these words", { style: Style.parse("#a6adc8"), noWrap: true });
+const tide = EFFECT_CATALOGUE.loops.tide(element);
+const ember = EFFECT_CATALOGUE.loops.ember(element);
+
+// Ember's glow over the wave, then the wave's moonlight over the glow: the same moment, the same two loops.
+for (const stacked of [layered(tide, ember), layered(ember, tide)]) {
+  console.print(new Effected(line, stacked, { key: "line" }).at(150));
+}
+```
 
 Handing a list is the same call: `layered(...chosen.map((name) => EFFECT_CATALOGUE.loops[name](element)))` draws what one effect draws for a list of one and leaves the element as it is for none.
 

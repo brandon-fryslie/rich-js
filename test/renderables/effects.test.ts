@@ -54,7 +54,9 @@ import {
   SHIMMER_WIDTH,
   atShares,
   blink,
+  dapple,
   dissolveOut,
+  ember,
   fadeIn,
   light,
   onColors,
@@ -64,6 +66,7 @@ import {
   sparkle,
   drawnColor,
   strengthOf,
+  tide,
   wheel,
   type AttributeLoopName,
   type Curve,
@@ -163,6 +166,10 @@ describe("each curve at rest draws the cells as they were, byte for byte", () =>
 
   it("the wheel at the start of its turn", () => {
     expect(drawn(wheel(curve(907, 0.25), 0), 0)).toBe(untouched);
+  });
+
+  it.each(["tide", "ember", "dapple"] as const)("%s as it starts, at its signed-off curve", (name) => {
+    for (const z of [0, 11.3, 22.6]) expect(drawn(EFFECT_CATALOGUE.loops[name]({ z }), 0)).toBe(untouched);
   });
 });
 
@@ -462,6 +469,7 @@ describe("the loops move", () => {
   it.each([
     ["shimmer", shimmer(curve(2, 0.7), 8, sun, 0)],
     ["sparkle", sparkle(curve(22, 0.5), EFFECT_LIGHTS.firefly, 0)],
+    ["ember", ember(curve(22, 0.5), EFFECT_LIGHTS.ember, 0)],
   ])("%s lights every column of an element where its frame lists it, far from the screen's corner", (_, loop) => {
     // Three rows of forty columns, a hundred columns in and three rows down:
     // a padded or confined element. A width the caller stated would have
@@ -503,6 +511,58 @@ describe("the loops move", () => {
       for (const cell of element) if (field(cell) > 0) lit.add(cell.row);
     }
     expect(lit.size).toBe(10);
+  });
+
+  it("tide washes in from the shore and back: along a row the light never rises away from the first column, and between waves the row goes dark", () => {
+    const loop = tide(curve(60, 1), EFFECT_LIGHTS.moon, 0);
+    // Forty columns, thirty in from the screen's edge: the shore is the element's first column, not the screen's.
+    const element = block(2, 40, 1, 30);
+    let [reached, darkAfterLit, everLit] = [0, false, false];
+    for (let t = 0; t < 1200; t += 0.5) {
+      const field = loop.field(t, listing(element));
+      const row = element.filter((cell) => cell.row === 1).map(field);
+      row.forEach((value, i) => i > 0 && expect(value).toBeLessThanOrEqual(row[i - 1]! + 1e-12));
+      expect(element.filter((cell) => cell.row === 2).map(field)).toEqual(row);
+      const lit = row.filter((value) => value > 0).length;
+      reached = Math.max(reached, lit);
+      if (lit > 0) everLit = true;
+      else if (everLit) darkAfterLit = true;
+    }
+    // The furthest waves reach most of the way up the element, never past it.
+    expect(reached).toBeGreaterThan(30);
+    expect(reached).toBeLessThan(40);
+    expect(darkAfterLit).toBe(true);
+  });
+
+  it("ember glows over the whole element once kindled, hottest in a patch that wanders along the row", () => {
+    const loop = ember(curve(30, 1), EFFECT_LIGHTS.ember, 0);
+    const element = block(1, 60, 0, 20);
+    const hottest = new Set<number>();
+    for (let t = 30; t < 1200; t += 5) {
+      const row = element.map(loop.field(t, listing(element)));
+      for (const value of row) expect(value).toBeGreaterThan(0);
+      const most = Math.max(...row);
+      // The patch stands well above the coals around it.
+      expect(most).toBeGreaterThan(Math.min(...row) + 0.3);
+      hottest.add(Math.floor(row.indexOf(most) / 10));
+    }
+    // Over a sitting the patch visits every sixth of the row.
+    expect(hottest.size).toBe(6);
+  });
+
+  it("dapple lights pools: lit runs of several columns beside shaded ones, and the pools drift", () => {
+    const loop = dapple(curve(30, 1), EFFECT_LIGHTS.leaf, 0);
+    const element = block(2, 80);
+    const frame = (t: number): number[] => element.map(loop.field(t, listing(element)));
+    const [early, later] = [frame(60), frame(600)];
+    for (const values of [early, later]) {
+      expect(values.filter((v) => v > 0.3).length).toBeGreaterThan(8);
+      expect(values.filter((v) => v === 0).length).toBeGreaterThan(8);
+      // Neighbours move together: a pool spans several columns, never one lit cell among shaded ones.
+      const runs = values.map((v) => (v > 0.3 ? "#" : " ")).join("").match(/.{80}/g)!.flatMap((row) => row.match(/#+/g) ?? []);
+      expect(runs.reduce((sum, run) => sum + run.length, 0) / runs.length).toBeGreaterThan(3);
+    }
+    expect(later).not.toEqual(early);
   });
 
   it("shimmer draws a color wherever the noise peaks", () => {
@@ -835,11 +895,15 @@ describe("the loops never jump", () => {
   const fills: ColorRgba[] = [new ColorRgba(137, 180, 250), new ColorRgba(166, 227, 161), new ColorRgba(69, 71, 90), ink];
   // The curves as the demo runs them with no flags.
   const curves = EFFECT_CURVES;
+  // Every loop that lights, as the catalogue makes it: one added to `LoopName` does not compile until it is here.
   const loops = {
     pulse: (z: number) => pulse(curves.pulse, sun, z),
     shimmer: (z: number) => shimmer(curves.shimmer, SHIMMER_WIDTH, sun, z),
     sparkle: (z: number) => sparkle(curves.sparkle, EFFECT_LIGHTS.firefly, z),
-  };
+    tide: (z: number) => tide(curves.tide, EFFECT_LIGHTS.moon, z),
+    ember: (z: number) => ember(curves.ember, EFFECT_LIGHTS.ember, z),
+    dapple: (z: number) => dapple(curves.dapple, EFFECT_LIGHTS.leaf, z),
+  } satisfies Record<Exclude<LoopName, "wheel">, (z: number) => Loop>;
   // No loop repeats, so any watch is a sample of the moves it makes: five
   // minutes passed loops that jumped later on. Half an hour is a status
   // line's sitting, and every one of its seconds is a frame checked, on two
