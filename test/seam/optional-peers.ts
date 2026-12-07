@@ -32,7 +32,7 @@
  * repository does not contain.
  */
 
-import { packageName, publishedSpecifier, type PackageManifest } from "../../scripts/repo-facts.js";
+import { publishedSpecifier, type PackageManifest } from "../../scripts/repo-facts.js";
 
 /**
  * The entry points that may reach one optional peer, and why it is theirs.
@@ -136,7 +136,7 @@ export function optionalPeers(manifest: PackageManifest): ReadonlySet<string> {
  */
 function declaredPackages(manifest: PackageManifest): ReadonlySet<string> {
   return new Set([
-    ...(manifest.name === undefined ? [] : [manifest.name]),
+    manifest.name,
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.peerDependencies ?? {}),
   ]);
@@ -158,7 +158,7 @@ export function peerViolations(
   const declared = declaredPackages(manifest);
   const optional = optionalPeers(manifest);
   const entriesOf = (provider: PeerProvider): readonly string[] =>
-    provider.subpaths.map((subpath) => publishedSpecifier(packageName(manifest), subpath));
+    provider.subpaths.map((subpath) => publishedSpecifier(manifest.name, subpath));
   // A package with no row is allowed nowhere. Absence maps onto the
   // strictest answer rather than a permissive one, so forgetting the row
   // reports every reach and names the fix instead of passing silently.

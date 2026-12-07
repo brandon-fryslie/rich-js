@@ -36,6 +36,7 @@ import {
   TaskProgressColumn,
   TextColumn,
   Tree,
+  hslToRgb,
   stepSequence,
   sampleAndHold,
   regionRows,
@@ -112,7 +113,7 @@ class Spectrum implements Renderable {
     const width = withCellWidth(options).maxWidth;
     const rows = regionRows(options.height) ?? 5;
     const color = (x: number, y: number): ColorSpec =>
-      hsl((x / width) * 360 + this.t * 40, 0.85, 0.72 - (y / (rows * 2)) * 0.5);
+      ColorSpec.fromRgba(hslToRgb({ h: (x / width) * 360 + this.t * 40, s: 0.85, l: 0.72 - (y / (rows * 2)) * 0.5 }));
     for (let row = 0; row < rows; row++) {
       for (let x = 0; x < width; x++) {
         yield new Segment("▀", Style.fromColor(color(x, row * 2), color(x, row * 2 + 1)));
@@ -120,16 +121,6 @@ class Spectrum implements Renderable {
       yield Segment.line();
     }
   }
-}
-
-/** A truecolor color, from a hue in degrees and a saturation and lightness in 0–1. */
-function hsl(hue: number, saturation: number, lightness: number): ColorSpec {
-  const a = saturation * Math.min(lightness, 1 - lightness);
-  const channel = (n: number): number => {
-    const k = (n + hue / 30) % 12;
-    return Math.round((lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255);
-  };
-  return ColorSpec.fromRgb(channel(0), channel(8), channel(4));
 }
 
 /** Jobs that fill at their own pace and start over when full. */

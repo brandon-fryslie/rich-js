@@ -235,7 +235,7 @@ export function section5ColorRefs(out: Console): void {
   // Loud failure, both mistakes. Same three-outcome shape as §1's
   // ColorParseError probe: the "didn't throw" branch is what keeps a
   // regression to silent-default from passing unnoticed.
-  // [LAW:no-silent-fallbacks]
+  // [LAW:no-silent-failure]
   type RefOutcome =
     | { kind: "correct"; message: string }
     | { kind: "wrong-type"; got: string }

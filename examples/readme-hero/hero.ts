@@ -7,6 +7,10 @@
  * test/examples/readme-hero.test.ts holds that file as a vitest file snapshot:
  * it fails when the committed copy is no longer what this file draws, and
  * `npx vitest run test/examples/readme-hero.test.ts -u` rewrites it.
+ *
+ * [LAW:one-source-of-truth] The program the picture shows is handed in, and
+ * the test hands in releases.ts beside this file, which is compiled with every
+ * other example: the code on the README's first screen is code that compiles.
  */
 import {
   ColorSpec,
@@ -84,13 +88,6 @@ function pair(left: Renderable, right: Renderable): Table {
   return grid;
 }
 
-const CODE = `import { Console, Table } from "rich-ts";
-
-const table = new Table({ title: "Releases" });
-table.addColumn("Version");
-table.addRow("1.2.0");
-new Console().print(table);`;
-
 const NOTES = `## Release notes
 
 * **Tables**, *trees* and \`code\`
@@ -98,7 +95,7 @@ const NOTES = `## Release notes
 > Markdown, drawn for the terminal`;
 
 /** The features grid: what each thing is called beside what it draws. */
-function features(): Table {
+function features(code: string): Table {
   const grid = Table.grid({ padding: [1, 2] });
   grid.addColumn(undefined, { style: "bold red", justify: "right", noWrap: true });
   grid.addColumn();
@@ -110,7 +107,7 @@ function features(): Table {
   );
   grid.addRow("Markup", "[bold magenta]bbcode-style[/] tags in any string: [b]bold[/b], [link=https://github.com/brandon-fryslie/rich-js]links[/link], emoji :sparkles:");
   grid.addRow("Tables", pair(table(), tree()));
-  grid.addRow("Syntax", pair(new Syntax(CODE, "typescript", { lineNumbers: true }), new Markdown(NOTES)));
+  grid.addRow("Syntax", pair(new Syntax(code.trimEnd(), "typescript", { lineNumbers: true }), new Markdown(NOTES)));
   grid.addRow("Progress", progress());
   grid.addRow(
     "+ more",
@@ -120,10 +117,10 @@ function features(): Table {
   return grid;
 }
 
-/** Prints the hero frame on `console`. */
-export function drawHero(console: Console): void {
+/** Prints the hero frame on `console`, showing the program `code`. */
+export function drawHero(console: Console, code: string): void {
   console.print(
-    new Panel(features(), {
+    new Panel(features(code), {
       title: "[bold] rich-ts [/]",
       subtitle: "[dim]Python's Rich, for TypeScript[/]",
       borderStyle: "magenta",
@@ -132,8 +129,8 @@ export function drawHero(console: Console): void {
   );
 }
 
-/** The hero frame as the SVG the README shows. */
-export function heroSvg(): string {
+/** The hero frame, showing the program `code`, as the SVG the README shows. */
+export function heroSvg(code: string): string {
   // [LAW:effects-at-boundaries] An empty environment, so the committed picture
   // is what this file draws and never what the shell running it detects.
   const console = new Console({
@@ -143,6 +140,6 @@ export function heroSvg(): string {
     environment: { env: {} },
     file: { write: () => {} },
   });
-  drawHero(console);
+  drawHero(console, code);
   return console.exportSvg({ title: "rich-ts", theme: SVG_EXPORT_THEME });
 }

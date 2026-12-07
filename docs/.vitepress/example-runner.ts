@@ -68,7 +68,7 @@ import {
   exampleContext,
   splitRecords,
   thrownLine,
-  type BarrelExport,
+  type Barrel,
   type BlockRecord,
   type ExampleContext,
   type ExampleProgram,
@@ -112,15 +112,16 @@ export class ExampleCompiler {
     return this.previous;
   }
 
-  /** The main barrel's exports, by the name a reader imports them under. */
-  barrelExports(): BarrelExport[] {
+  /** The main barrel, its exports by the name a reader imports them under. */
+  barrel(): Barrel {
     const program = this.compile(`import {} from ${JSON.stringify(MAIN_BARREL)};`);
     const checker = program.getTypeChecker();
     const barrel = program.getSourceFile(path.join(REPO_ROOT, ENTRY_BY_SPECIFIER.get(MAIN_BARREL)!))!;
-    return checker
+    const exports = checker
       .getExportsOfModule(checker.getSymbolAtLocation(barrel)!)
       .map((symbol) => ({ name: symbol.name, typeOnly: (resolveAlias(symbol, checker).flags & ts.SymbolFlags.Value) === 0 }))
       .sort((a, b) => (a.name < b.name ? -1 : 1));
+    return { specifier: MAIN_BARREL, exports };
   }
 
   /**
@@ -211,7 +212,22 @@ const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolu
  * the package's name stays in `package.json`, and the optional peers the entry
  * points import, which package.json's `peerDependencies` names.
  */
-const NO_STAND_IN = new Set(["src/node/save.ts", "src/node/traceback.ts"]);
+const NO_STAND_IN: ReadonlySet<string> = entryFiles(["src/node/save.ts", "src/node/traceback.ts"]);
+
+/**
+ * `files`, each the source file of an entry point. [LAW:no-silent-failure] One
+ * that no `package.json` export resolves to would exempt nothing, and the
+ * entry it meant to name would rejoin the live library unnoticed, so it is
+ * refused when this module loads.
+ */
+function entryFiles(files: readonly string[]): ReadonlySet<string> {
+  const entries = new Set(ENTRY_BY_SPECIFIER.values());
+  const stale = files.filter((file) => !entries.has(file));
+  if (stale.length > 0) {
+    throw new Error(`example-runner: NO_STAND_IN names ${stale.join(", ")}, which no package.json export resolves to`);
+  }
+  return new Set(files);
+}
 
 /** The entry points the live library holds, each by the file under `src/` it is. */
 const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
@@ -763,7 +779,7 @@ export async function runPageExamples(
   refuseCutOff(fences);
   const chain = fences.filter(runsAtBuild);
   const context = exampleContext(page, markdown);
-  const barrel = compiler.barrelExports();
+  const barrel = compiler.barrel();
   const program = buildProgram(page, context, chain, barrel);
   const checked = compiler.check(program);
   // [LAW:single-enforcer] Every block outside the chain is checked here, each

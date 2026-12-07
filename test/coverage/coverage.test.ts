@@ -47,7 +47,7 @@ describe("API → demo coverage", () => {
   // from — we use the same list for reference-collection so a single
   // directory walk underlies both halves of the check.
   const { program, checker, exampleFiles } = makeProgram();
-  // [LAW:no-silent-fallbacks] Precondition: the program compiles cleanly.
+  // [LAW:no-silent-failure] Precondition: the program compiles cleanly.
   // Otherwise `getSymbolAtLocation` can quietly return undefined and the
   // coverage results become misleading — a TS error masquerading as a
   // missing demo.

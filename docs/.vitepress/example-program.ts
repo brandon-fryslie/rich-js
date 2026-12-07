@@ -2,7 +2,7 @@
  * A docs page's examples as one program: the source a reader assembles by
  * reading the page top to bottom.
  *
- * Pure: markdown and the names the main barrel exports go in, TypeScript and a
+ * Pure: markdown and the main barrel (its specifier and the names it exports) go in, TypeScript and a
  * map back to page lines come out. Compiling, bundling and running it are
  * `example-runner.ts`'s job. [LAW:effects-at-boundaries]
  *
@@ -28,7 +28,6 @@
  */
 
 import ts from "typescript";
-import { MAIN_BARREL } from "../../scripts/repo-facts.js";
 import { frontmatterEnd, pageLines, type Fence } from "./example-markers.js";
 
 /** Written after a block completes. */
@@ -110,6 +109,12 @@ interface Binding extends ImportBinding {
 export interface BarrelExport {
   readonly name: string;
   readonly typeOnly: boolean;
+}
+
+/** The main barrel: the specifier a reader imports it by, and what it exports. */
+export interface Barrel {
+  readonly specifier: string;
+  readonly exports: readonly BarrelExport[];
 }
 
 /** A block's code split into its imports and the rest, the rest keeping its line count. */
@@ -218,7 +223,7 @@ export function buildProgram(
   page: string,
   context: ExampleContext | null,
   blocks: readonly Fence[],
-  barrel: readonly BarrelExport[],
+  barrel: Barrel,
 ): ExampleProgram {
   return compose(page, context, blocks, barrel, { helper: THREW_HELPER, end: WRITE_END });
 }
@@ -234,7 +239,7 @@ export function buildBlockProgram(
   page: string,
   context: ExampleContext | null,
   block: Fence,
-  barrel: readonly BarrelExport[],
+  barrel: Barrel,
 ): ExampleProgram {
   return compose(page, context, [block], barrel, { helper: "", end: "" });
 }
@@ -253,12 +258,12 @@ function compose(
   page: string,
   context: ExampleContext | null,
   blocks: readonly Fence[],
-  barrel: readonly BarrelExport[],
+  barrel: Barrel,
   records: Records,
 ): ExampleProgram {
   const parts = blocks.map((block) => ({ block, ...splitImports(block.code, block.line + 1) }));
   const contextPart = context === null ? null : { line: context.line, ...splitImports(context.code, context.line) };
-  const barrelValues = new Set(barrel.filter((e) => !e.typeOnly).map((e) => e.name));
+  const barrelValues = new Set(barrel.exports.filter((e) => !e.typeOnly).map((e) => e.name));
 
   const bare = new Map<string, Bare>();
   const bound = new Map<string, Binding>();
@@ -279,11 +284,11 @@ function compose(
   for (const imp of bare.values()) out.add(imp.text, imp.line);
   for (const imp of bound.values()) {
     // Every barrel value is a value in every example, so the page's own import of one is never type-only.
-    const barrelValue = imp.from === MAIN_BARREL && barrelValues.has(imp.imported);
+    const barrelValue = imp.from === barrel.specifier && barrelValues.has(imp.imported);
     out.add(importLines([{ ...imp, typeOnly: imp.typeOnly && !barrelValue }]).join("\n"), imp.line);
   }
-  const prelude = barrel.filter((e) => !bound.has(e.name)).map((e) => (e.typeOnly ? `type ${e.name}` : e.name));
-  out.add(`import { ${prelude.join(", ")} } from ${JSON.stringify(MAIN_BARREL)};`, null);
+  const prelude = barrel.exports.filter((e) => !bound.has(e.name)).map((e) => (e.typeOnly ? `type ${e.name}` : e.name));
+  out.add(`import { ${prelude.join(", ")} } from ${JSON.stringify(barrel.specifier)};`, null);
   out.add("const console = new Console();", null);
   out.add(records.helper, null);
   out.add(records.end, null);

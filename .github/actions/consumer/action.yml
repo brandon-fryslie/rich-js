@@ -48,9 +48,9 @@ runs:
       env:
         END: ${{ inputs.end }}
         PLAN_PATH: ${{ runner.temp }}/install-plan.json
-        PACK_PATH: ${{ runner.temp }}/pack.json
+        PACK_DIR: ${{ runner.temp }}
       run: |
-        npm pack --pack-destination "$RUNNER_TEMP" --json > "$RUNNER_TEMP/pack.json"
+        npm pack --pack-destination "$PACK_DIR" --json > "$PACK_DIR/pack.json"
         node "$GITHUB_ACTION_PATH/plan.mjs"
 
     # [LAW:one-source-of-truth] The one bare `node-version:` that names a

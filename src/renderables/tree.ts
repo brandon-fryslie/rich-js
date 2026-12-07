@@ -151,12 +151,9 @@ export class Tree implements Renderable, Measurable {
     this.style = options?.style ?? NULL_STYLE;
   }
 
-  add(label: string | RichText | Renderable, options?: TreeOptions): Tree {
-    const child = new Tree(label, {
-      guideStyle: options?.guideStyle,
-      style: options?.style,
-      expanded: options?.expanded,
-    });
+  /** A child node; only the tree's root can be hidden, so a child takes no `hideRoot`. */
+  add(label: string | RichText | Renderable, options?: Omit<TreeOptions, "hideRoot">): Tree {
+    const child = new Tree(label, options);
     this._children.push(child);
     return child;
   }

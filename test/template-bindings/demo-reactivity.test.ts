@@ -168,7 +168,7 @@ describe("template-bindings demo — reactive edit-to-output pipeline", () => {
   });
 
   it("a syntactically broken template degrades gracefully without crashing the frame", async () => {
-    // [LAW:no-silent-fallbacks] renderTemplate has documented graceful-degrade
+    // [LAW:no-silent-failure] renderTemplate has documented graceful-degrade
     // behavior — a parse error becomes a styled error fragment, NOT a thrown
     // exception that fails the app. The demo relies on this so users
     // can type half-finished templates without losing the editor.

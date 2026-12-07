@@ -84,7 +84,7 @@ export function section1ColorValues(out: Console): void {
   // right type, thrown the wrong type, didn't throw at all. The "didn't
   // throw" branch matters: without it, a regression that made parse
   // silently return some default would emit nothing here and the demo
-  // would pass for the wrong reason. [LAW:no-silent-fallbacks]
+  // would pass for the wrong reason. [LAW:no-silent-failure]
   type ParseOutcome =
     | { kind: "correct" }
     | { kind: "wrong-type"; got: string }

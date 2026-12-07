@@ -41,10 +41,17 @@ const end = process.env.END;
 const planPath = process.env.PLAN_PATH;
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 const lockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
-// [LAW:one-source-of-truth] What was packed, as `npm pack --json` reports it:
-// the package's name and the tarball npm named, so nothing downstream spells either.
-const [packed] = JSON.parse(readFileSync(process.env.PACK_PATH, "utf8"));
-const tarball = path.join(path.dirname(process.env.PACK_PATH), packed.filename);
+// [LAW:one-source-of-truth] What was packed, as `npm pack --json` reports it in
+// PACK_DIR beside the tarball: the package's name and the file npm named, so
+// nothing downstream spells either.
+const packDir = process.env.PACK_DIR;
+const packReport = path.join(packDir, "pack.json");
+const packs = JSON.parse(readFileSync(packReport, "utf8"));
+if (packs.length !== 1) {
+  throw new Error(`${packReport}: npm pack reported ${packs.length} tarballs, expected exactly one: ${JSON.stringify(packs.map((p) => p.filename))}`);
+}
+const [packed] = packs;
+const tarball = path.join(packDir, packed.filename);
 
 const optionalPeers = Object.entries(manifest.peerDependenciesMeta ?? {})
   .filter(([, meta]) => meta.optional === true)
