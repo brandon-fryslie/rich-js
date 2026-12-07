@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-614",
+      "ref": "refs/pull/614/merge",
+      "sha": "7028acf6e278862dc1f6ac683f40510e3e1a84cf",
+      "timestamp": "2026-12-07T16:30:45.412Z",
+      "commits": [
+        {
+          "sha": "7028acf6e278862dc1f6ac683f40510e3e1a84cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:28:41-07:00",
+          "message": "Merge 763886b56b65cde6b9d53341733cdea4071ebd7f into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+        },
+        {
+          "sha": "763886b56b65cde6b9d53341733cdea4071ebd7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T09:28:28-07:00",
+          "message": "0.31.0: the README storefront, keywords and description reach npm (rich-discoverability-4fy8.2hf)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "4e4f6165ec93e3ff672451db8e153a9b45ba74fb",
