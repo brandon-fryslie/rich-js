@@ -4,15 +4,22 @@
     {
       "version": "pr-621",
       "ref": "refs/pull/621/merge",
-      "sha": "b14ba70cf4cdb591e380f35f978848a9b37188a2",
-      "timestamp": "2026-12-07T22:57:05.060Z",
+      "sha": "80c39ce8af1248a190311e1515fdf4fd42916fce",
+      "timestamp": "2026-12-07T23:04:18.693Z",
       "commits": [
         {
-          "sha": "b14ba70cf4cdb591e380f35f978848a9b37188a2",
+          "sha": "80c39ce8af1248a190311e1515fdf4fd42916fce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:54:13-07:00",
-          "message": "Merge c7b847cd2087131cabbeb9cb651760aa0c661189 into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
+          "timestamp": "2026-12-07T23:01:29Z",
+          "message": "Merge c8b31d42b4c317cca66d26c35243a757f71f003d into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
+        },
+        {
+          "sha": "c8b31d42b4c317cca66d26c35243a757f71f003d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:01:15-07:00",
+          "message": "Review pass 1: the tsc --init setting is the compiler's own tsc --init, every setting answers for both import forms (rich-unfiled-791c.qw5m)\n"
         },
         {
           "sha": "c7b847cd2087131cabbeb9cb651760aa0c661189",
