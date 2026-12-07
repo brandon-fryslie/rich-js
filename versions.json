@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "06b5e0e19cb5ee3ea520700220d6c1053ff3a196",
+      "timestamp": "2026-12-07T17:26:49.793Z",
+      "commits": [
+        {
+          "sha": "06b5e0e19cb5ee3ea520700220d6c1053ff3a196",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T10:24:17-07:00",
+          "message": "Before 0.31.0: Tree.add refuses hideRoot and builds children with it off, the README hero's code draws its table, README docs links checked (rich-discoverability-4fy8.2hf) (#615)\n\n* Before 0.31.0: Tree.add takes TreeNodeOptions whole, the README hero's code draws its table, README docs links checked (rich-discoverability-4fy8.2hf)\n\n* Review pass 1 on #615: add's type refuses hideRoot, one fragment-layering helper, the manifest parse owns homepage and exports keys, isPathInside's dot-dot names\n\n* Review pass 2 on #615: a child is built with hideRoot off, exports keys parsed where they become entry points, homepage parsed as a directory URL, styleOver"
+        }
+      ]
+    },
+    {
       "version": "pr-614",
       "ref": "refs/pull/614/merge",
       "sha": "a8f58462d12ec8404c1d00889c322ace8b02bfb0",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T09:28:28-07:00",
           "message": "0.31.0: the README storefront, keywords and description reach npm (rich-discoverability-4fy8.2hf)\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "4e4f6165ec93e3ff672451db8e153a9b45ba74fb",
-      "timestamp": "2026-12-07T15:27:04.509Z",
-      "commits": [
-        {
-          "sha": "4e4f6165ec93e3ff672451db8e153a9b45ba74fb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T08:24:16-07:00",
-          "message": "The package keeps its name: @promptctl/rich-js (rich-discoverability-4fy8.124) (#613)\n\n* The package keeps its name: @promptctl/rich-js, called rich-js in prose\n\n#612 renamed the package to rich-ts. Brandon's call: the library is rich-js,\nand its npm name is the one it already publishes under, @promptctl/rich-js\n(unscoped rich-js is another author's package). Nothing was ever published as\nrich-ts, so this is the whole of undoing it.\n\nEvery line the rename touched that still exists is back to its pre-rename text,\nchecked line by line against f5d4a69da; lines #612 added name the package\n@promptctl/rich-js where it is imported or installed and rich-js where it is\nnamed. The README hero, quick start, Coming-from-chalk page, npm keywords and\nhomepage stay. Since review pass 1 the name is read from package.json wherever\na reader can, so the derivations needed no change.\n\n* Review pass 1: the playground tree reads rich-js, the install-contract tests can fail, two comments say what is true\n\n- animation-playground's tree label is rich-js, as it was before the rename.\n- optional-peers.test's packagesFor takes an exports subpath and throws on one\n  the manifest does not export, so 'charges the main barrel nothing' can no\n  longer pass for a mistyped name.\n- publishedSpecifier's comment no longer lists copies it could not keep true.\n- demo-card's error names the main barrel from the manifest.\n- helpers.ts no longer claims palette functions use applyStyleToFragment."
         }
       ]
     },
