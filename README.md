@@ -23,7 +23,7 @@
 npm install rich-ts
 ```
 
-Node.js >= 20, ESM, TypeScript types included. Works on Linux, macOS and Windows — and the main entry point runs in the browser too.
+Node.js >= 20, ESM, TypeScript types included. The main entry point runs in the browser too.
 
 ## Quick start
 
@@ -71,22 +71,7 @@ The classes and the markup are Rich's, so what you know carries over. Method nam
 
 ## Entry points
 
-Most of the library comes from the package name itself — `Console`, `Table`, `Panel`, `Tree`, and nearly everything else. Four areas sit behind package subpaths instead — worth knowing before you go looking for one of them in the main entry point and find nothing there:
-
-| Import from | What lives there | What you install yourself | Why it's separate |
-|---|---|---|---|
-| `rich-ts/widgets` | Button, Checkbox, Toggle, TextInput, Dropdown, Slider, and the screen that mounts them | `mobx` | Carries a third-party runtime dependency of its own — MobX, for widget state |
-| `rich-ts/template-bindings` | The styling vocabulary as Go-template functions, so styled text can be authored as a template | `@promptctl/go-template-js` | Carries a third-party runtime dependency of its own — the Go-template engine, for parsing and evaluating the templates |
-| `rich-ts/host` | `TerminalHost`, `BrowserTerminalHost`, `hostEnvironment` — the seam between rendering and a terminal | Nothing | A program that just wants to write bytes through a host shouldn't pay for the widget set to do it |
-| `rich-ts/node/save`, `/node/prompt`, `/node/traceback`, `/node/terminal-host` | File export, readline input, the crash handler, and the node TTY host | Nothing | Each one reads node built-ins, and keeping them off the main entry point is what keeps that entry point browser-safe |
-
-Those two peer dependencies are yours to install — `npm install rich-ts` deliberately fetches neither, because a program that prints a table shouldn't acquire a state library or a template engine to do it. Add the ones you need:
-
-```sh
-npm install rich-ts mobx @promptctl/go-template-js
-```
-
-Import `rich-ts/widgets` without MobX, or `rich-ts/template-bindings` without the engine, and the import itself fails, with `ERR_MODULE_NOT_FOUND`. The main entry point is unaffected — everything imported from `rich-ts` itself runs on the plain install.
+Most of the library comes from `rich-ts` itself. A few parts sit behind subpaths of their own, so a program that only prints a table never loads them: [interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) at `rich-ts/widgets` and [template bindings](https://brandon-fryslie.github.io/rich-js/master/template-bindings) at `rich-ts/template-bindings`, each with a peer dependency its page tells you to install, and the Node-only pieces under `rich-ts/node/`, imported by the guide pages that use them.
 
 ## Demos
 

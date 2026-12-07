@@ -9,37 +9,40 @@
  * `npx vitest run test/examples/readme-hero.test.ts -u` rewrites it.
  */
 import {
+  ColorSpec,
   Console,
   Markdown,
   Panel,
   ProgressBar,
-  RichText,
   SVG_EXPORT_THEME,
+  Segment,
   Style,
   Syntax,
   Table,
   Tree,
   hslToRgb,
+  withCellWidth,
   type Renderable,
 } from "rich-ts";
 
 /** The width the frame is drawn at, in cells. */
 export const HERO_WIDTH = 104;
 
-/** A truecolor band, two rows of half blocks, hue across and lightness down. */
-function spectrum(width: number): RichText {
-  const text = new RichText();
-  for (let row = 0; row < 2; row++) {
-    for (let x = 0; x < width; x++) {
-      const hue = (x / width) * 360;
-      const top = hslToRgb({ h: hue, s: 0.85, l: 0.72 - row * 0.2 });
-      const bottom = hslToRgb({ h: hue, s: 0.85, l: 0.62 - row * 0.2 });
-      text.append("▀", Style.parse(`${top.hex} on ${bottom.hex}`));
+/**
+ * A truecolor band as wide as it is offered: hue across, lightness down, each
+ * cell two pixels, an upper half block in one color over a background of the next.
+ */
+const SPECTRUM: Renderable = {
+  *render(options) {
+    const width = withCellWidth(options).maxWidth;
+    const pixel = (x: number, y: number): ColorSpec =>
+      ColorSpec.fromRgba(hslToRgb({ h: (x / width) * 360, s: 0.85, l: 0.72 - y * 0.1 }));
+    for (const row of [0, 1]) {
+      for (let x = 0; x < width; x++) yield new Segment("▀", Style.fromColor(pixel(x, row * 2), pixel(x, row * 2 + 1)));
+      yield Segment.line();
     }
-    if (row === 0) text.append("\n");
-  }
-  return text;
-}
+  },
+};
 
 function table(): Table {
   const releases = new Table({ title: "Releases", borderStyle: "bright_black", titleStyle: "bold" });
@@ -53,7 +56,7 @@ function table(): Table {
 }
 
 function tree(): Tree {
-  const root = new Tree("[bold]📁 my-cli[/]", { guide_style: "bright_black" });
+  const root = new Tree("[bold]📁 my-cli[/]", { guideStyle: "bright_black" });
   const src = root.add("📁 src");
   src.add("[cyan]index.ts[/]");
   src.add("[cyan]commands.ts[/]");
@@ -66,10 +69,19 @@ function progress(): Table {
   bars.addColumn(undefined, { style: "bold" });
   bars.addColumn();
   bars.addColumn(undefined, { justify: "right", style: "magenta" });
-  bars.addRow("build", new ProgressBar({ total: 100, completed: 100, width: 26 }), "100%");
-  bars.addRow("test ", new ProgressBar({ total: 100, completed: 64, width: 26 }), " 64%");
-  bars.addRow("lint ", new ProgressBar({ total: 100, completed: 23, width: 26 }), " 23%");
+  for (const [task, percent] of [["build", 100], ["test", 64], ["lint", 23]] as const) {
+    bars.addRow(task, new ProgressBar({ total: 100, completed: percent, width: 26 }), `${percent}%`);
+  }
   return bars;
+}
+
+/** Two renderables side by side, the left one at its natural width. */
+function pair(left: Renderable, right: Renderable): Table {
+  const grid = Table.grid({ padding: [0, 3, 0, 0] });
+  grid.addColumn(undefined, { noWrap: true });
+  grid.addColumn();
+  grid.addRow(left, right);
+  return grid;
 }
 
 const CODE = `import { Console, Table } from "rich-ts";
@@ -90,28 +102,17 @@ function features(): Table {
   const grid = Table.grid({ padding: [1, 2] });
   grid.addColumn(undefined, { style: "bold red", justify: "right", noWrap: true });
   grid.addColumn();
-  const row = (name: string, sample: Renderable | string): void => {
-    grid.addRow(name, sample);
-  };
-  row("Colors", spectrum(HERO_WIDTH - 20));
-  row(
+  grid.addRow("Colors", SPECTRUM);
+  grid.addRow(
     "Styles",
     "All the classics: [bold]bold[/], [dim]dim[/], [italic]italic[/], [underline]underline[/], " +
       "[strike]strikethrough[/], [reverse]reverse[/] — and [curlyUnderline]curly underlines[/] where the terminal draws them.",
   );
-  row("Markup", "[bold magenta]bbcode-style[/] tags in any string: [b]bold[/b], [link=https://github.com/brandon-fryslie/rich-js]links[/link], emoji :sparkles:");
-  const sideBySide = Table.grid({ padding: [0, 3, 0, 0] });
-  sideBySide.addColumn();
-  sideBySide.addColumn();
-  sideBySide.addRow(table(), tree());
-  row("Tables", sideBySide);
-  const codeAndDocs = Table.grid({ padding: [0, 3, 0, 0] });
-  codeAndDocs.addColumn(undefined, { noWrap: true });
-  codeAndDocs.addColumn();
-  codeAndDocs.addRow(new Syntax(CODE, "typescript", { lineNumbers: true }), new Markdown(NOTES));
-  row("Syntax", codeAndDocs);
-  row("Progress", progress());
-  row(
+  grid.addRow("Markup", "[bold magenta]bbcode-style[/] tags in any string: [b]bold[/b], [link=https://github.com/brandon-fryslie/rich-js]links[/link], emoji :sparkles:");
+  grid.addRow("Tables", pair(table(), tree()));
+  grid.addRow("Syntax", pair(new Syntax(CODE, "typescript", { lineNumbers: true }), new Markdown(NOTES)));
+  grid.addRow("Progress", progress());
+  grid.addRow(
     "+ more",
     "Panels, columns, layouts, live displays, spinners, prompts, tracebacks, JSON, pretty-printing, " +
       "interactive widgets, animation effects, and HTML / SVG export — this picture is one.",
@@ -133,7 +134,15 @@ export function drawHero(console: Console): void {
 
 /** The hero frame as the SVG the README shows. */
 export function heroSvg(): string {
-  const console = new Console({ record: true, width: HERO_WIDTH, colorSystem: "truecolor", file: { write: () => {} } });
+  // [LAW:effects-at-boundaries] An empty environment, so the committed picture
+  // is what this file draws and never what the shell running it detects.
+  const console = new Console({
+    record: true,
+    width: HERO_WIDTH,
+    colorSystem: "truecolor",
+    environment: { env: {} },
+    file: { write: () => {} },
+  });
   drawHero(console);
   return console.exportSvg({ title: "rich-ts", theme: SVG_EXPORT_THEME });
 }

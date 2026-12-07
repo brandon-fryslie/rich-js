@@ -48,8 +48,9 @@ runs:
       env:
         END: ${{ inputs.end }}
         PLAN_PATH: ${{ runner.temp }}/install-plan.json
+        PACK_PATH: ${{ runner.temp }}/pack.json
       run: |
-        npm pack --pack-destination "$RUNNER_TEMP"
+        npm pack --pack-destination "$RUNNER_TEMP" --json > "$RUNNER_TEMP/pack.json"
         node "$GITHUB_ACTION_PATH/plan.mjs"
 
     # [LAW:one-source-of-truth] The one bare `node-version:` that names a
@@ -72,6 +73,7 @@ runs:
       env:
         PEERS: ${{ steps.plan.outputs.peers }}
         PLAN: ${{ steps.plan.outputs.plan }}
+        TARBALL: ${{ steps.plan.outputs.tarball }}
       run: |
         consumer="$RUNNER_TEMP/consumer"
         mkdir "$consumer"
@@ -81,5 +83,5 @@ runs:
         npm init -y > /dev/null
         printf 'engine-strict=true\n' > .npmrc
         mapfile -t peers < <(printf '%s' "$PEERS")
-        npm install "$RUNNER_TEMP"/rich-ts-*.tgz "${peers[@]}"
+        npm install "$TARBALL" "${peers[@]}"
         node probe.mjs

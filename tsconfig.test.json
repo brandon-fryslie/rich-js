@@ -5,10 +5,11 @@
  * run stops being evidence that the tested API still exists in that shape.
  *
  * [LAW:single-enforcer] The root config owns every compiler option; this file
- * only widens the inspected region to `test/` and turns emit off. The two
- * overrides below are forced: the root pins `rootDir` to `src`, which would
- * reject `test/` before type-checking it, and emitting test declarations into
- * `dist/` is not a thing anyone wants.
+ * only widens the inspected region to `test/`, turns emit off, and resolves
+ * the published names to `src/`. Each override below is forced: the root pins
+ * `rootDir` to `src`, which would reject `test/` before type-checking it,
+ * emitting test declarations into `dist/` is not a thing anyone wants, and
+ * `paths` is argued where it sits.
  */
 {
   "extends": "./tsconfig.json",
@@ -20,7 +21,8 @@
     // `src/` file it publishes, as every other in-repo reader resolves it
     // (`PUBLISHED_PATHS` in scripts/repo-facts.ts). Node would self-resolve
     // them to `dist/`, which lint runs before anything builds.
-    // test/seam/test-resolution.test.ts holds this list to that one.
+    // [LAW:one-source-of-truth] exception: a tsconfig cannot derive, so this
+    // is a copy of that list, and test/seam/test-resolution.test.ts holds it there.
     "paths": {
       "rich-ts": ["./src/index.ts"],
       "rich-ts/themes/data": ["./src/themes/data/index.ts"],

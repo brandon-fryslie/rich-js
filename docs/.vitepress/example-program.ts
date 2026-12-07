@@ -28,6 +28,7 @@
  */
 
 import ts from "typescript";
+import { MAIN_BARREL } from "../../scripts/repo-facts.js";
 import { frontmatterEnd, pageLines, type Fence } from "./example-markers.js";
 
 /** Written after a block completes. */
@@ -35,9 +36,6 @@ export const BLOCK_END = "\u0000rich-example:end\u0000";
 /** Written when a `throws` block throws, around `[name, message]` as JSON. */
 export const BLOCK_THREW = "\u0000rich-example:threw:";
 const THREW_CLOSE = "\u0000";
-
-/** The main barrel's specifier, which the prelude imports from. */
-export const MAIN_BARREL = "rich-ts";
 
 /** Program text, and the page line each of its lines came from. */
 export interface ExampleProgram {

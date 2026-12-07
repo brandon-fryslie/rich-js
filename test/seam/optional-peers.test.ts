@@ -79,7 +79,7 @@ describe("PEER_PROVIDERS", () => {
   it("gives every row a reason", () => {
     for (const [name, provider] of Object.entries(PEER_PROVIDERS)) {
       expect(provider.why.length, `PEER_PROVIDERS.${name} needs a why`).toBeGreaterThan(40);
-      expect(provider.entries.length, `PEER_PROVIDERS.${name} needs an entry`).toBeGreaterThan(0);
+      expect(provider.subpaths.length, `PEER_PROVIDERS.${name} needs a subpath`).toBeGreaterThan(0);
     }
   });
 });
@@ -163,7 +163,7 @@ const MANIFEST = {
   peerDependenciesMeta: { mobx: { optional: true } },
 };
 
-const PROVIDERS = { mobx: { entries: ["@scope/lib/widgets"], why: "the widget layer's state" } };
+const PROVIDERS = { mobx: { subpaths: ["./widgets"], why: "the widget layer's state" } };
 
 function reach(entry: string, pkg: string): PackageReach {
   return { entry, package: pkg, file: "src/x.ts", line: 3, via: ["src/e.ts", "src/x.ts"] };

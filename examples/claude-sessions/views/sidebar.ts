@@ -27,7 +27,7 @@ export function buildSidebar(state: AppState, viewport: Viewport, focused: boole
     { end: "", noWrap: true, overflow: "ellipsis" },
   );
   rootLabel.stylize("bold white");
-  const tree = new Tree(rootLabel, { guide_style: "dim" });
+  const tree = new Tree(rootLabel, { guideStyle: "dim" });
 
   if (state.sidebarLevel === "project") {
     state.projects.forEach((p, i) => {

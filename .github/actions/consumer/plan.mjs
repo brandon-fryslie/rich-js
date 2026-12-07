@@ -34,12 +34,17 @@
  */
 
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import semver from "semver";
 
 const end = process.env.END;
 const planPath = process.env.PLAN_PATH;
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 const lockfile = JSON.parse(readFileSync("package-lock.json", "utf8"));
+// [LAW:one-source-of-truth] What was packed, as `npm pack --json` reports it:
+// the package's name and the tarball npm named, so nothing downstream spells either.
+const [packed] = JSON.parse(readFileSync(process.env.PACK_PATH, "utf8"));
+const tarball = path.join(path.dirname(process.env.PACK_PATH), packed.filename);
 
 const optionalPeers = Object.entries(manifest.peerDependenciesMeta ?? {})
   .filter(([, meta]) => meta.optional === true)
@@ -82,7 +87,7 @@ const plans = { floor: floorPlan, ceiling: ceilingPlan };
 if (!Object.hasOwn(plans, end)) {
   throw new Error(`END is ${JSON.stringify(end)}; it must be one of ${Object.keys(plans).join(", ")}`);
 }
-const plan = { end, engines: manifest.engines.node, ...plans[end]() };
+const plan = { end, package: packed.name, engines: manifest.engines.node, ...plans[end]() };
 writeFileSync(planPath, JSON.stringify(plan, null, 2));
 
 // [LAW:nothing-unseen] Which end, which Node, and why each peer is or is not installed.
@@ -92,5 +97,5 @@ const install = plan.peers.filter((p) => p.installed).map((p) => p.spec);
 // the lines into an array rather than word-splitting them.
 appendFileSync(
   process.env.GITHUB_OUTPUT,
-  `plan=${planPath}\nnode=${plan.node ?? ""}\npeers<<PEERS_EOF\n${install.join("\n")}\nPEERS_EOF\n`,
+  `plan=${planPath}\ntarball=${tarball}\nnode=${plan.node ?? ""}\npeers<<PEERS_EOF\n${install.join("\n")}\nPEERS_EOF\n`,
 );

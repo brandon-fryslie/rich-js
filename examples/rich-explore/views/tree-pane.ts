@@ -49,7 +49,7 @@ export function buildTreePane(
   const root = state.nodes.get(state.rootPath);
   const rootLabel = new RichText(root?.entry.path ?? state.rootPath, { end: "", noWrap: true, overflow: "ellipsis" });
   rootLabel.stylize("bold white");
-  const tree = new Tree(rootLabel, { guide_style: "dim" });
+  const tree = new Tree(rootLabel, { guideStyle: "dim" });
 
   if (root?.expanded && root.children) {
     for (const childPath of root.children) {

@@ -59,7 +59,7 @@ function glyphsFor(options: RenderOptions, style: Style): GuideGlyphs {
 export interface TreeOptions {
   expanded?: boolean;
   hideRoot?: boolean;
-  guide_style?: string | Style;
+  guideStyle?: string | Style;
   style?: string | Style;
 }
 
@@ -147,13 +147,13 @@ export class Tree implements Renderable, Measurable {
     this.label = embed(label);
     this._expanded = new State(options?.expanded !== false);
     this.hideRoot = options?.hideRoot ?? false;
-    this.guideStyle = options?.guide_style ?? NULL_STYLE;
+    this.guideStyle = options?.guideStyle ?? NULL_STYLE;
     this.style = options?.style ?? NULL_STYLE;
   }
 
   add(label: string | RichText | Renderable, options?: TreeOptions): Tree {
     const child = new Tree(label, {
-      guide_style: options?.guide_style,
+      guideStyle: options?.guideStyle,
       style: options?.style,
       expanded: options?.expanded,
     });

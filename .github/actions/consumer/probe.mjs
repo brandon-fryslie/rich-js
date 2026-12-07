@@ -30,9 +30,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const PACKAGE = "rich-ts";
-
 const plan = JSON.parse(readFileSync("install-plan.json", "utf8"));
+const PACKAGE = plan.package;
 // A probe that ran on whatever Node was on PATH would prove nothing about the floor.
 if (plan.node !== null && process.version !== `v${plan.node}`) {
   throw new Error(`running on ${process.version}, but the plan's Node is v${plan.node}`);

@@ -1796,7 +1796,7 @@ describe("Console theme resolution", () => {
       label: "Tree guide",
       name: "my.guide",
       make: (name) => {
-        const tree = new Tree("root", { guide_style: name });
+        const tree = new Tree("root", { guideStyle: name });
         tree.add("leaf");
         return tree;
       },

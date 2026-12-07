@@ -73,10 +73,10 @@ A style's background reaches under the node's guide lines too, so the row is fil
 
 ## Guide style
 
-Style the guide lines independently of the labels with `guide_style`:
+Style the guide lines independently of the labels with `guideStyle`:
 
 ```typescript
-const tree = new Tree("[bold]Root[/bold]", { guide_style: "bold dodger_blue1" });
+const tree = new Tree("[bold]Root[/bold]", { guideStyle: "bold dodger_blue1" });
 tree.add("[deep_sky_blue3]Branch one[/deep_sky_blue3]");
 tree.add("[deep_sky_blue3]Branch two[/deep_sky_blue3]");
 tree.add("[spring_green3]Leaf[/spring_green3]");

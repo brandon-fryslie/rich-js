@@ -156,7 +156,7 @@ const jobs = new Progress(
 );
 const tasks = JOBS.map((job) => jobs.addTask(job.description, { total: STEPS }));
 
-const project = new Tree("[bold]rich-ts", { guide_style: "bright_black" });
+const project = new Tree("[bold]rich-ts", { guideStyle: "bright_black" });
 project.add("[magenta]core").add("console.ts");
 project.add("[magenta]renderables").add("table.ts");
 

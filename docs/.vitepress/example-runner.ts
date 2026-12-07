@@ -42,7 +42,7 @@ import ts from "typescript";
 import { readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST, REPO_ROOT, listTypeScriptFiles, loadCompilerOptions } from "../../scripts/repo-facts.js";
+import { ENTRY_BY_SPECIFIER, MAIN_BARREL, PACKAGE_MANIFEST, REPO_ROOT, listTypeScriptFiles, loadCompilerOptions } from "../../scripts/repo-facts.js";
 import { resolveAlias } from "../../scripts/resolve-alias.js";
 import { tscTransform } from "../../scripts/tsc-transform.js";
 import { EXAMPLE_TERMINAL, STATIC_RUN_LIMIT_MS } from "./example-terminal.js";
@@ -63,7 +63,6 @@ import {
   type MarkerRule,
 } from "./example-markers.js";
 import {
-  MAIN_BARREL,
   buildBlockProgram,
   buildProgram,
   exampleContext,
@@ -207,15 +206,16 @@ const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolu
 
 /**
  * What a live block may import: every entry point of this package but the two
- * that need a Node built-in the worker has no stand-in for (`node:fs`,
- * `node:util`), and the optional peers the entry points import, which
- * package.json's `peerDependencies` names.
+ * that need a part of Node the worker has no stand-in for (`node:fs` for
+ * `save`, the process's crash hooks for `traceback`), named by source file so
+ * the package's name stays in `package.json`, and the optional peers the entry
+ * points import, which package.json's `peerDependencies` names.
  */
-const NO_STAND_IN = new Set(["rich-ts/node/save", "rich-ts/node/traceback"]);
+const NO_STAND_IN = new Set(["src/node/save.ts", "src/node/traceback.ts"]);
 
 /** The entry points the live library holds, each by the file under `src/` it is. */
 const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
-  [...ENTRY_BY_SPECIFIER].filter(([specifier]) => !NO_STAND_IN.has(specifier)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
+  [...ENTRY_BY_SPECIFIER].filter(([, file]) => !NO_STAND_IN.has(file)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
 );
 
 const LIVE_LIBRARY_PACKAGES: readonly string[] = [

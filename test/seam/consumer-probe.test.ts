@@ -22,10 +22,7 @@ function probeRenderKeys(): Set<string> {
 describe("consumer probe", () => {
   it("renders every subpath that provides an optional peer", () => {
     const rendered = probeRenderKeys();
-    const peerSubpaths = Object.values(PEER_PROVIDERS).flatMap((p) =>
-      // The package name, scope included, is the entry up to its subpath.
-      p.entries.map((entry) => entry.replace(/^(@[^/]+\/)?[^/]+/, ".")),
-    );
+    const peerSubpaths = Object.values(PEER_PROVIDERS).flatMap((p) => p.subpaths);
     expect(peerSubpaths.filter((subpath) => !rendered.has(subpath))).toEqual([]);
   });
 });

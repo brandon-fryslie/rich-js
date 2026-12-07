@@ -6,7 +6,7 @@ exampleContext: |
 
 # Coming from chalk, boxen, cli-table3 and ora
 
-A Node CLI usually styles its output with four packages: chalk for color, boxen for boxes, cli-table3 for tables, and ora for spinners. Each one returns a string or owns the cursor in its own way, and each measures text differently. rich-ts does all four jobs. Every piece is a renderable, so any of them can go inside any other, and all of them measure text the same way.
+A Node CLI usually styles its output with four packages: chalk for color, boxen for boxes, cli-table3 for tables, and ora for spinners. Each one returns a string or owns the cursor in its own way, and each measures text differently. rich-ts does all four jobs.
 
 This page puts each familiar call beside its rich-ts equivalent. Every example after the first imports what it uses from `rich-ts` and prints on `console`, a `new Console()` ([Introduction](/introduction)).
 
@@ -106,4 +106,4 @@ For work you can count, use `track()` or `Progress`: several bars with time rema
 - **One style vocabulary.** The same `"bold red on white"` works in markup, in a table column, on a panel border and in a theme.
 - **More beyond those four:** [Markdown](/markdown), [syntax highlighting](/syntax), [tree views](/tree), [layouts](/layout), [live displays](/live), [tracebacks](/traceback), [prompts](/prompt), [interactive widgets](/widgets), and [export to HTML and SVG](/console#exporting).
 
-It costs size. chalk is a few kilobytes; all of rich-ts is about 160 kB gzipped, and a bundler keeps only the parts you import. For a program that runs in a terminal this rarely matters. If all you need is color on a string, picocolors is smaller.
+It costs size. chalk is a few kilobytes and rich-ts is many times that, though a bundler keeps only the parts you import. For a program that runs in a terminal this rarely matters. If all you need is color on a string, picocolors is smaller.

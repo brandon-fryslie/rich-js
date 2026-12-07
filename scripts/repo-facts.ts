@@ -131,6 +131,33 @@ export const PACKAGE_MANIFEST: PackageManifest = JSON.parse(
 export const ENTRY_BY_SPECIFIER: ReadonlyMap<string, string> =
   deriveEntryModules(PACKAGE_MANIFEST);
 
+/**
+ * The specifier a reader imports the export `exposed` (`.`, `./widgets`) by:
+ * the package name with the same suffix, as Node resolves it.
+ *
+ * [LAW:one-source-of-truth] The one spelling of that rule. `ENTRY_BY_SPECIFIER`
+ * keys by it, and every list that names an entry point names it by its
+ * `exports` key and asks this for the specifier, so no file but `package.json`
+ * holds the package's name.
+ */
+export function publishedSpecifier(name: string, exposed: string): string {
+  return name + exposed.slice(1);
+}
+
+/** The main barrel's specifier — the package name itself. */
+export const MAIN_BARREL: string = publishedSpecifier(packageName(PACKAGE_MANIFEST), ".");
+
+/** The package's name, which every specifier of it starts with; a manifest without one is refused. */
+export function packageName(pkg: PackageManifest): string {
+  if (!pkg.name) {
+    throw new Error(
+      `repo facts: ${PACKAGE_JSON_PATH} has no \`name\` field; ` +
+        `cannot derive the specifier a reader would import from`,
+    );
+  }
+  return pkg.name;
+}
+
 export const ENTRY_MODULES: readonly string[] = Object.freeze([
   ...new Set(ENTRY_BY_SPECIFIER.values()),
 ]);
@@ -144,12 +171,7 @@ export const ENTRY_MODULES: readonly string[] = Object.freeze([
  * from the temporal dead zone, at load, in every suite at once.
  */
 function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
-  if (!pkg.name) {
-    throw new Error(
-      `repo facts: ${PACKAGE_JSON_PATH} has no \`name\` field; ` +
-        `cannot derive the specifier a reader would import from`,
-    );
-  }
+  const name = packageName(pkg);
   if (!pkg.exports) {
     throw new Error(
       `repo facts: ${PACKAGE_JSON_PATH} has no \`exports\` field; ` +
@@ -179,9 +201,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }
-    // `exports` keys are `.` and `./sub`; the specifier a reader writes is the
-    // package name with the same suffix.
-    entries.set(pkg.name + exposed.slice(1), srcPath);
+    entries.set(publishedSpecifier(name, exposed), srcPath);
   }
   return entries;
 }
