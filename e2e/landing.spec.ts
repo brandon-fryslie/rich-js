@@ -47,8 +47,10 @@ test("the hero's text and buttons are on the page before its terminal has loaded
   const { requested, release } = await holdXterm(page);
   const errors = await open(page);
   await requested;
-  await expect(page.locator(".VPHero .text")).toHaveText("Beautiful terminal output");
-  await expect(page.locator(".VPHero .actions")).toContainText("Get Started");
+  // [LAW:behavior-not-structure] What is asserted is the order: the hero is on the
+  // page while the terminal is held. Its wording is docs/index.md's, not this test's.
+  await expect(page.locator(".VPHero .text")).toHaveText(/\S/);
+  await expect(page.locator(".VPHero .actions a").first()).toBeVisible();
   await expect(showcase(page)).toBeVisible();
   // It is a docs card with its code hidden: neither the page's code nor an editor.
   await expect(showcase(page).locator(".rich-example-card .rich-live-screen")).toHaveCount(1);
