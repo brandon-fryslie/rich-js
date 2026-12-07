@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-622",
+      "ref": "refs/pull/622/merge",
+      "sha": "cd4520656713f80b5a08a9c905c4f7d6273e750b",
+      "timestamp": "2026-12-07T23:42:19.500Z",
+      "commits": [
+        {
+          "sha": "cd4520656713f80b5a08a9c905c4f7d6273e750b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:39:39-07:00",
+          "message": "Merge 5b37fcc4336e6d0617c0dd2756f13419c3a85715 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
+        },
+        {
+          "sha": "5b37fcc4336e6d0617c0dd2756f13419c3a85715",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:39:13-07:00",
+          "message": "Node host contains a throwing exit handler and reports it; Traceback shows an AggregateError's members (rich-app-exit-nieh.vf0)\n\nA throw from an exit handler changed how the program ended: a SIGTERM\nlistener that threw left the signal unraised, a throwing\nuncaughtExceptionMonitor replaced the crash (exit 7), and a throwing exit\nlistener skipped the listeners after it. NodeTerminalHost.onExit now\ncontains the throw, reports it on stderr, and the ending carries on as it\nwould have without the handler. The onExit contract says so, and the\nscripted host keeps the same contract (run once, contain, record in\nexitFailures()).\n\nOne reporter, src/node/report.ts, formats and writes both the undo report\nand installTraceback's crash report: Traceback for the format, and a\nsynchronous write to fd 2 that waits for its reader (EAGAIN retried, any\nother error drops the rest, never throws). A report through process.stderr\nto a pipe lost everything past 64 KiB at the re-raise. installTraceback\ndrains process.stderr before writing, so the program's own output still\ncomes first.\n\nTraceback renders an AggregateError's members after its frames, each\nunder errors[i], bounded by UNSEEN_DATA_BOUNDS (100 members, 16 groups\ndeep) with cycles marked [Circular], as Rich renders an exception group.\n\nReal-process cases in test/node/exit-failure.test.ts; launch moved to\ntest/node/launch.ts and shared with crash-order.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "814ca08876b406a6b9181411f790732a0a8333a9",
