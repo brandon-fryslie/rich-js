@@ -1,5 +1,14 @@
 # rich-js
 
+[![npm](https://badgen.net/npm/v/@promptctl/rich-js?icon=npm)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![checks](https://badgen.net/github/checks/brandon-fryslie/rich-js/master?icon=github)](https://github.com/brandon-fryslie/rich-js/actions?query=branch%3Amaster)
+[![node](https://badgen.net/npm/node/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![types](https://badgen.net/npm/types/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![downloads](https://badgen.net/npm/dm/@promptctl/rich-js)](https://www.npmjs.com/package/@promptctl/rich-js)
+[![license](https://badgen.net/npm/license/@promptctl/rich-js)](LICENSE)
+[![docs](https://badgen.net/badge/docs/guide/purple)](https://brandon-fryslie.github.io/rich-js/master/)
+[![demos](https://badgen.net/badge/demos/live%20in%20browser/cyan)](https://brandon-fryslie.github.io/rich-js/master/demos/)
+
 A TypeScript port of Python's wonderful [Rich](https://github.com/Textualize/rich) library by @willmcgugan.
 
 ## Rich text and beautiful formatting in the terminal
