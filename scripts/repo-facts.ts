@@ -111,7 +111,8 @@ export const PACKAGE_MANIFEST: PackageManifest = parseManifest(readFileSync(PACK
 /**
  * [LAW:parse-dont-validate] The one check of what every reader takes for
  * granted: a manifest has a name, and every specifier of the package starts
- * with it. Past here the type says so, and nothing asks again.
+ * with it. Past here the type says so for `name`, and nothing asks again; the
+ * other fields are read as the cast declares them.
  */
 function parseManifest(text: string): PackageManifest {
   const manifest = JSON.parse(text) as Omit<PackageManifest, "name"> & { readonly name?: unknown };

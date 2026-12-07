@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Tree } from "../../src/renderables/tree.js";
+import { Tree, type TreeOptions } from "../../src/renderables/tree.js";
 import { RichText } from "../../src/core/text.js";
 import { Segment } from "../../src/core/segment.js";
 import { Style } from "../../src/core/style.js";
@@ -125,6 +125,15 @@ describe("Tree", () => {
       const lines = collectLines(tree, { maxWidth: 40 });
       expect(lines.map((l) => l.trimEnd())).toEqual(["a", "└── b", "c"]);
       expect(tree.measure({ maxWidth: 40 }).maximum).toBe(5);
+    });
+
+    it("never hides a child's label, even when the options it is added with carry hideRoot", () => {
+      const options: TreeOptions = { hideRoot: true };
+      const child = new Tree("Root").add("child", options);
+      child.add("grandchild");
+      // Drawn on its own, a child is the top of its tree: the one place hideRoot is read.
+      const lines = collectLines(child, { maxWidth: 40 });
+      expect(lines.map((l) => l.trimEnd())).toEqual(["child", "└── grandchild"]);
     });
 
     it("applies guideStyle to guide segments", () => {

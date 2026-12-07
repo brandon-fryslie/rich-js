@@ -151,9 +151,16 @@ export class Tree implements Renderable, Measurable {
     this.style = options?.style ?? NULL_STYLE;
   }
 
-  /** A child node; only the tree's root can be hidden, so a child takes no `hideRoot`. */
+  /**
+   * A child node. Only the tree's root can be hidden, so a child is built from
+   * the fields a node has and never `hideRoot`, even when the options carry one.
+   */
   add(label: string | RichText | Renderable, options?: Omit<TreeOptions, "hideRoot">): Tree {
-    const child = new Tree(label, options);
+    const child = new Tree(label, {
+      expanded: options?.expanded,
+      guideStyle: options?.guideStyle,
+      style: options?.style,
+    });
     this._children.push(child);
     return child;
   }
