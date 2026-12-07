@@ -4,15 +4,22 @@
     {
       "version": "pr-612",
       "ref": "refs/pull/612/merge",
-      "sha": "8f7daa3b63d368fed3084b802fb6dcfb7a5978ad",
-      "timestamp": "2026-12-07T13:46:16.058Z",
+      "sha": "fb8ba581ca58c32b39a34559dbb259ae3a78b2e7",
+      "timestamp": "2026-12-07T14:00:54.596Z",
       "commits": [
         {
-          "sha": "8f7daa3b63d368fed3084b802fb6dcfb7a5978ad",
+          "sha": "fb8ba581ca58c32b39a34559dbb259ae3a78b2e7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:43:23Z",
-          "message": "Merge 83155026318550b74fa58ef9ae4da97f4385e150 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+          "timestamp": "2026-12-07T13:58:11Z",
+          "message": "Merge 2f4f960bfce09c24b5f1d80996f3e595481774cf into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+        },
+        {
+          "sha": "2f4f960bfce09c24b5f1d80996f3e595481774cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:57:57-07:00",
+          "message": "e2e: the landing and rich-dash specs stop quoting copy this PR rewrote\n\nlanding.spec asserted the old hero text; what it tests is the order (the hero\nis on the page while the terminal is held), so it asserts the hero has text and\na link. rich-dash.spec asserted the old README's first line; it now reads the\nREADME's title from README.md, the file the panel's staging is taken from.\n"
         },
         {
           "sha": "83155026318550b74fa58ef9ae4da97f4385e150",
