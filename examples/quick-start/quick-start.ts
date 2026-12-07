@@ -1,4 +1,4 @@
-import { Console, Panel, Table } from "rich-ts";
+import { Console, Panel, Table } from "@promptctl/rich-js";
 
 const console = new Console();
 
@@ -10,4 +10,4 @@ table.addColumn("Status", { justify: "right" });
 table.addRow("1.2.0", "[green]✔ shipped[/]");
 table.addRow("1.3.0", "[yellow]● in review[/]");
 
-console.print(new Panel(table, { title: "rich-ts", expand: false }));
+console.print(new Panel(table, { title: "rich-js", expand: false }));

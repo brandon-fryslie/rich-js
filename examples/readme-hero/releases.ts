@@ -1,4 +1,4 @@
-import { Console, Table } from "rich-ts";
+import { Console, Table } from "@promptctl/rich-js";
 
 const table = new Table({ title: "Releases" });
 table.addColumn("Version");

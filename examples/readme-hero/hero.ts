@@ -27,7 +27,7 @@ import {
   hslToRgb,
   withCellWidth,
   type Renderable,
-} from "rich-ts";
+} from "@promptctl/rich-js";
 
 /** The width the frame is drawn at, in cells. */
 export const HERO_WIDTH = 104;
@@ -121,7 +121,7 @@ function features(code: string): Table {
 export function drawHero(console: Console, code: string): void {
   console.print(
     new Panel(features(code), {
-      title: "[bold] rich-ts [/]",
+      title: "[bold] rich-js [/]",
       subtitle: "[dim]Python's Rich, for TypeScript[/]",
       borderStyle: "magenta",
       padding: [1, 2],
@@ -141,5 +141,5 @@ export function heroSvg(code: string): string {
     file: { write: () => {} },
   });
   drawHero(console, code);
-  return console.exportSvg({ title: "rich-ts", theme: SVG_EXPORT_THEME });
+  return console.exportSvg({ title: "rich-js", theme: SVG_EXPORT_THEME });
 }

@@ -130,7 +130,7 @@ export function optionalPeers(manifest: PackageManifest): ReadonlySet<string> {
  * Every package name the manifest promises a consumer will have on hand.
  *
  * The package's own name is one of them, and not as an exemption: a module
- * here that imports `rich-ts/host` is resolved by node through
+ * here that imports `@promptctl/rich-js/host` is resolved by node through
  * this package's own `exports` map, so there is nothing for a consumer to
  * install and nothing for the manifest to declare.
  */

@@ -135,8 +135,8 @@ function parseManifest(text: string): PackageManifest {
 // from every check that walks it.
 /**
  * The published import specifier of each entry module, paired with the source
- * file it resolves to — `rich-ts` -> `src/index.ts`,
- * `rich-ts/widgets` -> `src/widgets/index.ts`.
+ * file it resolves to — `@promptctl/rich-js` -> `src/index.ts`,
+ * `@promptctl/rich-js/widgets` -> `src/widgets/index.ts`.
  *
  * [LAW:one-source-of-truth] `ENTRY_MODULES` is the values of this map. The
  * specifier is what a *reader* of the docs types; the source path is what the
@@ -150,13 +150,10 @@ export const ENTRY_BY_SPECIFIER: ReadonlyMap<string, string> =
  * The specifier a reader imports the export `exposed` (`.`, `./widgets`) by:
  * the package name with the same suffix, as Node resolves it.
  *
- * [LAW:one-source-of-truth] The one spelling of that rule. `ENTRY_BY_SPECIFIER`
- * keys by it, and the lists here that name an entry point (`PEER_PROVIDERS`,
- * `NO_STAND_IN`, the docs' main barrel) name it by its `exports` key or its
- * source file and ask this for the specifier. Copies remain where the reader
- * cannot import this module: tsconfig.test.json's `paths` (held by
- * test-resolution), the published-name imports the seam tests make, and the
- * bare-node consumer probe, which restates this rule over the name it is handed.
+ * [LAW:one-source-of-truth] The one spelling of that rule, which
+ * `ENTRY_BY_SPECIFIER` keys by and every list naming an entry point by its
+ * `exports` key asks. A module that cannot import this one restates it: the
+ * bare-node consumer probe does, over the name its install plan hands it.
  */
 export function publishedSpecifier(name: string, exposed: string): string {
   return name + exposed.slice(1);
@@ -272,7 +269,7 @@ export function loadCompilerOptions(): ts.CompilerOptions {
  * [LAW:one-source-of-truth] The compiler's view of the published names, read
  * off `ENTRY_BY_SPECIFIER`: the coverage verifier, the docs' example
  * compiler and the demo build (scripts/build-demos.ts) all resolve
- * `rich-ts/…` through it, so none of them carries a list of its
+ * `@promptctl/rich-js/…` through it, so none of them carries a list of its
  * own. A coverage program without it would leave every published-name import
  * in `examples/` unresolved, and the exports it names undemonstrated.
  */

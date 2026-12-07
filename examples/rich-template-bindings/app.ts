@@ -48,7 +48,7 @@ import {
   ATOM_ONE_DARK,
   ColorDepth,
   type TerminalTheme,
-} from "rich-ts";
+} from "@promptctl/rich-js";
 import {
   WidgetApp,
   StaticItem,
@@ -56,8 +56,8 @@ import {
   charGreedyWrap,
   type WrapStrategy,
   type WrapRow,
-} from "rich-ts/widgets";
-import type { TerminalHost } from "rich-ts/host";
+} from "@promptctl/rich-js/widgets";
+import type { TerminalHost } from "@promptctl/rich-js/host";
 import { createEngine, type Engine } from "@promptctl/go-template-js";
 import {
   withAnimation,
@@ -68,7 +68,7 @@ import {
   colorFuncs,
   ensureContrastFunc,
   renderTemplate,
-} from "rich-ts/template-bindings";
+} from "@promptctl/rich-js/template-bindings";
 import { makeAutoObservable } from "mobx";
 
 // ─── Engines ───────────────────────────────────────────────────────────────
@@ -702,7 +702,7 @@ const appTitleItem = new StaticItem({
   render: () => {
     const idx = state.sectionIdx;
     return [
-      new Segment("  rich-ts · Template Bindings", Style.parse("bold")),
+      new Segment("  @promptctl/rich-js · Template Bindings", Style.parse("bold")),
       new Segment(`   §${idx + 1}/${SECTIONS.length}: ${SECTION_NAMES[idx] ?? ""}`, cyanBoldStyle),
     ];
   },

@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from "vitest";
 import path from "node:path";
-import { REPO_ROOT, ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST } from "../../scripts/repo-facts.js";
+import { REPO_ROOT, ENTRY_BY_SPECIFIER, PACKAGE_MANIFEST, publishedSpecifier } from "../../scripts/repo-facts.js";
 import { reachableSourceModules, parseSourceFile, runtimeModuleSpecifiers } from "./graph.js";
 import { classifySpecifier } from "./specifiers.js";
 import {
@@ -60,7 +60,15 @@ function gatherReaches(): PackageReach[] {
 const REACHES = gatherReaches();
 
 /** The distinct packages one published specifier obliges a consumer to have. */
-function packagesFor(entry: string): string[] {
+/**
+ * What installing the export `subpath` (`.`, `./widgets`) obliges a consumer
+ * to install. [LAW:no-silent-failure] A subpath the manifest does not export
+ * throws: it reaches nothing, and an empty answer would pass every "costs
+ * nothing" assertion for the wrong reason.
+ */
+function packagesFor(subpath: string): string[] {
+  const entry = publishedSpecifier(PACKAGE_MANIFEST.name, subpath);
+  if (!ENTRY_BY_SPECIFIER.has(entry)) throw new Error(`package.json exports no ${subpath} (${entry})`);
   return [...new Set(REACHES.filter((r) => r.entry === entry).map((r) => r.package))].sort();
 }
 
@@ -107,7 +115,7 @@ describe("the published surface declares what it needs", () => {
  */
 describe("what each published subpath costs to install", () => {
   it("charges the main barrel nothing", () => {
-    expect(packagesFor("rich-ts")).toEqual([]);
+    expect(packagesFor(".")).toEqual([]);
   });
 
   /**
@@ -117,12 +125,13 @@ describe("what each published subpath costs to install", () => {
    * reason, so they are two values of one test rather than two copies of it.
    */
   const SUBPATH_PEERS = [
-    { entry: "rich-ts/widgets", pkg: "mobx" },
-    { entry: "rich-ts/template-bindings", pkg: "@promptctl/go-template-js" },
+    { subpath: "./widgets", pkg: "mobx" },
+    { subpath: "./template-bindings", pkg: "@promptctl/go-template-js" },
   ];
 
-  it.each(SUBPATH_PEERS)("charges $pkg to $entry and to nothing else", ({ entry, pkg }) => {
-    expect(packagesFor(entry)).toContain(pkg);
+  it.each(SUBPATH_PEERS)("charges $pkg to $subpath and to nothing else", ({ subpath, pkg }) => {
+    expect(packagesFor(subpath)).toContain(pkg);
+    const entry = publishedSpecifier(PACKAGE_MANIFEST.name, subpath);
     const elsewhere = REACHES.filter((r) => r.package === pkg && r.entry !== entry);
     expect(elsewhere).toEqual([]);
   });
@@ -141,12 +150,12 @@ describe("what each published subpath costs to install", () => {
   });
 
   it("keeps the node airlock an opt-in to builtins, not to new installs", () => {
-    const barrel = packagesFor("rich-ts");
-    const nodeEntries = [...ENTRY_BY_SPECIFIER.keys()].filter((e) => e.includes("/node/"));
-    expect(nodeEntries.length).toBeGreaterThan(0);
-    for (const entry of nodeEntries) {
-      const beyondBarrel = packagesFor(entry).filter((pkg) => !barrel.includes(pkg));
-      expect(beyondBarrel, `${entry} costs a consumer more than the barrel does`).toEqual([]);
+    const barrel = packagesFor(".");
+    const nodeSubpaths = Object.keys(PACKAGE_MANIFEST.exports ?? {}).filter((subpath) => subpath.startsWith("./node/"));
+    expect(nodeSubpaths.length).toBeGreaterThan(0);
+    for (const subpath of nodeSubpaths) {
+      const beyondBarrel = packagesFor(subpath).filter((pkg) => !barrel.includes(pkg));
+      expect(beyondBarrel, `${subpath} costs a consumer more than the barrel does`).toEqual([]);
     }
   });
 });

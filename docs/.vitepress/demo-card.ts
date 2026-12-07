@@ -13,7 +13,7 @@
  *   `new Console()`. In the card it runs on the stand-in process
  *   (simulated-process.ts), which gives it the card's terminal, its size,
  *   its keys and its color depth, so nothing in a demo asks where it runs.
- * - It imports the library by its published names, `rich-ts` and
+ * - It imports the library by its published names, `@promptctl/rich-js` and
  *   its subpaths, never `../../src/…`, and its own files by relative `./x.js`.
  *   In the card a published name is the live library's
  *   (`LIVE_LIBRARY_PACKAGES` in example-runner.ts) and a relative one is
@@ -36,7 +36,7 @@
 import ts from "typescript";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { REPO_ROOT } from "../../scripts/repo-facts.js";
+import { MAIN_BARREL, REPO_ROOT } from "../../scripts/repo-facts.js";
 import { DEMO_ENTRY } from "./demo-entry.js";
 import { CONTRASTS, NO_SETUP, PLAIN_CARD, RUNNING, type CardData, type CardFile, type CardOptions, type CardProgram } from "./example-card.js";
 import { liveLibraryOnce, playgroundHref, refuseUnrunnable } from "./example-runner.js";
@@ -76,7 +76,7 @@ export function cardProgram(directory: string, entry: { readonly name: string; r
     for (const specifier of relativeImports(at(name), code)) {
       const reached = fileOf(specifier, name);
       if (path.relative(path.dirname(directory), path.join(directory, reached)).startsWith("..")) {
-        throw new Error(`${at(name)}: ${specifier} is outside examples/; a demo imports the library by its published names, rich-ts and its subpaths`);
+        throw new Error(`${at(name)}: ${specifier} is outside examples/; a demo imports the library by its published names, ${MAIN_BARREL} and its subpaths`);
       }
       reach(reached, readFileSync(path.join(directory, reached), "utf-8"));
     }
