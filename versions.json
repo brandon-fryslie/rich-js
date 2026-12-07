@@ -2,56 +2,20 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-615",
-      "ref": "refs/pull/615/merge",
-      "sha": "2c2cda5d1be5e4d218183a2c6bd2896d628d8553",
-      "timestamp": "2026-12-07T17:11:15.475Z",
-      "commits": [
-        {
-          "sha": "2c2cda5d1be5e4d218183a2c6bd2896d628d8553",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:09:00Z",
-          "message": "Merge eec4b888d1f98f811b5f1002233e9b5032eff6aa into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
-        },
-        {
-          "sha": "eec4b888d1f98f811b5f1002233e9b5032eff6aa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T10:08:48-07:00",
-          "message": "Review pass 2 on #615: a child is built with hideRoot off, exports keys parsed where they become entry points, homepage parsed as a directory URL, styleOver\n"
-        },
-        {
-          "sha": "8b6c5c0abbc98515ba84f02376e121d7c3c4612b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T10:00:07-07:00",
-          "message": "Review pass 1 on #615: add's type refuses hideRoot, one fragment-layering helper, the manifest parse owns homepage and exports keys, isPathInside's dot-dot names\n"
-        },
-        {
-          "sha": "711eb552d9ec25d96c3c74d8e81d6a5ce4f9f0f4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:45:45-07:00",
-          "message": "Before 0.31.0: Tree.add takes TreeNodeOptions whole, the README hero's code draws its table, README docs links checked (rich-discoverability-4fy8.2hf)\n"
-        }
-      ]
-    },
-    {
       "version": "pr-614",
       "ref": "refs/pull/614/merge",
-      "sha": "7028acf6e278862dc1f6ac683f40510e3e1a84cf",
-      "timestamp": "2026-12-07T16:30:45.412Z",
+      "sha": "a8f58462d12ec8404c1d00889c322ace8b02bfb0",
+      "timestamp": "2026-12-07T17:26:41.924Z",
       "commits": [
         {
-          "sha": "7028acf6e278862dc1f6ac683f40510e3e1a84cf",
+          "sha": "a8f58462d12ec8404c1d00889c322ace8b02bfb0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T09:28:41-07:00",
-          "message": "Merge 763886b56b65cde6b9d53341733cdea4071ebd7f into 4e4f6165ec93e3ff672451db8e153a9b45ba74fb\n"
+          "timestamp": "2026-12-07T17:24:48Z",
+          "message": "Merge 9d9ae5cfce21b539ddaad3ac86376118887f638d into 06b5e0e19cb5ee3ea520700220d6c1053ff3a196\n"
         },
         {
-          "sha": "763886b56b65cde6b9d53341733cdea4071ebd7f",
+          "sha": "9d9ae5cfce21b539ddaad3ac86376118887f638d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T09:28:28-07:00",
