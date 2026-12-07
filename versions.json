@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-617",
-      "ref": "refs/pull/617/merge",
-      "sha": "1c993fe19020cc36e0b4a1a7833cd1dc14fe0b74",
-      "timestamp": "2026-12-07T18:47:12.263Z",
-      "commits": [
-        {
-          "sha": "1c993fe19020cc36e0b4a1a7833cd1dc14fe0b74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:44:04-07:00",
-          "message": "Merge d8a1c976024f0ecd9cae735f42f1273e6f6a49e3 into 0b28526aa15c0559b04e6374ed3cc6b3665ac97a\n"
-        },
-        {
-          "sha": "d8a1c976024f0ecd9cae735f42f1273e6f6a49e3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:43:54-07:00",
-          "message": "0.31.1: npm's README says how to run the quick start (rich-discoverability-4fy8)\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "0b28526aa15c0559b04e6374ed3cc6b3665ac97a",
-      "timestamp": "2026-12-07T18:45:38.560Z",
+      "sha": "cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb",
+      "timestamp": "2026-12-07T19:03:31.986Z",
       "commits": [
         {
-          "sha": "0b28526aa15c0559b04e6374ed3cc6b3665ac97a",
+          "sha": "cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:42:56-07:00",
-          "message": "README: rich-js is ESM-only, and the quick start says how to run it (rich-discoverability-4fy8.b3x) (#616)"
+          "timestamp": "2026-12-07T12:00:45-07:00",
+          "message": "0.31.1: npm's README says how to run the quick start (rich-discoverability-4fy8) (#617)"
         }
       ]
     },
