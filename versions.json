@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-621",
+      "ref": "refs/pull/621/merge",
+      "sha": "b14ba70cf4cdb591e380f35f978848a9b37188a2",
+      "timestamp": "2026-12-07T22:57:05.060Z",
+      "commits": [
+        {
+          "sha": "b14ba70cf4cdb591e380f35f978848a9b37188a2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:54:13-07:00",
+          "message": "Merge c7b847cd2087131cabbeb9cb651760aa0c661189 into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
+        },
+        {
+          "sha": "c7b847cd2087131cabbeb9cb651760aa0c661189",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:53:56-07:00",
+          "message": "Docs: under tsc --init, a CommonJS file imports rich-js with import = require() (rich-unfiled-791c.qw5m)\n\nFound re-running the ticket repro against npm 0.32.0: tsc --init writes\nverbatimModuleSyntax, which refuses import ... from in any CommonJS file\n(TS1295). import rich = require() type-checks and runs. The two rows join\ntest/seam/commonjs-types.test.ts, which now writes each row's import form.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "b50a3c09961a4a5f101dcaa30e758cb25530a855",
