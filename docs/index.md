@@ -2,9 +2,9 @@
 layout: home
 
 hero:
-  name: "rich-js"
-  text: "Beautiful terminal output"
-  tagline: "Color, styles, tables, progress bars, markdown, and syntax highlighting for TypeScript CLIs."
+  name: "rich-ts"
+  text: "Python's Rich, for TypeScript"
+  tagline: "Color, styles, tables, progress bars, markdown, syntax highlighting, live displays and widgets for your command-line tools — and the browser."
   actions:
     - theme: brand
       text: Get Started →
