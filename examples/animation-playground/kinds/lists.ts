@@ -86,7 +86,7 @@ const treeing = Animation.repeat(
         ),
       ),
       (children) => {
-        const tree = new Tree(new RichText("@promptctl/rich-js", { style: "bold" }), { guideStyle: MUTED });
+        const tree = new Tree(new RichText("rich-js", { style: "bold" }), { guideStyle: MUTED });
         for (const child of children) tree.add(child);
         return tree;
       },
