@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-620",
+      "ref": "refs/pull/620/merge",
+      "sha": "34b88422101b394b434b253c8470b57e6a139c06",
+      "timestamp": "2026-12-07T22:19:30.674Z",
+      "commits": [
+        {
+          "sha": "34b88422101b394b434b253c8470b57e6a139c06",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:16:50-07:00",
+          "message": "Merge 6ec874d284c0516aa02f41bb4bc01896cb5eda4c into cff0fa978662b2dfe13d134b9073f396c753d7fe\n"
+        },
+        {
+          "sha": "6ec874d284c0516aa02f41bb4bc01896cb5eda4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:16:32-07:00",
+          "message": "0.32.0: a CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "cff0fa978662b2dfe13d134b9073f396c753d7fe",
