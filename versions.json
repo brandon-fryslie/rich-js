@@ -2,38 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-618",
-      "ref": "refs/pull/618/merge",
-      "sha": "07ae20b22c8e88773873f75c95ee2031bfd94a78",
-      "timestamp": "2026-12-07T22:06:46.599Z",
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "cff0fa978662b2dfe13d134b9073f396c753d7fe",
+      "timestamp": "2026-12-07T22:19:07.824Z",
       "commits": [
         {
-          "sha": "07ae20b22c8e88773873f75c95ee2031bfd94a78",
+          "sha": "cff0fa978662b2dfe13d134b9073f396c753d7fe",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:03:55Z",
-          "message": "Merge 3a88d57dc53dfa1b74f76a60d5f9e8e0b5c3390b into cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb\n"
-        },
-        {
-          "sha": "3a88d57dc53dfa1b74f76a60d5f9e8e0b5c3390b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:03:43-07:00",
-          "message": "Review pass 2: tsc status read, consumer project cleans up after itself, one require() verdict (rich-unfiled-791c.qw5m)\n"
-        },
-        {
-          "sha": "0dd823007e4416759471ec8f5c0a692ffc934551",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:56:08-07:00",
-          "message": "Review pass 1: CommonJS TypeScript settings checked by a test, probe requires every subpath (rich-unfiled-791c.qw5m)\n\n- test/seam/commonjs-types.test.ts type-checks a CommonJS consumer of every\n  entry point under nodenext, node20, commonjs, node18, node16 and node10;\n  docs/introduction.md states what it proves, commonjs included.\n- test/seam/published-declarations.ts: the temp consumer package both type\n  tests build, lifted out of browser-types.test.ts.\n- probe.mjs: one specifier map for import() and require(); require() every\n  subpath, peers left out included; failures carry the error's stack.\n- Docs name every Node without require(esm), drop the import() fallback,\n  point at the peers. README and CLAUDE.md stop restating versions and the\n  exports shape.\n- browser-safe paths go through repoRelative.\n"
-        },
-        {
-          "sha": "5b9e920702b2ea17df4c273ec4ac202097c33c5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:43:06-07:00",
-          "message": "A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n\nEvery exports entry is now { types, default } instead of { types, import }.\nA CommonJS consumer, require() or `npx tsx` in a default `npm init -y`\nproject, used to get ERR_PACKAGE_PATH_NOT_EXPORTED, which names neither ESM\nnor a fix. On Node 20.19+/22.12+ require(esm) now loads the same file and\nmodule instance import() does. On earlier Node 20 it throws ERR_REQUIRE_ESM,\nwhich names the problem. No module under dist/ uses top-level await.\n\nThe consumer probe now require()s every loaded subpath. Node's\nprocess.features.require_module picks the outcome: the same namespace object\nimport() returned, or ERR_REQUIRE_ESM. So the ceiling job proves the load and\nthe floor job (Node 20.0.0) proves the documented failure. A subpath that\nloses `default` fails CI, naming the subpath.\n\ndocs/introduction.md#installation says which Node versions CommonJS loading\nneeds and which TypeScript `module` settings type-check it: nodenext on\nTS 5.8+, or node20. node16/node18 report TS1479. engines stays >=20, because\nES module consumers run on 20.0.\n"
+          "timestamp": "2026-12-07T15:16:22-07:00",
+          "message": "A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m) (#618)\n\n* A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n\nEvery exports entry is now { types, default } instead of { types, import }.\nA CommonJS consumer, require() or `npx tsx` in a default `npm init -y`\nproject, used to get ERR_PACKAGE_PATH_NOT_EXPORTED, which names neither ESM\nnor a fix. On Node 20.19+/22.12+ require(esm) now loads the same file and\nmodule instance import() does. On earlier Node 20 it throws ERR_REQUIRE_ESM,\nwhich names the problem. No module under dist/ uses top-level await.\n\nThe consumer probe now require()s every loaded subpath. Node's\nprocess.features.require_module picks the outcome: the same namespace object\nimport() returned, or ERR_REQUIRE_ESM. So the ceiling job proves the load and\nthe floor job (Node 20.0.0) proves the documented failure. A subpath that\nloses `default` fails CI, naming the subpath.\n\ndocs/introduction.md#installation says which Node versions CommonJS loading\nneeds and which TypeScript `module` settings type-check it: nodenext on\nTS 5.8+, or node20. node16/node18 report TS1479. engines stays >=20, because\nES module consumers run on 20.0.\n\n* Review pass 1: CommonJS TypeScript settings checked by a test, probe requires every subpath (rich-unfiled-791c.qw5m)\n\n- test/seam/commonjs-types.test.ts type-checks a CommonJS consumer of every\n  entry point under nodenext, node20, commonjs, node18, node16 and node10;\n  docs/introduction.md states what it proves, commonjs included.\n- test/seam/published-declarations.ts: the temp consumer package both type\n  tests build, lifted out of browser-types.test.ts.\n- probe.mjs: one specifier map for import() and require(); require() every\n  subpath, peers left out included; failures carry the error's stack.\n- Docs name every Node without require(esm), drop the import() fallback,\n  point at the peers. README and CLAUDE.md stop restating versions and the\n  exports shape.\n- browser-safe paths go through repoRelative.\n\n* Review pass 2: tsc status read, consumer project cleans up after itself, one require() verdict (rich-unfiled-791c.qw5m)"
         }
       ]
     },
@@ -56,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T14:50:25-07:00",
           "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb",
-      "timestamp": "2026-12-07T19:03:31.986Z",
-      "commits": [
-        {
-          "sha": "cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T12:00:45-07:00",
-          "message": "0.31.1: npm's README says how to run the quick start (rich-discoverability-4fy8) (#617)"
         }
       ]
     },
