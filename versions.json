@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-620",
-      "ref": "refs/pull/620/merge",
-      "sha": "34b88422101b394b434b253c8470b57e6a139c06",
-      "timestamp": "2026-12-07T22:19:30.674Z",
-      "commits": [
-        {
-          "sha": "34b88422101b394b434b253c8470b57e6a139c06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:16:50-07:00",
-          "message": "Merge 6ec874d284c0516aa02f41bb4bc01896cb5eda4c into cff0fa978662b2dfe13d134b9073f396c753d7fe\n"
-        },
-        {
-          "sha": "6ec874d284c0516aa02f41bb4bc01896cb5eda4c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:16:32-07:00",
-          "message": "0.32.0: a CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "cff0fa978662b2dfe13d134b9073f396c753d7fe",
-      "timestamp": "2026-12-07T22:19:07.824Z",
+      "sha": "b50a3c09961a4a5f101dcaa30e758cb25530a855",
+      "timestamp": "2026-12-07T22:31:45.654Z",
       "commits": [
         {
-          "sha": "cff0fa978662b2dfe13d134b9073f396c753d7fe",
+          "sha": "b50a3c09961a4a5f101dcaa30e758cb25530a855",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:16:22-07:00",
-          "message": "A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m) (#618)\n\n* A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n\nEvery exports entry is now { types, default } instead of { types, import }.\nA CommonJS consumer, require() or `npx tsx` in a default `npm init -y`\nproject, used to get ERR_PACKAGE_PATH_NOT_EXPORTED, which names neither ESM\nnor a fix. On Node 20.19+/22.12+ require(esm) now loads the same file and\nmodule instance import() does. On earlier Node 20 it throws ERR_REQUIRE_ESM,\nwhich names the problem. No module under dist/ uses top-level await.\n\nThe consumer probe now require()s every loaded subpath. Node's\nprocess.features.require_module picks the outcome: the same namespace object\nimport() returned, or ERR_REQUIRE_ESM. So the ceiling job proves the load and\nthe floor job (Node 20.0.0) proves the documented failure. A subpath that\nloses `default` fails CI, naming the subpath.\n\ndocs/introduction.md#installation says which Node versions CommonJS loading\nneeds and which TypeScript `module` settings type-check it: nodenext on\nTS 5.8+, or node20. node16/node18 report TS1479. engines stays >=20, because\nES module consumers run on 20.0.\n\n* Review pass 1: CommonJS TypeScript settings checked by a test, probe requires every subpath (rich-unfiled-791c.qw5m)\n\n- test/seam/commonjs-types.test.ts type-checks a CommonJS consumer of every\n  entry point under nodenext, node20, commonjs, node18, node16 and node10;\n  docs/introduction.md states what it proves, commonjs included.\n- test/seam/published-declarations.ts: the temp consumer package both type\n  tests build, lifted out of browser-types.test.ts.\n- probe.mjs: one specifier map for import() and require(); require() every\n  subpath, peers left out included; failures carry the error's stack.\n- Docs name every Node without require(esm), drop the import() fallback,\n  point at the peers. README and CLAUDE.md stop restating versions and the\n  exports shape.\n- browser-safe paths go through repoRelative.\n\n* Review pass 2: tsc status read, consumer project cleans up after itself, one require() verdict (rich-unfiled-791c.qw5m)"
+          "timestamp": "2026-12-07T15:29:47-07:00",
+          "message": "0.32.0: a CommonJS project can require() every entry point (rich-unfiled-791c.qw5m) (#620)"
         }
       ]
     },
