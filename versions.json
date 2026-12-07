@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-618",
+      "ref": "refs/pull/618/merge",
+      "sha": "80cc7e8bcc19b6f5d4ea22a078f11e733393a695",
+      "timestamp": "2026-12-07T21:45:31.898Z",
+      "commits": [
+        {
+          "sha": "80cc7e8bcc19b6f5d4ea22a078f11e733393a695",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:43:28-07:00",
+          "message": "Merge 5b9e920702b2ea17df4c273ec4ac202097c33c5f into cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb\n"
+        },
+        {
+          "sha": "5b9e920702b2ea17df4c273ec4ac202097c33c5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:43:06-07:00",
+          "message": "A CommonJS project can require() every entry point (rich-unfiled-791c.qw5m)\n\nEvery exports entry is now { types, default } instead of { types, import }.\nA CommonJS consumer, require() or `npx tsx` in a default `npm init -y`\nproject, used to get ERR_PACKAGE_PATH_NOT_EXPORTED, which names neither ESM\nnor a fix. On Node 20.19+/22.12+ require(esm) now loads the same file and\nmodule instance import() does. On earlier Node 20 it throws ERR_REQUIRE_ESM,\nwhich names the problem. No module under dist/ uses top-level await.\n\nThe consumer probe now require()s every loaded subpath. Node's\nprocess.features.require_module picks the outcome: the same namespace object\nimport() returned, or ERR_REQUIRE_ESM. So the ceiling job proves the load and\nthe floor job (Node 20.0.0) proves the documented failure. A subpath that\nloses `default` fails CI, naming the subpath.\n\ndocs/introduction.md#installation says which Node versions CommonJS loading\nneeds and which TypeScript `module` settings type-check it: nodenext on\nTS 5.8+, or node20. node16/node18 report TS1479. engines stays >=20, because\nES module consumers run on 20.0.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb",
