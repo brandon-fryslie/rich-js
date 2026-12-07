@@ -23,7 +23,7 @@
 npm install @promptctl/rich-js
 ```
 
-Node.js >= 20, ESM, TypeScript types included. The main entry point runs in the browser too.
+Node.js >= 20, TypeScript types included. The main entry point runs in the browser too. rich-js is ESM-only, so import it from an ES module: a `.mts` or `.mjs` file, or any file in a package whose `package.json` has `"type": "module"`.
 
 ## Quick start
 
@@ -42,6 +42,8 @@ table.addRow("1.3.0", "[yellow]● in review[/]");
 
 console.print(new Panel(table, { title: "rich-js", expand: false }));
 ```
+
+Save it as `hello.mts` and run `npx tsx hello.mts`.
 
 ## What's in the box
 
