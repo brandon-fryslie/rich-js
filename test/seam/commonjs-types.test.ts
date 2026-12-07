@@ -6,21 +6,23 @@
  * The package is ES modules with a `default` condition, so Node `require()`s
  * it where it has require(esm) (`.github/actions/consumer/probe.mjs` runs
  * that). Whether TypeScript lets a CommonJS file import it is a separate
- * question, answered per `module` setting, and `docs/introduction.md`'s
- * Installation section tells a newcomer the answer. `OUTCOMES` below is that
- * answer as the compiler gives it: change one and the page changes with it.
+ * question, answered per `module` setting. `OUTCOMES` below is the answer as
+ * the compiler gives it, and `docs/introduction.md`'s Installation section
+ * states it to a newcomer by hand: nothing reads the page back, so change the
+ * two together.
  *
  * [LAW:verifiable-goals] Each setting compiles the same consumer against the
  * declarations `published-declarations.ts` emits, and the diagnostics are
  * compared per specifier, so a setting that loses one subpath fails naming it.
  *
- * WHAT THIS CANNOT SEE. It runs the TypeScript this checkout installed. What
- * an older TypeScript does with a setting is read off the setting it runs
- * under: before TypeScript 6, `"module": "commonjs"` resolves with `node10`,
- * the row that pins `node10` here.
+ * WHAT THIS CANNOT SEE. It runs the TypeScript this checkout installed. The
+ * page's claims about older ones (which release added `nodenext`'s require of
+ * an ES module, or `node20`; that `commonjs` resolved with `node10` before
+ * TypeScript 6) come from TypeScript's release notes and are checked by
+ * nothing; only what `node10` resolves is pinned, by its row.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER } from "../../scripts/repo-facts.js";
@@ -73,8 +75,10 @@ function check(options: Record<string, string>): Record<string, string | null> {
     files: ["consumer.ts"],
   };
   writeFileSync(path.join(consumer.root, "tsconfig.json"), JSON.stringify(tsconfig));
-  const { output } = tsc(consumer.root, "-p", ".");
+  const { status, output } = tsc(consumer.root, "-p", ".");
   const errors = output.match(/error TS\d+/g)?.length ?? 0;
+  // A compile that died prints no diagnostics, and would read as one that passed.
+  if ((status === 0) !== (errors === 0)) throw new Error(`tsc exited ${status} with ${errors} errors:\n${output}`);
   const onImports = [...output.matchAll(/^consumer\.ts\((\d+),\d+\): error (TS\d+)/gm)].filter(
     (m) => Number(m[1]) <= SPECIFIERS.length,
   );
@@ -92,9 +96,8 @@ beforeAll(() => {
   // What `npm init -y` writes, as far as a resolver reads it: no "type", so CommonJS.
   writeFileSync(path.join(consumer.root, "package.json"), JSON.stringify({ name: "consumer", version: "1.0.0" }));
   writeFileSync(path.join(consumer.root, "consumer.ts"), CONSUMER);
+  return consumer.dispose;
 }, TIMEOUT_MS);
-
-afterAll(() => consumer.dispose());
 
 describe("a CommonJS TypeScript project importing every entry point", () => {
   for (const [setting, { options, outcome }] of Object.entries(OUTCOMES)) {

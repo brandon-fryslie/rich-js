@@ -30,9 +30,24 @@ export interface ConsumerProject {
   readonly dispose: () => void;
 }
 
+/**
+ * Build the project. A step that throws removes what was made before it
+ * rethrows, so a caller holds a `ConsumerProject` only once it exists, and
+ * returns `dispose` from its `beforeAll` as the teardown.
+ */
 export function consumerProject(prefix: string): ConsumerProject {
   const root = mkdtempSync(path.join(tmpdir(), prefix));
-  const modules = path.join(root, "node_modules");
+  const dispose = (): void => rmSync(root, { recursive: true, force: true });
+  try {
+    install(path.join(root, "node_modules"));
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return { root, dispose };
+}
+
+function install(modules: string): void {
   const pkg = path.join(modules, ...PACKAGE_MANIFEST.name.split("/"));
   mkdirSync(pkg, { recursive: true });
   copyFileSync(path.join(REPO_ROOT, "package.json"), path.join(pkg, "package.json"));
@@ -47,5 +62,4 @@ export function consumerProject(prefix: string): ConsumerProject {
     mkdirSync(path.dirname(link), { recursive: true });
     symlinkSync(path.join(REPO_ROOT, "node_modules", name), link, "dir");
   }
-  return { root, dispose: () => rmSync(root, { recursive: true, force: true }) };
 }

@@ -28,7 +28,7 @@
  * types need Node would fail where this passes.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER, isBehindNodeAirlock } from "../../scripts/repo-facts.js";
@@ -73,9 +73,8 @@ function checkConsumer(source: string): { status: number | null; output: string 
 beforeAll(() => {
   consumer = consumerProject("browser-types-");
   writeFileSync(path.join(consumer.root, "tsconfig.json"), JSON.stringify(CONSUMER_TSCONFIG));
+  return consumer.dispose;
 }, TIMEOUT_MS);
-
-afterAll(() => consumer.dispose());
 
 describe("the published declarations in a project with no Node types", () => {
   it("cover every entry outside the node airlock", () => {

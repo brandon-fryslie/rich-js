@@ -103,29 +103,36 @@ const requireOf = (subpath) => {
     return { error };
   }
 };
-/** How `require()` of `subpath` departed from what this Node must give, or undefined. */
-function requireMismatch(subpath, { exports, error }) {
-  if (!process.features.require_module) {
-    return error?.code === "ERR_REQUIRE_ESM" ? undefined : "expected ERR_REQUIRE_ESM";
-  }
+/** What `require()` of `subpath` gave, what this Node must give, and whether they agree: one judgement, one wording. */
+function requireVerdict(subpath, outcome) {
+  const { exports, error } = outcome;
+  const threw = "error" in outcome;
+  const got = threw
+    ? (error?.code ?? error?.name ?? String(error))
+    : subpath in loaded && exports !== loaded[subpath]
+      ? "a different instance than import()"
+      : "loaded";
+  if (!process.features.require_module) return { got, want: "ERR_REQUIRE_ESM", ok: got === "ERR_REQUIRE_ESM" };
   if (subpath in needsPeer) {
-    return leftOutPeer(error) === needsPeer[subpath] ? undefined : `expected the left-out ${needsPeer[subpath]}`;
+    const peer = needsPeer[subpath];
+    return { got, want: `ERR_MODULE_NOT_FOUND for ${peer}`, ok: threw && leftOutPeer(error) === peer };
   }
-  return error === undefined && exports === loaded[subpath] ? undefined : "expected the namespace import() returned";
+  return { got, want: "loaded", ok: got === "loaded" };
 }
-const requires = subpaths.map((subpath) => [subpath, requireOf(subpath)]);
-const requireFailures = requires.flatMap(([subpath, outcome]) => {
-  const mismatch = requireMismatch(subpath, outcome);
-  if (mismatch === undefined) return [];
-  const got = "error" in outcome ? (outcome.error?.stack ?? String(outcome.error)) : "a different instance than import() returned";
-  return [`${subpath}: ${mismatch}, got ${got}`];
+const requires = subpaths.map((subpath) => {
+  const outcome = requireOf(subpath);
+  return { subpath, outcome, verdict: requireVerdict(subpath, outcome) };
 });
+const requireFailures = requires
+  .filter(({ verdict }) => !verdict.ok)
+  .map(({ subpath, outcome, verdict }) => {
+    const stack = "error" in outcome ? `\n${outcome.error?.stack ?? ""}` : "";
+    return `${subpath}: expected ${verdict.want}, got ${verdict.got}${stack}`;
+  });
 if (requireFailures.length > 0) {
   throw new Error(`CommonJS consumers on ${process.version}:\n${requireFailures.join("\n")}`);
 }
-const required = Object.fromEntries(
-  requires.map(([subpath, outcome]) => [subpath, "error" in outcome ? (outcome.error?.code ?? outcome.error?.name) : "loaded"]),
-);
+const required = Object.fromEntries(requires.map(({ subpath, verdict }) => [subpath, verdict.got]));
 
 const plain = { width: 60, colorSystem: null };
 const { Panel, Table, renderToString } = loaded["."];
