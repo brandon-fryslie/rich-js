@@ -4,15 +4,22 @@
     {
       "version": "pr-613",
       "ref": "refs/pull/613/merge",
-      "sha": "b4ca079a3800488de2cd228146dce978e7612e8d",
-      "timestamp": "2026-12-07T14:59:14.949Z",
+      "sha": "aca5c1b3b8e775054c26ebac9a8466fff01f5900",
+      "timestamp": "2026-12-07T15:11:17.771Z",
       "commits": [
         {
-          "sha": "b4ca079a3800488de2cd228146dce978e7612e8d",
+          "sha": "aca5c1b3b8e775054c26ebac9a8466fff01f5900",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T07:56:30-07:00",
-          "message": "Merge b479a80df8d158fe6837f440830c05a8e75c5c7b into aed903f285af02aa8a837cd12cfa3b2b6b5c569d\n"
+          "timestamp": "2026-12-07T15:08:36Z",
+          "message": "Merge 70464dcc44121c4aded53b0c2982901a1994dbd2 into aed903f285af02aa8a837cd12cfa3b2b6b5c569d\n"
+        },
+        {
+          "sha": "70464dcc44121c4aded53b0c2982901a1994dbd2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T08:08:21-07:00",
+          "message": "Review pass 1: the playground tree reads rich-js, the install-contract tests can fail, two comments say what is true\n\n- animation-playground's tree label is rich-js, as it was before the rename.\n- optional-peers.test's packagesFor takes an exports subpath and throws on one\n  the manifest does not export, so 'charges the main barrel nothing' can no\n  longer pass for a mistyped name.\n- publishedSpecifier's comment no longer lists copies it could not keep true.\n- demo-card's error names the main barrel from the manifest.\n- helpers.ts no longer claims palette functions use applyStyleToFragment.\n"
         },
         {
           "sha": "b479a80df8d158fe6837f440830c05a8e75c5c7b",
