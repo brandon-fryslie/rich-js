@@ -30,7 +30,12 @@ rich-js is published as ES modules, and both kinds of project load every entry p
 
 `@promptctl/rich-js/widgets` and `@promptctl/rich-js/template-bindings` also need an optional peer installed beside the package; [widgets](/widgets) and [template bindings](/template-bindings) name it.
 
-TypeScript in a CommonJS project type-checks every entry point under `"module": "nodenext"`, `"node20"` (TypeScript 5.9 or later) or `"commonjs"`. Under `node16` or `node18` it reports TS1479; switch to one of those three, or make the file an ES module as above. Before TypeScript 6, `"commonjs"` resolves with `node10`, which does not read `exports` and so finds the main entry point but reports TS2307 for each subpath; there, use `"nodenext"`, which needs TypeScript 5.8 or later.
+TypeScript in a CommonJS project type-checks every entry point under `"module": "nodenext"`, `"node20"` (TypeScript 5.9 or later) or `"commonjs"`, imported either as `import * as rich from "@promptctl/rich-js"` or as `import rich = require("@promptctl/rich-js")`. Either compiles to `require()`, so it runs on the Node.js releases above. Two settings change that:
+
+- **`"verbatimModuleSyntax"`**, which `tsc --init` turns on from TypeScript 5.9, beside `"module": "nodenext"`. A CommonJS file may then not import a value in ES syntax (TS1295): write `import rich = require("@promptctl/rich-js")`, or make the file an ES module.
+- **`node16` or `node18`**, under which TypeScript will not import an ES module from a CommonJS file at all (TS1479, or TS1471 for `import = require`): switch to one of the three settings above, or make the file an ES module.
+
+Before TypeScript 6, `"commonjs"` resolves with `node10`, which does not read `exports` and so finds the main entry point but reports TS2307 for each subpath; there, use `"nodenext"`, which needs TypeScript 5.8 or later.
 
 ## Quick start
 
