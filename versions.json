@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-613",
+      "ref": "refs/pull/613/merge",
+      "sha": "b4ca079a3800488de2cd228146dce978e7612e8d",
+      "timestamp": "2026-12-07T14:59:14.949Z",
+      "commits": [
+        {
+          "sha": "b4ca079a3800488de2cd228146dce978e7612e8d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:56:30-07:00",
+          "message": "Merge b479a80df8d158fe6837f440830c05a8e75c5c7b into aed903f285af02aa8a837cd12cfa3b2b6b5c569d\n"
+        },
+        {
+          "sha": "b479a80df8d158fe6837f440830c05a8e75c5c7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T07:56:18-07:00",
+          "message": "The package keeps its name: @promptctl/rich-js, called rich-js in prose\n\n#612 renamed the package to rich-ts. Brandon's call: the library is rich-js,\nand its npm name is the one it already publishes under, @promptctl/rich-js\n(unscoped rich-js is another author's package). Nothing was ever published as\nrich-ts, so this is the whole of undoing it.\n\nEvery line the rename touched that still exists is back to its pre-rename text,\nchecked line by line against f5d4a69da; lines #612 added name the package\n@promptctl/rich-js where it is imported or installed and rich-js where it is\nnamed. The README hero, quick start, Coming-from-chalk page, npm keywords and\nhomepage stay. Since review pass 1 the name is read from package.json wherever\na reader can, so the derivations needed no change.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "aed903f285af02aa8a837cd12cfa3b2b6b5c569d",

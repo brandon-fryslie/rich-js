@@ -1,0 +1,954 @@
+<svg class="rich-terminal" viewBox="0 0 1287 928.4" xmlns="http://www.w3.org/2000/svg">
+<style>
+.terminal-63a492af-matrix{font-family:"Fira Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;font-size:20px}
+.terminal-63a492af-title{font-size:18px;font-weight:bold;font-family:arial}
+.terminal-63a492af-r1{fill:#98729f}
+.terminal-63a492af-r2{fill:#98729f;font-weight:bold}
+.terminal-63a492af-r3{fill:#c5c8c6}
+.terminal-63a492af-r4{fill:#cc555a;font-weight:bold}
+.terminal-63a492af-r5{fill:#f47b7b}
+.terminal-63a492af-r6{fill:#f4837b}
+.terminal-63a492af-r7{fill:#f48b7b}
+.terminal-63a492af-r8{fill:#f4947b}
+.terminal-63a492af-r9{fill:#f49c7b}
+.terminal-63a492af-r10{fill:#f4a47b}
+.terminal-63a492af-r11{fill:#f4ad7b}
+.terminal-63a492af-r12{fill:#f4b57b}
+.terminal-63a492af-r13{fill:#f4bd7b}
+.terminal-63a492af-r14{fill:#f4c57b}
+.terminal-63a492af-r15{fill:#f4ce7b}
+.terminal-63a492af-r16{fill:#f4d67b}
+.terminal-63a492af-r17{fill:#f4de7b}
+.terminal-63a492af-r18{fill:#f4e67b}
+.terminal-63a492af-r19{fill:#f4ef7b}
+.terminal-63a492af-r20{fill:#f2f47b}
+.terminal-63a492af-r21{fill:#e9f47b}
+.terminal-63a492af-r22{fill:#e1f47b}
+.terminal-63a492af-r23{fill:#d9f47b}
+.terminal-63a492af-r24{fill:#d0f47b}
+.terminal-63a492af-r25{fill:#c8f47b}
+.terminal-63a492af-r26{fill:#c0f47b}
+.terminal-63a492af-r27{fill:#b8f47b}
+.terminal-63a492af-r28{fill:#aff47b}
+.terminal-63a492af-r29{fill:#a7f47b}
+.terminal-63a492af-r30{fill:#9ff47b}
+.terminal-63a492af-r31{fill:#96f47b}
+.terminal-63a492af-r32{fill:#8ef47b}
+.terminal-63a492af-r33{fill:#86f47b}
+.terminal-63a492af-r34{fill:#7ef47b}
+.terminal-63a492af-r35{fill:#7bf480}
+.terminal-63a492af-r36{fill:#7bf489}
+.terminal-63a492af-r37{fill:#7bf491}
+.terminal-63a492af-r38{fill:#7bf499}
+.terminal-63a492af-r39{fill:#7bf4a2}
+.terminal-63a492af-r40{fill:#7bf4aa}
+.terminal-63a492af-r41{fill:#7bf4b2}
+.terminal-63a492af-r42{fill:#7bf4ba}
+.terminal-63a492af-r43{fill:#7bf4c3}
+.terminal-63a492af-r44{fill:#7bf4cb}
+.terminal-63a492af-r45{fill:#7bf4d3}
+.terminal-63a492af-r46{fill:#7bf4db}
+.terminal-63a492af-r47{fill:#7bf4e4}
+.terminal-63a492af-r48{fill:#7bf4ec}
+.terminal-63a492af-r49{fill:#7bf4f4}
+.terminal-63a492af-r50{fill:#7becf4}
+.terminal-63a492af-r51{fill:#7be4f4}
+.terminal-63a492af-r52{fill:#7bdbf4}
+.terminal-63a492af-r53{fill:#7bd3f4}
+.terminal-63a492af-r54{fill:#7bcbf4}
+.terminal-63a492af-r55{fill:#7bc3f4}
+.terminal-63a492af-r56{fill:#7bbaf4}
+.terminal-63a492af-r57{fill:#7bb2f4}
+.terminal-63a492af-r58{fill:#7baaf4}
+.terminal-63a492af-r59{fill:#7ba2f4}
+.terminal-63a492af-r60{fill:#7b99f4}
+.terminal-63a492af-r61{fill:#7b91f4}
+.terminal-63a492af-r62{fill:#7b89f4}
+.terminal-63a492af-r63{fill:#7b80f4}
+.terminal-63a492af-r64{fill:#7e7bf4}
+.terminal-63a492af-r65{fill:#867bf4}
+.terminal-63a492af-r66{fill:#8e7bf4}
+.terminal-63a492af-r67{fill:#967bf4}
+.terminal-63a492af-r68{fill:#9f7bf4}
+.terminal-63a492af-r69{fill:#a77bf4}
+.terminal-63a492af-r70{fill:#af7bf4}
+.terminal-63a492af-r71{fill:#b87bf4}
+.terminal-63a492af-r72{fill:#c07bf4}
+.terminal-63a492af-r73{fill:#c87bf4}
+.terminal-63a492af-r74{fill:#d07bf4}
+.terminal-63a492af-r75{fill:#d97bf4}
+.terminal-63a492af-r76{fill:#e17bf4}
+.terminal-63a492af-r77{fill:#e97bf4}
+.terminal-63a492af-r78{fill:#f27bf4}
+.terminal-63a492af-r79{fill:#f47bef}
+.terminal-63a492af-r80{fill:#f47be6}
+.terminal-63a492af-r81{fill:#f47bde}
+.terminal-63a492af-r82{fill:#f47bd6}
+.terminal-63a492af-r83{fill:#f47bce}
+.terminal-63a492af-r84{fill:#f47bc5}
+.terminal-63a492af-r85{fill:#f47bbd}
+.terminal-63a492af-r86{fill:#f47bb5}
+.terminal-63a492af-r87{fill:#f47bad}
+.terminal-63a492af-r88{fill:#f47ba4}
+.terminal-63a492af-r89{fill:#f47b9c}
+.terminal-63a492af-r90{fill:#f47b94}
+.terminal-63a492af-r91{fill:#f47b8b}
+.terminal-63a492af-r92{fill:#f47b83}
+.terminal-63a492af-r93{fill:#ed1d1d}
+.terminal-63a492af-r94{fill:#ed2b1d}
+.terminal-63a492af-r95{fill:#ed391d}
+.terminal-63a492af-r96{fill:#ed471d}
+.terminal-63a492af-r97{fill:#ed551d}
+.terminal-63a492af-r98{fill:#ed631d}
+.terminal-63a492af-r99{fill:#ed721d}
+.terminal-63a492af-r100{fill:#ed801d}
+.terminal-63a492af-r101{fill:#ed8e1d}
+.terminal-63a492af-r102{fill:#ed9c1d}
+.terminal-63a492af-r103{fill:#edaa1d}
+.terminal-63a492af-r104{fill:#edb91d}
+.terminal-63a492af-r105{fill:#edc71d}
+.terminal-63a492af-r106{fill:#edd51d}
+.terminal-63a492af-r107{fill:#ede31d}
+.terminal-63a492af-r108{fill:#e8ed1d}
+.terminal-63a492af-r109{fill:#daed1d}
+.terminal-63a492af-r110{fill:#cced1d}
+.terminal-63a492af-r111{fill:#bded1d}
+.terminal-63a492af-r112{fill:#afed1d}
+.terminal-63a492af-r113{fill:#a1ed1d}
+.terminal-63a492af-r114{fill:#93ed1d}
+.terminal-63a492af-r115{fill:#85ed1d}
+.terminal-63a492af-r116{fill:#76ed1d}
+.terminal-63a492af-r117{fill:#68ed1d}
+.terminal-63a492af-r118{fill:#5aed1d}
+.terminal-63a492af-r119{fill:#4ced1d}
+.terminal-63a492af-r120{fill:#3eed1d}
+.terminal-63a492af-r121{fill:#2fed1d}
+.terminal-63a492af-r122{fill:#21ed1d}
+.terminal-63a492af-r123{fill:#1ded26}
+.terminal-63a492af-r124{fill:#1ded34}
+.terminal-63a492af-r125{fill:#1ded42}
+.terminal-63a492af-r126{fill:#1ded51}
+.terminal-63a492af-r127{fill:#1ded5f}
+.terminal-63a492af-r128{fill:#1ded6d}
+.terminal-63a492af-r129{fill:#1ded7b}
+.terminal-63a492af-r130{fill:#1ded89}
+.terminal-63a492af-r131{fill:#1ded98}
+.terminal-63a492af-r132{fill:#1deda6}
+.terminal-63a492af-r133{fill:#1dedb4}
+.terminal-63a492af-r134{fill:#1dedc2}
+.terminal-63a492af-r135{fill:#1dedd0}
+.terminal-63a492af-r136{fill:#1dedde}
+.terminal-63a492af-r137{fill:#1deded}
+.terminal-63a492af-r138{fill:#1ddeed}
+.terminal-63a492af-r139{fill:#1dd0ed}
+.terminal-63a492af-r140{fill:#1dc2ed}
+.terminal-63a492af-r141{fill:#1db4ed}
+.terminal-63a492af-r142{fill:#1da6ed}
+.terminal-63a492af-r143{fill:#1d98ed}
+.terminal-63a492af-r144{fill:#1d89ed}
+.terminal-63a492af-r145{fill:#1d7bed}
+.terminal-63a492af-r146{fill:#1d6ded}
+.terminal-63a492af-r147{fill:#1d5fed}
+.terminal-63a492af-r148{fill:#1d51ed}
+.terminal-63a492af-r149{fill:#1d42ed}
+.terminal-63a492af-r150{fill:#1d34ed}
+.terminal-63a492af-r151{fill:#1d26ed}
+.terminal-63a492af-r152{fill:#211ded}
+.terminal-63a492af-r153{fill:#2f1ded}
+.terminal-63a492af-r154{fill:#3e1ded}
+.terminal-63a492af-r155{fill:#4c1ded}
+.terminal-63a492af-r156{fill:#5a1ded}
+.terminal-63a492af-r157{fill:#681ded}
+.terminal-63a492af-r158{fill:#761ded}
+.terminal-63a492af-r159{fill:#851ded}
+.terminal-63a492af-r160{fill:#931ded}
+.terminal-63a492af-r161{fill:#a11ded}
+.terminal-63a492af-r162{fill:#af1ded}
+.terminal-63a492af-r163{fill:#bd1ded}
+.terminal-63a492af-r164{fill:#cc1ded}
+.terminal-63a492af-r165{fill:#da1ded}
+.terminal-63a492af-r166{fill:#e81ded}
+.terminal-63a492af-r167{fill:#ed1de3}
+.terminal-63a492af-r168{fill:#ed1dd5}
+.terminal-63a492af-r169{fill:#ed1dc7}
+.terminal-63a492af-r170{fill:#ed1db9}
+.terminal-63a492af-r171{fill:#ed1daa}
+.terminal-63a492af-r172{fill:#ed1d9c}
+.terminal-63a492af-r173{fill:#ed1d8e}
+.terminal-63a492af-r174{fill:#ed1d80}
+.terminal-63a492af-r175{fill:#ed1d72}
+.terminal-63a492af-r176{fill:#ed1d63}
+.terminal-63a492af-r177{fill:#ed1d55}
+.terminal-63a492af-r178{fill:#ed1d47}
+.terminal-63a492af-r179{fill:#ed1d39}
+.terminal-63a492af-r180{fill:#ed1d2b}
+.terminal-63a492af-r181{fill:#c5c8c6;font-weight:bold}
+.terminal-63a492af-r182{fill:#878887}
+.terminal-63a492af-r183{fill:#c5c8c6;font-style:italic}
+.terminal-63a492af-r184{fill:#292929}
+.terminal-63a492af-r185{fill:#9a9b99}
+.terminal-63a492af-r186{fill:#68a0b3}
+.terminal-63a492af-r187{fill:#98a84b}
+.terminal-63a492af-r188{fill:#d0b344}
+.terminal-63a492af-r189{fill:#00d7d7;font-weight:bold}
+.terminal-63a492af-r190{fill:#729c1f}
+.terminal-63a492af-r191{fill:#f92672}
+.terminal-63a492af-r192{fill:#3a3a3a}
+.terminal-63a492af-r193{fill:#6c5570}
+@media (prefers-reduced-motion:no-preference){@keyframes rich-svg-blink{50%{opacity:0}}}
+</style>
+<rect fill="#292929" stroke="#606160" stroke-width="1" x="1" y="1" width="1285" height="926.4" rx="8"/>
+<text class="terminal-63a492af-title" fill="#c5c8c6" text-anchor="middle" x="643.5" y="27">rich-js</text>
+<g transform="translate(26,22)"><circle cx="0" cy="0" r="7" fill="#ff5f57"/><circle cx="22" cy="0" r="7" fill="#febc2e"/><circle cx="44" cy="0" r="7" fill="#28c840"/></g>
+<g class="terminal-63a492af-matrix" transform="translate(9,41)">
+<rect fill="#f04c4c" x="158.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0574c" x="170.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0624c" x="183" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f06d4c" x="195.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0794c" x="207.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0844c" x="219.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f08f4c" x="231.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f09a4c" x="244" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0a64c" x="256.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0b14c" x="268.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0bc4c" x="280.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0c74c" x="292.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0d34c" x="305" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0de4c" x="317.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f0e94c" x="329.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#edf04c" x="341.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#e1f04c" x="353.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#d6f04c" x="366" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#cbf04c" x="378.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c0f04c" x="390.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#b5f04c" x="402.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#a9f04c" x="414.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#9ef04c" x="427" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#93f04c" x="439.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#88f04c" x="451.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#7cf04c" x="463.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#71f04c" x="475.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#66f04c" x="488" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#5bf04c" x="500.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4ff04c" x="512.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf053" x="524.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf05e" x="536.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf06a" x="549" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf075" x="561.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf080" x="573.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf08b" x="585.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf097" x="597.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0a2" x="610" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0ad" x="622.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0b8" x="634.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0c4" x="646.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0cf" x="658.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0da" x="671" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0e5" x="683.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cf0f0" x="695.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4ce5f0" x="707.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cdaf0" x="719.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4ccff0" x="732" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cc4f0" x="744.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cb8f0" x="756.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4cadf0" x="768.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4ca2f0" x="780.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c97f0" x="793" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c8bf0" x="805.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c80f0" x="817.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c75f0" x="829.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c6af0" x="841.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c5ef0" x="854" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4c53f0" x="866.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4f4cf0" x="878.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#5b4cf0" x="890.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#664cf0" x="902.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#714cf0" x="915" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#7c4cf0" x="927.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#884cf0" x="939.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#934cf0" x="951.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#9e4cf0" x="963.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#a94cf0" x="976" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#b54cf0" x="988.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c04cf0" x="1000.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#cb4cf0" x="1012.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#d64cf0" x="1024.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#e14cf0" x="1037" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#ed4cf0" x="1049.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04ce9" x="1061.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04cde" x="1073.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04cd3" x="1085.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04cc7" x="1098" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04cbc" x="1110.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04cb1" x="1122.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04ca6" x="1134.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c9a" x="1146.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c8f" x="1159" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c84" x="1171.2" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c79" x="1183.4" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c6d" x="1195.6" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c62" x="1207.8" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#f04c57" x="1220" y="50.3" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61010" x="158.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61c10" x="170.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c62910" x="183" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c63510" x="195.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c64210" x="207.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c64e10" x="219.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c65b10" x="231.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c66710" x="244" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c67310" x="256.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c68010" x="268.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c68c10" x="280.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c69910" x="292.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6a510" x="305" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6b110" x="317.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6be10" x="329.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c2c610" x="341.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#b6c610" x="353.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#a9c610" x="366" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#9dc610" x="378.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#90c610" x="390.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#84c610" x="402.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#78c610" x="414.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#6bc610" x="427" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#5fc610" x="439.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#52c610" x="451.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#46c610" x="463.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#39c610" x="475.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#2dc610" x="488" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#21c610" x="500.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#14c610" x="512.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c618" x="524.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c625" x="536.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c631" x="549" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c63e" x="561.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c64a" x="573.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c656" x="585.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c663" x="597.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c66f" x="610" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c67c" x="622.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c688" x="634.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c694" x="646.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c6a1" x="658.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c6ad" x="671" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c6ba" x="683.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10c6c6" x="695.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10bac6" x="707.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10adc6" x="719.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#10a1c6" x="732" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1094c6" x="744.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1088c6" x="756.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#107cc6" x="768.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#106fc6" x="780.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1063c6" x="793" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1056c6" x="805.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#104ac6" x="817.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#103ec6" x="829.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1031c6" x="841.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1025c6" x="854" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1018c6" x="866.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1410c6" x="878.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#2110c6" x="890.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#2d10c6" x="902.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#3910c6" x="915" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#4610c6" x="927.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#5210c6" x="939.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#5f10c6" x="951.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#6b10c6" x="963.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#7810c6" x="976" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#8410c6" x="988.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#9010c6" x="1000.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#9d10c6" x="1012.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#a910c6" x="1024.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#b610c6" x="1037" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c210c6" x="1049.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c610be" x="1061.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c610b1" x="1073.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c610a5" x="1085.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61099" x="1098" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6108c" x="1110.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61080" x="1122.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61073" x="1134.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61067" x="1146.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6105b" x="1159" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6104e" x="1171.2" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61042" x="1183.4" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61035" x="1195.6" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c61029" x="1207.8" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c6101c" x="1220" y="74.7" width="12.2" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#c5c8c6" x="927.2" y="123.5" width="85.4" height="24.65" shape-rendering="crispEdges"/>
+<rect fill="#1c1c1c" x="1134.6" y="513.9" width="48.8" height="24.65" shape-rendering="crispEdges"/>
+<g class="terminal-63a492af-r1"><text x="0" y="20" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╭─</text></g>
+<g class="terminal-63a492af-r1"><text x="24.4" y="20" textLength="536.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">────────────────────────────────────────────</text></g>
+<g class="terminal-63a492af-r1"><text x="561.2" y="20" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r2"><text x="573.4" y="20" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> rich-js </text></g>
+<g class="terminal-63a492af-r1"><text x="683.2" y="20" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r1"><text x="695.4" y="20" textLength="549" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─────────────────────────────────────────────</text></g>
+<g class="terminal-63a492af-r1"><text x="1244.4" y="20" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─╮</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="44.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="44.4" textLength="1244.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                                      </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="44.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="68.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="68.8" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Colors</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="68.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r5"><text x="158.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r6"><text x="170.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r7"><text x="183" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r8"><text x="195.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r9"><text x="207.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r10"><text x="219.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r11"><text x="231.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r12"><text x="244" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r13"><text x="256.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r14"><text x="268.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r15"><text x="280.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r16"><text x="292.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r17"><text x="305" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r18"><text x="317.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r19"><text x="329.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r20"><text x="341.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r21"><text x="353.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r22"><text x="366" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r23"><text x="378.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r24"><text x="390.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r25"><text x="402.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r26"><text x="414.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r27"><text x="427" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r28"><text x="439.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r29"><text x="451.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r30"><text x="463.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r31"><text x="475.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r32"><text x="488" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r33"><text x="500.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r34"><text x="512.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r35"><text x="524.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r36"><text x="536.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r37"><text x="549" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r38"><text x="561.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r39"><text x="573.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r40"><text x="585.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r41"><text x="597.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r42"><text x="610" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r43"><text x="622.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r44"><text x="634.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r45"><text x="646.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r46"><text x="658.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r47"><text x="671" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r48"><text x="683.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r49"><text x="695.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r50"><text x="707.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r51"><text x="719.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r52"><text x="732" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r53"><text x="744.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r54"><text x="756.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r55"><text x="768.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r56"><text x="780.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r57"><text x="793" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r58"><text x="805.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r59"><text x="817.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r60"><text x="829.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r61"><text x="841.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r62"><text x="854" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r63"><text x="866.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r64"><text x="878.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r65"><text x="890.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r66"><text x="902.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r67"><text x="915" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r68"><text x="927.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r69"><text x="939.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r70"><text x="951.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r71"><text x="963.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r72"><text x="976" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r73"><text x="988.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r74"><text x="1000.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r75"><text x="1012.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r76"><text x="1024.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r77"><text x="1037" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r78"><text x="1049.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r79"><text x="1061.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r80"><text x="1073.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r81"><text x="1085.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r82"><text x="1098" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r83"><text x="1110.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r84"><text x="1122.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r85"><text x="1134.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r86"><text x="1146.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r87"><text x="1159" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r88"><text x="1171.2" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r89"><text x="1183.4" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r90"><text x="1195.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r91"><text x="1207.8" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r92"><text x="1220" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="68.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="68.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="93.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="93.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r93"><text x="158.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r94"><text x="170.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r95"><text x="183" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r96"><text x="195.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r97"><text x="207.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r98"><text x="219.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r99"><text x="231.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r100"><text x="244" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r101"><text x="256.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r102"><text x="268.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r103"><text x="280.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r104"><text x="292.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r105"><text x="305" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r106"><text x="317.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r107"><text x="329.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r108"><text x="341.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r109"><text x="353.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r110"><text x="366" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r111"><text x="378.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r112"><text x="390.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r113"><text x="402.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r114"><text x="414.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r115"><text x="427" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r116"><text x="439.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r117"><text x="451.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r118"><text x="463.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r119"><text x="475.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r120"><text x="488" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r121"><text x="500.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r122"><text x="512.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r123"><text x="524.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r124"><text x="536.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r125"><text x="549" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r126"><text x="561.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r127"><text x="573.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r128"><text x="585.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r129"><text x="597.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r130"><text x="610" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r131"><text x="622.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r132"><text x="634.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r133"><text x="646.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r134"><text x="658.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r135"><text x="671" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r136"><text x="683.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r137"><text x="695.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r138"><text x="707.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r139"><text x="719.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r140"><text x="732" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r141"><text x="744.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r142"><text x="756.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r143"><text x="768.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r144"><text x="780.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r145"><text x="793" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r146"><text x="805.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r147"><text x="817.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r148"><text x="829.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r149"><text x="841.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r150"><text x="854" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r151"><text x="866.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r152"><text x="878.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r153"><text x="890.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r154"><text x="902.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r155"><text x="915" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r156"><text x="927.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r157"><text x="939.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r158"><text x="951.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r159"><text x="963.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r160"><text x="976" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r161"><text x="988.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r162"><text x="1000.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r163"><text x="1012.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r164"><text x="1024.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r165"><text x="1037" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r166"><text x="1049.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r167"><text x="1061.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r168"><text x="1073.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r169"><text x="1085.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r170"><text x="1098" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r171"><text x="1110.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r172"><text x="1122.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r173"><text x="1134.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r174"><text x="1146.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r175"><text x="1159" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r176"><text x="1171.2" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r177"><text x="1183.4" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r178"><text x="1195.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r179"><text x="1207.8" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r180"><text x="1220" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▀</text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="93.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="93.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="117.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="117.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="117.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="117.6" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="117.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="117.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="142" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="142" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Styles</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="142" textLength="219.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">All the classics: </text></g>
+<g class="terminal-63a492af-r181"><text x="378.2" y="142" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">bold</text></g>
+<g class="terminal-63a492af-r3"><text x="427" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r182"><text x="451.4" y="142" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">dim</text></g>
+<g class="terminal-63a492af-r3"><text x="488" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r183"><text x="512.4" y="142" textLength="73.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">italic</text></g>
+<g class="terminal-63a492af-r3"><text x="585.6" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r3"><text x="610" y="142" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">underline</text><rect x="610" y="144" width="109.8" height="1.5"/></g>
+<g class="terminal-63a492af-r3"><text x="719.8" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r3"><text x="744.2" y="142" textLength="158.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">strikethrough</text><rect x="744.2" y="136" width="158.6" height="1.5"/></g>
+<g class="terminal-63a492af-r3"><text x="902.8" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r184"><text x="927.2" y="142" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">reverse</text></g>
+<g class="terminal-63a492af-r3"><text x="1012.6" y="142" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> — and </text></g>
+<g class="terminal-63a492af-r3"><text x="1098" y="142" textLength="73.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">curly </text><path d="M1098 144.5q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0" fill="none" stroke="#c5c8c6" stroke-width="1.5"/></g>
+<g class="terminal-63a492af-r3"><text x="1171.2" y="142" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">     </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="142" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="142" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="166.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="166.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="166.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="166.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">underlines</text><path d="M158.6 168.9q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0q3.05 -3 6.1 0t6.1 0" fill="none" stroke="#c5c8c6" stroke-width="1.5"/></g>
+<g class="terminal-63a492af-r3"><text x="280.6" y="166.4" textLength="951.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> where the terminal draws them.                                               </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="166.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="166.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="190.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="190.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="190.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="190.8" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="190.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="190.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="215.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="215.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="215.2" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Markup</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="215.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r2"><text x="158.6" y="215.2" textLength="146.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">bbcode-style</text></g>
+<g class="terminal-63a492af-r3"><text x="305" y="215.2" textLength="256.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> tags in any string: </text></g>
+<g class="terminal-63a492af-r181"><text x="561.2" y="215.2" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">bold</text></g>
+<g class="terminal-63a492af-r3"><text x="610" y="215.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<a href="https://github.com/brandon-fryslie/rich-js"><g class="terminal-63a492af-r3"><text x="634.4" y="215.2" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">links</text></g></a>
+<g class="terminal-63a492af-r3"><text x="695.4" y="215.2" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, emoji </text><text x="793" y="215.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">✨</text><text x="817.4" y="215.2" textLength="414.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                  </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="215.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="215.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="239.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="239.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="239.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="239.6" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="239.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="239.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="264" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="264" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="264" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Tables</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="264" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r181"><text x="158.6" y="264" textLength="463.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">               Releases               </text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="264" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r181"><text x="658.8" y="264" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">📁</text><text x="683.2" y="264" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> my-cli</text></g>
+<g class="terminal-63a492af-r3"><text x="768.6" y="264" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="264" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="264" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="264" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="288.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="288.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="288.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="288.4" textLength="463.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┏━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━┓</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="288.4" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r185"><text x="658.8" y="288.4" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">├── </text></g>
+<g class="terminal-63a492af-r3"><text x="707.6" y="288.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">📁</text><text x="732" y="288.4" textLength="158.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> src         </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="288.4" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="288.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="288.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="312.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="312.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┃</text></g>
+<g class="terminal-63a492af-r181"><text x="170.8" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r181"><text x="183" y="312.8" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Version</text></g>
+<g class="terminal-63a492af-r181"><text x="268.4" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="280.6" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┃</text></g>
+<g class="terminal-63a492af-r181"><text x="292.8" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r181"><text x="305" y="312.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Date      </text></g>
+<g class="terminal-63a492af-r181"><text x="427" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="439.2" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┃</text></g>
+<g class="terminal-63a492af-r181"><text x="451.4" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r181"><text x="463.6" y="312.8" textLength="134.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">     Status</text></g>
+<g class="terminal-63a492af-r181"><text x="597.8" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="610" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┃</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="312.8" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r185"><text x="658.8" y="312.8" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│   </text></g>
+<g class="terminal-63a492af-r185"><text x="707.6" y="312.8" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">├── </text></g>
+<g class="terminal-63a492af-r186"><text x="756.4" y="312.8" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">index.ts</text></g>
+<g class="terminal-63a492af-r3"><text x="854" y="312.8" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="312.8" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="312.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="312.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="337.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="337.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="337.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="337.2" textLength="463.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">┡━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━┩</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="337.2" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r185"><text x="658.8" y="337.2" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│   </text></g>
+<g class="terminal-63a492af-r185"><text x="707.6" y="337.2" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">└── </text></g>
+<g class="terminal-63a492af-r186"><text x="756.4" y="337.2" textLength="134.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">commands.ts</text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="337.2" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="337.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="337.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="361.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="361.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r186"><text x="170.8" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r186"><text x="183" y="361.6" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">1.2.0  </text></g>
+<g class="terminal-63a492af-r186"><text x="268.4" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="280.6" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r182"><text x="292.8" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r182"><text x="305" y="361.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2026-11-30</text></g>
+<g class="terminal-63a492af-r182"><text x="427" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="439.2" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="451.4" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r3"><text x="463.6" y="361.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r187"><text x="488" y="361.6" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">✔ shipped</text></g>
+<g class="terminal-63a492af-r3"><text x="597.8" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="610" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="361.6" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r185"><text x="658.8" y="361.6" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">└── </text></g>
+<g class="terminal-63a492af-r188"><text x="707.6" y="361.6" textLength="146.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">package.json</text></g>
+<g class="terminal-63a492af-r3"><text x="854" y="361.6" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="361.6" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="361.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="361.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="386" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="386" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r186"><text x="170.8" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r186"><text x="183" y="386" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">1.3.0  </text></g>
+<g class="terminal-63a492af-r186"><text x="268.4" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="280.6" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r182"><text x="292.8" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r182"><text x="305" y="386" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2026-12-14</text></g>
+<g class="terminal-63a492af-r182"><text x="427" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="439.2" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="451.4" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r188"><text x="463.6" y="386" textLength="134.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">● in review</text></g>
+<g class="terminal-63a492af-r3"><text x="597.8" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="610" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="386" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="658.8" y="386" textLength="231.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                   </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="386" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="386" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="386" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="410.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="410.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r186"><text x="170.8" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r186"><text x="183" y="410.4" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2.0.0  </text></g>
+<g class="terminal-63a492af-r186"><text x="268.4" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="280.6" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r182"><text x="292.8" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r182"><text x="305" y="410.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2027-02-01</text></g>
+<g class="terminal-63a492af-r182"><text x="427" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="439.2" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="451.4" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r3"><text x="463.6" y="410.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r185"><text x="488" y="410.4" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">○ planned</text></g>
+<g class="terminal-63a492af-r3"><text x="597.8" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r185"><text x="610" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="410.4" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="658.8" y="410.4" textLength="231.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                   </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="410.4" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="410.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="410.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="434.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="434.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="434.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r185"><text x="158.6" y="434.8" textLength="463.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">└─────────┴────────────┴─────────────┘</text></g>
+<g class="terminal-63a492af-r3"><text x="622.2" y="434.8" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="658.8" y="434.8" textLength="231.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                   </text></g>
+<g class="terminal-63a492af-r3"><text x="890.6" y="434.8" textLength="341.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                            </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="434.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="434.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="459.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="459.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="459.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="459.2" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="459.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="459.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="483.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="483.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="483.6" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Syntax</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="483.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="483.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">1 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="483.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r2"><text x="207.4" y="483.6" textLength="73.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">import</text></g>
+<g class="terminal-63a492af-r3"><text x="280.6" y="483.6" textLength="244" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> { Console, Table } </text></g>
+<g class="terminal-63a492af-r2"><text x="524.6" y="483.6" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">from</text></g>
+<g class="terminal-63a492af-r3"><text x="573.4" y="483.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r187"><text x="585.6" y="483.6" textLength="244" lengthAdjust="spacingAndGlyphs" xml:space="preserve">"@promptctl/rich-js"</text></g>
+<g class="terminal-63a492af-r3"><text x="829.6" y="483.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">;</text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="483.6" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r1"><text x="878.4" y="483.6" textLength="158.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Release notes</text><rect x="878.4" y="485.6" width="158.6" height="1.5"/></g>
+<g class="terminal-63a492af-r3"><text x="1037" y="483.6" textLength="195.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="483.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="483.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="508" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="508" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="508" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="508" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="508" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r3"><text x="207.4" y="508" textLength="634.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                    </text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="508" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="878.4" y="508" textLength="353.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                             </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="508" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="508" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="532.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="532.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="532.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="532.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">3 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="532.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r2"><text x="207.4" y="532.4" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">const</text></g>
+<g class="terminal-63a492af-r3"><text x="268.4" y="532.4" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> table = </text></g>
+<g class="terminal-63a492af-r2"><text x="378.2" y="532.4" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">new</text></g>
+<g class="terminal-63a492af-r3"><text x="414.8" y="532.4" textLength="195.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> Table({ title: </text></g>
+<g class="terminal-63a492af-r187"><text x="610" y="532.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">"Releases"</text></g>
+<g class="terminal-63a492af-r3"><text x="732" y="532.4" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> });</text></g>
+<g class="terminal-63a492af-r3"><text x="780.8" y="532.4" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">     </text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="532.4" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r181"><text x="878.4" y="532.4" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> • </text></g>
+<g class="terminal-63a492af-r181"><text x="915" y="532.4" textLength="73.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Tables</text></g>
+<g class="terminal-63a492af-r3"><text x="988.2" y="532.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">, </text></g>
+<g class="terminal-63a492af-r183"><text x="1012.6" y="532.4" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">trees</text></g>
+<g class="terminal-63a492af-r3"><text x="1073.6" y="532.4" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> and </text></g>
+<g class="terminal-63a492af-r189"><text x="1134.6" y="532.4" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">code</text></g>
+<g class="terminal-63a492af-r3"><text x="1183.4" y="532.4" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">    </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="532.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="532.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="556.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="556.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="556.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="556.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">4 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="556.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r3"><text x="207.4" y="556.8" textLength="195.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">table.addColumn(</text></g>
+<g class="terminal-63a492af-r187"><text x="402.6" y="556.8" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">"Version"</text></g>
+<g class="terminal-63a492af-r3"><text x="512.4" y="556.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">);</text></g>
+<g class="terminal-63a492af-r3"><text x="536.8" y="556.8" textLength="305" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                         </text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="556.8" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r181"><text x="878.4" y="556.8" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> • </text></g>
+<g class="terminal-63a492af-r3"><text x="915" y="556.8" textLength="317.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Lists, quotes and headings</text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="556.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="556.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="581.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="581.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="581.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="581.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">5 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="581.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r3"><text x="207.4" y="581.2" textLength="158.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">table.addRow(</text></g>
+<g class="terminal-63a492af-r187"><text x="366" y="581.2" textLength="85.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">"1.2.0"</text></g>
+<g class="terminal-63a492af-r3"><text x="451.4" y="581.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">);</text></g>
+<g class="terminal-63a492af-r3"><text x="475.8" y="581.2" textLength="366" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                              </text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="581.2" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r3"><text x="878.4" y="581.2" textLength="353.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                             </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="581.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="581.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="605.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="605.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r182"><text x="158.6" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">6 </text></g>
+<g class="terminal-63a492af-r182"><text x="183" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│ </text></g>
+<g class="terminal-63a492af-r2"><text x="207.4" y="605.6" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">new</text></g>
+<g class="terminal-63a492af-r3"><text x="244" y="605.6" textLength="292.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> Console().print(table);</text></g>
+<g class="terminal-63a492af-r3"><text x="536.8" y="605.6" textLength="305" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                         </text></g>
+<g class="terminal-63a492af-r3"><text x="841.8" y="605.6" textLength="36.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">   </text></g>
+<g class="terminal-63a492af-r1"><text x="878.4" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▌ </text></g>
+<g class="terminal-63a492af-r1"><text x="902.8" y="605.6" textLength="305" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Markdown, drawn for the  </text></g>
+<g class="terminal-63a492af-r3"><text x="1207.8" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="605.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="605.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="630" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="630" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="630" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="630" textLength="719.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                           </text></g>
+<g class="terminal-63a492af-r1"><text x="878.4" y="630" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">▌ </text></g>
+<g class="terminal-63a492af-r1"><text x="902.8" y="630" textLength="305" lengthAdjust="spacingAndGlyphs" xml:space="preserve">terminal                 </text></g>
+<g class="terminal-63a492af-r3"><text x="1207.8" y="630" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="630" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="630" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="654.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="654.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="654.4" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="654.4" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="654.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="654.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="678.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="678.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="678.8" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Progress</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="678.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r181"><text x="158.6" y="678.8" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">build</text></g>
+<g class="terminal-63a492af-r181"><text x="219.6" y="678.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r190"><text x="231.8" y="678.8" textLength="317.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">━━━━━━━━━━━━━━━━━━━━━━━━━━</text></g>
+<g class="terminal-63a492af-r3"><text x="549" y="678.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r1"><text x="561.2" y="678.8" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">100%</text></g>
+<g class="terminal-63a492af-r3"><text x="610" y="678.8" textLength="622.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                   </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="678.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="678.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="703.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="703.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="703.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r181"><text x="158.6" y="703.2" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">test </text></g>
+<g class="terminal-63a492af-r181"><text x="219.6" y="703.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r191"><text x="231.8" y="703.2" textLength="195.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">━━━━━━━━━━━━━━━━</text></g>
+<g class="terminal-63a492af-r191"><text x="427" y="703.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╸</text></g>
+<g class="terminal-63a492af-r192"><text x="439.2" y="703.2" textLength="109.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">━━━━━━━━━</text></g>
+<g class="terminal-63a492af-r3"><text x="549" y="703.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r1"><text x="561.2" y="703.2" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 64%</text></g>
+<g class="terminal-63a492af-r3"><text x="610" y="703.2" textLength="622.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                   </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="703.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="703.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="727.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="727.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="727.6" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r181"><text x="158.6" y="727.6" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">lint </text></g>
+<g class="terminal-63a492af-r181"><text x="219.6" y="727.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r191"><text x="231.8" y="727.6" textLength="61" lengthAdjust="spacingAndGlyphs" xml:space="preserve">━━━━━</text></g>
+<g class="terminal-63a492af-r191"><text x="292.8" y="727.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╸</text></g>
+<g class="terminal-63a492af-r192"><text x="305" y="727.6" textLength="244" lengthAdjust="spacingAndGlyphs" xml:space="preserve">━━━━━━━━━━━━━━━━━━━━</text></g>
+<g class="terminal-63a492af-r3"><text x="549" y="727.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r1"><text x="561.2" y="727.6" textLength="48.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 23%</text></g>
+<g class="terminal-63a492af-r3"><text x="610" y="727.6" textLength="622.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                   </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="727.6" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="727.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="752" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="752" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="752" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="752" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                        </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="752" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="752" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="776.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="776.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="776.4" textLength="97.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  + more</text></g>
+<g class="terminal-63a492af-r4"><text x="134.2" y="776.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="776.4" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Panels, columns, layouts, live displays, spinners, prompts, tracebacks, JSON,           </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="776.4" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="776.4" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="800.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="800.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="800.8" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="800.8" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">pretty-printing, interactive widgets, animation effects, and HTML / SVG export — this   </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="800.8" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="800.8" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="825.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="825.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r4"><text x="36.6" y="825.2" textLength="122" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          </text></g>
+<g class="terminal-63a492af-r3"><text x="158.6" y="825.2" textLength="1073.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">picture is one.                                                                         </text></g>
+<g class="terminal-63a492af-r3"><text x="1232.2" y="825.2" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="825.2" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="849.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r3"><text x="12.2" y="849.6" textLength="1244.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                                                                      </text></g>
+<g class="terminal-63a492af-r1"><text x="1256.6" y="849.6" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text></g>
+<g class="terminal-63a492af-r1"><text x="0" y="874" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰─</text></g>
+<g class="terminal-63a492af-r1"><text x="24.4" y="874" textLength="414.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">──────────────────────────────────</text></g>
+<g class="terminal-63a492af-r1"><text x="439.2" y="874" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r193"><text x="451.4" y="874" textLength="353.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Python's Rich, for TypeScript</text></g>
+<g class="terminal-63a492af-r1"><text x="805.2" y="874" textLength="12.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> </text></g>
+<g class="terminal-63a492af-r1"><text x="817.4" y="874" textLength="427" lengthAdjust="spacingAndGlyphs" xml:space="preserve">───────────────────────────────────</text></g>
+<g class="terminal-63a492af-r1"><text x="1244.4" y="874" textLength="24.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─╯</text></g>
+</g>
+</svg>
