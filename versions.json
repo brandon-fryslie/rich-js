@@ -4,15 +4,22 @@
     {
       "version": "pr-612",
       "ref": "refs/pull/612/merge",
-      "sha": "fb80314dbea9ac63119a9efaeb25dede5f1ea219",
-      "timestamp": "2026-12-07T13:40:07.266Z",
+      "sha": "8f7daa3b63d368fed3084b802fb6dcfb7a5978ad",
+      "timestamp": "2026-12-07T13:46:16.058Z",
       "commits": [
         {
-          "sha": "fb80314dbea9ac63119a9efaeb25dede5f1ea219",
+          "sha": "8f7daa3b63d368fed3084b802fb6dcfb7a5978ad",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T13:37:24Z",
-          "message": "Merge a1710b39d4a94eb16d8713917f8ecc83f65b4b7a into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+          "timestamp": "2026-12-07T13:43:23Z",
+          "message": "Merge 83155026318550b74fa58ef9ae4da97f4385e150 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+        },
+        {
+          "sha": "83155026318550b74fa58ef9ae4da97f4385e150",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:43:09-07:00",
+          "message": "Review pass 3: Tree.add builds a child from a node's fields, so a typed hideRoot never reaches it; scope two comments\n\nA TreeOptions-typed variable carrying hideRoot type-checks against\nOmit<TreeOptions, \"hideRoot\">, and a child drawn on its own then hid its label.\nThe test draws such a child alone and fails without the fix.\nparseManifest's comment says it proves name only; probe.mjs marks its copy of\nthe specifier rule as the one-source-of-truth exception it is.\n"
         },
         {
           "sha": "a1710b39d4a94eb16d8713917f8ecc83f65b4b7a",
