@@ -4,15 +4,22 @@
     {
       "version": "pr-618",
       "ref": "refs/pull/618/merge",
-      "sha": "5709624c6ae527a0cabe1af1a4009813a83f41ea",
-      "timestamp": "2026-12-07T21:59:02.552Z",
+      "sha": "07ae20b22c8e88773873f75c95ee2031bfd94a78",
+      "timestamp": "2026-12-07T22:06:46.599Z",
       "commits": [
         {
-          "sha": "5709624c6ae527a0cabe1af1a4009813a83f41ea",
+          "sha": "07ae20b22c8e88773873f75c95ee2031bfd94a78",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:56:23Z",
-          "message": "Merge 0dd823007e4416759471ec8f5c0a692ffc934551 into cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb\n"
+          "timestamp": "2026-12-07T22:03:55Z",
+          "message": "Merge 3a88d57dc53dfa1b74f76a60d5f9e8e0b5c3390b into cadf1c5cc8396cd06dfb0e7d70a1d4263da476cb\n"
+        },
+        {
+          "sha": "3a88d57dc53dfa1b74f76a60d5f9e8e0b5c3390b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T15:03:43-07:00",
+          "message": "Review pass 2: tsc status read, consumer project cleans up after itself, one require() verdict (rich-unfiled-791c.qw5m)\n"
         },
         {
           "sha": "0dd823007e4416759471ec8f5c0a692ffc934551",
