@@ -134,9 +134,10 @@ export const HOST_ACCESS: readonly HostAccess[] = [
     surface: [member("stderr"), member("exit"), member("on"), member("off")],
     why:
       "The crash handler is process-wide by nature: `on`/`off` install it, " +
-      "`stderr` and `exit` are how a report gets out before the runtime tears " +
-      "down. Installing it is `installTraceback`, an explicit call — rendering " +
-      "a `Traceback` touches none of this.",
+      "`stderr` is drained so the program's own output lands before the " +
+      "report (which `report.ts` writes to fd 2), and `exit` ends the process " +
+      "once it has. Installing it is `installTraceback`, an explicit call — " +
+      "rendering a `Traceback` touches none of this.",
   },
 ];
 

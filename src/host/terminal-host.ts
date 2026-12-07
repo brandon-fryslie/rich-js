@@ -142,7 +142,9 @@ export interface TerminalHost {
    * still ends as it would have without the handler: a signal still
    * terminates and a crash is still reported. A handler that throws does not
    * change that: the host contains the throw and reports it where the
-   * program's errors go — on node, stderr.
+   * program's errors go — on node, stderr, where the ending waits until the
+   * report is taken. The handler runs synchronously: a promise it returns is
+   * neither awaited nor contained, and the program may end before it settles.
    */
   onExit(handler: ExitHandler): Unsubscribe;
 

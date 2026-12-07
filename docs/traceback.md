@@ -52,7 +52,7 @@ A traceback shows only what the error's stack records. It cannot show source lin
 
 ## An error that gathers errors
 
-An `AggregateError` carries the errors it gathers in its `errors` array: `Promise.any` rejects with one when every promise rejects. Its traceback shows the group's own frames, then each member as a traceback of its own, set in under the index it has in `errors`:
+An `AggregateError` carries the errors it gathers in its `errors` array: `Promise.any` rejects with one when every promise rejects. Its traceback shows the group's own frames, then each member as a traceback of its own, set in under the index it has in `errors`. Any error that carries an `errors` array is read the same way, as any error's `name` and `message` are:
 
 ```typescript
 const attempts = ["mirror-1 timed out", "mirror-2 refused the connection"].map((message) =>
@@ -63,7 +63,7 @@ const group = withStack(new AggregateError(attempts, "All promises were rejected
 console.print(new Traceback(group));
 ```
 
-A member that gathers errors shows its own members the same way. The first hundred members of a group are shown and the rest are counted, groups nested more than sixteen deep are counted rather than shown, and a member that is a group it sits inside is marked `[Circular]`.
+A member that gathers errors shows its own members the same way. A report shows a hundred members in all, however its groups share them, and counts the rest where they would have been; groups nested more than sixteen deep are counted as nested too deep to show; and a member that is a group it sits inside is marked `[Circular]`. Where the width runs short, deeper members stop stepping in rather than narrow until their text has no room.
 
 ## Installing as the global handler
 
@@ -76,7 +76,9 @@ import { installTraceback } from "@promptctl/rich-js/node/traceback";
 installTraceback();
 ```
 
-Calling it again replaces the handler rather than adding a second one, so a process always has exactly one rich crash renderer and the last call's options are the ones in force.
+Calling it again replaces the handler rather than adding a second one, so a process always has exactly one rich crash renderer and the last call's options are the ones in force. Those options also shape the report a node host writes when an exit handler throws as the program ends ([`App`](/app#every-exit-hands-the-terminal-back)), so that error reads as a crash would.
+
+The report is written to the process's stderr file descriptor once the program's own pending stderr output has drained, the way node writes its own crash report, so a program that replaced `process.stderr` does not receive it. The process exits only once stderr has taken the whole report: a reader that stops reading holds the exit until it reads again or the process is killed.
 
 `installTraceback` lives on the `node/traceback` subpath because it calls `process.on` and `process.exit`; the `Traceback` renderable itself is pure rendering and stays in the main barrel, which remains browser-safe.
 

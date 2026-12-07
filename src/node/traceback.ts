@@ -29,7 +29,7 @@
  */
 
 import type { TracebackOptions } from "../renderables/traceback.js";
-import { formatReport, writeReport } from "./report.js";
+import { formatReport, setReportOptions, writeReport } from "./report.js";
 import { State } from "../core/state.js";
 
 /**
@@ -64,7 +64,9 @@ function escalate(reason: unknown): void {
  *
  * Calling this more than once replaces the previous handler — the last call
  * wins, options included — so a process always has exactly one rich crash
- * renderer no matter how many entry points reach for it.
+ * renderer no matter how many entry points reach for it. The options shape
+ * every report the process writes as it ends, so the error a host's exit
+ * handler throws reads the same as a crash.
  */
 export function installTraceback(options?: TracebackOptions): void {
   // [LAW:no-ambient-temporal-coupling] "This process is already crashing" is
@@ -82,7 +84,7 @@ export function installTraceback(options?: TracebackOptions): void {
 
     // [LAW:effects-at-boundaries] Render to a string first, then perform one
     // write. `report.ts` owns how a report is rendered and written.
-    const text = formatReport(reason, options);
+    const text = formatReport(reason);
 
     // [LAW:no-silent-failure] Exit only once every byte has landed: what the
     // program already wrote to stderr, then the report. When stderr is a pipe
@@ -96,6 +98,7 @@ export function installTraceback(options?: TracebackOptions): void {
     });
   };
 
+  setReportOptions(options ?? {});
   process.off("uncaughtException", installed.get());
   process.off("unhandledRejection", escalate);
 

@@ -3,8 +3,9 @@
  * failure: the crash `installTraceback` reports, and the throw a host contains
  * from an exit handler. Internal to `src/node/`; no subpath reaches it.
  *
- * [LAW:single-enforcer] Both reports are formatted and written here, so they
- * read alike and reach stderr under one policy.
+ * [LAW:single-enforcer] Both reports are formatted and written here, with the
+ * options the last `installTraceback` call gave, so they read alike and reach
+ * stderr under one policy.
  *
  * The policy is that a report waits for its reader. `writeReport` returns once
  * fd 2 has taken every byte, so a live reader receives all of it whenever it
@@ -19,20 +20,42 @@
  * through it before a re-raised signal delivered 65,536 (node 26, macOS). An
  * exit handler runs where nothing can wait for a callback — the `exit` event,
  * `uncaughtExceptionMonitor` — so a synchronous write to the fd is the only way
- * a report from there reaches its reader.
+ * a report from there reaches its reader. Node's own report of an uncaught
+ * exception goes to the fd as well, past whatever replaced `process.stderr`.
+ *
+ * Where a report lands among the program's own stderr: after the bytes fd 2
+ * has already taken. Bytes the program queued on `process.stderr` and fd 2 has
+ * not yet taken come after it, or — on `process.exit` and a signal, which do
+ * not wait for that queue — never. `installTraceback`, which can wait, drains
+ * the queue first, so a crash report comes after all of the program's output;
+ * an exit handler's report, written from where nothing can wait, comes ahead of
+ * what is still queued.
  */
 
 import { writeSync } from "node:fs";
 import { Console } from "../core/console.js";
 import { RichText } from "../core/text.js";
+import { State } from "../core/state.js";
 import { Traceback, type TracebackOptions } from "../renderables/traceback.js";
 
 /**
- * `error` as a `Traceback` on stderr's console, colored when stderr is a
- * terminal, under `heading` when there is one. Never throws: a report that
- * cannot be rendered becomes one line saying so, naming what went wrong.
+ * [LAW:no-shared-mutable-globals] How this process renders a report. Its one
+ * writer is `installTraceback`, whose options say how the process's failures
+ * are shown — the last call wins, as it does for the handler it installs.
  */
-export function formatReport(error: unknown, options: TracebackOptions = {}, heading?: string): string {
+const reportOptions = new State<TracebackOptions>({});
+
+/** Render every report from here on with `options`. `installTraceback` calls it. */
+export function setReportOptions(options: TracebackOptions): void {
+  reportOptions.set(options);
+}
+
+/**
+ * `error` as a `Traceback` on stderr's console, colored when stderr is a
+ * terminal, under `heading` when there is one. Never throws: when the report
+ * cannot be rendered, it says so and gives the error as plain text.
+ */
+export function formatReport(error: unknown, heading?: string): string {
   try {
     // `beginCapture` redirects the console's sink without setting `file:`, so
     // stderr's TTY status still drives color depth — a `file:` sink would
@@ -40,17 +63,21 @@ export function formatReport(error: unknown, options: TracebackOptions = {}, hea
     const out = new Console({ stderr: true });
     out.beginCapture();
     if (heading !== undefined) out.print(new RichText(heading, { style: "traceback.title" }));
-    out.print(new Traceback(error, options));
+    out.print(new Traceback(error, reportOptions.get()));
     return out.endCapture();
   } catch (failure) {
-    return `${heading ?? "An error was caught"}, and its report could not be rendered: ${describe(failure)}\n`;
+    // [LAW:no-silent-failure] The error is what the reader came for, so it is
+    // still given, read by nothing that could have been what failed.
+    const lines = [heading, "Its report could not be rendered:", plainly(failure), "The error:", plainly(error)];
+    return `${lines.filter((line) => line !== undefined).join("\n")}\n`;
   }
 }
 
-/** What a rendering failure was, read without trusting it to be an `Error`. */
-function describe(failure: unknown): string {
+/** A value as text, its stack when it has one, read without trusting it. */
+function plainly(value: unknown): string {
   try {
-    return String(failure);
+    const stack = (value as { stack?: unknown } | null)?.stack;
+    return typeof stack === "string" ? stack : String(value);
   } catch {
     return "a value that cannot be shown";
   }
@@ -61,25 +88,37 @@ function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+/** One write of `bytes` from `offset`, returning how many it took — `fs.writeSync`'s shape. */
+export type WriteFrom = (bytes: Uint8Array, offset: number) => number;
+
 /**
- * Write `text` to fd 2 and return once every byte is taken. Never throws.
+ * Write all of `bytes` through `write`, and return once every byte is taken.
+ * Never throws.
  *
- * fd 2 is blocking until something touches `process.stderr`, which on a pipe
- * makes it non-blocking; then a full pipe answers `EAGAIN`, and the write is
- * retried after a millisecond's pause. Any other error — `EPIPE` when the
- * reader has gone, `EBADF` when there is no stderr — leaves no channel to say
- * so, and the rest of the report is dropped: the ending it is part of still
- * has to happen.
+ * `EAGAIN` is a full pipe on a non-blocking fd: the write is retried after a
+ * millisecond's pause, from where the last one stopped. fd 2 is blocking until
+ * something touches `process.stderr`, which on a pipe makes it non-blocking —
+ * and `formatReport`'s console touches it, so on a pipe this is the path a
+ * report larger than the pipe takes.
  */
-export function writeReport(text: string): void {
-  const bytes = Buffer.from(text, "utf8");
+export function writeAll(bytes: Uint8Array, write: WriteFrom): void {
   let written = 0;
   while (written < bytes.length) {
     try {
-      written += writeSync(2, bytes, written);
+      written += write(bytes, written);
     } catch (error) {
+      // [LAW:no-silent-failure] exception: any other error — `EPIPE` when the
+      // reader has gone, `EBADF` when there is no stderr, `ENOSPC`, `EIO` — is
+      // a failure of stderr itself, the one channel a report could be made on,
+      // and the ending this report is part of still has to happen. The rest
+      // of the report is dropped.
       if ((error as NodeJS.ErrnoException).code !== "EAGAIN") return;
       pause(1);
     }
   }
+}
+
+/** Write `text` to fd 2 (`writeAll`). */
+export function writeReport(text: string): void {
+  writeAll(Buffer.from(text, "utf8"), (bytes, offset) => writeSync(2, bytes, offset));
 }

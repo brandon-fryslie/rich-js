@@ -34,7 +34,9 @@ const undos: Record<string, () => void> = {
     throw new Error(`${"PART ".repeat(40_000)}HUGE-END`);
   },
 };
-host.onExit(undos[undo]!);
+const failing = undos[undo];
+if (failing === undefined) throw new Error(`app-ending: no undo named ${JSON.stringify(undo)}`);
+host.onExit(failing);
 // An exit listener added after the handler: it runs on every ending but a
 // signal's, unless the handler's throw skips it.
 process.on("exit", () => writeSync(1, "LATER-EXIT-LISTENER\n"));

@@ -273,7 +273,7 @@ export class NodeTerminalHost implements TerminalHost {
       try {
         handler();
       } catch (error) {
-        writeReport(formatReport(error, {}, "An exit handler threw as the program ended"));
+        writeReport(formatReport(error, "An exit handler threw as the program ended"));
       }
     };
     // A signal a program listens for no longer terminates it, so the

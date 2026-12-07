@@ -10,7 +10,6 @@
  */
 
 import { text } from "node:stream/consumers";
-import { setTimeout as delay } from "node:timers/promises";
 import { describe, it, expect } from "vitest";
 import { decodeAnsi } from "../../src/core/ansi.js";
 import { launch, type Drive } from "./launch.js";
@@ -82,11 +81,13 @@ describe("a throwing exit handler on the node host", () => {
     expect(output).toContain(LATER);
   });
 
-  it("delivers a report larger than a pipe holds whole to a reader that starts late", async () => {
+  // The report is larger than the pipe, so the child fills it and waits on
+  // the reader however soon the reader starts. How the writer waits and
+  // resumes is forced step by step in test/node/report.test.ts; this is that
+  // writer on a real pipe, ended by a real signal.
+  it("delivers a report larger than a pipe holds whole, and still ends by its signal", async () => {
     const app = launch(["signal", "", "huge"], terminate, "pipe");
 
-    // The child fills the pipe and waits on it; nothing here reads yet.
-    await delay(300);
     const report = plain(await text(app.stderr));
     const { signal } = await app.ended;
 

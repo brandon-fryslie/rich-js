@@ -18,7 +18,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import stripAnsi from "strip-ansi";
 
 import { installTraceback } from "../../src/node/traceback.js";
-import { writeReport } from "../../src/node/report.js";
+import { formatReport, writeReport } from "../../src/node/report.js";
 
 // The report is written to fd 2 by `writeReport`, which would write into the
 // test runner's own stderr; it is recorded instead. `formatReport` is real.
@@ -202,6 +202,16 @@ describe("installTraceback", () => {
     process.emit("uncaughtException", deepError(6), "uncaughtException");
 
     expect(reported()).toContain("frames omitted");
+  });
+
+  // An error a host's exit handler throws is reported by the same reporter,
+  // so it reads as a crash would — the last call's options included.
+  it("renders every report the process writes with its options, not only the crash's", () => {
+    installTraceback({ maxFrames: 2 });
+    expect(formatReport(deepError(6), "An exit handler threw")).toContain("frames omitted");
+
+    installTraceback();
+    expect(formatReport(deepError(6), "An exit handler threw")).not.toContain("frames omitted");
   });
 
   // An error from a `node:vm` context is a real error with real frames, but
