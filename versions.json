@@ -4,15 +4,22 @@
     {
       "version": "pr-621",
       "ref": "refs/pull/621/merge",
-      "sha": "80c39ce8af1248a190311e1515fdf4fd42916fce",
-      "timestamp": "2026-12-07T23:04:18.693Z",
+      "sha": "56fac8339674e149114d5cbfb29766676213d6a8",
+      "timestamp": "2026-12-07T23:08:49.073Z",
       "commits": [
         {
-          "sha": "80c39ce8af1248a190311e1515fdf4fd42916fce",
+          "sha": "56fac8339674e149114d5cbfb29766676213d6a8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:01:29Z",
-          "message": "Merge c8b31d42b4c317cca66d26c35243a757f71f003d into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
+          "timestamp": "2026-12-07T23:06:37Z",
+          "message": "Merge 8eaf4b0efc660f01ae73fe3f77ecadcf1304cf25 into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
+        },
+        {
+          "sha": "8eaf4b0efc660f01ae73fe3f77ecadcf1304cf25",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T16:06:24-07:00",
+          "message": "Review pass 2: the page names exactly the diagnostics the settings produce, and shows only compiled forms (rich-unfiled-791c.qw5m)\n"
         },
         {
           "sha": "c8b31d42b4c317cca66d26c35243a757f71f003d",
