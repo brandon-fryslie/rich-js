@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-611",
-      "ref": "refs/pull/611/merge",
-      "sha": "0e0b6bf9a21a38443646751323fe8169c18e1a3d",
-      "timestamp": "2026-12-07T10:59:27.378Z",
-      "commits": [
-        {
-          "sha": "0e0b6bf9a21a38443646751323fe8169c18e1a3d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T03:57:12-07:00",
-          "message": "Merge 73c192a79fc4a68c1655ef0276a5e5f871ad3bb3 into eda629653c6d67ff9c162193ff8509904b2b7da0\n"
-        },
-        {
-          "sha": "73c192a79fc4a68c1655ef0276a5e5f871ad3bb3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T03:56:39-07:00",
-          "message": "README: badgen badges for npm version, CI checks, node, types, downloads, licence, docs and demos\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "eda629653c6d67ff9c162193ff8509904b2b7da0",
-      "timestamp": "2026-11-14T09:42:31.229Z",
+      "sha": "f5d4a69daae9bad8f1c707db05c8f069b67ceba2",
+      "timestamp": "2026-12-07T11:23:17.432Z",
       "commits": [
         {
-          "sha": "eda629653c6d67ff9c162193ff8509904b2b7da0",
+          "sha": "f5d4a69daae9bad8f1c707db05c8f069b67ceba2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-14T02:39:51-07:00",
-          "message": "Export ensureContrastToward from the package (rich-palette-xovz.bfb) (#610)\n\n* Export ensureContrastToward from the package (rich-palette-xovz.bfb)\n\ncc-dump-web holds six category bar colors to a 3:1 floor on a theme's\nbackground and on its surface. ensureContrast picks its pole from each\nground's own luminance, so on grounds either side of the 0.179 cutoff the\nsecond slide undoes the first floor; ensureContrastToward takes the pole, and\nslid toward the theme's text pole both floors hold. The index exports it\nbeside ensureContrast, docs/contrast.md shows the two side by side, and the\ncolor studio demonstrates it, which grows its tour to 451 rows, so its card\nopens at 455. colorMath is unchanged.\n\n* ensureContrastToward's page states which floors hold, what toward names and that bg is opaque; a contract test pins it (rich-palette-xovz.bfb review)\n\n* The page says a fallback keeps no earlier floor and may miss its own; a test pins the flip to the other pole (rich-palette-xovz.bfb review)\n\n* One description of toward, an opaque bg as precondition, a shorter barrel line (rich-palette-xovz.bfb review)"
+          "timestamp": "2026-12-07T04:21:11-07:00",
+          "message": "README: badgen badges for npm version, CI checks, node, types, downloads, licence, docs and demos (#611)"
         }
       ]
     },
