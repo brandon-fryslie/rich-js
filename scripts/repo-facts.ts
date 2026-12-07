@@ -93,7 +93,7 @@ const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
 export interface PackageManifest {
   readonly name: string;
   readonly homepage: string;
-  readonly exports?: Readonly<Record<string, string | { import?: string }>>;
+  readonly exports?: Readonly<Record<string, string | { default?: string }>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly peerDependenciesMeta?: Readonly<Record<string, { optional?: boolean }>>;
@@ -140,7 +140,7 @@ function parseManifest(text: string): PackageManifest {
 
 // [LAW:one-source-of-truth] The public entry-module set is derived from
 // the `exports` field of `package.json` at load time — never a
-// hand-maintained list. Each subpath export's `import` target is a
+// hand-maintained list. Each subpath export's `default` target is a
 // `./dist/X.js` path, which the repo's tsconfig (rootDir: src, outDir:
 // dist) deterministically pairs with `src/X.ts`. We invert that pairing
 // here and assert each derived source file exists; a missing file
@@ -211,24 +211,24 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
   }
   const entries = new Map<string, string>();
   for (const [exposed, target] of Object.entries(pkg.exports)) {
-    const importPath = typeof target === "string" ? target : target.import;
-    if (!importPath) {
+    const targetPath = typeof target === "string" ? target : target.default;
+    if (!targetPath) {
       throw new Error(
         `repo facts: package.json exports['${exposed}'] has no ` +
-          `\`import\` field — cannot resolve its source entry`,
+          `\`default\` field — cannot resolve its source entry`,
       );
     }
     // Invert the tsc rootDir/outDir mapping: ./dist/X.js -> src/X.ts.
     // This is the repo's convention encoded in tsconfig.json; if it
     // changes, this transform changes with it (one place, not 4+).
-    const srcPath = importPath
+    const srcPath = targetPath
       .replace(/^\.\/dist\//, "src/")
       .replace(/\.js$/, ".ts");
     const absPath = path.join(REPO_ROOT, srcPath);
     if (!existsSync(absPath)) {
       throw new Error(
         `repo facts: package.json exports['${exposed}'] -> ` +
-          `${importPath} mapped to ${srcPath}, but that file does not exist. ` +
+          `${targetPath} mapped to ${srcPath}, but that file does not exist. ` +
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }

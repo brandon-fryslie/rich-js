@@ -23,7 +23,7 @@
 npm install @promptctl/rich-js
 ```
 
-Node.js >= 20, TypeScript types included. The main entry point runs in the browser too. rich-js is ESM-only, so import it from an ES module: a `.mts` or `.mjs` file, or any file in a package whose `package.json` has `"type": "module"`.
+Node.js >= 20, TypeScript types included. The main entry point runs in the browser too. An ES module imports it on any of those Node releases, and a CommonJS project loads it with `require()` on Node.js 20.19+ or 22.12+; [Installation](https://brandon-fryslie.github.io/rich-js/master/introduction#installation) has the details, TypeScript settings included.
 
 ## Quick start
 

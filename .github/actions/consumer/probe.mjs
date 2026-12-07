@@ -22,12 +22,18 @@
  * because the plan left its peer out. The renders below are the one list here,
  * and `test/seam/consumer-probe.test.ts` holds them to `PEER_PROVIDERS`.
  *
+ * Every subpath is loaded twice: by `import()`, the way an ES module consumes
+ * it, and by `require()`, the way a CommonJS project does.
+ *
  * WHAT THIS CANNOT SEE. What executes is every loaded module's top level and
  * whatever the renders below reach; an API newer than the floor, or a peer
- * call, inside a function nothing here calls stays unseen.
+ * call, inside a function nothing here calls stays unseen. Nothing here
+ * type-checks a CommonJS TypeScript project against the declarations;
+ * `docs/introduction.md` says which `module` settings do.
  */
 
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const plan = JSON.parse(readFileSync("install-plan.json", "utf8"));
@@ -71,6 +77,40 @@ imports.forEach((result, i) => {
 });
 if (failures.length > 0) {
   throw new Error(`subpaths failed to load on ${process.version}:\n${failures.join("\n")}`);
+}
+
+/*
+ * A CommonJS consumer's `require()` of every subpath that loaded. Node states
+ * whether it can `require()` an ES module (`process.features.require_module`,
+ * true from 20.19 and 22.12), and that statement picks the one outcome each
+ * subpath must have.
+ *
+ * - With require(esm), `require()` must return the namespace `import()` just
+ *   returned. That covers the CommonJS road all the way, because it is then the
+ *   same module instance, and the renders below check it.
+ * - Without require(esm), the floor end's case, it must throw ERR_REQUIRE_ESM,
+ *   the error the docs promise names the problem on that Node. Any other error,
+ *   ERR_PACKAGE_PATH_NOT_EXPORTED above all, is the newcomer's dead end the
+ *   `default` condition in `exports` exists to remove.
+ */
+const require = createRequire(import.meta.url);
+const requireOutcome = process.features.require_module ? "loaded" : "ERR_REQUIRE_ESM";
+const required = {};
+const requireFailures = [];
+for (const [subpath, namespace] of Object.entries(loaded)) {
+  const specifier = subpath === "." ? PACKAGE : `${PACKAGE}/${subpath.slice(2)}`;
+  try {
+    const exports = require(specifier);
+    required[subpath] = exports === namespace ? "loaded" : "a different instance than import()";
+  } catch (error) {
+    required[subpath] = error?.code ?? String(error);
+  }
+  if (required[subpath] !== requireOutcome) {
+    requireFailures.push(`${subpath}: require() gave ${required[subpath]}, expected ${requireOutcome}`);
+  }
+}
+if (requireFailures.length > 0) {
+  throw new Error(`CommonJS consumers on ${process.version}:\n${requireFailures.join("\n")}`);
 }
 
 const plain = { width: 60, colorSystem: null };
@@ -138,6 +178,7 @@ process.stdout.write(
     peers: installed,
     loaded: Object.keys(loaded),
     needsPeer,
+    required,
     rendered: checked,
   })}\n`,
 );

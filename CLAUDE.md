@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What is this project?
 
-A TypeScript port of Python's [Rich](https://github.com/Textualize/rich) library — rich text and beautiful formatting in the terminal. ESM-only, targeting Node.js >= 20; `package.json#engines` is the authority on the exact floor.
+A TypeScript port of Python's [Rich](https://github.com/Textualize/rich) library — rich text and beautiful formatting in the terminal. Published as ES modules with a `default` export condition, so CommonJS `require()` loads it where Node has require(esm); targeting Node.js >= 20; `package.json#engines` is the authority on the exact floor.
 
 ## Commands
 
