@@ -40,7 +40,7 @@ between. nroff's overstrike, which `man` writes, becomes styles, and a backspace
 overstrike moves back a column so what follows draws over what was there:
 
 ```typescript
-import { Console, decodeAnsi } from "@promptctl/rich-js";
+import { Console, decodeAnsi } from "rich-ts";
 
 const output = new Console({ width: 30 });
 output.print(decodeAnsi("N\bNA\bAM\bME\bE  _\bm_\ba_\bn\n12%\b\b\b13%"));
@@ -53,7 +53,7 @@ shifts out. The decoder keeps the designation across lines and calls, as it
 keeps a style, until a reset (RIS `\x1bc` or DECSTR `\x1b[!p`) clears both:
 
 ```typescript
-import { Console, decodeAnsi } from "@promptctl/rich-js";
+import { Console, decodeAnsi } from "rich-ts";
 
 const output = new Console({ width: 30 });
 output.print(decodeAnsi("\x1b(0lqqqqk\nx\x1b(Bok  \x1b(0x\nmqqqqj\x1b(B"));
@@ -165,7 +165,7 @@ that, a word breaks where its text says it may: after ZWSP, at a soft hyphen, an
 between the words of Thai, Lao, Khmer and Burmese, which are written without spaces.
 
 ```typescript
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 
 const output = new Console({ width: 12 });
 output.print("incompre\u00adhensible");

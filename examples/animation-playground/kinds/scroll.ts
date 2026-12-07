@@ -7,10 +7,10 @@
  * height, col, row })` is the window with its offset handed in as an
  * animation — here a tween to 0, a line sliding into its place.
  */
-import { Animation, EASES, RichText, cyclic, marquee, scroll, tween } from "@promptctl/rich-js";
+import { Animation, EASES, RichText, cyclic, marquee, scroll, tween } from "rich-ts";
 import { SLOT, kind, type Kind } from "./look.js";
 
-const NEWS = "rich-js · tables, panels, trees and live displays · every motion is one Animation ·";
+const NEWS = "rich-ts · tables, panels, trees and live displays · every motion is one Animation ·";
 
 const sliding = Animation.repeat(
   4,

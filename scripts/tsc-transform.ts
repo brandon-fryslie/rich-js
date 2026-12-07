@@ -29,7 +29,7 @@ export function tscTransform(root: string): Plugin {
   };
 
   return {
-    name: "rich-js:tsc-transform",
+    name: "rich-ts:tsc-transform",
     enforce: "pre",
     transform(code, id) {
       if (!id.endsWith(".ts") || id.includes("/node_modules/")) return null;

@@ -7,8 +7,8 @@
  */
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { systemClock } from "@promptctl/rich-js";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { systemClock } from "rich-ts";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { NodeFileSystem } from "../_capabilities/node-file-system.js";
 import { NodeSystemInfo } from "../_capabilities/node-system-info.js";
 import { run } from "./app.js";

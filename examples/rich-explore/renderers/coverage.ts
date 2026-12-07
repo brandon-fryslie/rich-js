@@ -1,6 +1,6 @@
 /**
  * coverage.ts — a "kitchen sink" renderer that exercises every remaining
- * unused rich-js export. Displayed when the user presses 'c' in rich-explore.
+ * unused rich-ts export. Displayed when the user presses 'c' in rich-explore.
  *
  * Intentionally contrived — the sole purpose is to force every code path
  * through the rendering pipeline so bugs surface.
@@ -56,8 +56,8 @@ import {
   renderMarkup,
   // Protocol
   render,
-} from "@promptctl/rich-js";
-import type { FrameHost, Renderable, RenderOptions } from "@promptctl/rich-js";
+} from "rich-ts";
+import type { FrameHost, Renderable, RenderOptions } from "rich-ts";
 
 export class CoverageRenderable implements Renderable {
   *render(options: RenderOptions): Iterable<Segment> {
@@ -82,7 +82,7 @@ export class CoverageRenderable implements Renderable {
       { name: "HVY_HEAD", box: HEAVY_HEAD },
       { name: "DOUBLE", box: DOUBLE }, { name: "DBL_EDGE", box: DOUBLE_EDGE },
       { name: "MARKDOWN", box: MARKDOWN },
-      // A box style rich-js does not ship: Box takes the 8x4 grid and nothing
+      // A box style rich-ts does not ship: Box takes the 8x4 grid and nothing
       // else, so a custom border is data, not a new renderable.
       {
         name: "CUSTOM", box: new Box(

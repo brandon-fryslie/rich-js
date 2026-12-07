@@ -7,7 +7,7 @@
 Four steps: construct a table, add columns, add rows, print:
 
 ```typescript
-import { Console, Table } from "@promptctl/rich-js";
+import { Console, Table } from "rich-ts";
 
 const console = new Console();
 
@@ -221,7 +221,7 @@ after the rows are in — a footer that counts them, say.
 Pass a box constant from the named exports. Five of them, laid out with `Columns` as many to a row as fit:
 
 ```typescript
-import { Columns, ROUNDED, HEAVY, DOUBLE, ASCII, MINIMAL } from "@promptctl/rich-js";
+import { Columns, ROUNDED, HEAVY, DOUBLE, ASCII, MINIMAL } from "rich-ts";
 
 const styles = { ROUNDED, HEAVY, DOUBLE, ASCII, MINIMAL };
 const tables = Object.entries(styles).map(([name, box]) => {
@@ -304,7 +304,7 @@ if (results.rowCount === 0) {
 A table with no headers or borders is a general-purpose layout grid. The `Table.grid()` alternative constructor creates one:
 
 ```typescript
-import { Table } from "@promptctl/rich-js";
+import { Table } from "rich-ts";
 
 const grid = Table.grid();
 grid.addColumn();

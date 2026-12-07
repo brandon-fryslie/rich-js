@@ -17,7 +17,7 @@ exampleContext: |
 Apply a style to a character range with `stylize(style, start, end)`. The style comes first; `start` and `end` are optional and default to the whole text. Positions are character indices, not byte offsets:
 
 ```typescript
-import { RichText } from "@promptctl/rich-js";
+import { RichText } from "rich-ts";
 
 const text = new RichText("Hello, World!");
 text.stylize("bold magenta", 0, 5);   // "Hello"
@@ -81,7 +81,7 @@ console.print(summary);
 Constructor options control how the text lays itself out wherever it is drawn as a renderable of its own — inside a Panel, a Table cell, a Layout:
 
 ```typescript
-import { Panel } from "@promptctl/rich-js";
+import { Panel } from "rich-ts";
 
 const heading = new RichText("Right-aligned heading", {
   style:    "bold cyan",
@@ -126,7 +126,7 @@ Rows are refused under the `visual` [text order](./right-to-left.md). There, a r
 A CJK character takes two terminal cells, and every width in the library is counted in cells rather than characters. So a column of Japanese, Chinese or Korean text lines up with the columns beside it:
 
 ```typescript
-import { Table } from "@promptctl/rich-js";
+import { Table } from "rich-ts";
 
 const cities = new Table({ borderStyle: "steel_blue" });
 cities.addColumn("City");
@@ -145,7 +145,7 @@ console.print(cities);
 `decodeAnsi` turns bytes a program has already written, escape codes and all, back into a `RichText`. Use it to show another command's colored output inside a Panel, or to replay a captured log:
 
 ```typescript
-import { Panel, decodeAnsi } from "@promptctl/rich-js";
+import { Panel, decodeAnsi } from "rich-ts";
 
 const captured = "\x1b[1;32m✔\x1b[0m 12 passed  \x1b[31m✘\x1b[0m 1 failed";
 
@@ -157,7 +157,7 @@ Each color keeps the kind it was written as. `\x1b[31m` decodes to standard colo
 To decode output as it arrives, one line at a time, keep one `AnsiDecoder` for the whole stream. A style that one line sets stays in effect on the lines after it, the way it would on a terminal. `decodeLine` is handed one line, so a form feed or a `\x1b[E` in it is dropped; `decode` is what splits a chunk:
 
 ```typescript
-import { AnsiDecoder } from "@promptctl/rich-js";
+import { AnsiDecoder } from "rich-ts";
 
 const decoder = new AnsiDecoder();
 for (const line of lines) {

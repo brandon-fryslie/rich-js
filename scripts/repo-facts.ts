@@ -120,8 +120,8 @@ export const PACKAGE_MANIFEST: PackageManifest = JSON.parse(
 // from every check that walks it.
 /**
  * The published import specifier of each entry module, paired with the source
- * file it resolves to — `@promptctl/rich-js` -> `src/index.ts`,
- * `@promptctl/rich-js/widgets` -> `src/widgets/index.ts`.
+ * file it resolves to — `rich-ts` -> `src/index.ts`,
+ * `rich-ts/widgets` -> `src/widgets/index.ts`.
  *
  * [LAW:one-source-of-truth] `ENTRY_MODULES` is the values of this map. The
  * specifier is what a *reader* of the docs types; the source path is what the
@@ -246,7 +246,7 @@ export function loadCompilerOptions(): ts.CompilerOptions {
  * [LAW:one-source-of-truth] The compiler's view of the published names, read
  * off `ENTRY_BY_SPECIFIER`: the coverage verifier, the docs' example
  * compiler and the demo build (scripts/build-demos.ts) all resolve
- * `@promptctl/rich-js/…` through it, so none of them carries a list of its
+ * `rich-ts/…` through it, so none of them carries a list of its
  * own. A coverage program without it would leave every published-name import
  * in `examples/` unresolved, and the exports it names undemonstrated.
  */

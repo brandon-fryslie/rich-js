@@ -11,7 +11,7 @@
  * on `NodeTerminalHost` (main.ts — the card and `npm run terminal-host`) and on
  * `BrowserTerminalHost` over an xterm.js terminal in a page (embed.ts).
  */
-import type { DataHandler, ResizeHandler, TerminalHost } from "@promptctl/rich-js/host";
+import type { DataHandler, ResizeHandler, TerminalHost } from "rich-ts/host";
 
 const QUIT = /[\x03\x04]/;
 const NAMED: Record<string, string> = { "\t": "\\t", "\r": "\\r", "\n": "\\n", "\x1b": "\\e" };

@@ -3,9 +3,9 @@
 `App` runs a terminal application. It takes the terminal, paints one renderable on it, repaints when you ask and when the terminal is resized, and hands the terminal back on every way the program can end — a crash included.
 
 ```ts node
-import { RichText } from "@promptctl/rich-js";
-import { App, keyName } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { RichText } from "rich-ts";
+import { App, keyName } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const host = new NodeTerminalHost();
 let presses = 0;
@@ -44,9 +44,9 @@ With `keyboard: "kitty"` the app asks the terminal for the kitty keyboard protoc
 Ctrl+C stops the app. No other key means anything to the app: every other key does what your handlers make it do, so `q` quits only an app that binds it. `quitKeys` lists the keys that stop the app, by `keyName`, and they are heard before any handler, so no handler can swallow one. `["ctrl+c"]` is the default; `[]` leaves every key to you. A name no key goes by — `esc`, `Ctrl+C`, `shift+g` — throws when the app is made, rather than binding a key that never fires:
 
 ```ts silent
-import { RichText } from "@promptctl/rich-js";
-import { App, keyName } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { RichText } from "rich-ts";
+import { App, keyName } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 let last = "nothing yet";
 const app = new App({
@@ -70,9 +70,9 @@ A handler that throws ends the app with its error, as a frame that throws does.
 `refresh()` asks for a frame. It paints once, after the current task, so several changes made together land in one frame. A resize repaints on its own, so a view that reads the terminal's size shows the new one with no handler of yours:
 
 ```ts silent
-import { RichText } from "@promptctl/rich-js";
-import { App } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { RichText } from "rich-ts";
+import { App } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const host = new NodeTerminalHost();
 const app = new App({
@@ -91,9 +91,9 @@ What moves in a view is an [`Animation`](/animation#placing-one) placed in it, a
 Every animation is drawn at the frame's time: the app's `clock` read through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from when the app was made at the clock's pace unless the `timeline` option gives another. Setting `app.timeline` paints one frame for the new time, and a paused timeline leaves nothing ticking until it plays again. To show the time itself, map `Animation.time()` to what shows it:
 
 ```ts silent
-import { Animation, RichText, frameRate } from "@promptctl/rich-js";
-import { App } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { Animation, RichText, frameRate } from "rich-ts";
+import { App } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const app = new App({
   host: new NodeTerminalHost(),
@@ -126,9 +126,9 @@ const app = new App({
 `terminal`, `theme`, `onStyleError`, `markup`, `highlight` and `highlighter` are the [`Console`](/console) options of the same names, and every frame is drawn with them, as `asciiOnly` is above. `theme` is the [`Theme`](/protocol#drawing-with-theme-names) a frame resolves style names against. Without one, a frame knows only the built-in names: a `RichText` styled with a name your theme adds draws plain, and `getStyle` throws for it. `onStyleError` [hears each style a frame drops](/style#reporting-dropped-styles), a name your theme lacks included:
 
 ```ts silent
-import { RichText, Theme } from "@promptctl/rich-js";
-import { App } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { RichText, Theme } from "rich-ts";
+import { App } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const app = new App({
   host: new NodeTerminalHost(),
@@ -152,9 +152,9 @@ The result says how the ask ended: `answered`, `timeout`, `left` (the app handed
 `terminalColors(app)` asks OSC 10 and OSC 11 for the terminal's own foreground and background, and returns the terminal the app draws on with them in place, or `undefined` when the terminal did not report both. Set it as `app.terminal`, and every frame from the next on measures its contrast against the colors actually on screen rather than the ones the color depth assumes:
 
 ```ts node
-import { RichText } from "@promptctl/rich-js";
-import { App, terminalColors } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { RichText } from "rich-ts";
+import { App, terminalColors } from "rich-ts/host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const app = new App({
   host: new NodeTerminalHost(),

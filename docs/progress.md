@@ -9,14 +9,14 @@ exampleContext: |
 
 # Progress Bars
 
-rich-js renders flicker-free, continuously updating progress bars for long-running tasks. Multiple tasks can run concurrently. The display refreshes automatically.
+rich-ts renders flicker-free, continuously updating progress bars for long-running tasks. Multiple tasks can run concurrently. The display refreshes automatically.
 
 ## Basic usage: `track()`
 
 The fastest path to a progress bar — wrap any iterable:
 
 ```typescript live
-import { track } from "@promptctl/rich-js";
+import { track } from "rich-ts";
 
 for (const step of track(Array.from({ length: 100 }), { description: "Processing..." })) {
   await doStep(step);
@@ -34,7 +34,7 @@ Use `Progress` directly when you need multiple tasks, custom columns, or manual 
 `start()` begins the display and `stop()` ends it. Pair them in a `try`/`finally` so the terminal is restored even when the work throws:
 
 ```typescript live
-import { Progress } from "@promptctl/rich-js";
+import { Progress } from "rich-ts";
 
 const progress = new Progress();
 progress.start();
@@ -179,7 +179,7 @@ The columns shown per task are configurable via positional arguments to the `Pro
 import {
   Progress, TextColumn, BarColumn,
   TaskProgressColumn, TimeRemainingColumn, SpinnerColumn,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 const progress = new Progress(
   new SpinnerColumn(),
@@ -232,7 +232,7 @@ so they are cut rather than wrapped; the others take a plain column, as Rich's
 do. A column that names a plain one wraps when the row runs out of room:
 
 ```typescript
-import { Progress, TextColumn, RichText, type ProgressColumn } from "@promptctl/rich-js";
+import { Progress, TextColumn, RichText, type ProgressColumn } from "rich-ts";
 
 const status: ProgressColumn = {
   tableColumn: {},
@@ -281,7 +281,7 @@ Different columns per group of tasks is the usual reason. A download counts file
 import {
   Live, Group, Progress,
   BarColumn, MofNCompleteColumn, TimeRemainingColumn,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 const live = new Live();
 const downloadProgress = new Progress(new BarColumn(), new MofNCompleteColumn(), { drawnBy: live });

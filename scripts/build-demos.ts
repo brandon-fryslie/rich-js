@@ -2,7 +2,7 @@
  * Compiles `src/` and `examples/` into `dist-demo/` under `tsconfig.demo.json`,
  * for a demo's `npm run` script to run in Node.
  *
- * A demo imports the library by its published names, `@promptctl/rich-js/…`,
+ * A demo imports the library by its published names, `rich-ts/…`,
  * as a docs card running it does (examples/rich-strip/main.ts). Node would
  * resolve those through the package's own `exports`, to `dist/`, which is a
  * different build and maybe none at all; so the compiler resolves them to

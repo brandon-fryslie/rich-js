@@ -27,7 +27,7 @@ import {
   throughGlyphs,
   typewriter,
   type Lifecycle,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 import { MUTED, kind, type Kind } from "./look.js";
 
 // --- A log whose lines enter and leave ---
@@ -86,7 +86,7 @@ const treeing = Animation.repeat(
         ),
       ),
       (children) => {
-        const tree = new Tree(new RichText("rich-js", { style: "bold" }), { guide_style: MUTED });
+        const tree = new Tree(new RichText("rich-ts", { style: "bold" }), { guide_style: MUTED });
         for (const child of children) tree.add(child);
         return tree;
       },

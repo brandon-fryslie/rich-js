@@ -53,12 +53,12 @@ import {
   TEXTUAL_LIGHT,
   TOKYO_NIGHT,
   type Effect,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
-import type { BaseColors, RenderOptions, ThemeName } from "@promptctl/rich-js";
+import type { BaseColors, RenderOptions, ThemeName } from "rich-ts";
 
-import { THEMES, type ThemePaletteData } from "@promptctl/rich-js/themes/data";
-import { getThemeBaseColors, type ThemeBaseColors } from "@promptctl/rich-js/themes/registry";
+import { THEMES, type ThemePaletteData } from "rich-ts/themes/data";
+import { getThemeBaseColors, type ThemeBaseColors } from "rich-ts/themes/registry";
 
 import { bgFgStyle, blank, blurb, bold, dim, sectionHeader, SEMANTIC_VARS, truncate } from "./look.js";
 

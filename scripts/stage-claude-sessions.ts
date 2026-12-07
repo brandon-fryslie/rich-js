@@ -35,7 +35,7 @@ const SESSIONS: Readonly<Record<string, readonly string[]>> = {
   "cc-hands": ["343f2948", "72de8d71", "9cdac691"],
   "low-talker": ["89ff8d3c", "85ee29e4", "eb64e0f3"],
   "links-issue-tracker": ["fe6510c9", "2a3da176", "9cb4bcc8"],
-  "rich-js": ["5c83db1d", "04aeda33", "8c79e4c7"],
+  "rich-ts": ["5c83db1d", "04aeda33", "8c79e4c7"],
   vhid: ["e6c996c1", "5744c4aa", "38b3f562"],
 };
 

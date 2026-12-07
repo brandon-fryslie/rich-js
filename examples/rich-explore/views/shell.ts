@@ -1,4 +1,4 @@
-import { Layout, RichText, Viewport, ViewportPerKey } from "@promptctl/rich-js";
+import { Layout, RichText, Viewport, ViewportPerKey } from "rich-ts";
 import type { AppState } from "../state.js";
 import { selectedNode } from "../state.js";
 import { buildTreePane } from "./tree-pane.js";

@@ -5,7 +5,7 @@ exampleContext: |
 
 # Console Markup
 
-Console markup is a bbcode-inspired tag syntax that applies styles and links inline within strings. It works wherever rich-js accepts a string — `print`, `log`, table cells, panel titles, tree labels, and more.
+Console markup is a bbcode-inspired tag syntax that applies styles and links inline within strings. It works wherever rich-ts accepts a string — `print`, `log`, table cells, panel titles, tree labels, and more.
 
 ## Syntax
 
@@ -109,7 +109,7 @@ cut.
 To build your own message, read the same facts from the error's fields:
 
 ```typescript
-import { MarkupSyntaxError, renderMarkup } from "@promptctl/rich-js";
+import { MarkupSyntaxError, renderMarkup } from "rich-ts";
 
 try {
   renderMarkup("[bold]Hello[/red]");
@@ -173,7 +173,7 @@ Always escape untrusted content with `escapeMarkup()`. Here `userInput` is
 `"[reverse red]Mallory[/] [she/her]"`:
 
 ```typescript
-import { escapeMarkup } from "@promptctl/rich-js";
+import { escapeMarkup } from "rich-ts";
 
 // ✗ Vulnerable — user controls `userInput`
 console.print(`Hello, [bold]${userInput}[/bold]!`);
@@ -237,7 +237,7 @@ console.print(new Panel("[bold]brackets and all[/bold]"));
 Parse markup explicitly into a `RichText` object when you need to manipulate it further before printing:
 
 ```typescript
-import { renderMarkup } from "@promptctl/rich-js";
+import { renderMarkup } from "rich-ts";
 
 const text = renderMarkup("[bold red]Hello[/bold red]");
 // text is a RichText — can be modified, measured, or embedded in other renderables

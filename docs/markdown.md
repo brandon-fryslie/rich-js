@@ -5,7 +5,7 @@
 ## Basic usage
 
 ```typescript
-import { Console, Markdown } from "@promptctl/rich-js";
+import { Console, Markdown } from "rich-ts";
 
 const console = new Console();
 
@@ -112,7 +112,7 @@ centred, `---:` right. A short row is filled out with empty cells and a long one
 the header's columns; `\|` puts a pipe inside a cell.
 
 ```typescript
-import { Console, Markdown } from "@promptctl/rich-js";
+import { Console, Markdown } from "rich-ts";
 
 const console = new Console({ width: 48 });
 
@@ -144,7 +144,7 @@ it with [`Syntax`](./syntax) instead.
 | `justify` | `"start"` | Where paragraphs, list items and quoted text sit in the width: `"start"` (the edge the paragraph's direction begins at, so a right-to-left paragraph sits at the right), `"left"`, `"center"`, `"right"` or `"full"`. Headings keep their own placement, as Rich's do: an h1 is centred and every other level is left |
 
 ```typescript
-import { Console, Markdown } from "@promptctl/rich-js";
+import { Console, Markdown } from "rich-ts";
 
 const console = new Console({ width: 40 });
 
@@ -159,7 +159,7 @@ console.print(new Markdown("Read [the guide](https://example.com), then run `npm
 The most common real-world pattern — read a Markdown file from disk and render it:
 
 ```typescript node
-import { Console, Markdown } from "@promptctl/rich-js";
+import { Console, Markdown } from "rich-ts";
 import { readFileSync } from "fs";
 
 const console = new Console();

@@ -22,16 +22,16 @@
     // them to `dist/`, which lint runs before anything builds.
     // test/seam/test-resolution.test.ts holds this list to that one.
     "paths": {
-      "@promptctl/rich-js": ["./src/index.ts"],
-      "@promptctl/rich-js/themes/data": ["./src/themes/data/index.ts"],
-      "@promptctl/rich-js/themes/registry": ["./src/themes/registry.ts"],
-      "@promptctl/rich-js/host": ["./src/host/index.ts"],
-      "@promptctl/rich-js/widgets": ["./src/widgets/index.ts"],
-      "@promptctl/rich-js/template-bindings": ["./src/template-bindings/index.ts"],
-      "@promptctl/rich-js/node/save": ["./src/node/save.ts"],
-      "@promptctl/rich-js/node/prompt": ["./src/node/prompt.ts"],
-      "@promptctl/rich-js/node/traceback": ["./src/node/traceback.ts"],
-      "@promptctl/rich-js/node/terminal-host": ["./src/node/terminal-host.ts"]
+      "rich-ts": ["./src/index.ts"],
+      "rich-ts/themes/data": ["./src/themes/data/index.ts"],
+      "rich-ts/themes/registry": ["./src/themes/registry.ts"],
+      "rich-ts/host": ["./src/host/index.ts"],
+      "rich-ts/widgets": ["./src/widgets/index.ts"],
+      "rich-ts/template-bindings": ["./src/template-bindings/index.ts"],
+      "rich-ts/node/save": ["./src/node/save.ts"],
+      "rich-ts/node/prompt": ["./src/node/prompt.ts"],
+      "rich-ts/node/traceback": ["./src/node/traceback.ts"],
+      "rich-ts/node/terminal-host": ["./src/node/terminal-host.ts"]
     }
   },
   "include": ["test"]

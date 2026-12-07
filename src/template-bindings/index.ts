@@ -1,8 +1,8 @@
 /**
- * rich-js template bindings — public entry point.
+ * rich-ts template bindings — public entry point.
  *
  * [LAW:one-source-of-truth] This module is the public entry point for
- * rich-js's styling vocabulary as `@promptctl/go-template-js` template
+ * rich-ts's styling vocabulary as `@promptctl/go-template-js` template
  * functions. The split between the two exported registrations is exactly the
  * split between what needs a theme and what does not:
  *
@@ -53,7 +53,7 @@ export { colorFuncs, ensureContrastFunc, type DrawnAt } from "./color-funcs.js";
 export { withAnimation, templateFrame, type AnimationOptions, type TemplateFrame } from "./animation-funcs.js";
 
 /**
- * Funcs registered by the rich-js binding — the color sinks, the palette-free
+ * Funcs registered by the rich-ts binding — the color sinks, the palette-free
  * color math, text attributes, and the `link` cell-splitter. Nothing here
  * needs a theme; the ones that do (`color`, `ramp`, `textOn`) ship separately
  * via `paletteFuncs(getPalette)`, merged consumer-side. `drawnAt` is forwarded to
@@ -77,10 +77,10 @@ export function richTextFuncs(drawnAt?: () => DrawnAt): FuncMap {
 }
 
 /**
- * Construct an `Engine<RichText>` with the rich-js style-function set
+ * Construct an `Engine<RichText>` with the rich-ts style-function set
  * registered. Consumers that already manage their own engine should call
  * `richTextFuncs()` and merge the result into their own `createEngine`
- * configuration; consumers that just want rich-js styling can use this
+ * configuration; consumers that just want rich-ts styling can use this
  * factory directly.
  *
  * `fromString` lifts text literals into `RichText`. `toString` flattens a

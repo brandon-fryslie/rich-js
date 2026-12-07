@@ -7,7 +7,7 @@
  * value satisfying that interface, and it reads `process.stdin` /
  * `process.stdout`, so it is a node subpath:
  *
- *     import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+ *     import { NodeTerminalHost } from "rich-ts/node/terminal-host";
  *     const screen = new Screen(new NodeTerminalHost());
  *
  * The ambient `process` global is not an import, so it slips past the

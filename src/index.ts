@@ -420,11 +420,11 @@ export type { LayoutOptions } from "./renderables/layout.js";
 // The barrel stops at `renderables/`, and the two subsystems above it are reached
 // through their own `package.json#exports` subpaths instead:
 //
-//   `@promptctl/rich-js/widgets`            — the interactive layer  (pulls in `mobx`)
-//   `@promptctl/rich-js/template-bindings`  — the styling vocabulary (pulls in
+//   `rich-ts/widgets`            — the interactive layer  (pulls in `mobx`)
+//   `rich-ts/template-bindings`  — the styling vocabulary (pulls in
 //                                             `@promptctl/go-template-js`)
 //
-// `@promptctl/rich-js/host` is a third subpath but a different kind of thing: the
+// `rich-ts/host` is a third subpath but a different kind of thing: the
 // terminal seam has no third-party dependency at all, and sits on its own subpath
 // because it is what a *non*-interactive program reaches for. Folding it into either
 // neighbour is what the split was undoing — inside `widgets/` it charged mobx to

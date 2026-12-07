@@ -3,7 +3,7 @@
 An effect changes how a renderable's cells look over time: a highlight sweeping through text, a pulse that brightens and dims, a fade, a word that blinks. It is an [animation](/animation): given what the whole element draws in a frame, it returns an `Animation` whose value at a time `t` in seconds is a function from each cell's look and where the cell is to the cell's new look. A look is the cell's colors as the screen shows them, `fg` and `bg`, and its text attributes, `attributes` — bold, dim, italic, underline and the rest, each on, off or unset as the cell's style has it:
 
 ```typescript shape
-import type { Animation, CellLook, Drawn, EffectCell } from "@promptctl/rich-js";
+import type { Animation, CellLook, Drawn, EffectCell } from "rich-ts";
 
 type EffectFrame = (look: CellLook, cell: EffectCell) => CellLook;
 type Effect = (drawn: Drawn) => Animation<EffectFrame>;
@@ -12,7 +12,7 @@ type Effect = (drawn: Drawn) => Animation<EffectFrame>;
 `Effected` makes the animation and asks it for the frame at `t` once a frame, then calls that frame once for each cell, so whatever holds for the whole frame, such as where a band of light stands at `t`, is worked out once rather than once a cell. The animation's `validUntil` is when the frame next changes, and since the animation is made from what the element draws, a loop that holds every cell still on a sixteen-color terminal can say its frame never changes there. A loop that moves every frame is `Animation.continuous`:
 
 ```typescript
-import { Animation, CATPPUCCIN_MOCHA, ColorRgba, Console, Effected, RichText, type Effect } from "@promptctl/rich-js";
+import { Animation, CATPPUCCIN_MOCHA, ColorRgba, Console, Effected, RichText, type Effect } from "rich-ts";
 
 // The ink brightens toward white across one second, then starts again.
 const brighten: Effect = () =>
@@ -48,7 +48,7 @@ Each takes a `Curve`: `seconds` (a loop's period, or a transition's duration), a
 Here is a status line under a shimmer, drawn at three moments:
 
 ```typescript
-import { CATPPUCCIN_MOCHA, ColorSpec, EFFECT_CATALOGUE, Effected, RichText, Style } from "@promptctl/rich-js";
+import { CATPPUCCIN_MOCHA, ColorSpec, EFFECT_CATALOGUE, Effected, RichText, Style } from "rich-ts";
 
 const theme = CATPPUCCIN_MOCHA;
 const ink = theme.foregroundColor;
@@ -94,7 +94,7 @@ The rest describes the cells the element draws words in: those whose glyph is no
 A strip's seams follow its items. A cell a `CellSeparator` paints from the items beside it is no item's, so no effect is handed it; once the effect has painted the items, each such cell is drawn again from the item cells beside it, the way its separator drew it. A cell painted from a style name alone, such as `plain`'s seam or `metro`'s rail, follows no item: an effect paints it as it paints any cell, and one confined to the items leaves it as drawn, since no item drew it. Where the frame does not show a neighbour, as when a narrower container cuts the strip short, the effect is handed that neighbour's edge at the seam's own cell, so an effect over the whole element moves it with everything else, and one confined to the items leaves it as drawn. A powerline arrow keeps the fill it points out of as its ink and the fill it points into as its ground, wherever the effect took them:
 
 ```typescript
-import { EFFECT_CURVES, EFFECT_LIGHTS, Effected, SEPARATOR_STYLES, RichText, Strip, Style, confined, onColors, pulse } from "@promptctl/rich-js";
+import { EFFECT_CURVES, EFFECT_LIGHTS, Effected, SEPARATOR_STYLES, RichText, Strip, Style, confined, onColors, pulse } from "rich-ts";
 
 const fill = Style.parse("#1e1e2e on #89b4fa");
 const items = ["main", "ctx 61%", "ok"].map((label) => new RichText(` ${label} `, { style: fill, end: "", noWrap: true }));
@@ -117,7 +117,7 @@ To move every item but one, name all the others in one call: `confined(onColors(
 `layered(...effects)` is one effect built from several, placed wherever an `Effect` goes, so `Effected` and `confined` take it unchanged. Each layer moves what the last one left, later layers on top, and when the frame next changes is when the soonest layer's does, so a composition of loops that hold still lets the host sleep.
 
 ```typescript
-import { EFFECT_CATALOGUE, Effected, RichText, Style, layered } from "@promptctl/rich-js";
+import { EFFECT_CATALOGUE, Effected, RichText, Style, layered } from "rich-ts";
 
 const element = { z: 3 };
 const bar = new RichText(" main  +3 ~2  opus ", { style: Style.parse("#1e1e2e on #89b4fa"), end: "", noWrap: true });
@@ -143,7 +143,7 @@ The floor holds for every layer, so `veiled` or a transition's `effect` stops at
 `fadeIn` and `dissolveOut` return a `Transition`: the `effect` to draw, its `schedule` — an [animation](/animation) of when its frame next changes, whatever the element draws — and `done(t)`, read off that schedule: true from the moment it never changes again, when every cell has arrived or gone, its curve's `seconds` after it began. The order is spread over the cells the element shows something in, so on any element, and under `confined` on one item of many, the first cell starts at 0 and the last settles at `seconds`. Each frame is worked out from the time and the cells it lists alone, so a seek, a reverse or a scrub draws a time exactly as playing up to it does, and one transition can be placed on any number of elements. An element that gains cells as it moves is spread over the order it has in each frame, so a new cell can move one already moving back toward where it began. A caller stops drawing an element that has dissolved, or drops the effect from one that has faded in, when `done` says so:
 
 ```typescript
-import { EFFECT_CATALOGUE } from "@promptctl/rich-js";
+import { EFFECT_CATALOGUE } from "rich-ts";
 
 const leaving = EFFECT_CATALOGUE.transitions.dissolve({ z: 0 });
 console.print([10, 29.9, 30].map((t) => `${t}s: ${leaving.done(t) ? "gone" : "leaving"}`).join(" · "));
@@ -162,7 +162,7 @@ The loops are ambience, and nothing in them jumps. `steppedInk` is a signal, and
 The ground stays as the cell draws it, and the words stay readable on it. Each step's ink is written as the color nearest the step's that the output's depth can draw and that reads on the cell's ground at the floor every loop here keeps: the cell's resting contrast, or WCAG AA if it rested above that, measured on the colors the terminal is sent. In truecolor that is the step itself, or its hue at the lightness nearest it that clears the floor. Below truecolor it is the nearest color the depth has an index for, so on a sixteen-color terminal the ink steps from slot to slot, where the loops hold still. The search runs once for each ink, ground and step, so every frame inside a step costs what any frame does, and the frame says it [next changes](/frames#when-the-frame-next-changes) when the step ends.
 
 ```typescript live
-import { CATPPUCCIN_MOCHA, ColorRgba, Console, Effected, FrameSequence, Live, RichText, Style, steppedInk } from "@promptctl/rich-js";
+import { CATPPUCCIN_MOCHA, ColorRgba, Console, Effected, FrameSequence, Live, RichText, Style, steppedInk } from "rich-ts";
 
 const chevrons = new FrameSequence(["›", "››", "›››"].map((glyphs) => ({ text: new RichText(glyphs, { style: Style.parse("bold on #313244") }), seconds: 1 })));
 const signal = steppedInk([
@@ -188,7 +188,7 @@ try {
 Lit cells are those whose ink is one of `colors`, named as a style names them and matched as the screen shows them at the output's depth, or by default every color the element sets itself. A named color must be opaque, and a misspelt or translucent one is refused when the gradient is made. Below truecolor, every ink that lands on the same palette color as a named one is lit with it. A terminal-supplied ink is never lit. Naming a rule's line color paints the line and leaves its title, and naming a panel's border color paints the border and leaves its body. A ramp color that would not read on the cell's ground is written as the nearest color that does, the same check `steppedInk` makes. On a sixteen-color terminal, or with no color, a gradient holds every cell as drawn, as the loops do.
 
 ```typescript
-import { Animation, ColorRamp, ColorRgba, EASES, Effected, Panel, WrapMode, RichText, gradient } from "@promptctl/rich-js";
+import { Animation, ColorRamp, ColorRgba, EASES, Effected, Panel, WrapMode, RichText, gradient } from "rich-ts";
 
 const hues = new ColorRamp(EASES.linear, [
   { at: 0, color: new ColorRgba(255, 120, 100) },
@@ -212,9 +212,9 @@ To watch a gradient move on a rule and a panel border, run `npm run gradient-eff
 `sampleAndHold(transition, stepSequence)` steps a transition the same way, its schedule with it: `sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` fades in a quarter of a second at a time and is done at the first step that starts once the fade is, so an element [arriving](/animation#enter-and-exit-an-element-arriving-staying-and-leaving) through it wakes its host on the quarters, not every frame.
 
 ```typescript
-import { EASES, EFFECT_CATALOGUE, Effected, RichText, Style, stepSequence, sampleAndHold } from "@promptctl/rich-js";
+import { EASES, EFFECT_CATALOGUE, Effected, RichText, Style, stepSequence, sampleAndHold } from "rich-ts";
 
-const label = new RichText(" rich-js ", { style: Style.parse("#1e1e2e on #89b4fa") });
+const label = new RichText(" rich-ts ", { style: Style.parse("#1e1e2e on #89b4fa") });
 const walk = sampleAndHold(EFFECT_CATALOGUE.loops.wheel({ z: 0 }, { seconds: 6, ease: EASES.linear, swing: 0 }), stepSequence([1]));
 
 for (const t of [0, 0.5, 1, 2.5]) {
@@ -231,7 +231,7 @@ An effect changes colors and attributes, never glyphs. To type, scramble or rain
 An effect moves a cell's attributes the way it moves its colors, by returning a look with them changed. `blink` is the one ready-made shape: given an attribute and two durations in seconds, `off` then `on`, it leaves every cell as drawn for `off` and sets the attribute for `on`, round and round. Off, its frame is the identity, so those frames are byte for byte what the element drew; it changes only when its step sequence does, so a host draws it twice a pass and rests between. `ATTRIBUTE_DEFAULTS` holds its two specs, and `EFFECT_CATALOGUE.attributes` makes them by name: `blink`, the words hidden (`conceal`) half of each second as a terminal's own blink does, and `boldPulse`, bold for the last three tenths of each second.
 
 ```typescript
-import { ColorDepth, DEFAULT_TERMINAL_THEME, EFFECT_CATALOGUE, Effected, RichText, renderToString } from "@promptctl/rich-js";
+import { ColorDepth, DEFAULT_TERMINAL_THEME, EFFECT_CATALOGUE, Effected, RichText, renderToString } from "rich-ts";
 
 const pulsing = EFFECT_CATALOGUE.attributes.boldPulse({ z: 0 });
 const word = new RichText("ready");
@@ -249,7 +249,7 @@ No effect is handed a seam painted from the items beside it, so it keeps the att
 `Effected` is any renderable under an effect over time: an [animation](/animation#placing-one) whose value at `t` is the element with its cells' looks — colors and attributes — passed through the effect at that moment. Placed in a view, it draws at the frame's time and stamps its cells with exactly when the effect's frame next changes at the output's depth, so a loop that cannot move at sixteen colors lets the host sleep. Here it is drawn at one moment, `.at(t)`:
 
 ```typescript
-import { Animation, ColorRgba, ColorRamp, EASES, Effected, WrapMode, RichText, type Effect } from "@promptctl/rich-js";
+import { Animation, ColorRgba, ColorRamp, EASES, Effected, WrapMode, RichText, type Effect } from "rich-ts";
 
 const highlight = new ColorRgba(255, 214, 102);
 const sweep = WrapMode.loop(1.5);

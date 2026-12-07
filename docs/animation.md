@@ -1,9 +1,9 @@
 # Animation
 
-Anything in rich-js that changes with time is an `Animation`: a value for a time `t` in seconds, the first moment that value may change, the last moment it may have become what it is, and the same animation with its motion taken out. A step sequence, a sequence of [frames](/frames), a spinner and an [effect](/effects) are all one, and every other kind of motion is built from the same few pieces, so a host can hold a list of them and ask each the same questions.
+Anything in rich-ts that changes with time is an `Animation`: a value for a time `t` in seconds, the first moment that value may change, the last moment it may have become what it is, and the same animation with its motion taken out. A step sequence, a sequence of [frames](/frames), a spinner and an [effect](/effects) are all one, and every other kind of motion is built from the same few pieces, so a host can hold a list of them and ask each the same questions.
 
 ```typescript shape
-import type { Measurable, Reads, Renderable } from "@promptctl/rich-js";
+import type { Measurable, Reads, Renderable } from "rich-ts";
 
 interface Behavior<T> {
   at(t: number): T;
@@ -41,7 +41,7 @@ Some answers are known only once a frame is drawn. An [effect](/effects) on an e
 A tween mapped to the text that shows it, an effect over an element, a transition, a lifecycle, a scroll: each is an `Animation` of renderables, and each is placed as it stands, as the child of any container. It draws its value at the time of the frame it is drawn in, stamps the frame's cells with when it next changes, and under [reduced motion](#reduced-motion) draws its reduced form. No `t` is passed through the program that places it. A `print` draws for no moment, and an animation printed draws at 0, the start of its own clock. Here a count sits in a panel beside a line that never moves, drawn by a [`Live`](/live) whose timeline is sought to one second:
 
 ```typescript
-import { Animation, Console, EASES, Group, Live, Panel, RichText, Timeline, tween } from "@promptctl/rich-js";
+import { Animation, Console, EASES, Group, Live, Panel, RichText, Timeline, tween } from "rich-ts";
 
 const files = Animation.map(tween(0, 1204, { seconds: 2, ease: EASES["ease-out"] }), (n) => new RichText(`${Math.round(n)} files indexed`, { style: "bold" }));
 const view = new Panel(new Group(new RichText("indexing the repository"), files), { title: "index", width: 32 });
@@ -54,7 +54,7 @@ live.stop();
 console.print(recording.exportText());
 ```
 
-No container knows that animations exist. A container draws an animation among its children by calling its `render` with the options it was handed, as it draws any child. Those options carry the frame's time in and carry back out when the animation next changes (`onValidity`). That works even before it has a cell to draw — a toast not yet entered takes no row — so a container written outside rich-js places one exactly as a `Panel` does. A program that wants the value instead — its own renderer, a template — reads `at(t)` and `validUntil(t)` with no container involved.
+No container knows that animations exist. A container draws an animation among its children by calling its `render` with the options it was handed, as it draws any child. Those options carry the frame's time in and carry back out when the animation next changes (`onValidity`). That works even before it has a cell to draw — a toast not yet entered takes no row — so a container written outside rich-ts places one exactly as a `Panel` does. A program that wants the value instead — its own renderer, a template — reads `at(t)` and `validUntil(t)` with no container involved.
 
 The type says which animations can be placed. An `Animation<number>` is no renderable, and a `Panel` refuses it at compile time: map it to what shows it first. `Animation.all` of renderables is a tuple, and is placed by mapping it to a `Group`, or by placing each one. An animation written as a literal goes through `Animation.of`, which keeps every member it has and gives it the face that draws it; every combinator below already returns one.
 
@@ -78,7 +78,7 @@ Each says its [reduced](#reduced-motion) form the same way: a constant is itself
 Here a counter moves to a new total every two seconds, each time from the last one, and before 0 it is still counting:
 
 ```typescript
-import { Animation, EASES, cyclic, tween } from "@promptctl/rich-js";
+import { Animation, EASES, cyclic, tween } from "rich-ts";
 
 const totals = [0, 120, 870, 430];
 const total = cyclic(totals);
@@ -93,7 +93,7 @@ for (const t of [0.5, 1.5, 2, 2.5, 4.5, -0.5]) {
 Here a light arrives, holds, and then blinks on a [step sequence](/easing):
 
 ```typescript
-import { Animation, stepSequence } from "@promptctl/rich-js";
+import { Animation, stepSequence } from "rich-ts";
 
 const arriving = Animation.continuous((t) => `arriving ${Math.round(t * 100)}%`);
 const blinking = Animation.map(stepSequence([0.5, 0.5]), (i) => (i === 0 ? "on" : "off"));
@@ -114,7 +114,7 @@ for (const t of [0, 0.5, 1, 2.5, 3, 3.6]) {
 Because a step sequence is an animation, a signal that steps through colors is that step sequence mapped to colors:
 
 ```typescript
-import { Animation, stepSequence } from "@promptctl/rich-js";
+import { Animation, stepSequence } from "rich-ts";
 
 const signal = Animation.map(stepSequence([1, 1, 1]), (i) => ["red", "yellow", "green"][i]!);
 
@@ -130,7 +130,7 @@ for (const t of [0, 0.5, 1, 2.9, 3]) {
 A tween lands on its target exactly, whatever the ease, and an ease that overshoots is shown as it is — a count eased by `back-out` passes its value and comes back. A tween shorter than the gap between a host's frames is simply seen at its end, never mid-way, which is correct at one frame a second and at sixty:
 
 ```typescript
-import { EASES, spring, tween } from "@promptctl/rich-js";
+import { EASES, spring, tween } from "rich-ts";
 
 const fill = tween(0, 100, { seconds: 2, ease: EASES["ease-out"] });
 const settle = spring({ stiffness: 300, damping: 20 });
@@ -146,7 +146,7 @@ console.print(`the spring settles on 50 at ${settle.seconds.toFixed(2)}s: ${coun
 A tween keeps nothing from one call to the next, so retargeting it is not a change to it. A tween whose target moves at `t₁` is the old tween until `t₁`, then a new one built from the old one's value there, which is why it starts from where it is and not from its original `from`:
 
 ```typescript
-import { Animation, EASES, tween } from "@promptctl/rich-js";
+import { Animation, EASES, tween } from "rich-ts";
 
 const timing = { seconds: 2, ease: EASES.linear };
 const first = tween(0, 100, timing);
@@ -159,7 +159,7 @@ for (const t of [0.5, 1, 2, 3]) console.print(`t=${t}s  ${fill.at(t)}`);
 Over colors, a tween is a [`ColorRamp`](/easing#in-a-color-ramp) read over time: `ramp.over(seconds)` crosses the ramp's span of positions at a steady rate in `seconds` and holds at its last stop, each color along the way the ramp's own. A color tween is a two-stop ramp over its seconds, the ramp's ease shaping the move, and a ramp of more stops over time is a sweep through all of them — the blending stays the ramp's, in OKLCH, and nothing here blends a second time:
 
 ```typescript
-import { ColorRamp, ColorRgba, EASES } from "@promptctl/rich-js";
+import { ColorRamp, ColorRgba, EASES } from "rich-ts";
 
 const fade = new ColorRamp(EASES["ease-in-out"], [
   { at: 0, color: new ColorRgba(220, 38, 38) },
@@ -183,7 +183,7 @@ A `ColorRamp` carries how far it has been moved: `scroll`, in spans, how far its
 `ramp.moving({ scroll, hue })` is that ramp as an `Animation<ColorRamp>`: at each `t`, moved by both parts at `t`, on top of however far it was already moved. Each part is an `Animation<number>`, or 0 when not given. Both are fractions, so a phase plugs straight in. `Animation.continuous(WrapMode.loop(4))` scrolls the whole span every four seconds, and a `tween` to a quarter turn rotates the hues and settles. When the moving ramp next changes is the combinators' answer: every frame while a loop runs, and never again once every part has settled.
 
 ```typescript
-import { Animation, ColorRamp, ColorRgba, EASES, WrapMode, tween } from "@promptctl/rich-js";
+import { Animation, ColorRamp, ColorRgba, EASES, WrapMode, tween } from "rich-ts";
 
 const hues = new ColorRamp(EASES.linear, [
   { at: 0, color: new ColorRgba(255, 120, 100) },
@@ -206,7 +206,7 @@ Anything that reads a ramp reads a moved one, since it is still a `ColorRamp`. L
 An [effect](/effects) moves the colors of what an element draws. A `GlyphEffect` changes the glyphs instead, and it has the same shape. Handed every cell the element draws in a frame, it gives an `Animation` whose value at `t` maps each cell to the text it shows. Color and glyph are not two kinds of animation: both are a per-cell map that changes with time. `GlyphEffected` is any renderable under a glyph effect over time, an animation placed like any other; its value at `t`, `.at(t)`, is the element through the effect at that moment:
 
 ```typescript
-import { EASES, GlyphEffected, RichText, typewriter } from "@promptctl/rich-js";
+import { EASES, GlyphEffected, RichText, typewriter } from "rich-ts";
 
 const typing = typewriter({ seconds: 2, ease: EASES.linear });
 const line = new RichText("typed one cell at a time");
@@ -230,7 +230,7 @@ The catalogue, `GLYPH_EFFECT_CATALOGUE`, has four transitions, which run once an
 `marchingAnts({ step, every })` is a loop that goes round a box rather than through text: gaps in the frame at most `every` cells apart, spaced as evenly as the ring allows, walking one cell clockwise a `step`. Its defaults are `GLYPH_DEFAULTS.march`:
 
 ```typescript
-import { GLYPH_DEFAULTS, GlyphEffected, Panel, marchingAnts } from "@promptctl/rich-js";
+import { GLYPH_DEFAULTS, GlyphEffected, Panel, marchingAnts } from "rich-ts";
 
 const marching = new GlyphEffected(new Panel("the ants march round", { title: "border" }), marchingAnts(GLYPH_DEFAULTS.march), { key: "border" });
 
@@ -243,7 +243,7 @@ It marches whatever box the element draws, at any width, past a title, and each 
 A transition moves every frame until it is done, then never. A loop moves in steps, because a cell shows one glyph or another, and its `validUntil` is when its next step begins. A glyph effect and a color effect compose by nesting: the outer wrapper is drawn over what the inner one drew, so here a wave of capitals crosses a line that is turning red:
 
 ```typescript
-import { Animation, ColorRgba, Effected, GlyphEffected, RichText, caseWave, type Effect } from "@promptctl/rich-js";
+import { Animation, ColorRgba, Effected, GlyphEffected, RichText, caseWave, type Effect } from "rich-ts";
 
 const red = new ColorRgba(220, 38, 38);
 const reddening: Effect = () => Animation.continuous((t) => (look) => ({ ...look, fg: t >= 1 ? red : look.fg }));
@@ -266,7 +266,7 @@ Every cell goes through the terminal's ground on its way. Until it is halfway it
 The change is drawn at the new renderable's size from its first frame. The old one is cut or padded to the new one's rows, so what sits beside it moves once, at the cut, and never while the change runs. It moves every frame until it is done, then it is the new renderable itself, byte for byte, and never changes again. A change shorter than the gap between frames is seen at its end:
 
 ```typescript
-import { EASES, RichText, wipe } from "@promptctl/rich-js";
+import { EASES, RichText, wipe } from "rich-ts";
 
 const change = wipe({ seconds: 2, ease: EASES.linear, swing: 1 });
 const moving = change.effect({
@@ -297,7 +297,7 @@ Both times are handed in, never read, so a host that says "leave at 5" and asks 
 While it arrives or leaves it changes when its half does — every frame for a fade, once a step for one sampled on a step sequence (`sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` arrives a quarter of a second at a time, and a host wakes on those quarters) — and it holds still while it stays and once it is gone, so a host still holding a gone element wakes for nothing. A half says when its frame changes whatever the element draws, so this holds even with no color output, where a color half writes nothing. Placed, the lifecycle stamps its frame with that validity interval:
 
 ```typescript
-import { EASES, RichText, dissolveOut, lifecycle, throughColors, throughGlyphs, typewriter } from "@promptctl/rich-js";
+import { EASES, RichText, dissolveOut, lifecycle, throughColors, throughGlyphs, typewriter } from "rich-ts";
 
 const typing = { seconds: 1, ease: EASES.linear };
 const line = new RichText("compiling 214 modules", { style: "bold cyan" });
@@ -322,7 +322,7 @@ A long line panning across a fixed width, a log tail stepping down, a panel slid
 The window is its slot. It measures as its width and draws exactly its rows of its width at every offset, cropped only to a narrower room it is given, so nothing beside it moves. An offset before or past the content shows blank cells instead of stopping at an edge, which is how a marquee enters from the right and a slide-in arrives from outside the slot. The content is drawn at its own natural width and length. Content that should wrap to the slot instead goes in a `Constrain` of the slot's width, and so does content with no natural width of its own, such as a `Rule`, which fills whatever it is given; the scroll refuses that content by name rather than draw it at an unbounded width. An offset that is not a finite number is refused the same way. A wide glyph cut by an edge is blanked, never halved, and each cell keeps its anchor in the content, so hit-testing finds its owner through a moving window. When it next changes is when either offset does: on each step of a stepped scroll, and never once a slide-in has arrived. A frame it draws also carries the soonest change of anything in its content, shown or not, because an element entering above the slot moves every row in it.
 
 ```typescript
-import { EASES, RichText, marquee, scroll, tween } from "@promptctl/rich-js";
+import { EASES, RichText, marquee, scroll, tween } from "rich-ts";
 
 const news = marquee(new RichText("every motion is one Animation ·", { style: "bold yellow" }), { width: 16, step: 0.125 });
 const slide = scroll(new RichText("arrived", { style: "green" }), { width: 16, height: 1, col: tween(-16, 0, { seconds: 1, ease: EASES["ease-out"] }) });
@@ -350,7 +350,7 @@ Because every animation is a pure function of its time, pausing, reversing, scru
 `Timeline.run(timeline, animation)` is the animation on host time: its value at the mapped time, and its `validUntil` carried back onto the host's clock — forwards, the host moment the mapped time reaches the animation's own answer; backwards, the moment it drops under where the value began, which is what `validFrom` is for; paused, never. A host reads the answer in its own seconds whatever the rate:
 
 ```typescript
-import { Animation, Timeline, stepSequence } from "@promptctl/rich-js";
+import { Animation, Timeline, stepSequence } from "rich-ts";
 
 const signal = Animation.map(stepSequence([1, 1, 1]), (i) => ["red", "yellow", "green"][i]!);
 const say = (label: string, timeline: Timeline, host: number) => {
@@ -384,7 +384,7 @@ A [lifecycle](#enter-and-exit-an-element-arriving-staying-and-leaving) is stagge
 No container knows that a stagger exists. A `Group`, a `Table`'s rows, a `Tree`'s children and a `Layout`'s panes take the children's frames the way they take any renderables, through `Animation.map`, and placed — as a `Live`'s view, or in a `Panel` — the frame says when it changes as the stagger does. Here the stagger is read as a value instead: `log.at(t)` at each moment, and `log.validUntil(t)`, the moment that frame would say:
 
 ```typescript
-import { Animation, Group, RichText, Timeline, stepSequence } from "@promptctl/rich-js";
+import { Animation, Group, RichText, Timeline, stepSequence } from "rich-ts";
 
 const steps = ["resolving dependencies", "compiling 214 modules", "bundling the browser build"];
 // Lit for half a second, dim for a second, looping: half a second apart, the light walks down the list.
@@ -405,7 +405,7 @@ A [`Live`](/live#a-view-drawn-for-a-time) and an [`App`](/app#animating-at-a-fra
 The view can be an animation placed as it stands, or a container holding one. That is how a value that is never drawn as cells tells the host when to look again: a tween mapped to the bar that shows it moves every frame until it arrives, then never again, and the host draws exactly that long. A sequence that holds still wakes the host once, at its switch. Here a `Live` on a paused timeline is sought to a moment and drawn there. Its console is not interactive, so it writes the frame once, at `stop()`, and the recording is printed below:
 
 ```typescript
-import { Animation, Console, EASES, Live, RichText, Timeline, tween } from "@promptctl/rich-js";
+import { Animation, Console, EASES, Live, RichText, Timeline, tween } from "rich-ts";
 
 const width = tween(0, 20, { ease: EASES.linear, seconds: 2 });
 const bar = Animation.map(width, (w) => new RichText(`${"█".repeat(Math.round(w)).padEnd(20, "·")} ${w.toFixed(1)}`));
@@ -420,7 +420,7 @@ console.print(recording.exportText());
 
 ## Reduced motion
 
-Terminals have no `prefers-reduced-motion`, so the program hands the reader's preference in, once: `reducedMotion: true` on a [`Console`](/console), which a `Live` draws through, or on an `App`, and on the frame the [template functions](/template-bindings#pausing-reversing-and-reduced-motion) are handed, which a template drawn in a rich-js frame takes from that frame. Nothing reads it from the environment; a program that wants an environment variable to decide reads it itself.
+Terminals have no `prefers-reduced-motion`, so the program hands the reader's preference in, once: `reducedMotion: true` on a [`Console`](/console), which a `Live` draws through, or on an `App`, and on the frame the [template functions](/template-bindings#pausing-reversing-and-reduced-motion) are handed, which a template drawn in a rich-ts frame takes from that frame. Nothing reads it from the environment; a program that wants an environment variable to decide reads it itself.
 
 Under it every animation is drawn as its `reduced()` form: what it shows, and when it starts and stops showing it, are kept, and every moment of motion between is skipped. A loop holds its value at 0, so a loop that should rest on something starts there; a glyph loop draws the text as written. A one-shot cuts from its start to its end the moment it starts (`Animation.cut(before, after)`), a [transition](#a-transition-from-one-renderable-to-another) to its new state, a [stagger](#a-stagger-one-animation-across-children) has every child arrived, and an [element](#enter-and-exit-an-element-arriving-staying-and-leaving) is there from when it entered until it is told to leave, with no fade either way. A [timeline](#playback-a-timeline) still maps the time, so what shows follows it. A host wakes only when content changes: never for a spinner or a fade, once each for an element arriving and leaving. Text styled `blink` or `rapidBlink` is written without it, because the terminal would blink it on its own. That holds for every output the preference reaches: a print, a `Live` or `App` frame, `renderToString`, and a recording console's exports. Segments encoded by hand — a template's, say — are written for the `OutputTarget` they are given, so hand it the same preference: `resolveOutputTarget("auto", { reducedMotion: true })`.
 
@@ -429,7 +429,7 @@ Every animation placed in a view is drawn reduced where it is drawn. `Animation.
 Here the same spinner and typewriter are drawn at three moments, with motion and reduced, each by a `Live` whose timeline is held there:
 
 ```typescript
-import { Console, EASES, GlyphEffected, Group, Live, RichText, Spinner, Table, Timeline, typewriter } from "@promptctl/rich-js";
+import { Console, EASES, GlyphEffected, Group, Live, RichText, Spinner, Table, Timeline, typewriter } from "rich-ts";
 
 const typing = typewriter({ seconds: 2, ease: EASES.linear });
 const view = new Group(new Spinner("dots", "building"), new GlyphEffected(new RichText("hello, world"), typing.effect, { key: "greeting" }));

@@ -7,7 +7,7 @@
  * it has finished arriving. Several animations side by side in a grid are
  * `Animation.all` mapped to the `Table` that lays them out.
  */
-import { Animation, EASES, Group, RichText, Table, Timeline, backspace, crossfade, cyclic, lifecycle, marquee, throughGlyphs, typewriter, type Renderable } from "@promptctl/rich-js";
+import { Animation, EASES, Group, RichText, Table, Timeline, backspace, crossfade, cyclic, lifecycle, marquee, throughGlyphs, typewriter, type Renderable } from "rich-ts";
 import { CHANGE, MUTED, STAY, kind, type Kind } from "./look.js";
 
 const nobody = Animation.map(Timeline.stagger<Renderable>([], 0.2), (children) => new Group(...children));

@@ -30,7 +30,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const PACKAGE = "@promptctl/rich-js";
+const PACKAGE = "rich-ts";
 
 const plan = JSON.parse(readFileSync("install-plan.json", "utf8"));
 // A probe that ran on whatever Node was on PATH would prove nothing about the floor.

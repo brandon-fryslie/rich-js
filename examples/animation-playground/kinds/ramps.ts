@@ -6,7 +6,7 @@
  * here a ramp that scrolls along it and turns its hue. Put around a panel,
  * the effect is on the panel, so it is the border that moves.
  */
-import { Animation, ColorRamp, ColorRgba, EASES, Effected, RichText, Rule, WrapMode, gradient } from "@promptctl/rich-js";
+import { Animation, ColorRamp, ColorRgba, EASES, Effected, RichText, Rule, WrapMode, gradient } from "rich-ts";
 import { BORDER, TEXT, kind, panel, type Kind } from "./look.js";
 
 const HUES = new ColorRamp(EASES.linear, [

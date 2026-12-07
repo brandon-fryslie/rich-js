@@ -26,7 +26,7 @@ const guideActiveMatch = `^/(${guideSidebar
   .join('|')})`
 
 export default defineConfig({
-  title: 'rich-js',
+  title: 'rich-ts',
   description: 'Rich text and beautiful formatting in the terminal — a TypeScript port of Python\'s Rich',
   base: process.env['VITEPRESS_BASE'] ?? '/rich-js/',
 
@@ -35,14 +35,14 @@ export default defineConfig({
   head: [
     ['meta', { name: 'theme-color', content: '#7c3aed' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'rich-js' }],
+    ['meta', { property: 'og:title', content: 'rich-ts' }],
     ['meta', { property: 'og:description', content: 'Rich text and beautiful formatting in the terminal' }],
     // What a generated example's output needs and an inline style cannot say.
     ['style', {}, HTML_FRAGMENT_CSS],
   ],
 
   themeConfig: {
-    siteTitle: 'rich-js',
+    siteTitle: 'rich-ts',
 
     nav: [
       { text: 'Guide', link: '/introduction', activeMatch: guideActiveMatch },

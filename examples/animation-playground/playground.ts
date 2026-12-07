@@ -1,5 +1,5 @@
 /**
- * The animation playground: every kind of motion rich-js has, on one
+ * The animation playground: every kind of motion rich-ts has, on one
  * timeline, with the controls that move it.
  *
  * THIS IS A DEMO (`examples/animation-playground/`), run by `main.ts` in the
@@ -19,9 +19,9 @@
  * builds the next over the same host, clock, widgets and gallery, handing on
  * the timeline, the rate and the focus.
  */
-import { Animation, Columns, Group, Layout, RichText, Segment, Timeline, frameRate, render, type Clock, type FrameRate, type Renderable, type RenderOptions } from "@promptctl/rich-js";
-import { WidgetApp, type Button, type InteractiveWidget } from "@promptctl/rich-js/widgets";
-import type { TerminalHost } from "@promptctl/rich-js/host";
+import { Animation, Columns, Group, Layout, RichText, Segment, Timeline, frameRate, render, type Clock, type FrameRate, type Renderable, type RenderOptions } from "rich-ts";
+import { WidgetApp, type Button, type InteractiveWidget } from "rich-ts/widgets";
+import type { TerminalHost } from "rich-ts/host";
 import { controls, playback, row, type Controls } from "./controls.js";
 import { atDepth, hostDepth, nextDepth, type Depth } from "./depth.js";
 import { KINDS } from "./gallery.js";

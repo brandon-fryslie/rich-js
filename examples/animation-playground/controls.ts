@@ -9,8 +9,8 @@
  * [LAW:one-source-of-truth] Playback is the app's `Timeline` and nothing
  * else: every playback button is one `Timeline` operation at the clock's now.
  */
-import { SCROLLBAR, Table, Timeline, Viewport, type Renderable } from "@promptctl/rich-js";
-import { Button, TextInput, type ButtonVariant } from "@promptctl/rich-js/widgets";
+import { SCROLLBAR, Table, Timeline, Viewport, type Renderable } from "rich-ts";
+import { Button, TextInput, type ButtonVariant } from "rich-ts/widgets";
 import { ScrubBar } from "./scrub.js";
 
 const button = (label: string, variant: ButtonVariant = "default"): Button => new Button({ label, variant });

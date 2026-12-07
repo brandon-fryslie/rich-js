@@ -14,7 +14,7 @@
  * SystemInfo, and the job widget sees only the host that draws it.
  */
 
-import type { Clock, FrameHost } from "@promptctl/rich-js";
+import type { Clock, FrameHost } from "rich-ts";
 import type { FileSystem } from "../_capabilities/file-system.js";
 import type { SystemInfo } from "../_capabilities/system-info.js";
 import type { LayoutSpec } from "./layout.js";

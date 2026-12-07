@@ -8,7 +8,7 @@
  * happens between frames — so it wakes nothing unless something is running
  * `every` on this clock, as an `App` handed it does.
  */
-import type { Clock } from "@promptctl/rich-js";
+import type { Clock } from "rich-ts";
 
 export function frameClock(clock: Clock): Clock {
   let frames = 0;

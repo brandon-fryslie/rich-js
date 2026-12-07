@@ -156,7 +156,7 @@ const jobs = new Progress(
 );
 const tasks = JOBS.map((job) => jobs.addTask(job.description, { total: STEPS }));
 
-const project = new Tree("[bold]rich-js", { guide_style: "bright_black" });
+const project = new Tree("[bold]rich-ts", { guide_style: "bright_black" });
 project.add("[magenta]core").add("console.ts");
 project.add("[magenta]renderables").add("table.ts");
 
@@ -228,7 +228,7 @@ heading.addColumn();
 heading.addColumn();
 heading.addColumn();
 heading.addRow(
-  new Effected(new RichText("rich-js ", { style: Style.parse("bold #1e1e2e on #cba6f7"), end: "" }), BRAND, { key: "brand" }),
+  new Effected(new RichText("rich-ts ", { style: Style.parse("bold #1e1e2e on #cba6f7"), end: "" }), BRAND, { key: "brand" }),
   new Effected(CHEVRONS, SIGNAL, { key: "effort" }),
   new RichText(" · beautiful terminal output for TypeScript ", { style: Style.parse("dim"), end: "" }),
   CURSOR,

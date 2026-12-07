@@ -38,7 +38,7 @@ import {
   type Measurable,
   type Renderable,
   type RenderOptions,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 import { defineWidget } from "../widget.js";
 
 interface Stage {

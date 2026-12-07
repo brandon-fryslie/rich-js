@@ -13,7 +13,7 @@
  * Each file is a module. Sucrase turns its first import of a module into a
  * `require` at that import's line, a later import of the same module into
  * names on it, and its exports into names set on `exports`. `require` reads a
- * published name, `@promptctl/rich-js/…`, from the live library, which holds
+ * published name, `rich-ts/…`, from the live library, which holds
  * every entry point a live program may import and the optional peers they need
  * (`LIVE_LIBRARY_PACKAGES` in example-runner.ts), and a relative name from
  * the program's own files (`fileOf`), each run once, the first time it is

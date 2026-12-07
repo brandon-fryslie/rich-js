@@ -7,8 +7,8 @@
  * Saving needs `node/save`, which the card's library leaves out, so it lives
  * here and not in `main.ts`.
  */
-import { Console, SVG_EXPORT_THEME } from "@promptctl/rich-js";
-import { saveText, saveHtml, saveSvg } from "@promptctl/rich-js/node/save";
+import { Console, SVG_EXPORT_THEME } from "rich-ts";
+import { saveText, saveHtml, saveSvg } from "rich-ts/node/save";
 import { printTour } from "./tour.js";
 import { comparedIntents } from "./text-on.js";
 

@@ -31,14 +31,14 @@ const KIT_MODULE = "./kit.js";
 
 /** What `effects.ts` imports from modules whose names the package exports, by the name a program imports them under instead. */
 const IMPORTED_AS: Readonly<Record<string, string>> = {
-  "../core/animation.js": "@promptctl/rich-js",
-  "../core/color.js": "@promptctl/rich-js",
-  "../core/easing.js": "@promptctl/rich-js",
-  "../core/oklch.js": "@promptctl/rich-js",
-  "../core/style.js": "@promptctl/rich-js",
-  "../themes/colorMath.js": "@promptctl/rich-js",
-  "../themes/ramp.js": "@promptctl/rich-js",
-  "./effect.js": "@promptctl/rich-js",
+  "../core/animation.js": "rich-ts",
+  "../core/color.js": "rich-ts",
+  "../core/easing.js": "rich-ts",
+  "../core/oklch.js": "rich-ts",
+  "../core/style.js": "rich-ts",
+  "../themes/colorMath.js": "rich-ts",
+  "../themes/ramp.js": "rich-ts",
+  "./effect.js": "rich-ts",
 };
 
 /**

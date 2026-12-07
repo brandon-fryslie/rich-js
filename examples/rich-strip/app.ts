@@ -21,8 +21,8 @@ import {
   RichText,
   FlexStrip,
   type SeparatorSeam,
-} from "@promptctl/rich-js";
-import { hostEnvironment, type TerminalHost } from "@promptctl/rich-js/host";
+} from "rich-ts";
+import { hostEnvironment, type TerminalHost } from "rich-ts/host";
 
 export function runDemo(host: TerminalHost): void {
   const { cols } = host.size();

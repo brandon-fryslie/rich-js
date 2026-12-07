@@ -26,7 +26,7 @@ import {
   type Palette,
   type TextFit,
   type TextIntent,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
 import { blank, blurb, dim, sectionHeader } from "./look.js";
 

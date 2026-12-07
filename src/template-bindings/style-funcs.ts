@@ -1,5 +1,5 @@
 /**
- * Style-function registrations for the rich-js template binding.
+ * Style-function registrations for the rich-ts template binding.
  *
  * [LAW:one-source-of-truth] The function inventory below mirrors the
  * string-syntax style vocabulary documented in `docs/style.md` — the two

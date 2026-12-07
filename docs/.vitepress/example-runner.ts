@@ -18,7 +18,7 @@
  *      line of the block that caused an error, and type-check each block
  *      outside the chain (`live`, `shape`, `node`) the same way, as a program
  *      of its own;
- *   3. bundle it, `@promptctl/rich-js` resolved to `src/`;
+ *   3. bundle it, `rich-ts` resolved to `src/`;
  *   4. run it once under the simulated process, in one fixed terminal;
  *   5. cut the captured bytes into per-block output and hold each block to
  *      what its marker promised;
@@ -211,7 +211,7 @@ const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolu
  * `node:util`), and the optional peers the entry points import, which
  * package.json's `peerDependencies` names.
  */
-const NO_STAND_IN = new Set(["@promptctl/rich-js/node/save", "@promptctl/rich-js/node/traceback"]);
+const NO_STAND_IN = new Set(["rich-ts/node/save", "rich-ts/node/traceback"]);
 
 /** The entry points the live library holds, each by the file under `src/` it is. */
 const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
@@ -279,7 +279,7 @@ interface HostNodeEnv {
   inFlight: number;
   found: string | undefined;
 }
-const HOST_NODE_ENV = Symbol.for("rich-js docs: the NODE_ENV a bundle found");
+const HOST_NODE_ENV = Symbol.for("rich-ts docs: the NODE_ENV a bundle found");
 
 async function bundle(entry: Entry, shape: BundleShape): Promise<Bundled> {
   const host = ((globalThis as { [HOST_NODE_ENV]?: HostNodeEnv })[HOST_NODE_ENV] ??= { inFlight: 0, found: undefined });

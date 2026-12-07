@@ -1,6 +1,6 @@
-# Publish rich-js to npm from CI.
+# Publish rich-ts to npm from CI.
 #
-# Why this exists: rich-js had no publish automation, so every release was a
+# Why this exists: rich-ts had no publish automation, so every release was a
 # manual `npm publish` from a laptop. npm now refuses that for legacy tokens
 # ("Two-factor authentication or granular access token with bypass 2fa enabled
 # is required to publish packages"), which turned a routine release into a hard

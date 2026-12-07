@@ -1,7 +1,7 @@
 ---
 exampleContext: |
-  import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
-  import { Button, Slider, StaticItem, TextInput, WidgetApp } from "@promptctl/rich-js/widgets";
+  import { NodeTerminalHost } from "rich-ts/node/terminal-host";
+  import { Button, Slider, StaticItem, TextInput, WidgetApp } from "rich-ts/widgets";
   const host = new NodeTerminalHost();
   const app = new WidgetApp({ host, surface: "alternate", view: () => new StaticItem({ id: "empty", render: () => [] }) });
   const save = (): void => {};
@@ -14,22 +14,22 @@ exampleContext: |
 
 # Interactive Widgets
 
-Everything else in rich-js draws once and returns. Widgets stay on screen and respond: a button that highlights under the cursor, a text field with a cursor you can move, a dropdown you filter by typing. They are MobX-observable state machines that implement [`Renderable`](/protocol) — you change their state, and the app repaints.
+Everything else in rich-ts draws once and returns. Widgets stay on screen and respond: a button that highlights under the cursor, a text field with a cursor you can move, a dropdown you filter by typing. They are MobX-observable state machines that implement [`Renderable`](/protocol) — you change their state, and the app repaints.
 
 A widget knows nothing about stdin, escape sequences, or the terminal it lives in. It holds state, accepts typed events (`handleKey`, `handleMouse`, `handleFocus`), and renders `Segment[]`. Everything about the outside world is supplied by a host, which is why the same `Button` runs against a real TTY, an xterm.js canvas in a browser, or a mock stream in a test.
 
-Widgets are imported from `@promptctl/rich-js/widgets`, not from the main entry point. They are one of two parts of the library that carry a third-party runtime dependency of their own — MobX here, for the observable state above; `@promptctl/go-template-js` for [template bindings](/template-bindings) — and each gets its own subpath so that dependency stays off the back of a program that only wanted to print a table. MobX is a peer dependency, not a bundled one, so install it alongside this package — `npm install @promptctl/rich-js mobx` — whenever you are using widgets. Without it, importing the subpath fails at import time with `ERR_MODULE_NOT_FOUND`; the main entry point is unaffected.
+Widgets are imported from `rich-ts/widgets`, not from the main entry point. They are one of two parts of the library that carry a third-party runtime dependency of their own — MobX here, for the observable state above; `@promptctl/go-template-js` for [template bindings](/template-bindings) — and each gets its own subpath so that dependency stays off the back of a program that only wanted to print a table. MobX is a peer dependency, not a bundled one, so install it alongside this package — `npm install rich-ts mobx` — whenever you are using widgets. Without it, importing the subpath fails at import time with `ERR_MODULE_NOT_FOUND`; the main entry point is unaffected.
 
-Two other paths show up in the examples below. `@promptctl/rich-js/host` is the terminal seam — `TerminalHost`, `BrowserTerminalHost`, [`App`](/app) — which is separate because plenty of non-interactive programs want to write through a host and should not pay for the widget set to do it. Core types (`Segment`, `Style`, `Panel`, `Group`) still come from `@promptctl/rich-js`.
+Two other paths show up in the examples below. `rich-ts/host` is the terminal seam — `TerminalHost`, `BrowserTerminalHost`, [`App`](/app) — which is separate because plenty of non-interactive programs want to write through a host and should not pay for the widget set to do it. Core types (`Segment`, `Style`, `Panel`, `Group`) still come from `rich-ts`.
 
 ## A running app
 
 This is a complete program. Tab between the fields, type a name, Enter on the button:
 
 ```typescript live
-import { Group, Panel } from "@promptctl/rich-js";
-import { Button, Checkbox, TextInput, WidgetApp } from "@promptctl/rich-js/widgets";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { Group, Panel } from "rich-ts";
+import { Button, Checkbox, TextInput, WidgetApp } from "rich-ts/widgets";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 
 const name = new TextInput({ placeholder: "your name" });
 const subscribe = new Checkbox({ label: "Subscribe to updates" });
@@ -127,7 +127,7 @@ Pointer events do not use the chain. Subscribe with `app.onMouse(handler)` and y
 Widgets are laid out the way any renderable is: by the container you put them in. A [`Group`](/group) stacks them, [`Columns`](/columns) puts a row of them side by side, and a [`Layout`](/layout) divides the screen into regions — the way to keep a status line on the last row whatever the terminal's height:
 
 ```typescript silent
-import { Columns, Group, Layout } from "@promptctl/rich-js";
+import { Columns, Group, Layout } from "rich-ts";
 
 const body = new Group(header, new Columns([nameField, saveButton]));
 const view = new Layout();
@@ -190,7 +190,7 @@ Multiline mode has a set of options for behaving like a textarea:
 `charGreedyWrap` breaks wherever the line stops fitting, treating wide characters as atomic:
 
 ```ts silent
-import { TextInput, charGreedyWrap } from "@promptctl/rich-js/widgets";
+import { TextInput, charGreedyWrap } from "rich-ts/widgets";
 
 const notes = new TextInput({ multiline: true, wrap: charGreedyWrap, maxRows: 6 });
 ```
@@ -220,8 +220,8 @@ Left and Right move by `step`, Home and End jump to the ends; all values are cla
 Not interactive — it takes no focus and ignores keys — but it goes in the view like anything else. Use it for headers, labels, and status lines. `render` is either a `Renderable` or a function returning segments; the function form is what you want for a status line that reads observables and repaints when they change.
 
 ```typescript silent
-import { Segment, Style } from "@promptctl/rich-js";
-import { StaticItem } from "@promptctl/rich-js/widgets";
+import { Segment, Style } from "rich-ts";
+import { StaticItem } from "rich-ts/widgets";
 
 const status = new StaticItem({
   id: "status",
@@ -237,10 +237,10 @@ Extend `WidgetBase`. It provides the observable state, focus and hover plumbing,
 
 ```typescript silent
 import { observable, action } from "mobx";
-import { Segment, Style } from "@promptctl/rich-js";
-import type { RenderOptions } from "@promptctl/rich-js";
-import { WidgetBase } from "@promptctl/rich-js/widgets";
-import type { WidgetKeyEvent } from "@promptctl/rich-js/widgets";
+import { Segment, Style } from "rich-ts";
+import type { RenderOptions } from "rich-ts";
+import { WidgetBase } from "rich-ts/widgets";
+import type { WidgetKeyEvent } from "rich-ts/widgets";
 
 class Counter extends WidgetBase {
   readonly id = "counter";
@@ -279,6 +279,6 @@ A `Dropdown` expanded over the widgets below it is drawing outside its own footp
 
 ## Hosting widgets elsewhere
 
-Nothing in a widget depends on `WidgetApp`. Because the contract is `InteractiveWidget` — typed events in, segments out — another framework can drive the same widgets through a thin adapter that maps its own message types onto `handleKey`, `handleMouse`, and `handleFocus`, and feeds `render()` output into its compositor. That adapter belongs in the host framework; rich-js widgets have no knowledge of it.
+Nothing in a widget depends on `WidgetApp`. Because the contract is `InteractiveWidget` — typed events in, segments out — another framework can drive the same widgets through a thin adapter that maps its own message types onto `handleKey`, `handleMouse`, and `handleFocus`, and feeds `render()` output into its compositor. That adapter belongs in the host framework; rich-ts widgets have no knowledge of it.
 
 The same seam makes widgets testable without a terminal. Construct one, call `handleKey(new WidgetKeyEvent({ key: "space", character: " ", shift: false, ctrl: false, meta: false }, 0))`, where the `0` is the time the key was heard on the frame's clock — a third argument, the frame it was heard on, defaults to none, and assert on the state or on the segments `render()` returns — no app, no host, no event loop.

@@ -11,7 +11,7 @@ const RichShowcase = defineAsyncComponent(() => import('./RichShowcase.js'))
 
 export default {
   extends: DefaultTheme,
-  // The landing page's hero shows rich-js running, under its text and buttons.
+  // The landing page's hero shows rich-ts running, under its text and buttons.
   // `home-hero-after` is filled only by the home layout, so no other page draws it.
   Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-after': () => h(RichShowcase) }),
   enhanceApp({ app }) {

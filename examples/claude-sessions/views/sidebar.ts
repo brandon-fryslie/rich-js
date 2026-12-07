@@ -1,5 +1,5 @@
-import { Panel, Tree, RichText } from "@promptctl/rich-js";
-import type { Renderable, Viewport } from "@promptctl/rich-js";
+import { Panel, Tree, RichText } from "rich-ts";
+import type { Renderable, Viewport } from "rich-ts";
 import type { AppState } from "../state.js";
 
 function fmtSize(n: number): string {

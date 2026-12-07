@@ -1,5 +1,5 @@
 /**
- * Shared internal helpers for the rich-js template binding layer.
+ * Shared internal helpers for the rich-ts template binding layer.
  *
  * [LAW:one-source-of-truth] `applyStyleToFragment` is the single implementation
  * of "apply a Style to an existing RichText fragment." Both the style-function

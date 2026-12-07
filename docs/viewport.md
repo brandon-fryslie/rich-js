@@ -14,7 +14,7 @@ exampleContext: |
 ## Basic usage
 
 ```typescript
-import { Console, Panel, Viewport, renderMarkup } from "@promptctl/rich-js";
+import { Console, Panel, Viewport, renderMarkup } from "rich-ts";
 
 const console = new Console({ width: 32 });
 const levels = ["[green]INFO[/]", "[green]INFO[/]", "[yellow]WARN[/]", "[green]INFO[/]", "[red]FAIL[/]"];
@@ -86,7 +86,7 @@ console.print(frame(next));
 `moveSelection(index, delta, length)` is the cursor: `index + delta` held to the list's ends, with `-Infinity` and `Infinity` naming the first and the last item. When nothing moves it returns `index` itself, so `next === index` tells a reducer it has nothing to change.
 
 ```typescript
-import { ListView, moveSelection } from "@promptctl/rich-js";
+import { ListView, moveSelection } from "rich-ts";
 
 const notes = Array.from({ length: 12 }, (_, i) =>
   renderMarkup(`[bold]note ${i}[/] ${"a longer body that wraps ".repeat(1 + (i % 3))}`),
@@ -100,7 +100,7 @@ console.print(new Panel(new ListView(list, notes, cursor, { gap: 1, context: 1 }
 A pane whose subject changes — the file a preview shows, the session a reader has open — wants a fresh scroll position for each subject and the same one while it holds. `ViewportPerKey` is that: `of(key)` returns the viewport it holds while `key` is unchanged, and a new one, made with the options it was given, for a new key.
 
 ```typescript
-import { ViewportPerKey } from "@promptctl/rich-js";
+import { ViewportPerKey } from "rich-ts";
 
 const previews = new ViewportPerKey({ rows: 4 });
 previews.of("README.md").scrollTo(10);
@@ -112,7 +112,7 @@ console.print(new Panel(previews.of("README.md").showing(renderMarkup(log)), { t
 Pass `scrollbar` to draw one down the right edge. The content renders narrower by the scrollbar's gutter, one cell for `SCROLLBAR`. A viewport no wider than its gutter draws only the scrollbar. Its content has no column and is not drawn, so the viewport keeps the content's length from the last render that drew it, and the offset and thumb stay where they were. A scroll asked for in the meantime takes effect at the next render that draws the content.
 
 ```typescript
-import { SCROLLBAR, Viewport } from "@promptctl/rich-js";
+import { SCROLLBAR, Viewport } from "rich-ts";
 
 const viewport = new Viewport({ rows: 5, scrollbar: SCROLLBAR });
 viewport.scrollTo(20);

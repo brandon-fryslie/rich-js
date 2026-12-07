@@ -22,7 +22,7 @@ its own that exports it (`export const console = new Console();`), and import it
 wherever you need output:
 
 ```typescript silent
-import { Console } from "@promptctl/rich-js";
+import { Console } from "rich-ts";
 
 const console = new Console();
 ```
@@ -86,7 +86,7 @@ platform check anywhere in the library — so the only way to get it is to name
 the enum value:
 
 ```typescript
-import { Console, ColorDepth } from "@promptctl/rich-js";
+import { Console, ColorDepth } from "rich-ts";
 
 const legacy = new Console({ colorSystem: ColorDepth.WINDOWS });
 legacy.print("[on #ff8700]  [/][on #5f00d7]  [/][on #00afaf]  [/] [bold #ff8700]orange[/]");
@@ -114,7 +114,7 @@ of its steps survive, and `"none"` drops the color altogether.
 `print()` is the primary output method:
 
 ```typescript
-import { Table } from "@promptctl/rich-js";
+import { Table } from "rich-ts";
 
 // Plain string with markup
 console.print("[bold]Hello[/bold], [cyan]World![/cyan]");
@@ -254,7 +254,7 @@ of `"hi\nhello"` stay together as a 5-cell block. A table or a panel is placed
 the same way:
 
 ```typescript
-import { Panel } from "@promptctl/rich-js";
+import { Panel } from "rich-ts";
 
 console.print("hi\nhello", { justify: "center", style: "on blue" });
 console.print(Panel.fit("boxed"), { justify: "right" });
@@ -483,7 +483,7 @@ edge, so the printed text stays valid JSON.
 
 To place formatted JSON inside a `Panel` or a `Table` cell instead of printing
 it, build the renderable `printJson` uses: `JSONRenderable.fromString` or
-`JSONRenderable.fromData`, both exported from `@promptctl/rich-js`, take the
+`JSONRenderable.fromData`, both exported from `rich-ts`, take the
 same options.
 
 ## Rules
@@ -506,7 +506,7 @@ It is a separate class, not a `Console` method — pass the console it should dr
 on. `doWork()` stands for your own slow, awaited work:
 
 ```typescript live
-import { Console, Status } from "@promptctl/rich-js";
+import { Console, Status } from "rich-ts";
 
 const console = new Console();
 const status = new Status("[bold]Processing[/]...", { console, spinner: "dots", spinnerStyle: "cyan" });
@@ -540,8 +540,8 @@ console.print("Every line this console prints sits on [bold]dark blue[/].");
 main barrel never reaches `node:readline`:
 
 ```typescript node
-import { Prompt } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { Prompt } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const name = await Prompt.ask("What is your name?", nodeAsk);
 ```
@@ -555,7 +555,7 @@ prompts, your app's console, and supplying your own input source.
 Record all output for later export with `record: true`:
 
 ```typescript
-import { Console, Table } from "@promptctl/rich-js";
+import { Console, Table } from "rich-ts";
 
 const console = new Console({ record: true });
 
@@ -579,7 +579,7 @@ left to draw.
 `exportHtml` draws the page in a `TerminalTheme`. The theme supplies the page background, the default text color and the colors ANSI color names resolve to; with no theme the page is white text on black over the standard ANSI colors.
 
 ```typescript
-import { SOLARIZED_LIGHT } from "@promptctl/rich-js";
+import { SOLARIZED_LIGHT } from "rich-ts";
 
 console.print("[bold]Hello![/bold] [red]red[/] [blue]blue[/]");
 const html = console.exportHtml({ theme: SOLARIZED_LIGHT });
@@ -597,7 +597,7 @@ Every style attribute is written into the page, including reverse, dim, blink, f
 Without a theme, the window is white on black, the same as the page. `SVG_EXPORT_THEME` is the palette Python Rich draws its screenshots in; pass it to get that look.
 
 ```typescript
-import { SVG_EXPORT_THEME } from "@promptctl/rich-js";
+import { SVG_EXPORT_THEME } from "rich-ts";
 
 console.print(new Panel("[bold]Hello![/bold] 漢字", { title: "wide characters" }));
 const svg = console.exportSvg({ theme: SVG_EXPORT_THEME, title: "hello.ts" });
@@ -611,8 +611,8 @@ new Console().print(new RichText(`${open}\n${title}`));
 To persist the exported output to disk, use the node-only helpers from the `node/save` subpath:
 
 ```typescript node
-import { SVG_EXPORT_THEME } from "@promptctl/rich-js";
-import { saveText, saveHtml, saveSvg } from "@promptctl/rich-js/node/save";
+import { SVG_EXPORT_THEME } from "rich-ts";
+import { saveText, saveHtml, saveSvg } from "rich-ts/node/save";
 
 saveText(console, "output.txt", { clear: false });
 saveHtml(console, "output.html", { clear: false });
@@ -725,7 +725,7 @@ buffer and restoring the terminal afterwards is `Live`'s job — see
 
 ## Terminal detection
 
-When output is not going to a terminal (e.g. piped to a file), rich-js strips control codes automatically. Override with:
+When output is not going to a terminal (e.g. piped to a file), rich-ts strips control codes automatically. Override with:
 
 ```typescript
 const colored = new Console({ forceTerminal: true });     // always emit ANSI codes
@@ -766,7 +766,7 @@ cannot be queried. So the program says what it is, once, and every effect this
 console draws resolves its colors there:
 
 ```typescript
-import { Console, Effected, EFFECT_CATALOGUE, RichText, SOLARIZED_LIGHT } from "@promptctl/rich-js";
+import { Console, Effected, EFFECT_CATALOGUE, RichText, SOLARIZED_LIGHT } from "rich-ts";
 
 const light = new Console({ terminal: SOLARIZED_LIGHT });
 const arriving = EFFECT_CATALOGUE.transitions.fade({ z: 0 }).effect;

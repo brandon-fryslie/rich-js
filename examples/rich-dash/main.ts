@@ -7,8 +7,8 @@
  * build runner's vitals and this repository's README. `npm run dash` runs
  * `node.ts`, which reads the real ones.
  */
-import { systemClock } from "@promptctl/rich-js";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { systemClock } from "rich-ts";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { MemoryFileSystem } from "../_capabilities/memory-file-system.js";
 import { run } from "./app.js";
 import { README } from "./staging/readme.js";

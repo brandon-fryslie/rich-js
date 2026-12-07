@@ -18,9 +18,9 @@ import {
   STANDARD_TABLE,
   Style,
   WINDOWS_TABLE,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
-import type { ColorSystemName, DetectColorOptions } from "@promptctl/rich-js";
+import type { ColorSystemName, DetectColorOptions } from "rich-ts";
 
 import { bgFgStyle, blank, blurb, dim, sectionHeader } from "./look.js";
 

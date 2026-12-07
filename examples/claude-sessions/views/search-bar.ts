@@ -1,5 +1,5 @@
-import { Measurement, RichText, Style, caretMark, render } from "@promptctl/rich-js";
-import type { Measurable, Renderable, RenderOptions, Segment } from "@promptctl/rich-js";
+import { Measurement, RichText, Style, caretMark, render } from "rich-ts";
+import type { Measurable, Renderable, RenderOptions, Segment } from "rich-ts";
 import type { AppState } from "../state.js";
 
 /**

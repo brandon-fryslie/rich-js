@@ -1,5 +1,5 @@
 /**
- * Color *values* for the rich-js template binding.
+ * Color *values* for the rich-ts template binding.
  *
  * ### Why colors are values
  *

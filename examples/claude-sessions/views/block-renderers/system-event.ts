@@ -1,5 +1,5 @@
-import { Rule, Align, RichText, Group, decodeAnsi } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Rule, Align, RichText, Group, decodeAnsi } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { SystemBlock } from "../../data/types.js";
 import { emoji, highlightSearch, truncate } from "./_common.js";
 import type { RenderOpts } from "./index.js";

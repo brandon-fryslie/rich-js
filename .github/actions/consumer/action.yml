@@ -81,5 +81,5 @@ runs:
         npm init -y > /dev/null
         printf 'engine-strict=true\n' > .npmrc
         mapfile -t peers < <(printf '%s' "$PEERS")
-        npm install "$RUNNER_TEMP"/promptctl-rich-js-*.tgz "${peers[@]}"
+        npm install "$RUNNER_TEMP"/rich-ts-*.tgz "${peers[@]}"
         node probe.mjs

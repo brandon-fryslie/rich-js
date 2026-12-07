@@ -1,5 +1,5 @@
-import { Rule, RichText } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Rule, RichText } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { RecordBlock } from "../../data/types.js";
 import type { RenderOpts } from "./index.js";
 

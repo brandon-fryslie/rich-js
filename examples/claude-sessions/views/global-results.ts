@@ -4,8 +4,8 @@
  * highlight, scroll-to-cursor, and a summary header.
  */
 
-import { ListView, Panel, RichText } from "@promptctl/rich-js";
-import type { Renderable, Viewport } from "@promptctl/rich-js";
+import { ListView, Panel, RichText } from "rich-ts";
+import type { Renderable, Viewport } from "rich-ts";
 import type { AppState } from "../state.js";
 import type { GlobalHit } from "../data/global-search.js";
 import { highlightSearch } from "./block-renderers/_common.js";

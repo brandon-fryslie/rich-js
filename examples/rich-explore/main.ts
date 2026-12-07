@@ -7,7 +7,7 @@
  * so it browses part of this repository staged under `staging/`; `npm run
  * demo` runs `node.ts`, which browses the real one.
  */
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+import { NodeTerminalHost } from "rich-ts/node/terminal-host";
 import { MemoryFileSystem } from "../_capabilities/memory-file-system.js";
 import { run } from "./app.js";
 import { RICH_JS } from "./staging/rich-js.js";

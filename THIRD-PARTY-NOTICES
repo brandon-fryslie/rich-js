@@ -1,15 +1,15 @@
-Third-party notices for @promptctl/rich-js
+Third-party notices for rich-ts
 
 This package contains material from the four projects below. All are
 distributed under the MIT License, which requires their copyright and
 permission notices to travel with every copy; they are reproduced here
-unchanged. The license for rich-js itself is in LICENSE.
+unchanged. The license for rich-ts itself is in LICENSE.
 
 -------------------------------------------------------------------------------
 Rich
 https://github.com/Textualize/rich
 
-rich-js is a TypeScript port of Rich. Its API, its rendering behaviour, and
+rich-ts is a TypeScript port of Rich. Its API, its rendering behaviour, and
 much of its implementation follow Rich's Python source.
 
 Copyright (c) 2020 Will McGugan

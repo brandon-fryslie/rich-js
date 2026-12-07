@@ -7,8 +7,8 @@
  * want interactive prompts in Node opt in by importing `nodeAsk` and
  * passing it as the input capability:
  *
- *     import { Prompt } from "@promptctl/rich-js";
- *     import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+ *     import { Prompt } from "rich-ts";
+ *     import { nodeAsk } from "rich-ts/node/prompt";
  *     const answer = await Prompt.ask("What's your name?", nodeAsk);
  *     // or with options:
  *     const choice = await Prompt.ask("Pick one", nodeAsk, { choices: ["a", "b"] });

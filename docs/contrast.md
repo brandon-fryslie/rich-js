@@ -1,6 +1,6 @@
 # Contrast & Accessibility
 
-When you place text on a colored background, it has to stay readable. rich-js exposes a small **WCAG contrast toolkit** for measuring and fixing contrast — useful any time you compute colors at runtime (themes, adjustment, user-supplied palettes) and can't eyeball every combination.
+When you place text on a colored background, it has to stay readable. rich-ts exposes a small **WCAG contrast toolkit** for measuring and fixing contrast — useful any time you compute colors at runtime (themes, adjustment, user-supplied palettes) and can't eyeball every combination.
 
 Every function here operates on `ColorRgba` and is pure.
 
@@ -9,7 +9,7 @@ Every function here operates on `ColorRgba` and is pure.
 `relativeLuminance(color)` is the WCAG relative luminance in `[0, 1]`. `contrastRatio(a, b)` is the WCAG contrast ratio in `[1, 21]` — symmetric, so argument order doesn't matter.
 
 ```typescript
-import { relativeLuminance, contrastRatio, ColorRgba } from "@promptctl/rich-js";
+import { relativeLuminance, contrastRatio, ColorRgba } from "rich-ts";
 
 const white = new ColorRgba(255, 255, 255);
 const black = new ColorRgba(0, 0, 0);
@@ -26,7 +26,7 @@ console.print(`[${white.hex} on ${white.hex}] white on white [/]  ${contrastRati
 `contrastFor(bg)` returns pure black or white — whichever reads better on `bg` — using the perceptual luminance cutoff (`0.179`) where the two are equally legible. Use it when you have no color to preserve and just need *a* readable foreground.
 
 ```typescript
-import { contrastFor, ColorRgba } from "@promptctl/rich-js";
+import { contrastFor, ColorRgba } from "rich-ts";
 
 for (const bg of [new ColorRgba(240, 240, 240), new ColorRgba(30, 30, 30)]) {
   const fg = contrastFor(bg); // black on the light grey, white on the dark one
@@ -39,7 +39,7 @@ for (const bg of [new ColorRgba(240, 240, 240), new ColorRgba(30, 30, 30)]) {
 Flipping text to black/white is a cop-out: it throws away the theme. `ensureContrast(fg, bg, minRatio = 4.5)` instead keeps the foreground **recognizably itself** — it slides only the OKLCH *lightness* toward the contrast-raising pole (holding hue, and chroma where it stays in gamut) until the ratio is met. A blue link on a dark-blue panel becomes a *lighter blue*, not white.
 
 ```typescript
-import { ensureContrast, contrastRatio, ColorRgba } from "@promptctl/rich-js";
+import { ensureContrast, contrastRatio, ColorRgba } from "rich-ts";
 
 const panel = new ColorRgba(20, 30, 70);   // dark blue
 const link  = new ColorRgba(60, 90, 200);  // blue — too low contrast as-is
@@ -70,7 +70,7 @@ console.print(`[${strong.hex} on ${panel.hex}] link, AAA  [/]  ${contrastRatio(s
 `ensureContrast` slides toward the pole the background itself contrasts with, white on a ground darker than relative luminance 0.179 and black on a lighter one. A color held to a floor on two grounds on opposite sides of that cutoff can be slid one way by the first call and back by the second, undoing the first floor. `ensureContrastToward(fg, bg, minRatio, toward)` slides toward the pole `toward` stands on: black or white, or a color tinted from one, read by its side of 0.179. A slide toward white only lightens, so a floor already met on a darker ground stays met, and toward black likewise on a lighter one. Where `toward` cannot reach `minRatio`, the answer is `contrastFor(bg)`, the most contrast `bg` allows: it may be the other pole, may fall short of `minRatio`, and keeps no earlier floor. It measures in truecolor and takes an opaque `bg`; flatten a translucent one first.
 
 ```typescript
-import { ensureContrast, ensureContrastToward, contrastRatio, ColorRgba } from "@promptctl/rich-js";
+import { ensureContrast, ensureContrastToward, contrastRatio, ColorRgba } from "rich-ts";
 
 const background = new ColorRgba(40, 44, 52);    // dark
 const surface    = new ColorRgba(120, 124, 135); // just over the 0.179 cutoff
@@ -104,7 +104,7 @@ A translucent background is measured as drawn, composited over the surface benea
 The sixth argument, `terminal`, is the `TerminalTheme` whose sixteen `ansiColors` the terminal draws at `STANDARD`. Themes disagree about more than hue: Rosé Pine Dawn's black is `#F2E9E1` and its white `#575279`, so the side of a background that text belongs on flips. With no `terminal` named, the pair is measured in the VGA colors `DEFAULT_TERMINAL_THEME` draws. `fg` and `bg` are still the colors you write — a cell styled `on black` is passed as nominal black, `#000000` — and the terminal's own shades are only what they are measured in.
 
 ```typescript
-import { ColorDepth, ColorRgba, ROSE_PINE_DAWN, contrastRatio, compositedColor, ensureContrast } from "@promptctl/rich-js";
+import { ColorDepth, ColorRgba, ROSE_PINE_DAWN, contrastRatio, compositedColor, ensureContrast } from "rich-ts";
 
 const navy = new ColorRgba(0, 0, 128);
 const paper = new ColorRgba(255, 255, 255);
@@ -128,7 +128,7 @@ Some floors are not text on a background. Examples are a selected cell that must
 `compositedColor(color, drawnAt, substrate?, terminal?)` is that same rounding on its own, for a floor measured outside `accept`.
 
 ```typescript
-import { ColorDepth, ColorRgba, compositedColor, ensureMinimumDelta, Oklch, Panel } from "@promptctl/rich-js";
+import { ColorDepth, ColorRgba, compositedColor, ensureMinimumDelta, Oklch, Panel } from "rich-ts";
 
 // A nested panel that must stay visibly apart from the one around it.
 const outer = new ColorRgba(30, 42, 58);

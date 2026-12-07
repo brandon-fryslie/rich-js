@@ -36,7 +36,7 @@ The examples on this page run live. In them, `sleep(ms)` waits, and `jobs`, `run
 Pass a renderable to the `Live` constructor and mutate it inside the block. The display updates automatically:
 
 ```typescript live
-import { Console, Live, Table } from "@promptctl/rich-js";
+import { Console, Live, Table } from "rich-ts";
 
 const console = new Console();
 
@@ -156,7 +156,7 @@ try {
 Nothing a `Live` draws reads a clock. Each frame is drawn for one time, in seconds on the `Live`'s clock, and every [animation](/animation) placed in the view, such as a [`Spinner`](/frames#spinners), a [`FrameSequence`](/frames) or an [effect](/effects), draws at that time, its cells saying when it next changes. To show the time itself, such as an elapsed time, map `Animation.time()` to what shows it. The same time draws the same bytes at four frames a second or sixty, and a `Live` on a hand-moved `Clock` draws the frames for that clock's time. A view can also be a function, asked for the renderable once per frame and handed nothing, which builds it from the program's state as it is then:
 
 ```typescript live
-import { Animation, Group, Live, RichText, Spinner } from "@promptctl/rich-js";
+import { Animation, Group, Live, RichText, Spinner } from "rich-ts";
 
 const spinner = new Spinner("dots", "working");
 const elapsed = Animation.map(Animation.time(), (t) => new RichText(`${t.toFixed(1)}s elapsed`));
@@ -245,7 +245,7 @@ Each `Live` remembers how many lines it drew last and, on every refresh, moves t
 To show several renderables in one live region, put them in a `Group` and wrap that in a single `Live`:
 
 ```typescript live
-import { Group, Panel, Progress } from "@promptctl/rich-js";
+import { Group, Panel, Progress } from "rich-ts";
 
 const live = new Live(undefined, { console });
 const status = new Panel("[bold]Starting[/]", { borderStyle: "cyan" });

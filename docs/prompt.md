@@ -16,17 +16,17 @@ The prompt classes don't know where input comes from — they take a `PromptInpu
 The examples on this page run live: click one, then type your answer and press Enter.
 
 ```typescript silent
-import { Prompt } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { Prompt } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 ```
 
-Reusing `nodeAsk` keeps the main `@promptctl/rich-js` barrel browser-safe — `node:readline` only loads when the consumer imports the node subpath.
+Reusing `nodeAsk` keeps the main `rich-ts` barrel browser-safe — `node:readline` only loads when the consumer imports the node subpath.
 
 ## Basic string prompt
 
 ```typescript live
-import { Prompt } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { Prompt } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const name = await Prompt.ask(
   "[bold cyan]What is your name?[/bold cyan]",
@@ -40,7 +40,7 @@ console.print(`Hello, [bold magenta]${name}[/bold magenta]! :wave:`);
 Provide a default that is returned when the user presses Enter without typing anything. The default is shown in the prompt:
 
 ```typescript live
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const host = await Prompt.ask("Host", nodeAsk, { default: "localhost" });
 console.print(`Connecting to [bold cyan]${host}[/]…`);
@@ -51,7 +51,7 @@ console.print(`Connecting to [bold cyan]${host}[/]…`);
 Provide a list of valid choices — the prompt loops until the user enters one, printing *Please select one of the available options* after each answer that is not on the list. Try one first:
 
 ```typescript live
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const env = await Prompt.ask(
   "Environment",
@@ -73,8 +73,8 @@ console.print(`[bold]${env}[/] at [yellow]${level}[/]`);
 Specialized prompt types parse the answer as Python's `int()` and `float()` read a string, as Rich's do. `IntPrompt` takes a sign, leading zeros and `_` between digits (`+5`, `007`, `1_000`), and refuses an integer too large for a `number` to hold exactly. `FloatPrompt` takes the same, plus a decimal point, an exponent, `inf` and `nan`, and refuses anything after the number (`0.5 volts`). Each prints its own message on a refused answer, and both take `choices`, drawn and held to as `Prompt` does:
 
 ```typescript live
-import { IntPrompt, FloatPrompt } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { IntPrompt, FloatPrompt } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const port = await IntPrompt.ask("Port number", nodeAsk, { default: 3000 });
 
@@ -90,8 +90,8 @@ Both return a `number`.
 A yes/no question that returns a boolean. It takes `y` or `n` in either case — not `yes` or `no` — and prints *Please enter Y or N* after anything else:
 
 ```typescript live
-import { Confirm } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { Confirm } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const proceed = await Confirm.ask("Deploy to production?", nodeAsk);
 
@@ -105,7 +105,7 @@ Here `deploy()` stands for your own deployment step.
 The confirm prompt also supports a default, drawn after the choices as `(y)` or `(n)`. Its `choices` option replaces the pair, yes first:
 
 ```typescript live
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const ok = await Confirm.ask("Continue?", nodeAsk, { default: true });
 const sure = await Confirm.ask("¿Seguro?", nodeAsk, { choices: ["s", "n"] });
@@ -117,8 +117,8 @@ console.print(ok && sure ? "[green]continuing[/]" : "[red]stopped[/]");
 A prompt is drawn with a `Console`, and its refused-answer messages are printed on it. Pass your app's as `console` — Rich's `console=` — and the prompt takes its theme, its color system and the stream it writes to. Without one, each `ask` makes a default `Console` — which in a browser has no stream to print on, so pass one there.
 
 ```typescript live
-import { Console, Prompt, Theme } from "@promptctl/rich-js";
-import { nodeAsk } from "@promptctl/rich-js/node/prompt";
+import { Console, Prompt, Theme } from "rich-ts";
+import { nodeAsk } from "rich-ts/node/prompt";
 
 const app = new Console({
   theme: new Theme({ "prompt.choices": "bold green", "prompt.invalid.choice": "yellow" }),
@@ -134,8 +134,8 @@ app.print(`[bold]${env}[/]`);
 `PromptInput` is `(prompt: RichText, console: Console) => Promise<string>`. The prompt arrives as styled text, ending in the `": "` the answer is typed after, with the console it is drawn on; drawing it is the input's job. Use it to wire tests, browser shells, or non-stdin sources:
 
 ```typescript
-import { Prompt, Confirm } from "@promptctl/rich-js";
-import type { PromptInput } from "@promptctl/rich-js";
+import { Prompt, Confirm } from "rich-ts";
+import type { PromptInput } from "rich-ts";
 
 // In a test: a queue of pre-canned answers
 const answers = ["Alice", "maybe", "y"];

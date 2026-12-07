@@ -87,7 +87,7 @@ test("a Table prints in color", async ({ page }) => {
   await play(
     page,
     [
-      'import { Console, Table } from "@promptctl/rich-js";',
+      'import { Console, Table } from "rich-ts";',
       'const table = new Table({ title: "Planets" });',
       'table.addColumn("Name", { style: "bold magenta" });',
       'table.addRow("Mercury");',
@@ -106,7 +106,7 @@ test("a Progress animates", async ({ page }) => {
   await play(
     page,
     [
-      'import { Progress } from "@promptctl/rich-js";',
+      'import { Progress } from "rich-ts";',
       "const progress = new Progress();",
       "progress.start();",
       'const task = progress.addTask("Working", { total: 100 });',
@@ -129,8 +129,8 @@ test("a Button responds to keys", async ({ page }) => {
   await play(
     page,
     [
-      'import { Button, WidgetApp } from "@promptctl/rich-js/widgets";',
-      'import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";',
+      'import { Button, WidgetApp } from "rich-ts/widgets";',
+      'import { NodeTerminalHost } from "rich-ts/node/terminal-host";',
       'const button = new Button({ label: "Launch" });',
       "const app = new WidgetApp({ host: new NodeTerminalHost(), surface: \"inline\", view: () => button });",
       "button.onSubmit(() => app.stop());",

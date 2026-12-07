@@ -4,7 +4,7 @@ Automatic highlighting recognizes patterns in text — numbers, strings, boolean
 
 ## What automatic highlighting does
 
-When you pass a string to `print()` or `log()`, rich-js scans it for common patterns and colors them automatically:
+When you pass a string to `print()` or `log()`, rich-ts scans it for common patterns and colors them automatically:
 
 ```typescript
 console.print('name="api", count=42, ok=true, owner=null');
@@ -46,7 +46,7 @@ A string handed to a `Columns`, a `Layout` pane or a `Rule` title is highlighted
 The most common pattern: extend `RegexHighlighter` and set two static fields, `highlights` (a list of regular expressions) and `baseStyle`. Only named groups are styled, so a pattern with no `(?<name>…)` group highlights nothing.
 
 ```typescript
-import { RegexHighlighter, Console } from "@promptctl/rich-js";
+import { RegexHighlighter, Console } from "rich-ts";
 
 class RequestHighlighter extends RegexHighlighter {
   static override highlights = [
@@ -73,7 +73,7 @@ The fields must be `static`, because `RegexHighlighter` reads them from the clas
 A `baseStyle` ending in `.` names a separate style for each group: `baseStyle` followed by the group name. That is how `ReprHighlighter` pairs `"repr."` with `(?<number>…)` to style numbers as `repr.number`. Names are looked up in the [theme](./style#style-themes) of the console that prints the text, so a highlighter of your own takes its per-group colors from a `Theme`:
 
 ```typescript
-import { Console, RegexHighlighter, Theme } from "@promptctl/rich-js";
+import { Console, RegexHighlighter, Theme } from "rich-ts";
 
 class HttpHighlighter extends RegexHighlighter {
   static override highlights = [
@@ -101,7 +101,7 @@ A group whose name the theme does not define prints plain.
 For complete control, extend the base `Highlighter` class and implement `highlight(text)`. It styles the `RichText` in place with `stylize(style, start, end)`:
 
 ```typescript
-import { Console, Highlighter, RichText } from "@promptctl/rich-js";
+import { Console, Highlighter, RichText } from "rich-ts";
 
 const COLORS = ["red", "green", "yellow", "blue", "magenta", "cyan"];
 
@@ -126,7 +126,7 @@ console.print("Hello, World!");
 | `ISO8601Highlighter` | A string that is one ISO 8601 date, time, date-time, week or timezone — not one inside other text. Colors `iso8601.date`, `iso8601.time` and `iso8601.timezone`; each part inside them (`iso8601.year`, `iso8601.month`, `iso8601.hour`, …) has its own style, unstyled until a theme sets it |
 
 ```typescript
-import { JSONHighlighter, Console } from "@promptctl/rich-js";
+import { JSONHighlighter, Console } from "rich-ts";
 
 const console = new Console({ highlighter: new JSONHighlighter() });
 console.print('{"name": "Alice", "age": 30}');

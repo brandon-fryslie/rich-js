@@ -9,7 +9,7 @@ Nothing here reads a clock. A `FrameSequence` is the frames prepared to draw, bu
 Each frame is a `RichText`, free to carry its own style, and its duration in seconds. Ask the sequence for a moment and it hands back the frame in progress then, counted from the first frame at `t = 0` and wrapping every period:
 
 ```typescript
-import { FrameSequence, RichText, Style } from "@promptctl/rich-js";
+import { FrameSequence, RichText, Style } from "rich-ts";
 
 const chevrons = new FrameSequence(
   ["›", "››", "›››"].map((glyphs, i) => ({
@@ -32,7 +32,7 @@ A `FrameSequence` is an [animation](/animation) of the frame shown: `at(t)` is t
 A frame's duration is a number of seconds, never a count of frames, so one sequence plays unchanged whatever the redraw rate. Redrawn sixty times a second, a one-second frame shows for exactly sixty frames. Redrawn once a second, as a status line is, the same sequence turns once a second: a frame shown for less than a second is skipped, and a sequence whose period is a whole number of seconds shows one frame forever:
 
 ```typescript
-import { FrameSequence, RichText } from "@promptctl/rich-js";
+import { FrameSequence, RichText } from "rich-ts";
 
 const quarters = new FrameSequence(["a", "b", "c", "d"].map((glyph) => ({ text: new RichText(glyph), seconds: 0.25 })));
 
@@ -50,7 +50,7 @@ A sequence does not adapt to the rate: the rate belongs to whoever draws the fra
 A frame drawn at `t` is drawn until the next frame begins, and the sequence's `validUntil(t)` says when that is, the answer every [animation](/animation) gives:
 
 ```typescript
-import { FrameSequence, RichText } from "@promptctl/rich-js";
+import { FrameSequence, RichText } from "rich-ts";
 
 const quarters = new FrameSequence(["a", "b", "c", "d"].map((glyph) => ({ text: new RichText(glyph), seconds: 0.25 })));
 const whole = new FrameSequence(["›", "››", "›››"].map((glyph) => ({ text: new RichText(glyph), seconds: 1 })));
@@ -69,7 +69,7 @@ A host that draws once a second can read from the answers alone that it is skipp
 A `Spinner` is an [animation](/animation) built on a `FrameSequence` over one of the named spinners — `dots`, `line`, `bouncingBall` and the rest of the cli-spinners set — each frame shown for the spinner's interval, with an optional label after it. It is built once and placed like any renderable, drawing the frame in progress at the frame's time, and a spinner reads no clock. `spinner.at(t)` is the frame at a time you name, as Rich's `Spinner.render(time)` is. `speed` is a [timeline](/animation#playback-a-timeline) the frames run on from `t = 0`: `2` turns the spinner twice as fast, and a negative speed runs it backwards. Whichever way it turns, a placed spinner's cells say when it turns next on the host's clock — exactly, for the frames the output draws, an ASCII-only output drawing the `line` spinner in its place. `spinner.validUntil(t)` answers before the output is known, so it is the sooner of the two.
 
 ```typescript
-import { Group, Spinner } from "@promptctl/rich-js";
+import { Group, Spinner } from "rich-ts";
 
 const spinner = new Spinner("dots", "working", { style: "cyan" });
 console.print(new Group(...[0, 0.1, 0.2, 0.3].map((t) => spinner.at(t))));
@@ -82,7 +82,7 @@ A `Progress` draws its table in a frame for the moment its tasks are drawn at, a
 An effect wraps whatever is up: `Effected` around a `FrameSequence` lights the frame in progress and still changes no glyph.
 
 ```typescript live
-import { CATPPUCCIN_MOCHA, Console, EFFECT_CATALOGUE, Effected, FrameSequence, Live, RichText, Style } from "@promptctl/rich-js";
+import { CATPPUCCIN_MOCHA, Console, EFFECT_CATALOGUE, Effected, FrameSequence, Live, RichText, Style } from "rich-ts";
 
 const console = new Console({ terminal: CATPPUCCIN_MOCHA });
 const frames = new FrameSequence(
@@ -108,8 +108,8 @@ A host that builds its text in templates passes its engine config through `withA
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { RichText } from "@promptctl/rich-js";
-import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
+import { RichText } from "rich-ts";
+import { richTextFuncs, withAnimation } from "rich-ts/template-bindings";
 
 let frameTime = 0;
 const engine = createEngine<RichText>(
@@ -129,8 +129,8 @@ The template is compiled once and reads the time each time it is evaluated, so a
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
-import { RichText } from "@promptctl/rich-js";
-import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
+import { RichText } from "rich-ts";
+import { richTextFuncs, withAnimation } from "rich-ts/template-bindings";
 
 let frameTime = 0;
 const engine = createEngine<RichText>(

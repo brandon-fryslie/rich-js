@@ -1,5 +1,5 @@
-import { Markdown } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Markdown } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { FileSystem } from "../../_capabilities/file-system.js";
 import type { Entry } from "../fs/walk.js";
 

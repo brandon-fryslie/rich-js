@@ -1,5 +1,5 @@
-import { Panel, RichText } from "@promptctl/rich-js";
-import type { Renderable } from "@promptctl/rich-js";
+import { Panel, RichText } from "rich-ts";
+import type { Renderable } from "rich-ts";
 import type { HumanBlock } from "../../data/types.js";
 import { styledTimestamp, borderFor, truncate, emoji, highlightSearch } from "./_common.js";
 import type { RenderOpts } from "./index.js";

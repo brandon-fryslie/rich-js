@@ -22,14 +22,14 @@ test("the selection moves with the arrow keys and the preview follows it", async
   await expect.poll(() => screen(page), LOADED).toContain("/home/demo/rich-js/docs");
   // Past src, test, .gitignore and LICENSE to package.json, previewed as JSON.
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
-  await expect.poll(() => screen(page), LOADED).toContain('"@promptctl/rich-js"');
+  await expect.poll(() => screen(page), LOADED).toContain('"rich-ts"');
 });
 
 test("c swaps the preview for the coverage page and back", async ({ page }) => {
   await page.keyboard.press("c");
-  await expect.poll(() => screen(page), LOADED).toContain("Coverage — all rich-js exports");
+  await expect.poll(() => screen(page), LOADED).toContain("Coverage — all rich-ts exports");
   await page.keyboard.press("c");
-  await expect.poll(() => screen(page), LOADED).not.toContain("Coverage — all rich-js exports");
+  await expect.poll(() => screen(page), LOADED).not.toContain("Coverage — all rich-ts exports");
   await expect.poll(() => screen(page), LOADED).toContain("workflows");
 });
 

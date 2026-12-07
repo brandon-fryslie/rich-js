@@ -12,9 +12,9 @@ import {
   RichText,
   adjustmentForRoot,
   adjustPalette,
-} from "@promptctl/rich-js";
+} from "rich-ts";
 
-import type { ColorAdjustment } from "@promptctl/rich-js";
+import type { ColorAdjustment } from "rich-ts";
 
 import { bgFgStyle, blank, blurb, bold, sectionHeader, SEMANTIC_VARS } from "./look.js";
 

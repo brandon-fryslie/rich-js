@@ -1,5 +1,5 @@
 /**
- * The format characters, a family at a time, on the bytes rich-js writes. What
+ * The format characters, a family at a time, on the bytes rich-ts writes. What
  * real terminals do with each is `docs/control-codes.md`; here the claim is what
  * reaches them.
  */
