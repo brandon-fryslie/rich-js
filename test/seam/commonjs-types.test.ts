@@ -8,8 +8,10 @@
  * that). Whether TypeScript lets a CommonJS file import it is a separate
  * question, answered per tsconfig and per import form. `SETTINGS` below is
  * the answer as the compiler gives it, and `docs/introduction.md`'s
- * Installation section states it to a newcomer by hand: nothing reads the
- * page back, so change the two together.
+ * Installation section states it to a newcomer. The page must name exactly
+ * the diagnostic codes these settings produce, checked at the end of this
+ * file; which setting and form each belongs to is prose kept by hand, so
+ * change the two together.
  *
  * [LAW:verifiable-goals] Each setting compiles every entry point, written in
  * each import form, against the declarations `published-declarations.ts`
@@ -26,7 +28,7 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT, PACKAGE_MANIFEST, ENTRY_BY_SPECIFIER } from "../../scripts/repo-facts.js";
 import { consumerProject, tsc, type ConsumerProject } from "./published-declarations.js";
@@ -61,6 +63,9 @@ interface Setting {
   readonly outcomes: Readonly<Record<Form, Outcome>>;
 }
 
+/** Where the installed compiler's `tsc --init` output is kept, for its setting to extend. */
+const TSC_INIT = "tsconfig.init.json";
+
 /** A hand-written CommonJS project's tsconfig around the options that decide these imports. */
 const written = (options: Record<string, string>): object => ({
   compilerOptions: {
@@ -83,22 +88,25 @@ const SETTINGS: Readonly<Record<string, Setting>> = {
     outcomes: { "import from": MAIN_ONLY, "import = require": MAIN_ONLY },
   },
   "tsc --init": {
-    tsconfig: { extends: "./tsconfig.init.json" },
+    tsconfig: { extends: `./${TSC_INIT}` },
     outcomes: { "import from": TS1295, "import = require": CHECKS },
   },
 };
 
+/** Every setting with every form, in one list, so each case's index names its files. */
+const CASES = Object.entries(SETTINGS).flatMap(([setting, { tsconfig, outcomes }]) =>
+  (Object.entries(outcomes) as [Form, Outcome][]).map(([form, outcome]) => ({ setting, tsconfig, form, outcome })),
+);
+
 let consumer: ConsumerProject;
-let compiles = 0;
 
 /**
  * Each specifier's diagnostic code when `form` is compiled under `tsconfig`,
- * or null where it type-checks. Each compile has a file pair of its own, so
- * no compile reads what another wrote. The consumer holds imports and nothing
+ * or null where it type-checks. Case `n` has a file pair of its own, so no
+ * compile reads what another wrote. The consumer holds imports and nothing
  * else, so every diagnostic tsc reports must sit on an import's line.
  */
-function check(tsconfig: object, form: Form): Record<string, string | null> {
-  const n = compiles++;
+function check(n: number, tsconfig: object, form: Form): Record<string, string | null> {
   const source = `consumer-${n}.ts`;
   const project = `tsconfig-${n}.json`;
   writeFileSync(path.join(consumer.root, project), JSON.stringify({ ...tsconfig, files: [source] }));
@@ -120,24 +128,42 @@ function check(tsconfig: object, form: Form): Record<string, string | null> {
 
 beforeAll(() => {
   consumer = consumerProject("commonjs-types-");
+  return consumer.dispose;
+}, TIMEOUT_MS);
+
+// A step of its own, so the teardown above is registered whether or not this one throws.
+beforeAll(() => {
   // What `npm init -y` writes, as far as a resolver reads it: no "type", so CommonJS.
   writeFileSync(path.join(consumer.root, "package.json"), JSON.stringify({ name: "consumer", version: "1.0.0" }));
   const init = tsc(consumer.root, "--init");
   if (init.status !== 0) throw new Error(`tsc --init failed:\n${init.output}`);
-  renameSync(path.join(consumer.root, "tsconfig.json"), path.join(consumer.root, "tsconfig.init.json"));
-  return consumer.dispose;
+  renameSync(path.join(consumer.root, "tsconfig.json"), path.join(consumer.root, TSC_INIT));
 }, TIMEOUT_MS);
 
 describe("a CommonJS TypeScript project importing every entry point", () => {
-  for (const [setting, { tsconfig, outcomes }] of Object.entries(SETTINGS)) {
-    for (const [form, outcome] of Object.entries(outcomes) as [Form, Outcome][]) {
-      it(
-        `under ${setting}, as ${form}`,
-        () => {
-          expect(check(tsconfig, form)).toEqual(Object.fromEntries(SPECIFIERS.map((s) => [s, outcome(s)])));
-        },
-        TIMEOUT_MS,
-      );
-    }
-  }
+  CASES.forEach(({ setting, tsconfig, form, outcome }, n) => {
+    it(
+      `under ${setting}, as ${form}`,
+      () => {
+        expect(check(n, tsconfig, form)).toEqual(Object.fromEntries(SPECIFIERS.map((s) => [s, outcome(s)])));
+      },
+      TIMEOUT_MS,
+    );
+  });
+});
+
+/** The Installation section of the page that states these outcomes to a newcomer. */
+function installationSection(): string {
+  const page = readFileSync(path.join(REPO_ROOT, "docs", "introduction.md"), "utf8");
+  const section = /^## Installation\n([\s\S]*?)^## /m.exec(page)?.[1];
+  if (section === undefined) throw new Error("docs/introduction.md has no `## Installation` section followed by another");
+  return section;
+}
+
+describe("the Installation page", () => {
+  it("names exactly the diagnostics these settings produce", () => {
+    const produced = new Set(CASES.flatMap(({ outcome }) => SPECIFIERS.map(outcome)).filter((c) => c !== null));
+    const named = new Set(installationSection().match(/\bTS\d+\b/g));
+    expect([...named].sort()).toEqual([...produced].sort());
+  });
 });
