@@ -138,6 +138,15 @@ describe("Tree", () => {
       new Tree("Root").add("child", root);
     });
 
+    it("draws a child's label even when its options, upcast past the type, carry hideRoot", () => {
+      const upcast: TreeNodeOptions = { hideRoot: true } as TreeOptions;
+      const child = new Tree("Root").add("child", upcast);
+      child.add("grandchild");
+      // Drawn on its own, a child is the top of its tree: the one place hideRoot is read.
+      const lines = collectLines(child, { maxWidth: 40 });
+      expect(lines.map((l) => l.trimEnd())).toEqual(["child", "└── grandchild"]);
+    });
+
     it("applies guideStyle to guide segments", () => {
       // [SPEC] guideStyle — Style for the guide lines
       const tree = new Tree("Root", { guideStyle: "bold green" });

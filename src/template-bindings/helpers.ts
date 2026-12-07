@@ -1,7 +1,7 @@
 /**
  * Shared internal helpers for the rich-js template binding layer.
  *
- * [LAW:one-source-of-truth] `layered` is the one way a Style goes over an
+ * [LAW:one-source-of-truth] `styleOver` is the one way a Style goes over an
  * existing RichText fragment: on a copy, the new style on top. The style
  * functions reach it through `applyStyleToFragment`, behind the fragment gate;
  * the animation functions stamp validity through it directly.
@@ -26,14 +26,14 @@ import { RichText } from "../core/text.js";
  * before the render whose theme says what the name stands for.
  */
 export function applyStyleToFragment(child: unknown, style: Style): RichText {
-  return layered(asFragment(child), style);
+  return styleOver(asFragment(child), style);
 }
 
 /**
  * `fragment` with `style` laid over its own, as a copy: the engine may hand the
  * one fragment a scope holds to more than one emission.
  */
-export function layered(fragment: RichText, style: Style): RichText {
+export function styleOver(fragment: RichText, style: Style): RichText {
   const result = fragment.copy();
   result.style = layerStyle(fragment.style, style);
   return result;

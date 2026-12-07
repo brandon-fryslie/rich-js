@@ -98,4 +98,4 @@ tree.add("📄 package.json");
 console.print(tree);
 ```
 
-Only a root is hidden. `add` takes the options every node has (`expanded`, `style` and `guideStyle`), and its type refuses `hideRoot`, even on a `TreeOptions` value held in a variable.
+Only a root is hidden. `add` takes the options every node has (`expanded`, `style` and `guideStyle`), its type refuses `hideRoot`, and a child is drawn with its label whatever its options carry.

@@ -93,7 +93,7 @@ const PACKAGE_JSON_PATH = path.join(REPO_ROOT, "package.json");
 export interface PackageManifest {
   readonly name: string;
   readonly homepage: string;
-  readonly exports?: Readonly<Record<ExportsKey, string | { import?: string }>>;
+  readonly exports?: Readonly<Record<string, string | { import?: string }>>;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
   readonly peerDependenciesMeta?: Readonly<Record<string, { optional?: boolean }>>;
@@ -112,10 +112,11 @@ export const PACKAGE_MANIFEST: PackageManifest = parseManifest(readFileSync(PACK
 
 /**
  * [LAW:parse-dont-validate] The one check of what readers take for granted: a
- * manifest has a name, which every specifier of the package starts with; a
- * homepage, the docs site the README links into; and exports keys Node resolves
- * as the package or a subpath of it. Past here the type says so, and nothing
- * asks again. The other fields are read as the cast declares them.
+ * manifest has a name, which every specifier of the package starts with, and a
+ * homepage: the docs site the README links into, a URL whose path is a
+ * directory. Past here the type says so, and nothing asks again. `exports` is
+ * parsed where it becomes the entry points, by `deriveEntryModules`; the other
+ * fields are read as the cast declares them.
  */
 function parseManifest(text: string): PackageManifest {
   const manifest = JSON.parse(text) as Omit<PackageManifest, "name" | "homepage"> & {
@@ -131,7 +132,9 @@ function parseManifest(text: string): PackageManifest {
   };
   const name = required("name", "cannot derive the specifier a reader would import from");
   const homepage = required("homepage", "the README's docs links have no site to resolve against");
-  for (const key of Object.keys(manifest.exports ?? {})) exportsKey(key);
+  if (!new URL(homepage).pathname.endsWith("/")) {
+    throw new Error(`repo facts: ${PACKAGE_JSON_PATH} homepage ${homepage} must end in "/": it is the base the README's docs links resolve against`);
+  }
   return { ...manifest, name, homepage };
 }
 
@@ -174,10 +177,11 @@ export type ExportsKey = "." | `./${string}`;
 
 /**
  * `key` as an exports key: `.`, or `./` and a path whose segments are names —
- * none empty, `.` or `..`, which no consumer's specifier can reach.
+ * none empty, `.` or `..`, and no `*` pattern — which a consumer imports by
+ * exactly that specifier.
  */
 export function exportsKey(key: string): ExportsKey {
-  if (key === "." || (key.startsWith("./") && key.slice(2).split("/").every((s) => s !== "" && s !== "." && s !== ".."))) {
+  if (key === "." || (key.startsWith("./") && key.slice(2).split("/").every((s) => s !== "" && s !== "." && s !== ".." && !s.includes("*")))) {
     return key as ExportsKey;
   }
   throw new Error(`repo facts: package.json exports key '${key}' is neither "." nor a "./" subpath of names`);
@@ -206,8 +210,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
     );
   }
   const entries = new Map<string, string>();
-  // The keys are ExportsKeys: parseManifest refused any other.
-  for (const [exposed, target] of Object.entries(pkg.exports) as [ExportsKey, string | { import?: string }][]) {
+  for (const [exposed, target] of Object.entries(pkg.exports)) {
     const importPath = typeof target === "string" ? target : target.import;
     if (!importPath) {
       throw new Error(
@@ -229,7 +232,7 @@ function deriveEntryModules(pkg: PackageManifest): ReadonlyMap<string, string> {
           `Check the dist→src convention in deriveEntryModules().`,
       );
     }
-    entries.set(publishedSpecifier(pkg.name, exposed), srcPath);
+    entries.set(publishedSpecifier(pkg.name, exportsKey(exposed)), srcPath);
   }
   return entries;
 }

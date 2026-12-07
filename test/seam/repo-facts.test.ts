@@ -20,11 +20,11 @@ describe("isPathInside", () => {
 });
 
 describe("exportsKey", () => {
-  it.each([".", "./widgets", "./node/save", "./*"])("takes %s", (key) => {
+  it.each([".", "./widgets", "./node/save"])("takes %s", (key) => {
     expect(exportsKey(key)).toBe(key);
   });
 
-  it.each(["widgets", "./", "./../x", "./a//b", "./a/./b", "import"])("refuses %s", (key) => {
+  it.each(["widgets", "./", "./../x", "./a//b", "./a/./b", "./*", "import"])("refuses %s", (key) => {
     expect(() => exportsKey(key)).toThrow(`exports key '${key}'`);
   });
 });

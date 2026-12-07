@@ -97,7 +97,7 @@ import { reglyphText, type GlyphEffect } from "../renderables/glyph-effect.js";
 import { GLYPH_EFFECT_CATALOGUE, type GlyphLoopName, type GlyphTransitionName } from "../renderables/glyph-effects.js";
 import { FrameSequence, type Frame } from "../renderables/frames.js";
 import { asColor } from "./color-funcs.js";
-import { asFragment, layered } from "./helpers.js";
+import { asFragment, styleOver } from "./helpers.js";
 
 /** What the animation functions are drawn on, beside the frame each evaluation is handed. */
 export interface AnimationOptions {
@@ -292,7 +292,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   // validity interval reaches is a copy, since the engine may hand the one fragment a
   // scope holds to more than one emission.
   const stamped = (fragment: RichText, marks: ReadonlySet<unknown>): RichText =>
-    validityMarks(marks).reduce((stamp, mark) => layered(stamp, stampValidity(mark.validity)), fragment);
+    validityMarks(marks).reduce((stamp, mark) => styleOver(stamp, stampValidity(mark.validity)), fragment);
   const told = (marks: ReadonlySet<unknown>): void => {
     for (const mark of validityMarks(marks)) mark.frame.onValidity?.(mark.validity);
   };
