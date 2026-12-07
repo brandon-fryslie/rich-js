@@ -4,15 +4,22 @@
     {
       "version": "pr-612",
       "ref": "refs/pull/612/merge",
-      "sha": "e7250c7295d5960f1e74d07e2c5c8ece8f6f21f9",
-      "timestamp": "2026-12-07T13:08:20.250Z",
+      "sha": "18c734444ec13ee6fa6ac6f30c5f2a07a82427f7",
+      "timestamp": "2026-12-07T13:27:03.298Z",
       "commits": [
         {
-          "sha": "e7250c7295d5960f1e74d07e2c5c8ece8f6f21f9",
+          "sha": "18c734444ec13ee6fa6ac6f30c5f2a07a82427f7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T06:05:42-07:00",
-          "message": "Merge 2323c219e8a6ef9c96917e98583790b3bc572434 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+          "timestamp": "2026-12-07T13:24:14Z",
+          "message": "Merge 33c96d9b78d0604e7fbc8fc53f2bd478bcee7294 into f5d4a69daae9bad8f1c707db05c8f069b67ceba2\n"
+        },
+        {
+          "sha": "33c96d9b78d0604e7fbc8fc53f2bd478bcee7294",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T06:23:57-07:00",
+          "message": "Review pass 1: read the package name from package.json, guideStyle, hero and quick-start checks\n\n- The published name is read from the manifest wherever it can be:\n  repo-facts gains publishedSpecifier and MAIN_BARREL; PEER_PROVIDERS names\n  exports subpaths; NO_STAND_IN names source files; the consumer action\n  carries the name and tarball from `npm pack --json` through the plan.\n  tsconfig.test.json's paths stay a checked copy, now marked as one.\n- Revert the stage-claude-sessions SESSIONS key: it is a Claude Code project\n  directory, not the package name.\n- TreeOptions.guide_style is guideStyle, the library's only snake_case option.\n- Hero: the color band is sized from the width it is offered, built with\n  Style.fromColor, progress labels derive from their values, one pair helper,\n  and an empty Console environment so the picture never reads the shell.\n- The quick-start test finds the fence under its heading with scanFences.\n- README links each subpath's page instead of restating it, and drops the\n  Windows claim no CI job checks; the chalk page drops a hand-measured size\n  and an opening that restated its closing.\n- publish.yml's history names @promptctl/rich-js, the package it is about.\n"
         },
         {
           "sha": "2323c219e8a6ef9c96917e98583790b3bc572434",
