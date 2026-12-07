@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-621",
-      "ref": "refs/pull/621/merge",
-      "sha": "56fac8339674e149114d5cbfb29766676213d6a8",
-      "timestamp": "2026-12-07T23:08:49.073Z",
-      "commits": [
-        {
-          "sha": "56fac8339674e149114d5cbfb29766676213d6a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:06:37Z",
-          "message": "Merge 8eaf4b0efc660f01ae73fe3f77ecadcf1304cf25 into b50a3c09961a4a5f101dcaa30e758cb25530a855\n"
-        },
-        {
-          "sha": "8eaf4b0efc660f01ae73fe3f77ecadcf1304cf25",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:06:24-07:00",
-          "message": "Review pass 2: the page names exactly the diagnostics the settings produce, and shows only compiled forms (rich-unfiled-791c.qw5m)\n"
-        },
-        {
-          "sha": "c8b31d42b4c317cca66d26c35243a757f71f003d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:01:15-07:00",
-          "message": "Review pass 1: the tsc --init setting is the compiler's own tsc --init, every setting answers for both import forms (rich-unfiled-791c.qw5m)\n"
-        },
-        {
-          "sha": "c7b847cd2087131cabbeb9cb651760aa0c661189",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:53:56-07:00",
-          "message": "Docs: under tsc --init, a CommonJS file imports rich-js with import = require() (rich-unfiled-791c.qw5m)\n\nFound re-running the ticket repro against npm 0.32.0: tsc --init writes\nverbatimModuleSyntax, which refuses import ... from in any CommonJS file\n(TS1295). import rich = require() type-checks and runs. The two rows join\ntest/seam/commonjs-types.test.ts, which now writes each row's import form.\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "b50a3c09961a4a5f101dcaa30e758cb25530a855",
-      "timestamp": "2026-12-07T22:31:45.654Z",
+      "sha": "814ca08876b406a6b9181411f790732a0a8333a9",
+      "timestamp": "2026-12-07T23:23:26.101Z",
       "commits": [
         {
-          "sha": "b50a3c09961a4a5f101dcaa30e758cb25530a855",
+          "sha": "814ca08876b406a6b9181411f790732a0a8333a9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T15:29:47-07:00",
-          "message": "0.32.0: a CommonJS project can require() every entry point (rich-unfiled-791c.qw5m) (#620)"
+          "timestamp": "2026-12-07T16:20:35-07:00",
+          "message": "Docs: a CommonJS TypeScript file under tsc --init imports rich-js with import = require() (rich-unfiled-791c.qw5m) (#621)\n\n* Docs: under tsc --init, a CommonJS file imports rich-js with import = require() (rich-unfiled-791c.qw5m)\n\nFound re-running the ticket repro against npm 0.32.0: tsc --init writes\nverbatimModuleSyntax, which refuses import ... from in any CommonJS file\n(TS1295). import rich = require() type-checks and runs. The two rows join\ntest/seam/commonjs-types.test.ts, which now writes each row's import form.\n\n* Review pass 1: the tsc --init setting is the compiler's own tsc --init, every setting answers for both import forms (rich-unfiled-791c.qw5m)\n\n* Review pass 2: the page names exactly the diagnostics the settings produce, and shows only compiled forms (rich-unfiled-791c.qw5m)"
         }
       ]
     },
@@ -93,28 +57,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-11-08T06:24:52-07:00",
           "message": "CLAUDE.md: performance is a count of work, never a clock; load tests are banned\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-606",
-      "ref": "refs/pull/606/merge",
-      "sha": "ea0d05feef56c0091af25d06319bdcd90e891a02",
-      "timestamp": "2026-11-07T12:28:57.841Z",
-      "commits": [
-        {
-          "sha": "ea0d05feef56c0091af25d06319bdcd90e891a02",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-07T05:26:21-07:00",
-          "message": "Merge 1651291e23c15b33982ddd2e593aefdd4e9489d8 into 9078b33c54afb7d014b30e58048804e9a8c7df88\n"
-        },
-        {
-          "sha": "1651291e23c15b33982ddd2e593aefdd4e9489d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-07T05:25:47-07:00",
-          "message": "The unclosed-links linearity test starts at 4,000 links, so a saturated suite stays well clear of the hang limit (rich-unfiled-791c.m154)\n"
         }
       ]
     }
