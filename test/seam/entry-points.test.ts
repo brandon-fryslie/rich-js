@@ -52,8 +52,8 @@ const MANIFEST = {
   main: "dist/index.js",
   types: "dist/index.d.ts",
   exports: {
-    ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
-    "./sub": { types: "./dist/sub.d.ts", import: "./dist/sub.js" },
+    ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    "./sub": { types: "./dist/sub.d.ts", default: "./dist/sub.js" },
   },
 };
 const BUILT = ["dist/index.js", "dist/index.d.ts", "dist/sub.js", "dist/sub.d.ts"];

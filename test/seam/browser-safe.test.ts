@@ -17,7 +17,7 @@
 import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import path from "node:path";
-import { REPO_ROOT, ENTRY_MODULES, loadCompilerOptions, isBehindNodeAirlock } from "../../scripts/repo-facts.js";
+import { REPO_ROOT, ENTRY_MODULES, loadCompilerOptions, isBehindNodeAirlock, repoRelative } from "../../scripts/repo-facts.js";
 import { reachableSourceModules, parseSourceFile, resolveEdge } from "./graph.js";
 import {
   browserSafetyViolations,
@@ -48,7 +48,7 @@ describe("the browser-safe entry set", () => {
 });
 
 describe("reachableSourceModules", () => {
-  const files = REACHED.map((m) => path.relative(REPO_ROOT, m.file));
+  const files = REACHED.map((m) => repoRelative(m.file));
 
   it("follows imports transitively rather than stopping at the entry modules", () => {
     // `src/core/segment.ts` is three hops down from the barrel and reachable

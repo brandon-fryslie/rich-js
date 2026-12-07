@@ -4,7 +4,7 @@
 
 ## Compatibility
 
-rich-js runs on **Linux**, **macOS**, and **Windows**. It requires **Node.js ≥ 20** and is ESM-only.
+rich-js runs on **Linux**, **macOS**, and **Windows**. It requires **Node.js ≥ 20**.
 
 Color support varies by terminal:
 
@@ -22,6 +22,15 @@ rich-js detects your terminal's capabilities automatically and downsamples color
 ```sh
 npm install @promptctl/rich-js
 ```
+
+rich-js is published as ES modules, and both kinds of project load every entry point:
+
+- **An ES module** — a `.mts` or `.mjs` file, or any file in a package whose `package.json` has `"type": "module"` — imports it on every Node.js the package supports.
+- **A CommonJS project** — what `npm init -y` creates — loads it with `require()`, and so does TypeScript compiled to CommonJS or run with `npx tsx`, on a Node.js that can `require()` an ES module: 20.19 and later 20.x releases, 22.12 and later 22.x releases, and 23 onward. On 20.0–20.18, 21 and 22.0–22.11, `require()` throws `ERR_REQUIRE_ESM`; load it from an ES module file there.
+
+`@promptctl/rich-js/widgets` and `@promptctl/rich-js/template-bindings` also need an optional peer installed beside the package; [widgets](/widgets) and [template bindings](/template-bindings) name it.
+
+TypeScript in a CommonJS project type-checks every entry point under `"module": "nodenext"`, `"node20"` (TypeScript 5.9 or later) or `"commonjs"`. Under `node16` or `node18` it reports TS1479; switch to one of those three, or make the file an ES module as above. Before TypeScript 6, `"commonjs"` resolves with `node10`, which does not read `exports` and so finds the main entry point but reports TS2307 for each subpath; there, use `"nodenext"`, which needs TypeScript 5.8 or later.
 
 ## Quick start
 
