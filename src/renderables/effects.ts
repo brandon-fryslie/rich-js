@@ -1038,11 +1038,14 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
     while (seams.has(at(row, past))) past += step;
     return past;
   };
-  for (const cell of listed.filter(({ seam }) => seam)) {
-    for (const hex of new Set(SIDES.flatMap((side) => ownColor(colors, cell.pair, side) ?? []))) {
-      const beside = [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + cell.width, 1)].map((col) => index.get(`${at(cell.row, col)} ${hex}`)).find((i) => i !== undefined);
-      seats.set(`${at(cell.row, cell.col)} ${hex}`, beside ?? cover(cell, hex));
-    }
+  // Each color a seam cell shows, once per place: a seam and the unseen
+  // neighbour listed at its cell (`Drawn.all`) may share one, and that is one seat.
+  const seamColors = new Map(
+    listed.filter(({ seam }) => seam).flatMap((cell) => SIDES.flatMap((side) => ownColor(colors, cell.pair, side) ?? []).map((hex): [string, { cell: ListedCell; hex: string }] => [`${at(cell.row, cell.col)} ${hex}`, { cell, hex }])),
+  );
+  for (const [seat, { cell, hex }] of seamColors) {
+    const beside = [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + cell.width, 1)].map((col) => index.get(`${at(cell.row, col)} ${hex}`)).find((i) => i !== undefined);
+    seats.set(seat, beside ?? cover(cell, hex));
   }
   // Union-find over the covered columns: two of one color beside or above one another are one region.
   const parent = covered.map((_, i) => i);

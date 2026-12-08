@@ -327,6 +327,14 @@ describe("the wheel", () => {
     for (const t of [2400, 1e5]) expect(lookAt(listed, listed[0]!, t).fg.hex).not.toBe(lookAt(listed, listed[17]!, t).fg.hex);
   });
 
+  it("a seam and the unseen neighbour listed at its cell share a color as one: a later seam of that color keeps its pace", () => {
+    const [a, b, c] = fills as [ColorRgba, ColorRgba, ColorRgba];
+    // A cap of `a` at column 0, with and without its unseen neighbour's edge listed at that cell, and a later cap of `a`.
+    const row = (edge: readonly (EffectCell & ListedCell)[]): (EffectCell & ListedCell)[] => [shownAt(0, a, b, true), ...edge, ...run(b, 1, 8), ...run(c, 9, 8), shownAt(17, a, c, true)];
+    const [alone, listed] = [row([]), row([shownAt(0, a, c, true)])];
+    for (const t of [2400, 1e5]) expect(lookAt(listed, listed.at(-1)!, t).fg.hex).toBe(lookAt(alone, alone.at(-1)!, t).fg.hex);
+  });
+
   it("refuses a cell the frame does not list: no listing, no segment to turn it with", () => {
     const listed = run(fills[0]!, 0, 8);
     expect(() => lookAt(listed, shownAt(20, ink, fills[0]!), 300)).toThrow(/row 0, column 20.*Drawn\.all lists no such cell/);
