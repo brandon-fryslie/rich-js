@@ -72,7 +72,7 @@ describe("a harmony hue is its accent turned round the OKLCH wheel", () => {
   it.each(cases)("$hue-$harmony in $source", ({ palette, hue, harmony, turn }) => {
     const want = turned(palette.get(hue), turn);
     const got = palette.get(`${hue}-${harmony}` as HarmonyRole)!;
-    // The formula's colour exactly, through the one gamut map there is.
+    // The formula's color exactly, through the one gamut map there is.
     expect(got.hex).toBe(want.toRgba().hex);
     // And what that means: lightness kept, chroma kept or the most sRGB
     // allows, the hue the formula asked for — all within 8-bit rounding.
@@ -211,19 +211,32 @@ describe("a name the formulas cannot answer is a miss on every path", () => {
     expect(() => resolveColorRef(palette, name)).toThrow(JSON.stringify(name));
     expect(() => evaluate(palette, `{{ color "${name}" }}`)).toThrow(JSON.stringify(name));
   });
-  it("one that reads as an attempt at a harmony name says what a harmony name is", () => {
-    for (const name of ["primary-fan-90-4-5", "text-accent-split-3", "error-complement-lighten-9"]) {
-      expect(() => resolveColorRef(palette, name), name).toThrow(/a harmony name is <accent>-complement, -split-1, -split-2 or -fan-<spread>-<count>-<n>/);
+  it.each([
+    ["primary-fan-90-4-5", "n runs from 1 to count"],
+    ["primary-fan-360-2-1", "more than 0° and less than 360°"],
+    ["primary-fan-361-1-1", "spread is at most 360"],
+    ["primary-fan-90-04-2", "three integers written plainly"],
+    ["primary-fan-9007199254740993-2-1", "no larger than"],
+    ["text-accent-split-3", '"split-3" is not a harmony hue: one of complement, split-1, split-2'],
+    ["error-complement-lightn-2", "a harmony hue takes the suffixes error takes: -darken-1"],
+    ["text-primary-complement-muted", "text-"],
+  ])("%s says why it names no hue", (name, why) => {
+    expect(() => resolveColorRef(palette, name)).toThrow(`as a harmony name: `);
+    expect(() => resolveColorRef(palette, name)).toThrow(why);
+  });
+  it("a name not written as a harmony name gets the palette's suggestions, not the harmony rules", () => {
+    for (const name of ["primary-splitter", "primary-lighten-9", "primary-complementary"]) {
+      expect(() => resolveColorRef(palette, name), name).not.toThrow(/as a harmony name/);
+      expect(() => resolveColorRef(palette, name), name).toThrow(/did you mean/);
     }
-    expect(() => resolveColorRef(palette, "primary-lighten-9")).not.toThrow(/harmony name/);
   });
 });
 
 describe("HarmonyRole types a harmony name", () => {
-  it("a named harmony hue is a colour; a fan, whose numbers may be out of range, may be undefined; an unknown accent is no name", () => {
+  it("a named harmony hue is a color; a fan, whose numbers may be out of range, may be undefined; an unknown accent is no name", () => {
     const palette = getThemePalette("gruvbox");
     const named: ColorRgba = palette.get("text-warning-split-2");
-    // @ts-expect-error — a fan's numbers are not checked by the type, so its colour may be undefined
+    // @ts-expect-error — a fan's numbers are not checked by the type, so its color may be undefined
     const fan: ColorRgba = palette.get("accent-fan-90-4-2-lighten-1");
     // @ts-expect-error — teal is not an accent role
     const notOne: HarmonyRole = "teal-complement";

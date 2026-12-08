@@ -126,7 +126,7 @@ palette.get("surface-lighten-2"); // derived
 
 `new Palette(name, dark, roles)` takes a color for every role, so a palette with one missing does not compile; `palette.mapRoles` makes such a record from an existing palette.
 
-## Harmony hues — more colours from an accent
+## Harmony hues — more colors from an accent
 
 A palette also answers names for the hues that harmonize with each of its accents (`primary`, `secondary`, `accent`, `success`, `warning`, `error`), so a bar can use more decorative hues than a theme's three, or blend toward the hue opposite one it chose:
 
@@ -149,7 +149,7 @@ for (const name of names) {
 
 A harmony hue takes its accent's suffixes and derives them by the same rules: `-darken-1`…`-lighten-3`, `-muted`, and `text-`, which is held to read on its own muted form and on the palette's grounds as `text-primary` is. Examples are `primary-split-1-lighten-2`, `secondary-complement-muted` and `text-accent-fan-90-4-2`. `HarmonyRole` is the type naming them.
 
-A palette works these colours out when it is asked for them, and does not hold them. `vars` and `PALETTE_ROLES` stay the roles above, and the palette `adjustPalette` returns answers every harmony name from its own adjusted accents. The names reach every place a role name does: `palette.get`, `resolveColorRef`, and the [template](/template-bindings) `color` and `ramp`. A name the formulas cannot answer, such as `primary-split-3`, `primary-fan-90-4-5`, `primary-fan-360-2-1` or `primary-fan-90-04-2`, is not a role. `get` reads it as `undefined`, and `resolveColorRef` throws a `ColorRefError` naming it and saying what a harmony name may be. On the types: `get` on a named harmony hue such as `"primary-complement"` is a colour, and on a fan it is `ColorRgba | undefined`, since a fan's numbers are checked only when it runs.
+A palette works these colors out when it is asked for them, and does not hold them. `vars` and `PALETTE_ROLES` stay the roles above, and the palette `adjustPalette` returns answers every harmony name from its own adjusted accents. The names reach every place a role name does: `palette.get`, `resolveColorRef`, and the [template](/template-bindings) `color` and `ramp`. A name the formulas cannot answer, such as `primary-split-3`, `primary-fan-90-4-5`, `primary-fan-360-2-1` or `primary-fan-90-04-2`, is not a role. `get` reads it as `undefined`, and `resolveColorRef` throws a `ColorRefError` naming it and saying which rule it breaks. On the types: `get` on a named harmony hue such as `"primary-complement"` is a color, and on a fan it is `ColorRgba | undefined`, since a fan's numbers are checked only when it runs.
 
 ## adjustPalette — a whole theme at once
 

@@ -5,7 +5,7 @@ import { textFloor } from "./text-on.js";
 
 /**
  * An accent hue's family — its lightness ladder, its muted form and its
- * `text-` colour — and the rungs every shaded role climbs, following Textual's
+ * `text-` color — and the rungs every shaded role climbs, following Textual's
  * `ColorSystem`. [LAW:one-source-of-truth] The one statement of these rules:
  * `buildPalette` derives a palette's stored accent families from them, and a
  * palette's harmony hues (`harmony.ts`) derive theirs from the very same
@@ -46,7 +46,7 @@ export const lightness = <R extends ShadedRole>(root: R): Record<`${R}${Shade}`,
   ladder(root, (step) => (at) => shiftLightness(at(root), step));
 
 /** The roles an accent's family holds besides the accent itself. */
-export type AccentMember<A extends AccentRole> = `${A}${Shade}` | `${A}-muted` | `text-${A}`;
+export type AccentMember<A extends string> = `${A}${Shade}` | `${A}-muted` | `text-${A}`;
 
 /**
  * An accent's family, each rule reading only the accent and `background`:

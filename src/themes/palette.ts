@@ -1,7 +1,7 @@
 import type { ColorRgba } from "../core/color.js";
 import { Memo } from "../core/memo.js";
 import type { ACCENT_KEYS } from "./accent-family.js";
-import { harmonyColor, parseHarmony, type HarmonyRole, type NamedHarmonyRole } from "./harmony.js";
+import { harmonyColor, readHarmony, type HarmonyRole, type NamedHarmonyRole } from "./harmony.js";
 
 /** [LAW:one-source-of-truth] Read off `ACCENT_KEYS`, so that list names every accent. */
 export type AccentRole = (typeof ACCENT_KEYS)[number];
@@ -124,10 +124,10 @@ export class Palette {
   }
 
   #harmony(name: string): ColorRgba | undefined {
-    const harmony = parseHarmony(name);
+    const read = readHarmony(name);
     // [LAW:single-enforcer] Drawn as every stored role is, so a harmony hue
     // too is opaque or draws nothing.
-    return harmony === undefined ? undefined : this.#harmonies.get(name, () => this.#draw(harmonyColor(this, harmony)));
+    return read.kind === "hue" ? this.#harmonies.get(name, () => this.#draw(harmonyColor(this, read.harmony))) : undefined;
   }
 
   /** This palette's roles, each put through `color`: what a new palette is built from. */

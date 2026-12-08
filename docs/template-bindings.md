@@ -246,7 +246,7 @@ console.print(RichText.fromFragments(compiled({})));
 
 A theme's accent is a fill or a border, never text: text on a full `primary` is `text` on it, and an accent's own text is `text-accent`, drawn on its muted form. `textOn "intent" ground` is the color a theme's text draws in on any ground, in the pairings Textual draws its widgets in; [Text on a ground](/text-on) lists the intents and what happens on a ground the text does not read on. `contrastOn` stays for a ground no theme named.
 
-A name may also be a [harmony hue](/adjust#harmony-hues-—-more-colours-from-an-accent) of an accent, such as `color "primary-complement"` or `color "text-accent-split-1"`.
+A name may also be a [harmony hue](/adjust#harmony-hues-—-more-colors-from-an-accent) of an accent, such as `color "primary-complement"` or `color "text-accent-split-1"`.
 
 An unknown name throws, carrying near-miss suggestions drawn from the live palette. In a template that surfaces as an evaluation error at the exact call site — the signal an author, or an agent editing a config file, needs in order to fix it.
 
