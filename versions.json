@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-642",
-      "ref": "refs/pull/642/merge",
-      "sha": "773b2faa6c28456d61ba7561d5ab945694d6cab7",
-      "timestamp": "2026-12-08T22:36:19.952Z",
-      "commits": [
-        {
-          "sha": "773b2faa6c28456d61ba7561d5ab945694d6cab7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:33:54-07:00",
-          "message": "Merge 695f464d81fc4a952b1c46a3e086bd93f2e18cd3 into aae056961b6e26406813aaf26d3beb2af939602c\n"
-        },
-        {
-          "sha": "695f464d81fc4a952b1c46a3e086bd93f2e18cd3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:33:19-07:00",
-          "message": "chore: release rich-js 0.35.1\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "aae056961b6e26406813aaf26d3beb2af939602c",
-      "timestamp": "2026-12-08T22:35:14.062Z",
+      "sha": "1070b7ed89e736cb8de81e8687e66fe594be46f2",
+      "timestamp": "2026-12-08T22:54:41.122Z",
       "commits": [
         {
-          "sha": "aae056961b6e26406813aaf26d3beb2af939602c",
+          "sha": "1070b7ed89e736cb8de81e8687e66fe594be46f2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:32:50-07:00",
-          "message": "Reduce repeated separator color searches in steady effect frames (#641)\n\n* Reuse measured seam colors across steady effect frames\n\n* Retain coordinate reuse for live colors and avoid spelling indexed swatches\n\n* Reuse a retained color’s hex spelling across animation samples"
+          "timestamp": "2026-12-08T15:52:16-07:00",
+          "message": "chore: release rich-js 0.35.1 (#642)"
         }
       ]
     },
