@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-638",
+      "ref": "refs/pull/638/merge",
+      "sha": "0705a6370f84f58fcb78b8a980e7afb7342fcd7b",
+      "timestamp": "2026-12-08T12:11:45.537Z",
+      "commits": [
+        {
+          "sha": "0705a6370f84f58fcb78b8a980e7afb7342fcd7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:08:48-07:00",
+          "message": "Merge 22f4625f463f9ccfb5b0687b52f188b2fdb7206b into 380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e\n"
+        },
+        {
+          "sha": "22f4625f463f9ccfb5b0687b52f188b2fdb7206b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:08:03-07:00",
+          "message": "Reuse valid child layout across colour and glyph frames\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e",
