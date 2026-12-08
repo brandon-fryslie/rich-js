@@ -4,15 +4,22 @@
     {
       "version": "pr-636",
       "ref": "refs/pull/636/merge",
-      "sha": "92a2251acc47b139ad1420054ed1c9569a0b645b",
-      "timestamp": "2026-12-08T08:45:00.586Z",
+      "sha": "61ba3c33904ba541b9e4c75bf16aadb8c4310424",
+      "timestamp": "2026-12-08T08:48:45.501Z",
       "commits": [
         {
-          "sha": "92a2251acc47b139ad1420054ed1c9569a0b645b",
+          "sha": "61ba3c33904ba541b9e4c75bf16aadb8c4310424",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:42:14-07:00",
-          "message": "Merge 6cbae08dab7783d0811ae54c9ad2e445c05fc135 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+          "timestamp": "2026-12-08T08:46:01Z",
+          "message": "Merge 258d238cfce22d0ce8b94455943d5393aa826c54 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "258d238cfce22d0ce8b94455943d5393aa826c54",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:45:46-07:00",
+          "message": "Use the integration timeout for cold effects card setup\n"
         },
         {
           "sha": "6cbae08dab7783d0811ae54c9ad2e445c05fc135",
