@@ -47,6 +47,23 @@ function fixed(...segments: Segment[]): Renderable {
 const styled = new RichText("plain [bold red]hot[/] [on blue]cool[/] tail\nsecond line");
 
 describe("Effected — the identity effect", () => {
+  it("prepares identical child drawings once and prepares again when the child changes", () => {
+    let current = new Segment("first", Style.parse("bold"));
+    const child = { render: () => [current] };
+    const effect = vi.fn(identity);
+    const layer = new Effected(child, effect, { key: "fixture" });
+    const draw = (t: number) => [...layer.at(t).render({ maxWidth: 20 })][0];
+    expect(draw(0)).toBe(current);
+    current = new Segment(current.text, current.style);
+    expect(draw(1)).toBe(current);
+    expect(effect).toHaveBeenCalledTimes(1);
+    current = new Segment("next", current.style);
+    expect(draw(2)).toBe(current);
+    current = new Segment(current.text, Style.parse("reverse"));
+    expect(draw(3)).toBe(current);
+    expect(effect).toHaveBeenCalledTimes(3);
+  });
+
   it("draws byte-identical output", () => {
     for (const colorSystem of ["truecolor", "256", "ansi", null] as const) {
       expect(renderToString(effected(styled, identity), { width: 30, colorSystem })).toBe(
