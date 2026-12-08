@@ -4,15 +4,22 @@
     {
       "version": "pr-623",
       "ref": "refs/pull/623/merge",
-      "sha": "effba4325cd95cc058b660f6e75a977d6657d663",
-      "timestamp": "2026-12-08T00:39:23.290Z",
+      "sha": "63f7422ed99782857612b4b56ed7598a03a73adb",
+      "timestamp": "2026-12-08T00:52:48.829Z",
       "commits": [
         {
-          "sha": "effba4325cd95cc058b660f6e75a977d6657d663",
+          "sha": "63f7422ed99782857612b4b56ed7598a03a73adb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:36:39-07:00",
-          "message": "Merge 2a79afde746843e65a4b1a5412b1d12f352fac8a into cdeb75f1534672d4b5175eda2e4bd204f325f4da\n"
+          "timestamp": "2026-12-08T00:49:37Z",
+          "message": "Merge 69c27d996faca3f2c4a08051a1d7cffd6f59cf51 into cdeb75f1534672d4b5175eda2e4bd204f325f4da\n"
+        },
+        {
+          "sha": "69c27d996faca3f2c4a08051a1d7cffd6f59cf51",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:49:24-07:00",
+          "message": "Review pass 1: run and suspend carry every error on their promise, the clock and input reset join the hand-back list, a take drops a stale frame's declarations (fdj)\n\n- run/suspend: one error channel; the first frame and a resume run inside the take's try\n- suspend: reads the phase after its hand-back, so a stop from the send log never suspends the job; a synchronous host.suspend throw ends the app\n- end/suspend: tick() and input.reset() are attempted steps\n- SurfaceRenderer.take drops pending declarations (moved from DeclaredState.handBack)\n- reattached: a resend that throws fails the app\n- stop() before run() stops the app for good; run() rejects\n- comments: stale leave references; release's re-entry claim made true\n"
         },
         {
           "sha": "2a79afde746843e65a4b1a5412b1d12f352fac8a",
