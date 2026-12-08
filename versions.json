@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-634",
+      "ref": "refs/pull/634/merge",
+      "sha": "b3b6364398c1b601c32a8e6783da686306de1262",
+      "timestamp": "2026-12-08T07:54:07.339Z",
+      "commits": [
+        {
+          "sha": "b3b6364398c1b601c32a8e6783da686306de1262",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:51:18-07:00",
+          "message": "Merge 538f63be9e5192761a2359752e5bef968167b1a3 into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
+        },
+        {
+          "sha": "538f63be9e5192761a2359752e5bef968167b1a3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:51:05-07:00",
+          "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-633",
       "ref": "refs/pull/633/merge",
       "sha": "ecb166a14e6745cb6881f948c6673741ddb7f0d3",
