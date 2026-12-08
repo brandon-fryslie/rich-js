@@ -255,7 +255,7 @@ export class App implements FrameHost {
   private console: DrawingConsole;
   private drawing: Pick<ConsoleOptions, DrawOption>;
   // [LAW:single-enforcer] One ask at a time, through the one input reader:
-  // the next waits on the last, and `leave` ends the one in flight.
+  // the next waits on the last, and the hand-back ends the one in flight.
   private asking: Asking | null = null;
   private asked: Promise<unknown> = Promise.resolve();
   // DA1 replies still owed to asks that timed out. A terminal answers in the
@@ -266,7 +266,7 @@ export class App implements FrameHost {
   private _phase: AppPhase = "idle";
   // [LAW:one-source-of-truth] This take of the terminal, while the app holds
   // it, and whether it pushed the kitty keyboard: an ask's answer acts only on
-  // the take that asked, since `leave` can run between the answer and its
+  // the take that asked, since a hand-back can run between the answer and its
   // handler, and the hand-back pops exactly what its take pushed.
   private held: { pushed: boolean } | null = null;
   // The pointer's shape the app wants shown, declared on every frame: what the
@@ -482,9 +482,14 @@ export class App implements FrameHost {
    * it runs, as nothing after it would have without the app. An app runs once.
    */
   run(): Promise<void> {
-    if (this._phase !== "idle") {
-      return Promise.reject(new Error(`App.run: an app runs once, and this one is ${this._phase}`));
-    }
+    // [LAW:types-are-the-program] One channel: whatever taking the terminal or
+    // painting its first frame throws — an error raised after the app ended
+    // included — rejects the promise rather than escaping `run`.
+    return new Promise<void>((resolve) => resolve(this.taking()));
+  }
+
+  private taking(): Promise<void> {
+    if (this._phase !== "idle") throw new Error(`App.run: an app runs once, and this one is ${this._phase}`);
     const ran = new Promise<void>((resolve, reject) => {
       this.settle = (ending, errors) => {
         // The rest of a crash — its report, then its exit — is still running,
@@ -500,7 +505,10 @@ export class App implements FrameHost {
     });
     this._phase = "running";
     // Each subscription is held as it is made, so one that throws leaves the
-    // ones before it to be released.
+    // ones before it to be released. A take that fails part-way is released
+    // whole, since nothing records how far it got: a step it never reached is
+    // undone anyway — the alternate screen's leave among them, which on an
+    // xterm restores whatever cursor was saved before.
     try {
       this.host.start();
       this.subscriptions.push(this.host.onData((chunk) => this.input.feed(chunk)));
@@ -516,14 +524,11 @@ export class App implements FrameHost {
       // and the program then ends as it was going to.
       this.subscriptions.push(this.host.onExit(() => this.end("ended", [])));
       this.enter();
+      this.paint();
+      this.tick();
     } catch (error) {
       this.end("stopped", [error]);
-      return ran;
     }
-    // Outside the promise's executor, so an error this frame raises after the
-    // app has ended reaches `run`'s caller rather than the executor's silence.
-    this.paint();
-    this.tick();
     return ran;
   }
 
@@ -556,19 +561,26 @@ export class App implements FrameHost {
    * in raw mode Ctrl+Z arrives as a key.
    */
   suspend(): Promise<void> {
+    // One channel, as `run`'s: the hand-back runs in the executor, so it is
+    // still made before anything waits.
+    return new Promise<void>((resolve) => resolve(this.suspending()));
+  }
+
+  private suspending(): Promise<void> {
     if (this._phase !== "running") return Promise.resolve();
     this._phase = "suspended";
-    this.tick();
-    // What is half-read belongs to no one once the terminal is handed back.
-    this.input.reset();
     // Handed back now, before anything waits: whoever suspends reads a
-    // terminal already given back. A hand-back that failed ends the app.
-    const errors = attemptEach(this.release());
-    if (errors.length > 0) {
+    // terminal already given back. What is half-read belongs to no one then.
+    const errors = attemptEach([() => this.tick(), () => this.input.reset(), ...this.release()]);
+    // [LAW:single-enforcer] The phase says who holds the terminal: a step that
+    // stopped the app — from the send log, say — handed it back for good, and a
+    // hand-back that failed ends it. Either way the job is not suspended.
+    if (this._phase !== "suspended" || errors.length > 0) {
       this.end("stopped", errors);
       return Promise.resolve();
     }
-    return this.host.suspend().then(
+    // Called in an executor, so a suspend that throws ends the app as one that rejects does.
+    return new Promise<void>((resolve) => resolve(this.host.suspend())).then(
       () => this.resume(),
       (error: unknown) => this.end("stopped", [error]),
     );
@@ -581,11 +593,11 @@ export class App implements FrameHost {
     this._phase = "running";
     try {
       this.enter();
+      this.paint();
+      this.tick();
     } catch (error) {
-      return this.end("stopped", [error]);
+      this.end("stopped", [error]);
     }
-    this.paint();
-    this.tick();
   }
 
   /**
@@ -725,7 +737,14 @@ export class App implements FrameHost {
   // terminal only through a passthrough is sent again, since a client that
   // reattached shows none of it.
   private reattached(): void {
-    if (this._phase === "running") this.painter.resend();
+    if (this._phase !== "running") return;
+    // [LAW:no-silent-failure] The host calls this, not the program: a resend
+    // that throws ends the app, as a frame's write does.
+    try {
+      this.painter.resend();
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   // --- the terminal ---
@@ -747,9 +766,12 @@ export class App implements FrameHost {
       .catch((error: unknown) => this.fail(error));
   }
 
-  // The steps that hand the terminal back, in the order they run. What they
-  // undo is taken as they are listed, so a hand-back re-entered from one of
-  // them — from the send log, say — finds nothing left to undo.
+  // The steps that hand the terminal back, in the order they run. The take,
+  // the click reports and the owed replies are taken as the steps are listed,
+  // so a hand-back re-entered from one of them — from the send log, say — owes
+  // none of them again. The writes and raw mode are not taken: the phase,
+  // flipped before the list is made, is what keeps a re-entered hand-back from
+  // listing them twice.
   private release(): (() => void)[] {
     const held = this.held;
     this.held = null;
@@ -773,22 +795,23 @@ export class App implements FrameHost {
   // failure is a stop with its error, and the errors are the whole difference.
   private end(ending: Ending, errors: readonly unknown[]): void {
     const phase = this._phase;
+    // An app stopped before it ran holds nothing to hand back, and never takes
+    // the terminal: `run` refuses it.
+    this._phase = "stopped";
     // [LAW:no-silent-failure] An error after the app ended has no `run` left
     // to reject, so it is thrown to whoever raised it instead of dropped.
     if (phase === "idle" || phase === "stopped") {
       if (errors.length > 0) throw raised(errors);
       return;
     }
-    this._phase = "stopped";
-    this.tick();
-    this.input.reset();
     this.pointer = pointerShape("default");
     this._chrome = {};
     const subscriptions = this.subscriptions;
     this.subscriptions = [];
     // A suspended app handed the terminal back when it suspended.
     const release = phase === "running" ? this.release() : [];
-    this.settle(ending, [...errors, ...attemptEach([...subscriptions, ...release, () => this.host.stop()])]);
+    const steps = [() => this.tick(), () => this.input.reset(), ...subscriptions, ...release, () => this.host.stop()];
+    this.settle(ending, [...errors, ...attemptEach(steps)]);
   }
 
   // --- input ---

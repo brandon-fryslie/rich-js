@@ -173,7 +173,7 @@ Inside tmux, tmux answers OSC 10 and OSC 11 itself, with its client terminal's c
 
 While it runs, the app hides the cursor — but on the cell a frame asks for it, a focused [text field](/widgets#textinput)'s editing point, where it shows it in the shape asked for — switches the terminal to raw mode and, on the alternate surface, enters the alternate screen and turns on pointer reporting. All of it is undone when:
 
-- you call `stop()` — `run()` resolves;
+- you call `stop()` — `run()` resolves. Called before `run()`, it keeps the app from ever taking the terminal, and `run()` rejects;
 - the view throws while a frame is painted — `run()` rejects with that error;
 - a key or pointer handler throws — `run()` rejects with that error;
 - you call `fail(error)` — `run()` rejects with `error`. Code of yours that the app does not call — a timer, a promise's callback — ends the app this way when it throws, so the error reaches `run()`'s caller with the terminal already handed back;
@@ -183,7 +183,7 @@ In that last case the program still ends the way it would have without the app. 
 
 A handler registered with the host's `onExit` runs once, synchronously, as the program ends. If it throws, the ending is still the one above: the node host writes the error to stderr as a [traceback](/traceback), under a line saying an exit handler threw, and the process ends only once stderr has taken it. A promise the handler returns is not awaited.
 
-Every step of the hand-back is tried, even when one before it throws — a write to a stdout whose reader has gone, say — so raw mode is turned off and the host is stopped whatever happened first. What was thrown is raised once all of it has run: `run()` rejects with it, or, when more than one step threw, with an `AggregateError` holding each, the view's or `fail`'s error first. When the program is ending under the app, the app's own exit handler throws it, and the node host reports it as above.
+Every step of the hand-back is tried, even when one before it throws — a write to a stdout whose reader has gone, say — so raw mode is turned off and the host is stopped whatever happened first. What was thrown is raised once all of it has run: `run()` rejects with it, or, when more than one step threw, with an `AggregateError` holding each, the view's or `fail`'s error first. When the program is ending under the app, the app's own exit handler throws it, and the node host reports it as above. Taking the terminal is held to the same rule: a take, a first frame or a resume that throws ends the app with that error, and `run()` rejects with it rather than throwing.
 
 Any of these exits can be asked from inside a frame: a view that calls `stop()`, `fail()` or `suspend()` hands the terminal back there and then, and the frame it was drawing is not painted. An `onPaint` handler that stops the app is the last one called. What the app shows is another matter: setting `timeline`, `rate`, `terminal`, `terminalFeatures`, `pointerShape` or `chrome`, or calling `notify`, while a frame is drawn — from your `view` function, say — throws, as React refuses a state update in render, and fails the app.
 

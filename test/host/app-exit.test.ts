@@ -18,7 +18,10 @@ import { App } from "../../src/host/app.js";
 import { RichText } from "../../src/core/text.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
-import { frameRate } from "../../src/core/clock.js";
+import { frameRate, type Clock } from "../../src/core/clock.js";
+import { Animation } from "../../src/core/animation.js";
+import { Segment } from "../../src/core/segment.js";
+import { afterPass, type RenderOptions } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
 import { scriptedHost, type ScriptedHost } from "./scripted-host.js";
 
@@ -28,6 +31,29 @@ const ALT_OFF = `${ESC}[?1049l`;
 // The first byte of the mode-off write the hand-back makes: focus reports off.
 const MODE_OFF = `${ESC}[?1004l`;
 const KITTY = { terminalFeatures: { capabilities: declareCapabilities([], "kitty") } } as const;
+// A terminal that shows a progress indicator (OSC 9;4).
+const ITERM2 = { terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } } as const;
+const PROGRESS = `${ESC}]9;4;`;
+
+// A view that moves every moment, so the app's clock is ticking while it shows.
+const moving = Animation.map(Animation.time(), (t) => new RichText(`t=${t}`, { end: "" }));
+
+// `clock` with every timer's cancel throwing `error`.
+const cancelThrows = (clock: Clock, error: Error): Clock => ({
+  now: () => clock.now(),
+  every: (rate, tick) => {
+    clock.every(rate, tick);
+    return () => {
+      throw error;
+    };
+  },
+  at: (time, tick) => {
+    clock.at(time, tick);
+    return () => {
+      throw error;
+    };
+  },
+});
 
 // A later task: what `refresh` paints in.
 const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
@@ -348,5 +374,150 @@ describe("a suspend that fails", () => {
     await app.suspend();
     await expect(done).rejects.toBe(failed);
     expect(base.started()).toBe(false);
+  });
+});
+
+describe("an exit outside the hand-back's list", () => {
+  it("a clock whose cancel throws still releases raw mode, stops the host and rejects run with it", async () => {
+    const base = scriptedHost();
+    const failed = new Error("cancel");
+    const app = new App({ host: base, surface: "alternate", clock: cancelThrows(fakeClock(0), failed), view: moving });
+    const done = app.run();
+    app.stop();
+    await expect(done).rejects.toBe(failed);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+
+  it("a clock that refuses the first frame's timer ends the app with that error", async () => {
+    const base = scriptedHost();
+    const failed = new Error("no timers");
+    const clock: Clock = { ...fakeClock(0), every: () => { throw failed; } };
+    const app = new App({ host: base, surface: "alternate", clock, view: moving });
+    await expect(app.run()).rejects.toBe(failed);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+
+  it("a view that stops the app and then throws rejects run with what it threw, never throwing out of run", async () => {
+    const host = scriptedHost();
+    const failed = new Error("after the stop");
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      view: () => {
+        app.stop();
+        throw failed;
+      },
+    });
+    let ran: Promise<void> | undefined;
+    expect(() => (ran = app.run())).not.toThrow();
+    await expect(ran).rejects.toBe(failed);
+    expect(host.raw()).toBe(false);
+  });
+
+  it("a reattach whose resend throws ends the app with that error", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPIPE");
+    let broken = false;
+    const host = with_(base, {
+      write(data) {
+        if (broken) throw failed;
+        base.write(data);
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    broken = true;
+    base.resize({ cols: 30, rows: 5 });
+    // The resend's error first, then the hand-back's own writes to the broken output.
+    const error = await done.then(() => undefined, (thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors[0]).toBe(failed);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+
+  it("a stop before the run keeps the app from taking the terminal", async () => {
+    const host = scriptedHost();
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    app.stop();
+    await expect(app.run()).rejects.toThrow(/runs once, and this one is stopped/);
+    expect(host.output()).toBe("");
+    expect(host.raw()).toBe(false);
+  });
+});
+
+describe("a suspend asked where an exit can follow", () => {
+  it("in the host's suspend that throws ends the app with that error", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPERM");
+    const host = with_(base, {
+      suspend: () => {
+        throw failed;
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    await app.suspend();
+    await expect(done).rejects.toBe(failed);
+    expect(app.phase).toBe("stopped");
+    expect(base.started()).toBe(false);
+  });
+
+  it("stopped from the send log during its hand-back never suspends the job", async () => {
+    const host = scriptedHost();
+    let suspending = false;
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      terminalFeatures: { capabilities: declareCapabilities([], "kitty"), onSend: () => suspending && app.stop() },
+      view: new RichText("hi"),
+    });
+    const done = app.run();
+    // A shape on screen, so the hand-back has something to take away, and logs it.
+    app.pointerShape = "pointer";
+    suspending = true;
+    await app.suspend();
+    await done;
+    expect(host.suspends()).toBe(0);
+    expect(host.raw()).toBe(false);
+    expect(host.started()).toBe(false);
+  });
+
+  it("from a view, what its frame declares after it is not committed with the resumed frame", async () => {
+    const host = scriptedHost();
+    let suspended: Promise<void> | undefined;
+    let n = 0;
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      ...ITERM2,
+      view: {
+        render(options: RenderOptions) {
+          n += 1;
+          if (n === 2) {
+            suspended = app.suspend();
+            afterPass(() => options.declare?.({ kind: "progress", share: { completed: 1, total: 4 } }));
+          }
+          return [new Segment(`FRAME ${n}`)];
+        },
+      },
+    });
+    const done = app.run();
+    app.refresh();
+    await nextTask();
+    expect(host.suspends()).toBe(1);
+    const handedBack = host.output().length;
+    host.resume();
+    await suspended;
+    const resumed = host.output().slice(handedBack);
+    expect(resumed).toContain("FRAME 3");
+    expect(resumed).not.toContain(PROGRESS);
+    app.stop();
+    await done;
   });
 });
