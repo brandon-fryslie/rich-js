@@ -4,15 +4,22 @@
     {
       "version": "pr-637",
       "ref": "refs/pull/637/merge",
-      "sha": "cec979a004e590b290e9614ffe755816b5bc5e28",
-      "timestamp": "2026-12-08T11:43:51.635Z",
+      "sha": "8fc0c1f87a6bb061268425af8431eaae45172e52",
+      "timestamp": "2026-12-08T11:53:39.578Z",
       "commits": [
         {
-          "sha": "cec979a004e590b290e9614ffe755816b5bc5e28",
+          "sha": "8fc0c1f87a6bb061268425af8431eaae45172e52",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T11:41:58Z",
-          "message": "Merge 956c8ed4cf64090def8e24ff88c27801594356c6 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+          "timestamp": "2026-12-08T11:50:47Z",
+          "message": "Merge 2a8c32a7c9dccb1961117e7b75e611213432edcf into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "2a8c32a7c9dccb1961117e7b75e611213432edcf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:50:33-07:00",
+          "message": "Avoid palette matching and repeated geometry on moving truecolour frames\n"
         },
         {
           "sha": "956c8ed4cf64090def8e24ff88c27801594356c6",
