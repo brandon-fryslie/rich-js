@@ -10,7 +10,7 @@
  *
  * [LAW:effects-at-boundaries] Strings only. Deciding a kind needs the
  * specifier's text and nothing else, so nothing here reads a file or
- * resolves anything; `graph.ts` owns the resolution that follows an edge.
+ * resolves anything; `scripts/module-graph.ts` owns the resolution that follows an edge.
  */
 
 import { builtinModules } from "node:module";

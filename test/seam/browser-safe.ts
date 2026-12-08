@@ -26,8 +26,8 @@
 
 import ts from "typescript";
 import { repoRelative } from "../../scripts/repo-facts.js";
-import { runtimeModuleSpecifiers } from "./graph.js";
-import { isNameSlot } from "./identifiers.js";
+import { runtimeModuleSpecifiers } from "../../scripts/module-graph.js";
+import { isNameSlot } from "../../scripts/identifiers.js";
 import { classifySpecifier } from "./specifiers.js";
 
 /**

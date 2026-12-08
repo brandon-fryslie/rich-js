@@ -31,13 +31,13 @@
  * pitfalls when callers stack prompts in a loop.
  */
 
-import * as readline from "node:readline";
+import { createInterface } from "node:readline";
 import type { PromptInput } from "../renderables/prompt.js";
 
 export const nodeAsk: PromptInput = (prompt, console) => {
   console.print(prompt, { end: "", softWrap: true });
   return new Promise<string>((resolve) => {
-    const rl = readline.createInterface({
+    const rl = createInterface({
       input: process.stdin,
       // [LAW:types-are-the-program] exception: readline types its output as a
       // whole `NodeJS.WritableStream`, and a console's target is only a

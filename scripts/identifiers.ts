@@ -1,9 +1,10 @@
 /*
  * Where an identifier sits: naming something, or reading it.
  *
- * One purpose, shared by every rule here that scans for an ambient name.
- * `browser-safe.ts` asks whether the barrel reads `process` at module scope;
- * `ambient-process.ts` asks which files reach the host at all. Both must
+ * One purpose, shared by every rule that scans for an ambient name.
+ * `test/seam/browser-safe.ts` asks whether the barrel reads `process` at
+ * module scope; `process-reads.ts` finds every read of the host, which
+ * `test/seam/ambient-process.ts` holds to its registry. Both must
  * first discount the `process` that is a property key, an import alias, or
  * somebody's own declaration — the same question, so it lives once.
  *
@@ -32,7 +33,7 @@ export function isNameSlot(id: ts.Identifier): boolean {
   // same two names index the other module's exports instead.
   if (ts.isExportSpecifier(parent)) {
     // An erased specifier — `export { type process }` — references nothing
-    // at runtime, the same question the import side asks in `graph.ts`.
+    // at runtime, the same question the import side asks in `module-graph.ts`.
     if (parent.isTypeOnly || parent.parent.parent.isTypeOnly) return true;
     return isReExport(parent) || (parent.propertyName ?? parent.name) !== id;
   }

@@ -3,9 +3,11 @@
  *
  * One purpose: answer "which files under `src/` does this set of entry
  * modules pull in, and by what chain of imports". Every rule about the
- * graph — the browser-safe barrel here, the core dependency direction
- * next door — asks that question first and then scans what it got back,
- * so the walk itself knows about no rule at all.
+ * graph — the seam gates under `test/seam/` (the browser-safe barrel, the
+ * core dependency direction) and the docs runner's choice of the entry
+ * points its live library holds (`docs/.vitepress/live-entries.ts`) — asks
+ * that question first and then scans what it got back, so the walk itself
+ * knows about no rule at all.
  *
  * [LAW:effects-at-boundaries] No `ts.Program`, no type-checker. Module
  * reachability is a syntactic property of import specifiers, and building
@@ -16,7 +18,7 @@
 import ts from "typescript";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { REPO_ROOT, loadCompilerOptions, isUnderSrc } from "../../scripts/repo-facts.js";
+import { REPO_ROOT, loadCompilerOptions, isUnderSrc } from "./repo-facts.js";
 
 /**
  * A file the walk reached, with the import chain that reached it.
@@ -139,8 +141,14 @@ export function parseSourceFile(absPath: string): ts.SourceFile {
  * The alternative — skipping it — would silently shrink the graph, and a
  * guard test that quietly stops looking at part of the tree reports "safe"
  * for exactly the reason it should have reported "broken".
+ *
+ * `parse` is how a file becomes a tree. A caller walking from many roots
+ * separately passes one that keeps what it parsed, so each file is read once.
  */
-export function reachableSourceModules(roots: readonly string[]): ReachedModule[] {
+export function reachableSourceModules(
+  roots: readonly string[],
+  parse: (absPath: string) => ts.SourceFile = parseSourceFile,
+): ReachedModule[] {
   const options = loadCompilerOptions();
   const reached = new Map<string, ReachedModule>();
   const queue: ReachedModule[] = [];
@@ -154,7 +162,7 @@ export function reachableSourceModules(roots: readonly string[]): ReachedModule[
   for (const root of roots) enqueue(root, []);
   for (let i = 0; i < queue.length; i++) {
     const current = queue[i]!;
-    for (const specifier of runtimeModuleSpecifiers(parseSourceFile(current.file))) {
+    for (const specifier of runtimeModuleSpecifiers(parse(current.file))) {
       const target = resolveEdge(specifier.text, current.file, options);
       if (target === null) continue;
       enqueue(target, current.via);

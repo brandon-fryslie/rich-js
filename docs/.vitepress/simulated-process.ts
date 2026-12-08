@@ -225,6 +225,43 @@ class SimulatedProcess extends Events implements ConsoleEnvironment {
   }
 }
 
+/**
+ * The name of every member a program can read off the process stand-in. The
+ * docs runner keeps out of the live library an entry point whose code reads a
+ * member of `process` not named here (live-entries.ts).
+ *
+ * [LAW:one-source-of-truth] The class is the authority and the compiler holds
+ * this to it both ways: a member the class gains is missing here, and a name
+ * here the class lacks is an excess property, either one a type error.
+ */
+export const PROCESS_MEMBERS: ReadonlySet<string> = new Set(
+  Object.keys({
+    pid: true,
+    stdout: true,
+    stderr: true,
+    stdin: true,
+    env: true,
+    exit: true,
+    kill: true,
+    on: true,
+    off: true,
+    prependListener: true,
+    listenerCount: true,
+    emit: true,
+    removeAllListeners: true,
+  } satisfies Record<keyof SimulatedProcess, true>),
+);
+
+/**
+ * The events the process stand-in raises: `exit`, from the program's own
+ * `process.exit`. Nothing outside the page can signal it, and a program that
+ * throws ends its run rather than reaching an `uncaughtException` listener, so
+ * a listener for any other event is added and never called. The docs runner
+ * keeps out of the live library an entry point that listens on `process` for
+ * any other event (live-entries.ts).
+ */
+export const PROCESS_EVENTS: ReadonlySet<string> = new Set(["exit"]);
+
 /** The part of Node's global `console` a program writes with. */
 type ProgramConsole = Readonly<Record<"log" | "info" | "debug" | "warn" | "error", (...args: unknown[]) => void>>;
 

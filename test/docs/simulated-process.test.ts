@@ -31,12 +31,13 @@ function terminal(columns: number): TestTerminal {
   const exits: number[] = [];
   const wheels: number[] = [];
   let deliver: ((chunk: string) => void) | undefined;
+  const decoder = new TextDecoder();
   return {
     columns,
     rows: 24,
     isTTY: true,
     env: { TERM: "xterm-256color", COLORTERM: "truecolor" },
-    write: (chunk) => output.push(String(chunk)),
+    write: (chunk) => output.push(typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true })),
     onInput: (to) => {
       deliver = to;
     },
@@ -251,6 +252,23 @@ describe("runInTerminal", () => {
       term,
     );
     expect(term.wheels).toEqual([-2]);
+  });
+
+  it("shows on the terminal the report a NodeTerminalHost writes when an exit handler throws", async () => {
+    const term = terminal(75);
+    const host = JSON.stringify(resolve(REPO_ROOT, "src/node/terminal-host.ts"));
+    await runInTerminal(
+      await bundleExample(`
+        import { NodeTerminalHost } from ${host};
+        new NodeTerminalHost().onExit(() => { throw new Error("cleanup failed"); });
+        process.exit(0);
+      `),
+      term,
+    );
+    const shown = stripAnsi(term.output.join(""));
+    expect(shown).toContain("An exit handler threw as the program ended");
+    expect(shown).toContain("cleanup failed");
+    expect(term.exits).toEqual([0]);
   });
 
   it("answers a nodeAsk prompt with the line typed at the terminal, echoed as it is typed", async () => {

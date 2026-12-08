@@ -32,32 +32,7 @@
  * unify them.
  */
 
-import ts from "typescript";
-import { repoRelative } from "../../scripts/repo-facts.js";
-import { isNameSlot } from "./identifiers.js";
-
-/** The global this rule is about. */
-const AMBIENT_HOST = "process";
-
-/**
- * What a read takes off the ambient host.
- *
- * [LAW:types-are-the-program] Two variants rather than a member name that is
- * sometimes absent. A named read is bounded by that name; a read of the object
- * itself is bounded by nothing this scan can see, and the entry that permits
- * one has to argue what bounds it instead. Collapsing them into one optional
- * field would let the weaker claim be written where the stronger one is meant.
- */
-export type HostSurface =
-  | { readonly kind: "member"; readonly name: string }
-  | { readonly kind: "object" };
-
-/** One place in `src/` that reads the ambient host. */
-export interface AmbientRead {
-  readonly file: string;
-  readonly line: number;
-  readonly surface: HostSurface;
-}
+import { WHOLE_OBJECT, member, sameSurface, describeSurface, type AmbientRead, type HostSurface } from "../../scripts/process-reads.js";
 
 /**
  * A file permitted to reach the host, the surface it takes, and why.
@@ -74,8 +49,6 @@ export interface HostAccess {
   readonly why: string;
 }
 
-const member = (name: string): HostSurface => ({ kind: "member", name });
-const WHOLE_OBJECT: HostSurface = { kind: "object" };
 
 /**
  * Every file in `src/` that reaches node's ambient `process`.
@@ -141,47 +114,6 @@ export const HOST_ACCESS: readonly HostAccess[] = [
   },
 ];
 
-/**
- * Every read of the ambient host in `sf`, in source order.
- *
- * `typeof process` is not a read and is skipped. It is the one expression in
- * the language that can mention an unbound name without throwing, and it takes
- * nothing off the host — it asks whether a host is there. Counting it would
- * put a whole-object entry against every file that guards carefully, which
- * inverts the signal this list exists to carry. Nothing hides behind the
- * skip: whatever the guard protects is itself a read, so
- * `typeof process === "undefined" ? {} : process.env` still reports `env`.
- *
- * Its type-query twin — `typeof process.env` in a type position — is pruned as
- * a whole subtree rather than matched on the identifier's parent, which is
- * what makes the dotted spelling come out right: there the parent is the
- * `QualifiedName`. That is the only exemption for a type position. Type nodes
- * are otherwise walked, unlike in `browser-safe.ts`, which prunes them all and
- * pays for it by re-entering class `extends` clauses — a type node that runs.
- *
- * Shadowing is deliberately unanswered. A file that binds its own `process`
- * reports anyway and has to say so in an entry. Answering it properly needs
- * scope resolution, and the strict direction costs nothing while nothing in
- * `src/` shadows the name — where a lenient one would silently excuse a real
- * read the day something did.
- */
-export function ambientProcessReads(sf: ts.SourceFile): AmbientRead[] {
-  const file = repoRelative(sf.fileName);
-  const out: AmbientRead[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isTypeQueryNode(node)) return;
-    if (ts.isIdentifier(node) && node.text === AMBIENT_HOST && isHostRead(node)) {
-      out.push({
-        file,
-        line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
-        surface: surfaceOf(node),
-      });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  return out;
-}
 
 /** Reads no entry in the registry covers — the violations. */
 export function unregistered(
@@ -216,12 +148,6 @@ export function describeRead(read: AmbientRead): string {
   return `  ${read.file}:${read.line} — reads ${describeSurface(read.surface)}`;
 }
 
-/** How a surface is spelled in source, which is how a failure should name it. */
-export function describeSurface(surface: HostSurface): string {
-  return surface.kind === "member"
-    ? `\`process.${surface.name}\``
-    : "`process` itself, whole";
-}
 
 function permits(
   registry: readonly HostAccess[],
@@ -237,30 +163,4 @@ function matches(read: AmbientRead, file: string, surface: HostSurface): boolean
   return read.file === file && sameSurface(read.surface, surface);
 }
 
-function sameSurface(a: HostSurface, b: HostSurface): boolean {
-  return a.kind === "member" && b.kind === "member" ? a.name === b.name : a.kind === b.kind;
-}
 
-/** Whether this occurrence of the name reads the global rather than naming a slot. */
-function isHostRead(id: ts.Identifier): boolean {
-  return !ts.isTypeOfExpression(id.parent) && !isNameSlot(id);
-}
-
-/**
- * What is taken off the host at this occurrence.
- *
- * An element access resolves to a member only when its key is a literal;
- * `process[name]` could be any property, so it reports as the whole object and
- * has to be argued for as one.
- */
-function surfaceOf(id: ts.Identifier): HostSurface {
-  const parent = id.parent;
-  if (ts.isPropertyAccessExpression(parent) && parent.expression === id) {
-    return member(parent.name.text);
-  }
-  if (ts.isElementAccessExpression(parent) && parent.expression === id) {
-    const key = parent.argumentExpression;
-    if (ts.isStringLiteralLike(key)) return member(key.text);
-  }
-  return WHOLE_OBJECT;
-}

@@ -22,7 +22,7 @@
 import ts from "typescript";
 import path from "node:path";
 import { REPO_ROOT, isPathInside, repoRelative } from "../../scripts/repo-facts.js";
-import { moduleSpecifiers, reachableSourceModules, resolveEdge } from "./graph.js";
+import { moduleSpecifiers, reachableSourceModules, resolveEdge } from "../../scripts/module-graph.js";
 
 /**
  * An upward edge the architecture accepts, and the reason it does.

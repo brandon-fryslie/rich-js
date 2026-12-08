@@ -18,7 +18,7 @@ import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import path from "node:path";
 import { REPO_ROOT, ENTRY_MODULES, loadCompilerOptions, isBehindNodeAirlock, repoRelative } from "../../scripts/repo-facts.js";
-import { reachableSourceModules, parseSourceFile, resolveEdge } from "./graph.js";
+import { reachableSourceModules, parseSourceFile, resolveEdge } from "../../scripts/module-graph.js";
 import {
   browserSafetyViolations,
   describeViolation,

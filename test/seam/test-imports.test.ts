@@ -18,7 +18,7 @@ import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import path from "node:path";
 import { REPO_ROOT, isPathInside, listTypeScriptFiles, repoRelative } from "../../scripts/repo-facts.js";
-import { moduleSpecifiers, parseSourceFile } from "./graph.js";
+import { moduleSpecifiers, parseSourceFile } from "../../scripts/module-graph.js";
 import { classifySpecifier } from "./specifiers.js";
 
 /** Every region of the repository that is not test code. */

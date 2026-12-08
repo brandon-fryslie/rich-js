@@ -26,7 +26,7 @@
  *     accumulate permissions nobody needs.
  *
  * [LAW:effects-at-boundaries] Nothing here reads a file. The reachability
- * arrives as data — `graph.ts` gathers it at the edge — so the verdict is a
+ * arrives as data — `scripts/module-graph.ts` gathers it at the edge — so the verdict is a
  * pure function of (what the graph found, what the manifest says, what the
  * table allows), and the fixtures next door can hand it a graph this
  * repository does not contain.

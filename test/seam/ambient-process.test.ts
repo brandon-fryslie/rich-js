@@ -22,15 +22,9 @@ import { describe, it, expect } from "vitest";
 import ts from "typescript";
 import path from "node:path";
 import { REPO_ROOT, listTypeScriptFiles, isBehindNodeAirlock, repoRelative } from "../../scripts/repo-facts.js";
-import { parseSourceFile } from "./graph.js";
-import {
-  HOST_ACCESS,
-  ambientProcessReads,
-  unregistered,
-  unexercised,
-  describeRead,
-  describeSurface,
-} from "./ambient-process.js";
+import { parseSourceFile } from "../../scripts/module-graph.js";
+import { ambientProcessReads, describeSurface } from "../../scripts/process-reads.js";
+import { HOST_ACCESS, unregistered, unexercised, describeRead } from "./ambient-process.js";
 
 const SRC_FILES = listTypeScriptFiles("src");
 

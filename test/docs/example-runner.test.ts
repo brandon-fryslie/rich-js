@@ -342,10 +342,20 @@ describe("a live block", () => {
     expect(await liveCardOutput(imported!)).toContain("boxed");
   });
 
-  // A file past the entry points, an entry point the worker cannot run, and an entry point by its file.
-  it.each(["../src/renderables/panel.js", "@promptctl/rich-js/node/save", "../src/index.js"])("refuses a block importing %s, which the library does not hold", async (specifier) => {
+  // A file past the entry points and an entry point by its file.
+  it.each(["../src/renderables/panel.js", "../src/index.js"])("refuses a block importing %s, which the library does not hold", async (specifier) => {
     const deep = `import * as m from "${specifier}";\nconsole.print(Object.keys(m));`;
     await expect(run(page("# t", fence(deep, "ts live")))).rejects.toThrow(`fixture.md:3: a live example cannot import ${specifier}; it may import`);
+  });
+
+  it.each([
+    ["@promptctl/rich-js/node/save", "src/node/save.ts imports writeFileSync from node:fs"],
+    ["@promptctl/rich-js/node/traceback", 'src/node/traceback.ts listens for process "uncaughtException"'],
+  ])("refuses a block importing %s, an entry point the worker cannot run, saying what it lacks", async (specifier, lack) => {
+    const deep = `import * as m from "${specifier}";\nconsole.print(Object.keys(m));`;
+    await expect(run(page("# t", fence(deep, "ts live")))).rejects.toThrow(
+      `fixture.md:3: a live example cannot import ${specifier}; ${lack}, which the browser worker it runs in lacks`,
+    );
   });
 
   it("runs a block reading import.meta.hot, which the card gives each file", async () => {

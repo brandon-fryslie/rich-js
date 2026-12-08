@@ -74,6 +74,7 @@ import {
   type ExampleProgram,
 } from "./example-program.js";
 import { runInTerminal, type SimulatedTerminal } from "./simulated-process.js";
+import { STAND_INS, entryReaches } from "./live-entries.js";
 import { LIBRARY_BINDING } from "./live-library.js";
 import { standalonePrograms, type Checked, type Standalone } from "./example-slice.js";
 import { encodeProgram } from "./playground-hash.js";
@@ -164,9 +165,6 @@ export class ExampleCompiler {
   }
 }
 
-/** What a program's `node:readline` is under the simulated process, so `nodeAsk` reads from its terminal. */
-const READLINE_STAND_IN = path.join(REPO_ROOT, "docs", ".vitepress", "node-readline.ts");
-
 /**
  * `source` as the one self-contained script `runInTerminal` takes: every
  * import inlined, this package's entry points resolved to `src/`, and every
@@ -205,35 +203,19 @@ const generated = (source: string): Entry => ({ file: PROGRAM_FILE, source });
 /** A specifier naming a package, not a file. */
 const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolute(id);
 
-/**
- * What a live block may import: every entry point of this package but the two
- * that need a part of Node the worker has no stand-in for (`node:fs` for
- * `save`, the process's crash hooks for `traceback`), named by source file so
- * the package's name stays in `package.json`, and the optional peers the entry
- * points import, which package.json's `peerDependencies` names.
- */
-const NO_STAND_IN: ReadonlySet<string> = entryFiles(["src/node/save.ts", "src/node/traceback.ts"]);
+/** Each entry point of this package, by specifier, and what it reaches that a live program's worker lacks (live-entries.ts). */
+const ENTRY_REACHES = entryReaches(ENTRY_BY_SPECIFIER, STAND_INS);
 
-/**
- * `files`, each the source file of an entry point. [LAW:no-silent-failure] One
- * that no `package.json` export resolves to would exempt nothing, and the
- * entry it meant to name would rejoin the live library unnoticed, so it is
- * refused when this module loads.
- */
-function entryFiles(files: readonly string[]): ReadonlySet<string> {
-  const entries = new Set(ENTRY_BY_SPECIFIER.values());
-  const stale = files.filter((file) => !entries.has(file));
-  if (stale.length > 0) {
-    throw new Error(`example-runner: NO_STAND_IN names ${stale.join(", ")}, which no package.json export resolves to`);
-  }
-  return new Set(files);
-}
-
-/** The entry points the live library holds, each by the file under `src/` it is. */
+/** The entry points the live library holds, each by the file under `src/` it is: those whose code reaches nothing the worker lacks. */
 const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
-  [...ENTRY_BY_SPECIFIER].filter(([, file]) => !NO_STAND_IN.has(file)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
+  [...ENTRY_REACHES].filter(([, { lacks }]) => lacks.length === 0).map(([specifier, { file }]) => [path.join(REPO_ROOT, file), specifier]),
 );
 
+/**
+ * What a live block may import: the entry points the live library holds, and
+ * the optional peers they import, which package.json's `peerDependencies`
+ * names.
+ */
 const LIVE_LIBRARY_PACKAGES: readonly string[] = [
   ...SPECIFIER_BY_ENTRY.values(),
   ...Object.keys(PACKAGE_MANIFEST.peerDependencies ?? {}),
@@ -326,7 +308,7 @@ async function bundleOnce(entry: Entry, shape: BundleShape): Promise<Bundled> {
         resolveId(id, importer) {
           return id === entry.file ? id
             : onLibrary ? libraryImport(id, importer, () => this.resolve(id, importer, { skipSelf: true }))
-            : id === "node:readline" ? READLINE_STAND_IN
+            : STAND_INS.builtins.has(id) ? STAND_INS.builtins.get(id)!
             : ENTRY_BY_SPECIFIER.has(id) ? path.join(REPO_ROOT, ENTRY_BY_SPECIFIER.get(id)!)
             : null;
         },
@@ -629,7 +611,9 @@ const isModuleOnly = (node: ts.Node): boolean =>
  */
 export function refuseOffLibrary(at: string, specifier: string, clause: ts.ImportClause | undefined): void {
   if (!LIVE_LIBRARY_PACKAGES.includes(specifier)) {
-    throw new Error(`${at}: a live example cannot import ${specifier}; it may import ${LIVE_LIBRARY_PACKAGES.join(", ")}`);
+    const lacks = ENTRY_REACHES.get(specifier)?.lacks ?? [];
+    const why = lacks.map((lack) => `; ${lack}, which the browser worker it runs in lacks`).join("");
+    throw new Error(`${at}: a live example cannot import ${specifier}${why}; it may import ${LIVE_LIBRARY_PACKAGES.join(", ")}`);
   }
   if (clause?.name !== undefined) throw new Error(`${at}: ${specifier} is imported by default, which the live library does not carry`);
 }
