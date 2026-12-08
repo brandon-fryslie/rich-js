@@ -354,8 +354,9 @@ function onlySlots(depth: ColorDepth): boolean {
  * A color exactly, as a key: an opaque one's channels as one number, a
  * translucent one's spelled out with its alpha, so no two colors share one.
  */
-function colorKey({ red, green, blue, alpha }: ColorRgba): string | number {
-  return alpha === 1 ? (red << 16) | (green << 8) | blue : `${red},${green},${blue},${alpha}`;
+function colorKey(color: ColorRgba): string | number {
+  const { red, green, blue, alpha } = color;
+  return alpha === 1 ? ColorRgba.rgb24(color) : `${red},${green},${blue},${alpha}`;
 }
 
 /**

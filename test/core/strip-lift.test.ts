@@ -96,6 +96,25 @@ describe("a join between grounds too close to tell apart", () => {
     }
   });
 
+  // 0.35.0's exact arrow colors. The two alpha bytes straddle a rounding
+  // boundary when laid on black. The yellow ray reaches the sRGB gamut edge.
+  it.each([
+    ["#66666680", "#333333", "#292929", "#262626", 8],
+    ["#333333", "#66666680", "#292929", "#262626", 8],
+    ["#66666681", "#333333", "#3e3e3e", "#262626", 8],
+    ["#fff000", "#fff100", "#fff568", "#ffd700", 7],
+    ["#080010", "#150032", "#080010", "#080808", 8],
+    ["red", "color(1)", 0, 0, 0],
+  ] as const)("preserves %s on %s through repeated draws at every depth", (left, right, rgb, cube, slot) => {
+    const drawn = (depth: ColorDepth) => {
+      const ink = seam("powerline", left, right, depth)[0]!.style!.drawnColors(depth).color!;
+      return ink.fixedValue?.hex ?? ink.number;
+    };
+    for (const depth of [ColorDepth.TRUECOLOR, ColorDepth.EIGHT_BIT, ColorDepth.STANDARD, ColorDepth.TRUECOLOR]) {
+      expect(drawn(depth)).toEqual(depth === ColorDepth.TRUECOLOR ? rgb : depth === ColorDepth.EIGHT_BIT ? cube : slot);
+    }
+  });
+
   // Measured through the separator itself: powerline's arrow between two cells of
   // one ground, drawn at each depth — truecolor and 256 by the color the
   // terminal shows, sixteen colors by its slot.

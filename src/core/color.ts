@@ -43,6 +43,11 @@ function assertChannel(name: string, v: number): void {
  * constructor throws rather than silently masking out-of-range input.
  */
 export class ColorRgba {
+  /** Three validated sRGB channels packed as one 24-bit unsigned integer. */
+  static rgb24({ red, green, blue }: ColorRgba): number {
+    return (red << 16) | (green << 8) | blue;
+  }
+
   constructor(
     readonly red: number,
     readonly green: number,
@@ -874,8 +879,7 @@ export class ColorSpec {
     if (was === now && now.alpha === 1) return undefined;
     if (depth === ColorDepth.TRUECOLOR && now.alpha === 1) {
       if (was.red === now.red && was.green === now.green && was.blue === now.blue) return undefined;
-      const rgb = (now.red << 16) | (now.green << 8) | now.blue;
-      return truecolorMoves.get(rgb, () => ColorSpec.fromRgba(now));
+      return truecolorMoves.get(ColorRgba.rgb24(now), () => ColorSpec.fromRgba(now));
     }
     const bySlot = movesMemo.get(theme, () => new Memo());
     const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { MEMO_MAX } from "../../src/core/memo.js";
 import { ColorRgba, relativeLuminance } from "../../src/core/color.js";
 import {
   IDENTITY,
@@ -13,6 +14,19 @@ import {
 const PRECISION = 0.005;
 
 describe("Oklch.fromRgba — reference values", () => {
+  it("keeps alpha exact across allocations and recomputes the same coordinates when a color ages out", () => {
+    const color = (alpha: number) => new ColorRgba(33, 52, 117, alpha);
+    const retained = color(1);
+    const first = Oklch.fromRgba(retained);
+    for (const alpha of [0.5, 0.501, 0.99999999, 1]) {
+      const next = Oklch.fromRgba(color(alpha));
+      expect([next.l, next.c, next.h, next.alpha]).toEqual([first.l, first.c, first.h, alpha]);
+    }
+    for (let i = 0; i <= MEMO_MAX; i++) Oklch.fromRgba(new ColorRgba(0, i >> 8, i & 255));
+    expect(Oklch.fromRgba(retained)).toBe(first);
+    expect(Oklch.fromRgba(color(1))).toEqual(first);
+  });
+
   it("pure red", () => {
     const c = Oklch.fromRgba(new ColorRgba(255, 0, 0));
     expect(c.l).toBeCloseTo(0.628, 2);

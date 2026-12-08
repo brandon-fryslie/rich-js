@@ -29,8 +29,9 @@
 import type { Anchor } from "./anchor.js";
 import { Segment } from "./segment.js";
 import { Style } from "./style.js";
-import { ColorDepth, ColorSpec, SURFACE_BLACK } from "./color.js";
-import { Oklch } from "./oklch.js";
+import { Memo } from "./memo.js";
+import { ColorDepth, ColorRgba, ColorSpec, SURFACE_BLACK } from "./color.js";
+import { Oklch, lightnessRay } from "./oklch.js";
 import { cellLen } from "./cells.js";
 import { fnv1aUnit } from "./fnv1a.js";
 import { drawable, getStyle, isAscii, render, type Measurable, type Renderable, type RenderOptions } from "./protocol.js";
@@ -478,16 +479,7 @@ function standsOff(ink: ColorSpec, ground: ColorSpec): boolean {
 // truecolor writer draws, so the walk passes over none of them.
 const LIFT_STEP = 0.001;
 
-// The steps along `origin`'s lightness ray, its chroma and hue held, in the
-// order the lift tries them: the smaller move first, and at an equal move the
-// lighter, out to black and to white.
-function* lightnessRay(origin: Oklch): Iterable<Oklch> {
-  for (let k = 1; k * LIFT_STEP <= 1; k++) {
-    for (const l of [origin.l + k * LIFT_STEP, origin.l - k * LIFT_STEP]) {
-      if (l >= 0 && l <= 1) yield new Oklch(l, origin.c, origin.h);
-    }
-  }
-}
+const seamLifts = new Memo<ColorSpec | false, number>();
 
 /**
  * `ink`, a glyph's color on `ground`, held at least `SEAM_MIN_DELTA_E` off it
@@ -511,27 +503,44 @@ function* lightnessRay(origin: Oklch): Iterable<Oklch> {
  */
 function standOff(ink: ColorSpec | undefined, ground: ColorSpec | undefined, depth: ColorDepth): ColorSpec | undefined {
   if (ink === undefined || ground === undefined) return ink;
-  const drawn = (color: ColorSpec, at?: ColorDepth) => new Style({ color, bgcolor: ground }).drawnColors(at);
-  const { color: shown, bgcolor: under } = drawn(ink, depth);
-  if (standsOff(shown!, under!)) return ink;
-  // The ray starts from the ink as it is laid on its ground, before a depth
-  // rounds it; ink the terminal's theme draws starts from the color the
-  // default terminal theme gives it. Ink that vanishes is drawn in the same
-  // kind as its ground — both fixed, or both the theme's — and every step is
-  // drawn in that kind too, so it is measured as the ink was. Ink the depth
-  // draws as the theme's (a slot, or a mix reaching one at truecolor) steps
-  // between slots: an RGB beside a color only the terminal knows could be
-  // that very color. Ink the depth fixes (that same mix is a cube entry at
-  // 256) steps between fixed colors, for the same reason turned round.
-  const laid = drawn(ink).color!;
-  const kind = shown!.fixedValue === undefined ? ColorDepth.STANDARD : ColorDepth.TRUECOLOR;
-  for (const step of lightnessRay(Oklch.fromRgba(laid.getTruecolor()))) {
-    const candidate = drawn(ColorSpec.fromRgba(step.toRgba()).downgrade(kind), depth).color!;
-    if (standsOff(candidate, under!)) return candidate;
-  }
-  // [LAW:no-silent-failure] Unreachable: the ray runs out to black and to
-  // white, and no ground lies within the floor of both, nor is one slot both.
-  throw new Error(`no color on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
+  const style = new Style({ color: ink, bgcolor: ground });
+  const { color: shown, bgcolor: under } = style.drawnColors(depth);
+  const lift = (): ColorSpec | false => {
+    if (standsOff(shown!, under!)) return false;
+    // The ray starts from the ink as it is laid on its ground, before a depth
+    // rounds it; ink the terminal's theme draws starts from the color the
+    // default terminal theme gives it. Ink that vanishes is drawn in the same
+    // kind as its ground — both fixed, or both the theme's — and every step is
+    // drawn in that kind too, so it is measured as the ink was. Ink the depth
+    // draws as the theme's (a slot, or a mix reaching one at truecolor) steps
+    // between slots: an RGB beside a color only the terminal knows could be
+    // that very color. Ink the depth fixes (that same mix is a cube entry at
+    // 256) steps between fixed colors, for the same reason turned round.
+    const laid = style.drawnColors().color!;
+    const kind = shown!.fixedValue === undefined ? ColorDepth.STANDARD : ColorDepth.TRUECOLOR;
+    const fixedGround = depth === ColorDepth.TRUECOLOR && kind === ColorDepth.TRUECOLOR ? under!.fixedValue : undefined;
+    const groundLab = fixedGround && Oklch.fromRgba(fixedGround);
+    for (const step of lightnessRay(Oklch.fromRgba(laid.getTruecolor()), LIFT_STEP)) {
+      // An opaque step on a fixed truecolor ground already has the bytes
+      // the terminal will draw. Allocate a ColorSpec only for the chosen step.
+      if (groundLab) {
+        if (Oklch.fromRgba(step).deltaE(groundLab) >= SEAM_MIN_DELTA_E) return ColorSpec.fromRgba(step);
+        continue;
+      }
+      const candidate = ColorSpec.fromRgba(step).downgrade(kind).downgrade(depth);
+      if (standsOff(candidate, under!)) return candidate;
+    }
+    // [LAW:no-silent-failure] Unreachable: the ray runs out to black and to
+    // white, and no ground lies within the floor of both, nor is one slot both.
+    throw new Error(`no color on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
+  };
+  // [LAW:locality-or-seam] In truecolor the flattened RGB pair determines
+  // the entire ray. Cache the correction only, so a pair already apart
+  // keeps the caller's original (possibly translucent) ink.
+  const a = shown!.fixedValue, b = under!.fixedValue;
+  if (depth !== ColorDepth.TRUECOLOR || !a || !b) return lift() || ink;
+  const pair = ColorRgba.rgb24(a) * 0x1000000 + ColorRgba.rgb24(b);
+  return seamLifts.get(pair, lift) || ink;
 }
 
 /** A neighbour a join cell paints with, and its edge as the cell was resolved from it. */
