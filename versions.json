@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-630",
+      "ref": "refs/pull/630/merge",
+      "sha": "a5a52a35adae4797e477aa51e843db97a00fbb8e",
+      "timestamp": "2026-12-08T05:20:44.955Z",
+      "commits": [
+        {
+          "sha": "a5a52a35adae4797e477aa51e843db97a00fbb8e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:18:20-07:00",
+          "message": "Merge be673f0904ec11fd343bcf2f8f3b8f6074b9aed5 into ae6d837f0d1152d9202c78c57f685af2277efb65\n"
+        },
+        {
+          "sha": "be673f0904ec11fd343bcf2f8f3b8f6074b9aed5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:17:57-07:00",
+          "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-628",
       "ref": "refs/pull/628/merge",
       "sha": "7381afcbf7f79ec2988a5bc013ba9d8d2f12152f",
