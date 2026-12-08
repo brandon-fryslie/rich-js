@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-640",
-      "ref": "refs/pull/640/merge",
-      "sha": "e834802c1992aa38d09c5f5c95c866751cc11e78",
-      "timestamp": "2026-12-08T12:31:58.997Z",
-      "commits": [
-        {
-          "sha": "e834802c1992aa38d09c5f5c95c866751cc11e78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:29:53-07:00",
-          "message": "Merge 210e62f8eea01cafd7c94a78ef3e07ce3aae4ff4 into df7af66f6f0cd386917cb29db70290f5df4d331a\n"
-        },
-        {
-          "sha": "210e62f8eea01cafd7c94a78ef3e07ce3aae4ff4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:29:39-07:00",
-          "message": "Release 0.35.0\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "df7af66f6f0cd386917cb29db70290f5df4d331a",
-      "timestamp": "2026-12-08T12:31:17.839Z",
+      "sha": "d27565340ebfb3d27ae348ddaf614c97abbb88e7",
+      "timestamp": "2026-12-08T12:49:41.584Z",
       "commits": [
         {
-          "sha": "df7af66f6f0cd386917cb29db70290f5df4d331a",
+          "sha": "d27565340ebfb3d27ae348ddaf614c97abbb88e7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:28:56-07:00",
-          "message": "Keep immutable RichText values across animated frames (#639)\n\n* Make finished RichText immutable and share span storage with builders\n\n* Release obsolete text when a transform resets bidi context"
+          "timestamp": "2026-12-08T05:47:13-07:00",
+          "message": "Release 0.35.0 (#640)"
         }
       ]
     },
