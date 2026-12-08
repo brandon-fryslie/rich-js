@@ -2,38 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-624",
-      "ref": "refs/pull/624/merge",
-      "sha": "8f557349dcbc74456e81c066089b5f3547481e51",
-      "timestamp": "2026-12-08T02:23:13.969Z",
+      "version": "pr-625",
+      "ref": "refs/pull/625/merge",
+      "sha": "a84b61d908ebd8f0882b0ed9567ff927b946df82",
+      "timestamp": "2026-12-08T02:28:51.461Z",
       "commits": [
         {
-          "sha": "8f557349dcbc74456e81c066089b5f3547481e51",
+          "sha": "a84b61d908ebd8f0882b0ed9567ff927b946df82",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:20:46Z",
-          "message": "Merge 257b25f5d633f558407d94129d196d9855fdc9b3 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+          "timestamp": "2026-12-07T19:27:02-07:00",
+          "message": "Merge 110b8fff056f69c429a6bf28c814049e52708882 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
         },
         {
-          "sha": "257b25f5d633f558407d94129d196d9855fdc9b3",
+          "sha": "110b8fff056f69c429a6bf28c814049e52708882",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:20:33-07:00",
-          "message": "Review pass 2 on 3vr: the painter's take ends at the hand-back, a refused title push stays refused across takes, Live hands back whole (rich-app-exit-nieh.3vr, rich-unfiled-791c.a50w)\n\n- DeclaredState holds the take from take() to the end of handBack/forget; a title committed between takes fails loudly.\n- A refused or unfinished title push is settled for the painter's life: a suspend no longer reopens vdg case B. A pop not sent as such a title is taken away is logged.\n- One attempt-each runner (core/attempt.ts) for App and Live: Live's hand-back attempts every step and raises what each threw beside the final frame's error, the frame's first.\n- UndoStack refuses a change once released, and logs a decision whose write threw as of unknown arrival.\n"
-        },
-        {
-          "sha": "5daa6d8f6b9f0decae180162ff273bd2d3629b2f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:57:29-07:00",
-          "message": "Review pass 1 on 3vr: Live releases its take as App does, a withheld undo is logged, a push whose write threw is never repeated (rich-app-exit-nieh.3vr)\n\n- Live holds its take with its live region and releases it at the hand-back, ahead of the painter's; App's take is never null, so a change always lands on the record its hand-back releases.\n- An undo not safe to send for an attempted change is withheld and logged as not sent, once.\n- The painter's title save is one field's to say, and it settles for the take before the push is written.\n- One rule for what a decision is on a non-terminal output (DeclaredState.forOutput).\n- Console.carry is Console.send, and refuses a render pass at the write; App.change refuses one too.\n- UndoStack keeps its records in State/ListState (render-purity); undo-stack sits at core tier 5, paint at 6.\n"
-        },
-        {
-          "sha": "65e71b9054aa22e956947e1ce113254f4299689b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:37:03-07:00",
-          "message": "Every change the App undoes at exit is undone as decided when it was made: a take's UndoStack (rich-app-exit-nieh.3vr)\n\nThe kitty keyboard push, the title saved under the app's, and a notification's\nclick report are lasting changes recorded on the take's UndoStack. Each holds\nits undo, decided under the features that made the change. The hand-back\nwrites every undo still owed in one step that names no kind, so a new kind of\nchange is one more row.\n\n- Title: the push is decided as the first title is committed, and its pop is\n  decided with it. A tmux layer learned later no longer refuses the pop (vdg\n  case A). A push refused at the first title stands for the take, so a late\n  push can no longer save the app's own title (case B, and the clear-then-set\n  route the plan review found).\n- A record is held as soon as its bytes are written, before the send log runs.\n  A write that throws leaves it attempted. Only an idempotent undo (a close by\n  id) is written for an attempted change; a stack pop never is.\n- Console splits a request into a decision and its write. raise() returns the\n  notification and its close, decided together.\n- titleSaved leaves the declared terminal state.\n"
+          "timestamp": "2026-12-07T19:26:49-07:00",
+          "message": "A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n"
         }
       ]
     },
