@@ -10,7 +10,7 @@ import { textOrderOf, type TextOrder } from "./text-order.js";
 import { identifyTerminal } from "./terminal-identity.js";
 import { ATTENTION, BELL, CLIPBOARD, NOTIFICATION, NOTIFICATION_CLOSE, POINTER, SEMANTIC_MARK, TITLE, parseAttention, parseMark, parseNotification, pointerShape, type Attention, type NotificationUrgency, type PointerShape, type SemanticMark } from "./terminal-requests.js";
 import { underlineSupport } from "./style-effects.js";
-import { heldLayers, inferCapabilities, notSent, pick, send, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sendLog, sender, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import type { ColorSystemName, OutputTarget } from "./color.js";
 import type { Env } from "./env.js";
 import type { TerminalColors, TerminalTheme } from "./color.js";
@@ -57,17 +57,20 @@ export interface ConsoleSink {
 
 /**
  * A frame standing on the terminal under the cursor — a running `Live` — that
- * everything the console writes has to go above. `around` returns the bytes
- * that take the frame off the terminal, write `text`, and paint the frame
- * back under it; the console writes them in one piece.
+ * everything the console writes has to go above. `around` returns the write
+ * that takes the frame off the terminal, writes `text`, and paints the frame
+ * back under it, with what the frame declares; the console sends it in one
+ * piece. `Live` is what claims one: a `TerminalWrite` is built only inside
+ * this library, so the seam between the console and its live display is not
+ * the package's.
  */
 export interface LiveRegion {
-  around(text: string): string;
+  around(text: string): TerminalWrite;
 }
 
 // [LAW:dataflow-not-control-flow] With no live region claimed, stepping around
 // it is the text itself: every write takes the same path.
-const NO_LIVE_REGION: LiveRegion = { around: (text) => text };
+const NO_LIVE_REGION: LiveRegion = { around: plainWrite };
 
 // [LAW:types-are-the-program] A sink you can also interrogate: the console asks
 // its output target three questions beyond "take these bytes" — are you a
@@ -436,6 +439,8 @@ export class Console {
   private readonly _isTerminal: boolean;
   private readonly _attended: boolean;
   private readonly _features: TerminalFeatures;
+  // This console's road to `file` and its one send log (`transmit`).
+  private readonly _road: SendOutput = sender((bytes) => void this.file.write(bytes), sendLog(() => this._features));
   private readonly _interactive: boolean;
   private readonly _file: ConsoleSink | undefined;
   // [LAW:one-source-of-truth] The resolved output stream, not the `stderr`
@@ -559,8 +564,8 @@ export class Console {
     return this._features;
   }
 
-  // [LAW:one-source-of-truth] Output target lookup matches `_write`'s:
-  // explicit `file` wins, otherwise `defaultSink` returns the bound stream
+  // [LAW:one-source-of-truth] The one output target lookup, which every
+  // write this console sends reads: explicit `file` wins, otherwise `defaultSink` returns the bound stream
   // (or throws clearly when the environment has none). Exposed
   // so renderables that bypass the segment pipeline (e.g. Live's raw control
   // sequences) still write to the caller's configured stream. Return type is
@@ -853,7 +858,7 @@ export class Console {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
     const { id, notification } = this.raise(title, body, options);
-    this.send(notification);
+    this.send(() => decisionWrite(notification));
     return id;
   }
 
@@ -896,18 +901,32 @@ export class Console {
   }
 
   /**
-   * Sends a decision this console made: its bytes straight to the sink,
-   * because a request moves no cursor and a live region would repaint its
-   * frame, then the decision to the send log, those that write nothing
-   * included. A render pass is refused one, as it is every write.
+   * Sends the write `decide` returns, decided as it is sent, to this
+   * console's output: its bytes straight to the sink,
+   * then the decisions they carry to the send log, those that write nothing
+   * included. A request goes out here, since it moves no cursor and a live
+   * region would repaint its frame, and so does every frame a live display
+   * paints, so the log hears the console's writes and the display's in the
+   * order they went out. A render pass is refused one, as it is every write.
    */
-  protected send(decided: TerminalSend): void {
+  send(decide: () => TerminalWrite): void {
     refuseRenderWrite(this._madeIn);
-    send({ write: (bytes) => void this.file.write(bytes), log: (logged) => this._features.onSend?.(logged) }, decided);
+    this.transmit(decide);
+  }
+
+  /**
+   * [LAW:single-enforcer] The one road out of this console, which every write
+   * it makes takes: its bytes to `file`, then its send log. A console drawing
+   * on an output someone else owns takes that owner's road, so the output
+   * keeps one log however many consoles draw on it in turn. Two consoles
+   * each made over one stream are two owners, and keep a log each.
+   */
+  protected transmit(decide: () => TerminalWrite): void {
+    this._road(decide);
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    this.send(this._decide(feature, value));
+    this.send(() => decisionWrite(this._decide(feature, value)));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of
@@ -1018,7 +1037,6 @@ export class Console {
       this._capture.set(captured + text);
       return;
     }
-    const target = this._file ?? defaultSink(this._stream);
-    target.write(this._liveRegion.get().around(text));
+    this.transmit(() => this._liveRegion.get().around(text));
   }
 }

@@ -315,7 +315,6 @@ export type {
   ConsoleStream,
   ConsoleEnvironment,
   AppNotifyOptions,
-  LiveRegion,
   NotifyOptions,
   PrintOptions,
 } from "./core/console.js";

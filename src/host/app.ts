@@ -53,13 +53,14 @@
 
 import { frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.js";
-import { attemptEach, raised } from "../core/attempt.js";
+import { attemptEach } from "../core/attempt.js";
+import { raised } from "../core/attempt-all.js";
 import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
 import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import { notSent, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
+import { decisionWrite, notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -238,13 +239,24 @@ const isWheelTurn = (event: TerminalMouseEvent): event is WheelTurn => event.typ
 // hears it, so the app that hears the clicks is the one that asks for them, and
 // withdraws what it asked for as it leaves the terminal.
 class DrawingConsole extends Console {
+  constructor(
+    options: ConsoleOptions,
+    // The app's road to its host, which outlives every console it draws with.
+    private readonly road: SendOutput,
+  ) {
+    super(options);
+  }
+
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): RaisedNotification {
     return this.raise(title, body, options);
   }
 
-  // Public here: the app sends a raise it decided not to hold as a lasting change.
-  override send(decided: TerminalSend): void {
-    super.send(decided);
+  // [LAW:single-enforcer] What this console writes takes the app's road, so
+  // the host has one send log whichever console draws on it now: a request
+  // made from a log handler is heard after the rest of the frame it was
+  // hearing.
+  protected override transmit(decide: () => TerminalWrite): void {
+    this.road(decide);
   }
 }
 
@@ -286,6 +298,11 @@ export class App implements FrameHost {
   // begins with, so no change is made on one its hand-back does not unwind.
   // An ask's answer acts only on the take that asked, since a hand-back can
   // run between the answer and its handler.
+  // [LAW:single-enforcer] Every decision the app writes to its host goes out
+  // here, then to one send log: the painter's frames, the take's lasting
+  // changes and its drawing console's requests alike, so a log handler that
+  // writes is heard in byte order.
+  private readonly send: SendOutput = sender((bytes) => this.host.write(bytes), sendLog(() => this.console.terminalFeatures));
   private take: ExitStack = this.newTake();
   // What `change` keeps, made on every take until it is let go.
   private readonly kept = new Set<Kept>();
@@ -335,7 +352,7 @@ export class App implements FrameHost {
     this.console = this.drawingConsole();
     // The painter reads the features of the console that draws now, so what
     // `terminalFeatures` learns reaches the next commit.
-    this.painter = new SurfaceRenderer(options.surface, (bytes) => this.host.write(bytes), () => this.console.terminalFeatures, this.host.writesToTerminal);
+    this.painter = new SurfaceRenderer(options.surface, this.send, () => this.console.terminalFeatures, this.host.writesToTerminal);
   }
 
   /**
@@ -402,7 +419,7 @@ export class App implements FrameHost {
 
   // The one way the app builds the console it draws with.
   private drawingConsole(): DrawingConsole {
-    return new DrawingConsole({ ...this.drawing, environment: hostEnvironment(this.host) });
+    return new DrawingConsole({ ...this.drawing, environment: hostEnvironment(this.host) }, this.send);
   }
 
   private askNow(queries: readonly string[], timeout: number): Promise<Asked> {
@@ -678,7 +695,7 @@ export class App implements FrameHost {
     // terminal. Its close was decided with its raise, and it lasts for this
     // take alone. Elsewhere nothing reports a click, so nothing is left open.
     if (options.reportClicks === true && close.bytes !== undefined) this.take.make({ made: notification, undo: { send: close, idempotent: true } });
-    else this.console.send(notification);
+    else this.console.send(() => decisionWrite(notification));
     return id;
   }
 
@@ -713,15 +730,16 @@ export class App implements FrameHost {
     return () => {
       refuseRenderWrite(undefined);
       this.kept.delete(kept);
-      kept.record?.undo();
+      if (kept.record !== undefined) this.take.undo(kept.record);
     };
   }
 
   // A kept change made on this take, under the features the app holds now.
-  // Its record is held as the take holds it, before the write, so a let-go
-  // reaches this take's whatever the write does.
+  // Its record is held as the take holds it, as the write is completed and
+  // before the log hears it, so a let-go reaches this take's whatever the
+  // write did.
   private make(kept: Kept): void {
-    this.take.make(kept.decide(this.console.terminalFeatures), (record) => (kept.record = record));
+    this.take.make(kept.decide(this.console.terminalFeatures), (made) => (kept.record = made.kind === "made" ? made.record : undefined));
   }
 
   /**
@@ -821,7 +839,7 @@ export class App implements FrameHost {
   // --- the terminal ---
 
   private newTake(): ExitStack {
-    return new ExitStack({ write: (bytes) => this.host.write(bytes), log: (decided) => this.console.terminalFeatures.onSend?.(decided) });
+    return new ExitStack(this.send);
   }
 
   private enter(): void {

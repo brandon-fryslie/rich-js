@@ -11,7 +11,7 @@ import { describe, it, expect } from "vitest";
 import { ALL_UNDERLINES } from "../../src/core/color.js";
 
 import { SurfaceRenderer } from "../../src/core/paint.js";
-import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, sendLog, sender, type TerminalFeatures } from "../../src/core/terminal-capabilities.js";
 import { Segment, ControlType } from "../../src/core/segment.js";
 import { Style, caretMark, caretMarkOn } from "../../src/core/style.js";
 import type { OutputTarget } from "../../src/core/color.js";
@@ -27,7 +27,8 @@ const field = (before: Segment[] = []): Segment[][] => [[...before, new Segment(
 
 function painter(): { renderer: SurfaceRenderer; out: () => string } {
   let bytes = "";
-  const renderer = new SurfaceRenderer("inline", (written) => (bytes += written), () => ({ capabilities: declareCapabilities([], "other"), policy: "strict", layers: [], onSend: undefined }));
+  const features = (): TerminalFeatures => ({ capabilities: declareCapabilities([], "other"), policy: "strict", layers: [], onSend: undefined });
+  const renderer = new SurfaceRenderer("inline", sender((written) => (bytes += written), sendLog(features)), features);
   renderer.take();
   return { renderer, out: () => bytes };
 }
@@ -58,7 +59,7 @@ describe("the terminal's cursor on a painted frame", () => {
   it("goes back over the frame from the caret's row when text is written around it", () => {
     const { renderer } = painter();
     renderer.paint(() => field(), screen, target());
-    const bytes = renderer.around("log line", () => field(), screen, target());
+    const { bytes } = renderer.around("log line", () => field(), screen, target());
     // Home from the caret's row, the first: nothing to go up over.
     expect(bytes).toMatch(/^\x1b\[\?2026h\x1b\[\?25l\r\x1b\[2K/);
     expect(bytes).toContain("log line\n");

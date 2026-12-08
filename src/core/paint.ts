@@ -20,9 +20,10 @@ import type { Height } from "./protocol.js";
 import { segmentsToString, shownOn } from "./render.js";
 import { Segment } from "./segment.js";
 import type { CaretShape } from "./style.js";
-import { attemptEach, raised } from "./attempt.js";
+import { attemptEach } from "./attempt.js";
+import { raised } from "./attempt-all.js";
 import { makeLasting, type Undo } from "./exit-stack.js";
-import { notSent, pick, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { decisionWrite, joined, notSent, pick, plainWrite, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
 import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
 
@@ -181,10 +182,10 @@ export interface Renderer {
    */
   paint(frame: FrameSource, screen: Screen, destination: OutputTarget): void;
   /**
-   * The bytes that write `text` while `frame` is the frame standing on the
-   * output, for the caller to write in one piece.
+   * The write that puts `text` on the output while `frame` is the frame
+   * standing on it, for the caller to send in one piece.
    */
-  around(text: string, frame: FrameSource, screen: Screen, destination: OutputTarget): string;
+  around(text: string, frame: FrameSource, screen: Screen, destination: OutputTarget): TerminalWrite;
   /** Hand the output back. The next `take` starts from wherever it then is. */
   handBack(): void;
   /**
@@ -195,26 +196,22 @@ export interface Renderer {
 }
 
 /**
- * What a painter's output does with what a commit decides: a terminal sends
- * each decision as made, through the write a lasting change is made by; an
- * output that is not a terminal sends none of them.
+ * What a painter's output makes of what a commit decides: a terminal sends
+ * each decision as made; an output that is not a terminal sends none of them.
  */
-interface PaintedOutput {
-  readonly decide: (decided: TerminalSend) => TerminalSend;
-  readonly write: (bytes: string) => void;
-}
+type Decide = (decided: TerminalSend) => TerminalSend;
 
-const terminalOutput = (write: (bytes: string) => void): PaintedOutput => ({ decide: (decided) => decided, write });
+const ON_A_TERMINAL: Decide = (decided) => decided;
 
 // [LAW:single-enforcer] What a decision is on an output that is not a
-// terminal: a decision not to send it. Every decision a painter makes passes
-// `decide`, so nothing reaches `write` here.
-const NOT_A_TERMINAL: PaintedOutput = {
-  decide: (decided) => notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`),
-  write: (bytes) => {
-    throw new Error(`a painter whose output is not a terminal sends nothing, and was handed ${JSON.stringify(bytes)} to write`);
-  },
-};
+// terminal: a decision not to send it. Every decision a painter picks — each
+// send `commitTerminalState` decides, the title's push and its pop — passes
+// here, so none of them carries a byte. The rest it makes are built as
+// decisions not to send.
+const NOT_A_TERMINAL: Decide = (decided) => notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`);
+
+// A commit's part that decided nothing: no bytes, no decision, nothing learned.
+const NOTHING_DECIDED = plainWrite("");
 
 /**
  * Whether the terminal's title is saved on its title stack: not saved;
@@ -231,11 +228,34 @@ type TitleSave =
 
 const UNSAVED: TitleSave = { kind: "unsaved" };
 
+// [LAW:one-source-of-truth] Where a saved title stands is its record's state,
+// read when it is needed: the write that carries its pop goes out after the
+// commit that decided it, so nothing the commit could note would be true yet.
+function titleSave(title: TitleSave): TitleSave {
+  if (title.kind !== "saved") return title;
+  switch (title.record.state) {
+    case "undone":
+      return UNSAVED;
+    case "withheld":
+      return { kind: "settled", because: "its pop was withheld" };
+    case "held":
+    case "attempted":
+      return title;
+  }
+}
+
 /**
  * The one owner of what the terminal is believed to hold between frames:
  * the declarations of the frame being drawn, and the commit that returns the
- * bytes for what changed, for the painter to write with the frame — none where
- * the output is not a terminal. Every decision goes to the send log.
+ * write for what changed, for the painter to send with the frame — no bytes
+ * where the output is not a terminal.
+ *
+ * [LAW:effects-at-boundaries] A commit decides and changes nothing: every
+ * decision it makes, the title's push and pop included, is in the write it
+ * returns, and what the terminal is believed to hold — `committed`, and where
+ * the title's record stands — moves only as that write is completed. So
+ * the send log hears a decision once its bytes are out, and a commit whose
+ * write is never sent leaves no trace.
  */
 class DeclaredState {
   private pending: TerminalDeclaration[] = [];
@@ -250,7 +270,7 @@ class DeclaredState {
     // [LAW:one-source-of-truth] Read from whoever holds them at each commit,
     // so what the terminal is learned to be reaches a painter mid-take.
     private readonly featuresOf: () => TerminalFeatures,
-    private readonly output: PaintedOutput,
+    private readonly decide: Decide,
   ) {}
 
   readonly declare = (declaration: TerminalDeclaration): void => {
@@ -267,45 +287,46 @@ class DeclaredState {
   }
 
   /**
-   * The frame's declarations committed, or `wanted`. Saving the terminal's
-   * title is a lasting change, so its push is not among the bytes returned:
-   * it is made through the output as the commit is, ahead of them and so of
-   * the title it saves the terminal's from.
+   * The write for the frame just drawn: what it declared taken, so none of it
+   * joins a later frame's, and committed.
    */
-  commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): string {
+  frame(): TerminalWrite {
+    return this.commit(declaredState(this.pending.splice(0)));
+  }
+
+  /**
+   * The write for `wanted` committed. Saving the terminal's title is a
+   * lasting change made through its record, and the push leads the write,
+   * ahead of the title it saves the terminal's from.
+   */
+  commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P>): TerminalWrite {
     const features = this.featuresOf();
     const committed = commitTerminalState(this.committed, wanted, features);
     const was = this.committed.sent.title;
     const shown = committed.next.sent.title;
-    if (shown === undefined) this.giveBackTitle(was, features);
-    else if (was === undefined) this.saveTitle(features);
-    return this.written(committed, features);
+    const title = shown === undefined ? this.giveBackTitle(was) : was === undefined ? this.saveTitle(features) : NOTHING_DECIDED;
+    return joined([title, this.written(committed)]);
   }
 
   // [LAW:one-source-of-truth] The terminal's title is saved as the program's
   // goes over it, its push and pop decided together under one read of the
   // features. Once settled it is never saved again.
-  private saveTitle(features: TerminalFeatures): void {
-    const title = this.title;
-    const push = this.output.decide(pick(TITLE_STACK, "push", features));
+  private saveTitle(features: TerminalFeatures): TerminalWrite {
+    const title = titleSave(this.title);
+    const push = this.decide(pick(TITLE_STACK, "push", features));
+    const refused = (why: string): TerminalWrite => decisionWrite(notSent(TITLE_STACK.name, `not sent: ${why} (would be ${push.reason})`));
     switch (title.kind) {
-      case "unsaved": {
-        const record = makeLasting(
-          { write: this.output.write, log: (decided) => features.onSend?.(decided) },
-          { made: push, undo: { send: this.output.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } },
-          (held) => (this.title = { kind: "saved", record: held }),
-        );
-        if (record === undefined) this.title = { kind: "settled", because: `no push saved it (${push.reason})` };
-        return;
-      }
+      case "unsaved":
+        return makeLasting({ made: push, undo: { send: this.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } }, (made) => {
+          this.title = made.kind === "made" ? { kind: "saved", record: made.record } : { kind: "settled", because: `no push saved it (${made.refused.reason})` };
+        });
       // [LAW:nothing-unseen] A push not made is a decision too. Saved while
-      // its title is not shown only when the write of its push or pop threw.
+      // its title is not shown only when the write of its pop threw: a push
+      // goes out in the write of the title it saves the terminal's from.
       case "saved":
-        features.onSend?.(notSent(TITLE_STACK.name, `not sent: the write that saved or gave back the terminal's title did not finish, so a push now might save the program's own (would be ${push.reason})`));
-        return;
+        return refused(`the write that gave back the terminal's title did not finish, so a push now might save the program's own`);
       case "settled":
-        features.onSend?.(notSent(TITLE_STACK.name, `not sent: the terminal's title is not saved, ${title.because}, so a push now would save the program's own (would be ${push.reason})`));
-        return;
+        return refused(`the terminal's title is not saved, ${title.because}, so a push now would save the program's own`);
     }
   }
 
@@ -313,52 +334,43 @@ class DeclaredState {
   // title shown, the hand-back's included. The record says what is owed, not
   // the title's last transition, so a push whose write threw is still undone,
   // or withheld, at the hand-back.
-  private giveBackTitle(was: string | undefined, features: TerminalFeatures): void {
-    const title = this.title;
+  private giveBackTitle(was: string | undefined): TerminalWrite {
+    const title = titleSave(this.title);
     switch (title.kind) {
       case "unsaved":
-        return;
+        return NOTHING_DECIDED;
       case "saved":
-        this.title = title.record.undo() === "undone" ? UNSAVED : { kind: "settled", because: "its pop was withheld" };
-        return;
+        return title.record.undo();
       case "settled":
         // [LAW:nothing-unseen] The pop not sent is a decision too.
-        if (was !== undefined) features.onSend?.(notSent(TITLE_STACK.name, `not sent: the terminal's title is not saved, ${title.because}`));
-        return;
+        return was === undefined ? NOTHING_DECIDED : decisionWrite(notSent(TITLE_STACK.name, `not sent: the terminal's title is not saved, ${title.because}`));
     }
   }
 
   /** What only a passthrough carried, sent again (`resendWrapped`): a reattached tmux client's terminal has forgotten it. */
-  resend(): string {
-    const features = this.featuresOf();
-    return this.written(resendWrapped(this.committed, features), features);
+  resend(): TerminalWrite {
+    return this.written(resendWrapped(this.committed, this.featuresOf()));
   }
 
-  private written({ next, sends }: ReturnType<typeof commitTerminalState>, features: TerminalFeatures): string {
-    this.committed = next;
-    let bytes = "";
-    for (const decided of sends) {
-      const sent = this.output.decide(decided);
-      bytes += sent.bytes ?? "";
-      features.onSend?.(sent);
-    }
-    return bytes;
+  // The commit's own sends as one write, the terminal believed to hold `next`
+  // once it is completed — whatever it did, as the painter believes its rows
+  // drawn: the hand-back then takes away all a write that threw may have set.
+  private written({ next, sends }: ReturnType<typeof commitTerminalState>): TerminalWrite {
+    return joined(
+      sends.map((decided) => decisionWrite(this.decide(decided))),
+      () => (this.committed = next),
+    );
   }
 
   /**
-   * The steps that take away what this state set, for the painter to attempt
-   * whole: the terminal's title given back by its record, then the empty
-   * state committed, its bytes through `write`. Two steps, so a pop whose
-   * write throws keeps nothing else from being taken away or logged.
+   * The writes that take away what this state set, each decided as its step
+   * runs, for the painter to send whatever another throws: the terminal's
+   * title given back by its record, then the empty state committed. Two
+   * writes, so a pop whose write throws keeps nothing else from being taken
+   * away or logged.
    */
-  handBack(write: (bytes: string) => void): (() => void)[] {
-    return [
-      () => this.giveBackTitle(this.committed.sent.title, this.featuresOf()),
-      () => {
-        const features = this.featuresOf();
-        write(this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, features), features));
-      },
-    ];
+  handBack(): readonly (() => TerminalWrite)[] {
+    return [() => this.giveBackTitle(this.committed.sent.title), () => this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, this.featuresOf()))];
   }
 
   /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
@@ -369,32 +381,46 @@ class DeclaredState {
 }
 
 /**
+ * What the painter believes stands on the terminal from its last frame: how
+ * many rows, the frame's row the cursor stands on — its last, or the caret's
+ * — whether the cursor is shown there, and the shape a frame last gave it
+ * since the take, written again only when it changes, since a terminal
+ * restarts its blink on every DECSCUSR.
+ */
+interface Painted {
+  readonly rows: number;
+  readonly at: number;
+  readonly shown: boolean;
+  readonly shaped: CaretShape | undefined;
+}
+
+const UNPAINTED: Painted = { rows: 0, at: 0, shown: false, shaped: undefined };
+
+/**
  * Paints frames on one surface of a terminal. It holds the last frame's own
  * rows on the terminal — what the next paint goes back over — from `take` to
  * `handBack`.
  */
 export class SurfaceRenderer implements Renderer {
   private readonly geometry: Geometry;
-  private rows = 0;
-  // The frame's row the cursor stands on: its last, or the caret's.
-  private at = 0;
-  // Whether the cursor is shown, on the last frame's caret.
-  private shown = false;
-  // The shape a frame last gave the cursor since the take: written again only
-  // when it changes, since a terminal restarts its blink on every DECSCUSR.
-  private shaped: CaretShape | undefined;
+  // [LAW:effects-at-boundaries] Moved only as the write that paints a frame
+  // is completed — whatever it did, since a frame half written is still
+  // gone over next — and before the send log hears it, so a log that prints,
+  // or ends the app, finds the painter matching the terminal.
+  private painted: Painted = UNPAINTED;
   private readonly state: DeclaredState;
   readonly declare: (declaration: TerminalDeclaration) => void;
 
   constructor(
     surface: Surface,
-    private readonly write: (bytes: string) => void,
+    // Every byte this painter writes goes out here, then to the send log.
+    private readonly send: SendOutput,
     features: () => TerminalFeatures,
-    // Whether `write` reaches a terminal: a host's output redirected to a file does not.
+    // Whether `send` reaches a terminal: a host's output redirected to a file does not.
     terminal = true,
   ) {
     this.geometry = GEOMETRY[surface];
-    this.state = new DeclaredState(features, terminal ? terminalOutput((bytes) => this.write(bytes)) : NOT_A_TERMINAL);
+    this.state = new DeclaredState(features, terminal ? ON_A_TERMINAL : NOT_A_TERMINAL);
     this.declare = this.state.declare;
   }
 
@@ -417,7 +443,7 @@ export class SurfaceRenderer implements Renderer {
    * take, so what was sent and what was refused have one record.
    */
   settle<P extends keyof TerminalState>(wanted: Pick<TerminalState, P>): void {
-    this.write(this.state.commit(wanted));
+    this.send(() => this.state.commit(wanted));
   }
 
   /**
@@ -425,7 +451,7 @@ export class SurfaceRenderer implements Renderer {
    * passthrough: a tmux client that reattached shows none of it.
    */
   resend(): void {
-    this.write(this.state.resend());
+    this.send(() => this.state.resend());
   }
 
   /**
@@ -435,7 +461,7 @@ export class SurfaceRenderer implements Renderer {
    */
   take(): void {
     this.state.drop();
-    this.write(this.geometry.enter + HIDE_CURSOR);
+    this.send(() => plainWrite(this.geometry.enter + HIDE_CURSOR));
   }
 
   /**
@@ -450,10 +476,10 @@ export class SurfaceRenderer implements Renderer {
     try {
       const { rows: fit, caret } = fitted(frame(), screen);
       const rows = fit.map((row) => row.map((segment) => shownOn(segment, destination)));
-      // Committed before `over` moves the rows, so the send log's `onSend`
-      // runs, and may print, while the painter still matches the terminal.
-      const declared = this.state.commit();
-      this.write(SYNC_START + this.over(rows, caret, screen, destination) + SYNC_END + declared);
+      this.send(() => {
+        const drawn = this.over(this.painted, rows, caret, screen, destination);
+        return joined([this.paintWrite(SYNC_START + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]);
+      });
       return rows;
     } finally {
       this.state.drop();
@@ -465,42 +491,42 @@ export class SurfaceRenderer implements Renderer {
    * under it — in one string, so no terminal ever shows the frame gone. The
    * frame fills whole lines, so text that stops mid-line is ended before it.
    */
-  around(text: string, frame: FrameSource, screen: Screen, destination: OutputTarget): string {
-    // Drawn before `over` moves the row count, so a frame that throws leaves
-    // the painter matching the terminal it left untouched.
+  around(text: string, frame: FrameSource, screen: Screen, destination: OutputTarget): TerminalWrite {
     try {
       const { rows, caret } = fitted(frame(), screen);
-      // Before `over`, as in `paint`.
-      const declared = this.state.commit();
-      const erase = this.over([], undefined, screen, destination);
+      const erase = this.over(this.painted, [], undefined, screen, destination);
+      const drawn = this.over(erase.painted, rows, caret, screen, destination);
       const ended = text.endsWith("\n") ? text : `${text}\n`;
       // One synchronized block around all three, so the terminal is released
       // only once the frame is back.
-      return SYNC_START + erase + ended + this.over(rows, caret, screen, destination) + SYNC_END + declared;
+      return joined([this.paintWrite(SYNC_START + erase.bytes + ended + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]);
     } finally {
       this.state.drop();
     }
   }
 
-  // The bytes that paint `rows` over the last frame. They go out in one
-  // string, so whatever takes the last frame away arrives with the new one.
-  // The cursor is hidden while they are written and shown again on the caret.
-  private over(rows: Segment[][], found: Caret | undefined, screen: Screen, destination: OutputTarget): string {
-    const caret = this.caret(destination) ? found : undefined;
-    const painted = this.paintRows(rows, screen, destination);
-    this.shown = caret !== undefined;
-    if (caret === undefined) return painted;
-    this.at = caret.row;
-    const shape = caret.shape === this.shaped ? "" : caretShape(caret.shape, destination);
-    this.shaped = caret.shape;
-    // From the frame's last row: up to the caret's, then to its cell.
-    const to = up(rows.length - 1 - caret.row) + "\r" + (caret.col > 0 ? `\x1b[${caret.col}C` : "");
-    return painted + to + shape + SHOW_CURSOR;
+  // Bytes that leave `painted` standing on the terminal once they are written.
+  private paintWrite(bytes: string, painted: Painted): TerminalWrite {
+    return plainWrite(bytes, () => (this.painted = painted));
   }
 
-  private paintRows(rows: Segment[][], screen: Screen, destination: OutputTarget): string {
-    const hide = this.shown ? HIDE_CURSOR : "";
-    const painted = this.geometry.painted(rows.length, this.rows, screen.rows);
+  // The bytes that paint `rows` over what `from` stood for, and what they
+  // leave standing. They go out in one string, so whatever takes the last
+  // frame away arrives with the new one. The cursor is hidden while they are
+  // written and shown again on the caret.
+  private over(from: Painted, rows: Segment[][], found: Caret | undefined, screen: Screen, destination: OutputTarget): { bytes: string; painted: Painted } {
+    const caret = this.caret(destination) ? found : undefined;
+    const body = this.paintRows(from, rows, screen, destination);
+    if (caret === undefined) return { bytes: body, painted: { rows: rows.length, at: Math.max(rows.length - 1, 0), shown: false, shaped: from.shaped } };
+    const shape = caret.shape === from.shaped ? "" : caretShape(caret.shape, destination);
+    // From the frame's last row: up to the caret's, then to its cell.
+    const to = up(rows.length - 1 - caret.row) + "\r" + (caret.col > 0 ? `\x1b[${caret.col}C` : "");
+    return { bytes: body + to + shape + SHOW_CURSOR, painted: { rows: rows.length, at: caret.row, shown: true, shaped: caret.shape } };
+  }
+
+  private paintRows(from: Painted, rows: Segment[][], screen: Screen, destination: OutputTarget): string {
+    const hide = from.shown ? HIDE_CURSOR : "";
+    const painted = this.geometry.painted(rows.length, from.rows, screen.rows);
     const body = Array.from(
       { length: painted },
       (_, row) => ROW_START + segmentsToString(rows[row] ?? [], destination),
@@ -509,36 +535,24 @@ export class SurfaceRenderer implements Renderer {
     // up to its last row, so the next frame and the program's next line start
     // from the frame's own height.
     const blanked = painted - Math.max(rows.length, 1);
-    const back = up(blanked);
-    const bytes = hide + this.geometry.home(this.at) + body + back;
-    this.rows = rows.length;
-    this.at = Math.max(rows.length - 1, 0);
-    return bytes;
+    return hide + this.geometry.home(from.at) + body + up(blanked);
   }
 
   /**
    * Hand the terminal back: style reset, then the cursor shown on the
    * program's next line, the surface left, then the terminal's title given
    * back and the empty state committed, so the title's pop lands outside the
-   * surface.
+   * surface. The rows are forgotten as the leave is completed, whatever its
+   * write did.
    *
    * [LAW:no-silent-failure] Attempted whole: a leave or a pop whose write
-   * throws does not keep the rest from being taken away, or the rows from
-   * being forgotten.
+   * throws does not keep the rest from being taken away.
    */
   handBack(): void {
-    const last = down(this.rows - 1 - this.at);
-    const shape = this.shaped === undefined ? "" : DEFAULT_SHAPE;
-    const errors = attemptEach([
-      () => this.write(RESET_STYLE + last + shape + SHOW_CURSOR + this.geometry.below(this.rows) + this.geometry.leave),
-      ...this.state.handBack((bytes) => this.write(bytes)),
-      () => {
-        this.rows = 0;
-        this.at = 0;
-        this.shown = false;
-        this.shaped = undefined;
-      },
-    ]);
+    const { rows, at, shaped } = this.painted;
+    const shape = shaped === undefined ? "" : DEFAULT_SHAPE;
+    const leave = RESET_STYLE + down(rows - 1 - at) + shape + SHOW_CURSOR + this.geometry.below(rows) + this.geometry.leave;
+    const errors = attemptEach([() => this.send(() => this.paintWrite(leave, UNPAINTED)), ...this.state.handBack().map((decide) => () => this.send(decide))]);
     if (errors.length > 0) throw raised(errors, "SurfaceRenderer: the hand-back");
   }
 }
@@ -558,6 +572,9 @@ export class FinalFrameRenderer implements Renderer {
 
   constructor(
     private readonly print: (frame: Segment[][]) => void,
+    // Where the send log hears what the frame declared: every decision here
+    // is one not to send (`NOT_A_TERMINAL`), so no write carries a byte.
+    private readonly send: SendOutput,
     features: () => TerminalFeatures,
   ) {
     this.state = new DeclaredState(features, NOT_A_TERMINAL);
@@ -578,19 +595,24 @@ export class FinalFrameRenderer implements Renderer {
     this.last = frame;
   }
 
-  around(text: string): string {
-    return text;
+  around(text: string): TerminalWrite {
+    return plainWrite(text);
   }
 
   handBack(): void {
     const frame = this.last;
     this.last = () => [];
     this.state.drop();
-    this.print(frame());
-    // The one frame drawn, and so the one declaration made: logged as not
-    // sent. Nothing was shown, so there is nothing to take away after it, and
-    // the next run starts from a terminal showing nothing, as it does.
-    this.state.commit();
-    this.state.forget();
+    // Nothing was shown, so there is nothing to take away after the frame,
+    // and the next run starts from a terminal showing nothing, as it does.
+    try {
+      const drawn = frame();
+      // The one frame drawn, and so the one declaration made: logged as not
+      // sent, whether or not the print of it got out.
+      const errors = attemptEach([() => this.print(drawn), () => this.send(() => this.state.frame())]);
+      if (errors.length > 0) throw raised(errors, "FinalFrameRenderer: the hand-back");
+    } finally {
+      this.state.forget();
+    }
   }
 }

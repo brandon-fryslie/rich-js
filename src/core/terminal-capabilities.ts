@@ -13,6 +13,7 @@
  * painter and the console write what `pick` returns.
  */
 
+import { attemptAll, raised } from "./attempt-all.js";
 import { HIDES_TERMINAL_VERSION, type Intermediary, type TerminalIdentity, type TerminalName, type VersionAnswer } from "./terminal-identity.js";
 
 /** The wire's escape and string terminator, for every encoder in this layer. */
@@ -133,35 +134,152 @@ export interface TerminalSend {
 /** A decision to write nothing, and why. */
 export const notSent = (feature: string, reason: string): TerminalSend => ({ feature, bytes: undefined, reason, wrapped: false });
 
-/** Where a decision goes when it is sent: its bytes to the output, then the decision to the send log. */
-export interface SendOutput {
-  write(bytes: string): void;
-  log(decided: TerminalSend): void;
+/**
+ * How a write ended, for whoever decided what it carries: `written`, its bytes
+ * handed to the output; `unknown`, the write threw, so how far they got cannot
+ * be told.
+ */
+export type Arrival = "written" | "unknown";
+
+/** What whoever decided a write's contents learns as it ends: how it arrived. */
+type Completion = (arrival: Arrival) => void;
+
+/**
+ * One write to the terminal: its bytes, the decisions they carry for the send
+ * log, and the completion handler that tells whoever made those decisions how
+ * the write ended — the record of a lasting change goes `held` there, and a
+ * painter's belief about the screen moves. Building one changes nothing; only
+ * sending it does. A painter's frame is one: its rows, and the declarations
+ * committed with them.
+ */
+declare const BUILT: unique symbol;
+
+export interface TerminalWrite {
+  readonly bytes: string;
+  readonly decisions: readonly TerminalSend[];
+  readonly completed: Completion;
+  readonly [BUILT]: true;
+}
+
+const NOTHING_TO_LEARN: Completion = () => {};
+
+// [LAW:single-enforcer] Every write is built by one of these three with its
+// completion handed in, so none is built over another write and drops the
+// completion of the one it was built from, and none carries bytes its
+// decisions do not account for: the type admits no other.
+const built = (bytes: string, decisions: readonly TerminalSend[], completed: Completion): TerminalWrite => ({ bytes, decisions, completed }) as TerminalWrite;
+
+/** Bytes that carry no decision — a frame's rows, or text a program prints — and who learns how their write ended. */
+export const plainWrite = (bytes: string, completed: Completion = NOTHING_TO_LEARN): TerminalWrite => built(bytes, [], completed);
+
+/** One decision on its own write, and who learns how it ended. One that sends nothing writes nothing, and is only logged. */
+export const decisionWrite = (decided: TerminalSend, completed: Completion = NOTHING_TO_LEARN): TerminalWrite => built(decided.bytes ?? "", [decided], completed);
+
+/**
+ * Writes that go out as one, in order: one string, so a frame and what it
+ * declares reach the terminal together. Each part hears how it ended, and
+ * then `completed`, whatever another handler throws.
+ */
+export function joined(writes: readonly TerminalWrite[], completed: Completion = NOTHING_TO_LEARN): TerminalWrite {
+  return built(
+    writes.map((write) => write.bytes).join(""),
+    writes.flatMap((write) => write.decisions),
+    (arrival) => {
+      const errors = attemptAll([...writes.map((write) => () => write.completed(arrival)), () => completed(arrival)]);
+      if (errors.length > 0) throw raised(errors, "a joined write's completion");
+    },
+  );
 }
 
 /**
- * [LAW:single-enforcer] Sends a decision: its bytes written, `written` run as
- * the write returns, then the decision logged. Every decision sent through
- * here reaches the log, one whose write threw included, with its arrival
- * `unknown`: a console's requests and every lasting change. A painter's
- * commit is logged before its bytes are written, not through here.
+ * Where a write goes: to the terminal, and then to the send log. It takes the
+ * step that decides the write, not the write.
  *
- * [LAW:no-silent-failure] A log that throws as it records a write that threw
- * does not hide the write's error: both are raised.
+ * [LAW:no-ambient-temporal-coupling] A write is decided from state that moves
+ * only as an earlier write is completed — a record's undo, the declarations a
+ * painter last committed — so it is decided inside the send that carries it,
+ * after every earlier send's completion, and no decided write waits to be sent
+ * later, or twice.
  */
-export function send(output: SendOutput, decided: TerminalSend, written: () => void = () => {}): void {
-  try {
-    if (decided.bytes !== undefined) output.write(decided.bytes);
-  } catch (error) {
-    try {
-      output.log({ ...decided, arrival: "unknown" });
-    } catch (logged) {
-      throw new AggregateError([error, logged], `${decided.feature}: the write threw, and so did the send log recording it`);
-    }
-    throw error;
-  }
-  written();
-  output.log(decided);
+export type SendOutput = (decide: () => TerminalWrite) => void;
+
+/**
+ * One output's send log: every decision made for it, heard by
+ * `TerminalFeatures.onSend` in the order the writes carrying them went out.
+ * `hear` returns what the log threw, for the write being logged to raise.
+ */
+export interface SendLog {
+  hear(decisions: readonly TerminalSend[]): unknown[];
+}
+
+/**
+ * The send log of one output, read from `features` as each decision is heard.
+ *
+ * [LAW:no-ambient-temporal-coupling] The log's order has one owner: its
+ * queue. Whoever owns an output makes its one log and the one road to it
+ * (`sender`), and every write that carries a decision to the output goes
+ * through that road — a console's for its file, which a live display's
+ * frames take too, and an app's for its host, which its drawing console
+ * takes. A log handler may
+ * write — print, or stop the app that holds the terminal — while a write's
+ * decisions are being heard, and its own write's decisions join the queue
+ * behind the rest of that write's, so the log hears them in the order their
+ * bytes went out. They are heard before the outer `hear` returns, and what
+ * their handlers throw is raised from the outer write, not the nested one,
+ * which has returned by then.
+ */
+export function sendLog(features: () => TerminalFeatures): SendLog {
+  const queue: TerminalSend[] = [];
+  let hearing = false;
+  return {
+    hear(decisions) {
+      queue.push(...decisions);
+      if (hearing) return [];
+      hearing = true;
+      const errors: unknown[] = [];
+      for (let decided = queue.shift(); decided !== undefined; decided = queue.shift()) {
+        const heard = decided;
+        errors.push(...attemptAll([() => features().onSend?.(heard)]));
+      }
+      hearing = false;
+      return errors;
+    },
+  };
+}
+
+/** A decision as logged when the write that carried it threw: one that had bytes has an unknown arrival. */
+const arrivedUnknown = (decided: TerminalSend): TerminalSend => (decided.bytes === undefined ? decided : { ...decided, arrival: "unknown" });
+
+/**
+ * [LAW:single-enforcer] The one road from a decision to the send log: the
+ * write's bytes out first, its completion handler told how the write ended,
+ * then each decision heard by `log`. So the log hears a send only once its
+ * bytes are on the terminal, and whoever decided it has already learned so: a
+ * program that ends itself from the log — handing the terminal back — ends
+ * after the write, finds the painter matching the terminal and every lasting
+ * change recorded, and leaves nothing of the write to follow the hand-back.
+ * Every decision reaches the log through here: a console's requests and what
+ * it prints, every lasting change, and every frame a painter writes.
+ *
+ * [LAW:no-silent-failure] Every step runs whatever another throws: a write
+ * that throws still completes, as `unknown`, and each decision it carried
+ * that had bytes is logged with its arrival `unknown`; every decision is
+ * heard whatever one handler throws. What the write, the completion and the
+ * log threw is raised together, the write's first.
+ */
+export function sender(write: (bytes: string) => void, log: SendLog): SendOutput {
+  return (decide) => {
+    const { bytes, decisions, completed } = decide();
+    // A write carrying no bytes — decisions not to send — is not made.
+    const failed = attemptAll(bytes === "" ? [] : [() => write(bytes)]);
+    const arrival: Arrival = failed.length === 0 ? "written" : "unknown";
+    const errors = [
+      ...failed,
+      ...attemptAll([() => completed(arrival)]),
+      ...log.hear(arrival === "written" ? decisions : decisions.map(arrivedUnknown)),
+    ];
+    if (errors.length > 0) throw raised(errors, "a write to the terminal");
+  };
 }
 
 /**

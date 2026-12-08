@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import xterm from "@xterm/headless";
 import { Console } from "../../src/core/console.js";
-import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, plainWrite } from "../../src/core/terminal-capabilities.js";
 import { RichText } from "../../src/core/text.js";
 import { Segment } from "../../src/core/segment.js";
 import { Style } from "../../src/core/style.js";
@@ -272,6 +272,44 @@ describe("Live's title", () => {
     expect(decided).toEqual([TITLE_PUSH, TITLE_POP]);
   });
 
+  it("on a terminal is heard by the send log after each write that carries it, a print written around its frame included", () => {
+    // A frame whose title changes each time it is drawn, so every paint, and
+    // every repaint around a print, carries a send.
+    let drawn = 0;
+    const retitled: Renderable = {
+      render(options) {
+        drawn += 1;
+        options.declare?.({ kind: "chrome", chrome: { title: `build ${drawn}` } });
+        return render(new RichText("good"), options);
+      },
+    };
+    const events: string[] = [];
+    const console = new Console({
+      width: 20,
+      height: 5,
+      colorSystem: null,
+      forceTerminal: true,
+      hyperlinks: false,
+      terminalFeatures: { capabilities: declareCapabilities([], "kitty"), layers: [], onSend: (send) => void (send.bytes !== undefined && events.push(`log ${send.bytes}`)) },
+      file: { write: (s: string) => void events.push(`write ${s}`) },
+    });
+    const display = new Live(retitled, { console, autoRefresh: false });
+    display.start();
+    console.print("line");
+    display.stop();
+
+    // Each logged send, and the last write before it.
+    let last: string | undefined;
+    const logged: { bytes: string; after: string | undefined }[] = [];
+    for (const event of events) {
+      if (event.startsWith("write ")) last = event;
+      else logged.push({ bytes: event.slice("log ".length), after: last });
+    }
+    expect(logged.length).toBeGreaterThan(2);
+    for (const { bytes, after } of logged) expect(after).toContain(bytes);
+    expect(logged.some(({ bytes, after }) => bytes.includes("]2;build") && after?.includes("line"))).toBe(true);
+  });
+
   it("on a console that is not a terminal stops normally, the push logged as not sent", () => {
     const { console, chunks, decided } = titledConsole(false);
     const display = new Live(titled, { console });
@@ -517,7 +555,7 @@ describe("Printing through live.console", () => {
 
   it("keeps a region claimed when a stale release is called again", () => {
     const term = terminal(20, 10);
-    const release = term.console.claimLiveRegion({ around: (text) => text });
+    const release = term.console.claimLiveRegion({ around: plainWrite });
     release();
     const display = new Live(panel(), { console: term.console, autoRefresh: false });
     display.start();

@@ -9,7 +9,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { attemptEach, raised } from "../../src/core/attempt.js";
+import { attemptEach } from "../../src/core/attempt.js";
+import { raised } from "../../src/core/attempt-all.js";
 
 describe("attemptEach", () => {
   it("runs every step though steps before and after the last throw, and returns what each threw in order", () => {
