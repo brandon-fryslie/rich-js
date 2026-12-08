@@ -204,6 +204,22 @@ describe("the wheel", () => {
     }
   });
 
+  it("moves between cached hue samples and across the end of a revolution", () => {
+    const fill = fills[0]!;
+    const painted = wheel(curve(360, 0), 0)(frame(own, grounds));
+    const place = { ...cell, pair: { ...cell.pair, fg: ink, bg: fill } };
+    const at = (angle: number) => painted.at(angle)({ fg: ink, bg: fill, attributes: PLAIN }, place).bg;
+    let intermediate = 0;
+    for (let angle = 0; angle < 360; angle++) {
+      const start = at(angle), mid = at(angle + 0.5), end = at(angle + 1);
+      if (mid.hex !== start.hex && mid.hex !== end.hex) intermediate++;
+      expect(Math.max(distance(mid, start), distance(end, mid))).toBeLessThan(0.015);
+    }
+    expect(intermediate).toBeGreaterThan(0);
+    expect(at(360).hex).toBe(at(0).hex);
+    expect(at(359.75).hex).toBe(at(-0.25).hex);
+  });
+
   it("turns a cell's ink and fill together, and leaves the terminal's color alone", () => {
     const round = on(wheel(curve(907, 0.25), 0), frame(own, grounds));
     const shown = round(300);

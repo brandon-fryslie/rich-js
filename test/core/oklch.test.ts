@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ColorRgba } from "../../src/core/color.js";
+import { ColorRgba, relativeLuminance } from "../../src/core/color.js";
 import {
   IDENTITY,
   INVERT_LIGHTNESS,
@@ -380,10 +380,19 @@ describe("Oklch.mix", () => {
 
 describe("a turned colour at a fixed luminance", () => {
   it.each([
-    [new ColorRgba(0, 0, 255), 0.01, 0.0722, ["#002ddf", "#002de0"]],
-    [new ColorRgba(255, 255, 0), 720.125, 0.9278, ["#feff01", "#ffff01"]],
-  ] as const)("keeps the original sRGB bracket at a folded gamut boundary", (color, angle, luminance, expected) => {
-    const bracket = Oklch.bracketLuminance(color, luminance, angle);
-    expect(bracket.map((value) => value.hex)).toEqual(expected);
+    [new ColorRgba(0, 0, 255, 0.375), 0.01, 0.0722],
+    [new ColorRgba(255, 255, 0), 720.125, 0.9278],
+    [new ColorRgba(205, 75, 110), -43, 0.3],
+    [new ColorRgba(75, 110, 205), 90, 0],
+    [new ColorRgba(75, 110, 205), 90, 1],
+  ] as const)("brackets the target within one sRGB rounding cell", (color, angle, luminance) => {
+    const [dim, bright] = Oklch.bracketLuminance(color, luminance, angle);
+    expect(relativeLuminance(dim)).toBeLessThanOrEqual(luminance + 1e-12);
+    expect(relativeLuminance(bright)).toBeGreaterThanOrEqual(luminance - 1e-12);
+    for (const channel of ["red", "green", "blue"] as const) {
+      expect(Math.abs(dim[channel] - bright[channel])).toBeLessThanOrEqual(1);
+    }
+    expect(dim.alpha).toBe(color.alpha);
+    expect(bright.alpha).toBe(color.alpha);
   });
 });

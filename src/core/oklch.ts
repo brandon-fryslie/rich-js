@@ -21,7 +21,7 @@
  * this file.
  */
 
-import { ColorRgba, relativeLuminance } from "./color.js";
+import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
 import { WeakMemo } from "./memo.js";
 
 // ---------------------------------------------------------------------------
@@ -193,10 +193,9 @@ export class Oklch {
   }
 
   private static convert(color: ColorRgba): Oklch {
-    const [r, g, b, a] = color.normalized;
-    const lr = srgbToLinear(r);
-    const lg = srgbToLinear(g);
-    const lb = srgbToLinear(b);
+    const lr = CHANNEL_LUMINANCE[color.red]!;
+    const lg = CHANNEL_LUMINANCE[color.green]!;
+    const lb = CHANNEL_LUMINANCE[color.blue]!;
 
     const lLong = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb;
     const mLong = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb;
@@ -213,7 +212,7 @@ export class Oklch {
     const C = Math.sqrt(aLab * aLab + bLab * bLab);
     const H = wrapHue(Math.atan2(bLab, aLab) * (180 / Math.PI));
 
-    return new Oklch(L, C, hueOf(C, H), a);
+    return new Oklch(L, C, hueOf(C, H), color.alpha);
   }
 
   /**
@@ -227,30 +226,37 @@ export class Oklch {
     return lineOf(this.c, this.h, this.alpha)(this.l);
   }
 
-  /**
-   * `new Oklch(l, c, h, alpha).toRgba()` for any lightness `l`: one hue and
-   * chroma drawn at many lightnesses — a search for the lightness that gives
-   * a luminance — with the hue's trigonometry worked out once for the line,
-   * not once a color and again at every step of the gamut search.
-   */
-  static along(c: number, h: number, alpha: number = 1): (l: number) => ColorRgba {
-    // The constructor's checks, so a line draws only what an `Oklch` could.
-    new Oklch(0, c, h, alpha);
-    const line = lineOf(c, h, alpha);
-    return (l) => {
-      if (!Number.isFinite(l)) throw new RangeError(`Oklch.l must be finite; got ${l}`);
-      return line(l);
-    };
-  }
-
-  /**
-   * The two 8-bit sRGB colours on the input's chroma and shifted hue bracketing
-   * a WCAG luminance, darker first. Both retain the input alpha.
-   */
+  /** Rotate hue at the source lightness, project onto the requested luminance
+   * plane and contract towards grey where a channel falls outside sRGB.
+   * Return the nearest byte colours on either side of that luminance. */
   static bracketLuminance(color: ColorRgba, luminance: number, hueShift = 0): readonly [ColorRgba, ColorRgba] {
     if (!Number.isFinite(luminance) || !Number.isFinite(hueShift)) throw new RangeError("luminance and hue shift must be finite");
     const from = Oklch.fromRgba(color);
-    return new HueLine(from.c, from.h + hueShift, color.alpha).bracket(luminance);
+    const [cos, sin] = labOf(1, from.h + hueShift);
+    const raw = linearRgb(from.l, from.c, cos, sin);
+    const y = clamp01(luminance);
+    const rawY = linearLuminance(raw.r, raw.g, raw.b);
+    // Uniform linear-RGB scaling preserves OKLab hue (its coordinates all
+    // scale by the cube root). Near a cube face, contract towards neutral.
+    const gain = rawY > 0 ? y / rawY : 0;
+    const r = (raw.r - rawY) * gain, g = (raw.g - rawY) * gain, b = (raw.b - rawY) * gain;
+    const low = Math.min(r, g, b), high = Math.max(r, g, b);
+    const scale = Math.min(1, low < -y ? -y / low : 1, high > 1 - y ? (1 - y) / high : 1);
+    const red = byteOf(y + scale * r), green = byteOf(y + scale * g), blue = byteOf(y + scale * b);
+    // The enclosing byte cube has eight corners. Rank their measured
+    // luminances before allocating the two colours the caller can use.
+    const neighbour = (byte: number, linear: number): number =>
+      linear >= CHANNEL_LUMINANCE[byte]! ? Math.min(255, byte + 1) : Math.max(0, byte - 1);
+    const rr = neighbour(red, y + scale * r), gg = neighbour(green, y + scale * g), bb = neighbour(blue, y + scale * b);
+    let dim = 0, bright = 0;
+    let lower = -Infinity, upper = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const light = linearLuminance(CHANNEL_LUMINANCE[i & 1 ? rr : red]!, CHANNEL_LUMINANCE[i & 2 ? gg : green]!, CHANNEL_LUMINANCE[i & 4 ? bb : blue]!);
+      if (light <= y && light > lower) { lower = light; dim = i; }
+      if (light >= y && light < upper) { upper = light; bright = i; }
+    }
+    const corner = (i: number) => new ColorRgba(i & 1 ? rr : red, i & 2 ? gg : green, i & 4 ? bb : blue, color.alpha);
+    return [corner(dim), corner(bright)];
   }
 
   /**
@@ -399,8 +405,7 @@ const LMS_TO_RGB = [
 /**
  * Linear-sRGB coordinates for an explicit (l, C) on the hue whose cosine and
  * sine are `cos` and `sin`; `C * cos` and `C * sin` are OKLab's a and b as
- * `labOf` spells them. Pure; `Oklch.along` passes already-normalized values
- * so this never sees out-of-range inputs.
+ * `labOf` spells them. The caller supplies the normalized hue.
  */
 function linearRgb(l: number, C: number, cos: number, sin: number): { r: number; g: number; b: number } {
   const aLab = C * cos;
@@ -440,7 +445,7 @@ function inGamutChroma(l: number, c: number, cos: number, sin: number): number {
   return lo;
 }
 
-/** `Oklch.along` for values an `Oklch` already holds, so already checked. */
+/** Conversion along one hue at the requested lightness. */
 function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
   const hRad = h * (Math.PI / 180);
   const cos = Math.cos(hRad);
@@ -460,86 +465,6 @@ function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
   };
 }
 
-/**
- * Coefficients of one linear-sRGB channel at a fixed hue. Expanding the
- * three cubed LMS coordinates gives L³ + a L² C + b L C² + d C³.
- */
-class HueChannel {
-  readonly a: number;
-  readonly b: number;
-  readonly d: number;
-  readonly extrema: readonly number[];
-
-  constructor(r: number, g: number, b: number, u: number, v: number, w: number) {
-    this.a = 3 * (r * u + g * v + b * w);
-    this.b = 3 * (r * u * u + g * v * v + b * w * w);
-    this.d = r * (u * u * u) + g * (v * v * v) + b * (w * w * w);
-    // Stationary points as C/L ratios, so they apply at every lightness.
-    const disc = this.b ** 2 - 3 * this.a * this.d;
-    const q = -this.b - Math.sign(this.b || 1) * Math.sqrt(disc);
-    this.extrema = [q / (3 * this.d), this.a / q].filter((t) => Number.isFinite(t) && t > 0).sort((a, b) => a - b);
-  }
-
-  at(l: number, c: number): number {
-    return l * l * l + c * (this.a * l * l + c * (this.b * l + c * this.d));
-  }
-
-  dl(l: number, c: number): number {
-    return 3 * l * l + 2 * this.a * l * c + this.b * c * c;
-  }
-
-  dc(l: number, c: number): number {
-    return this.a * l * l + c * (2 * this.b * l + 3 * this.d * c);
-  }
-
-  /** Last chroma tick on the starting side of a face on this monotone piece. */
-  edge(l: number, chroma: number, left: number, right: number, x: number, limit: number, exits: boolean): number {
-    const span = right - left;
-    const fraction = crossing(this.d * span ** 3, (this.b * l + 3 * this.d * left) * span ** 2, this.dc(l, left) * span, x - limit);
-    const tick = Math.floor((left + span * fraction) / chroma * RESOLUTION);
-    // The faces themselves belong to the gamut, including at a re-entry.
-    const before = (at: number): boolean => {
-      const v = this.at(l, chroma * (at / RESOLUTION));
-      return (limit < 0 ? v >= limit : v <= limit) === exits;
-    };
-    if (!before(tick)) return tick - 1;
-    return tick < RESOLUTION && before(tick + 1) ? tick + 1 : tick;
-  }
-}
-
-/** A root in [0, 1] of a cubic whose endpoint signs differ. */
-function crossing(a: number, b: number, c: number, d: number): number {
-  // A nearly quadratic cubic loses precision in the translation by b/(3a).
-  // In this case the quadratic root is already a good Newton estimate.
-  if (d === 0) return 0;
-  if (a + b + c + d === 0) return 1;
-  let x: number;
-  if (Math.abs(a) < 1e-5 * Math.max(Math.abs(b), Math.abs(c))) {
-    const discriminant = Math.sqrt(Math.max(0, c * c - 4 * b * d));
-    const q = -0.5 * (c + (c >= 0 ? discriminant : -discriminant));
-    const first = d / q;
-    x = first >= 0 && first <= 1 ? first : q / b;
-  } else {
-    const offset = b / (3 * a);
-    const p = c / (3 * a) - offset * offset;
-    const q = (offset * (c / a - 2 * offset * offset) - d / a) / 2;
-    const discriminant = q * q + p * p * p;
-    if (discriminant >= 0) {
-      const u = Math.cbrt(q + (q >= 0 ? 1 : -1) * Math.sqrt(discriminant));
-      x = (u === 0 ? 0 : u - p / u) - offset;
-    } else {
-      const radius = Math.sqrt(-p);
-      const angle = Math.acos(Math.max(-1, Math.min(1, q / radius ** 3))) / 3;
-      const root = (phase: number): number => 2 * radius * Math.cos(angle + phase) - offset;
-      x = root(2 * Math.PI / 3);
-      if (x < 0 || x > 1) x = root(-2 * Math.PI / 3);
-      if (x < 0 || x > 1) x = root(0);
-    }
-  }
-  const slope = (3 * a * x + 2 * b) * x + c;
-  return clamp01(slope === 0 ? x : x - (((a * x + b) * x + c) * x + d) / slope);
-}
-
 const RGB_EDGES: readonly number[] = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
 // One table bin is narrower than the darkest sRGB byte. The bin's lower
 // endpoint gives the answer or its predecessor; one exact edge decides.
@@ -552,249 +477,4 @@ function byteOf(linear: number): number {
   if (edge === undefined) return byte;
   if (Math.abs(v - edge) < 1e-14) return Math.round(255 * linearToSrgb(v));
   return v < edge ? byte : byte + 1;
-}
-
-// The representable lightness and chroma fractions of the original 24-bit conversions.
-const RESOLUTION = 2 ** 24;
-const LUMINANCE_WEIGHTS = [0.2126, 0.7152, 0.0722] as const;
-
-// The first point of a dyadic grid inside [lo, hi] in subdivision order.
-function coarsestTick(lo: number, hi: number): number {
-  if (lo === hi) return lo;
-  const bit = 2 ** (31 - Math.clz32(lo ^ hi));
-  const pivot = hi & -bit;
-  return lo % (2 * bit) === 0 ? lo : pivot;
-}
-
-class HueLine {
-  readonly channels: readonly HueChannel[];
-  readonly firstExtremum: number;
-
-  constructor(readonly c: number, h: number, readonly alpha: number) {
-    const [a, b] = labOf(1, h);
-    const shifts = LAB_TO_LMS.map(([x, y]) => x * a + y * b);
-    this.channels = LMS_TO_RGB.map(([r, g, b]) => new HueChannel(r, g, b, shifts[0]!, shifts[1]!, shifts[2]!));
-    this.firstExtremum = Math.min(...this.channels.map((channel) => channel.extrema[0] ?? Infinity));
-  }
-
-  private gamut(l: number): { c: number; face?: HueChannel } {
-    if (this.channels.every((channel) => {
-      const x = channel.at(l, this.c);
-      return x >= -GAMUT_EPS && x <= 1 + GAMUT_EPS;
-    })) return { c: this.c };
-
-    // Before any channel turns back the first face reached is the only
-    // possible exit. No interval construction is needed for these hues.
-    if (this.c <= l * this.firstExtremum) {
-      let last = RESOLUTION;
-      let face: HueChannel | undefined;
-      for (const channel of this.channels) {
-        const x = channel.at(l, this.c);
-        if (x >= -GAMUT_EPS && x <= 1 + GAMUT_EPS) continue;
-        const limit = x < 0 ? -GAMUT_EPS : 1 + GAMUT_EPS;
-        const tick = channel.edge(l, this.c, 0, this.c, l ** 3, limit, true);
-        if (tick <= last) {
-          last = tick;
-          face = channel;
-        }
-      }
-      return { c: this.c * (last / RESOLUTION), face };
-    }
-    // A ray can leave and re-enter the cube near blue. Intersect each
-    // monotone piece of the channel cubic with both faces it crosses.
-    const edges: { tick: number; face: HueChannel; exits: boolean }[] = [];
-    for (const face of this.channels) {
-      const extrema = face.extrema.map((t) => t * l).filter((c) => c > 0 && c < this.c);
-      let left = 0;
-      let x = l ** 3;
-      for (const right of [...extrema, this.c]) {
-        const y = face.at(l, right);
-        for (const limit of [-GAMUT_EPS, 1 + GAMUT_EPS]) {
-          if ((x < limit) === (y < limit)) continue;
-          const exits = limit < 0 ? y < limit : y > limit;
-          edges.push({ tick: face.edge(l, this.c, left, right, x, limit, exits), face, exits });
-        }
-        left = right;
-        x = y;
-      }
-    }
-    edges.sort((a, b) => a.tick - b.tick);
-    const runs: { first: number; last: number; face: HueChannel }[] = [];
-    let outside = 0;
-    let first = 0;
-    for (const edge of edges) {
-      if (edge.exits) {
-        if (outside++ === 0 && first <= edge.tick) runs.push({ first, last: edge.tick, face: edge.face });
-      } else if (--outside === 0) first = edge.tick + 1;
-    }
-    // On disconnected rays the original dyadic samples can reach either
-    // interval. The coarsest tick between the first gap and last exit
-    // determines which intervals were reachable.
-    let lower = 0, upper = runs.length - 1;
-    while (lower < upper) {
-      const tick = coarsestTick(runs[lower]!.last + 1, runs[upper]!.last);
-      const index = runs.findIndex((run) => run.last >= tick);
-      if (tick >= runs[index]!.first) lower = index;
-      else upper = index - 1;
-    }
-    const hit = runs[lower]!;
-    return { c: this.c * (hit.last / RESOLUTION), face: hit.face };
-  }
-
-  /** Value and tangent where the line meets this lightness in the sRGB cube. */
-  sample(l: number) {
-    const { c, face } = this.gamut(l);
-    const dc = face === undefined ? 0 : -face.dl(l, c) / face.dc(l, c);
-    const values = this.channels.map((channel) => channel.at(l, c));
-    const slopes = this.channels.map((channel) => channel === face ? 0 : channel.dl(l, c) + dc * channel.dc(l, c));
-    return { values, slopes };
-  }
-
-  private estimate(target: number): number {
-    // Invert continuous luminance using the tangent on the active gamut face.
-    // This locates the relevant sRGB rounding cells, including on a clipped hue.
-    let l = Math.cbrt(clamp01(target));
-    for (let i = 0; i < 5; i++) {
-      const { values, slopes } = this.sample(l);
-      let luminance = 0;
-      let slope = 0;
-      for (let j = 0; j < 3; j++) {
-        const v = values[j]!;
-        luminance += LUMINANCE_WEIGHTS[j]! * clamp01(v);
-        if (v >= 0 && v <= 1) slope += LUMINANCE_WEIGHTS[j]! * slopes[j]!;
-      }
-      if (Math.abs(target - luminance) < 1e-8 || !Number.isFinite(slope) || slope <= 0) break;
-      l = clamp01(l + (target - luminance) / slope);
-    }
-
-    return l;
-  }
-
-  /** Every colour that can cross target has its lightness inside this range. */
-  private window(target: number): readonly [number, number] {
-    // Linear sRGB rounding changes one channel by at most half a byte at
-    // white (the steepest point of the transfer function), plus gamut slack.
-    const error = 1 - RGB_EDGES[254]! + GAMUT_EPS;
-    let below = -error, above = error;
-    for (const [power, name] of (["a", "b", "d"] as const).entries()) {
-      const coefficient = this.channels.reduce((sum, channel, j) => sum + LUMINANCE_WEIGHTS[j]! * channel[name], 0);
-      const term = coefficient * this.c ** (power + 1);
-      below += Math.min(0, term);
-      above += Math.max(0, term);
-    }
-    return [Math.cbrt(clamp01(target - above)), Math.cbrt(clamp01(target - below))];
-  }
-
-  /** A full-chroma interval on which all three channels increase. */
-  private increasing(lo: number, hi: number): boolean {
-    return this.channels.every((channel) => {
-      // The derivative in L is a convex quadratic, with its minimum here.
-      const minimum = Math.max(lo, Math.min(hi, -channel.a * this.c / 3));
-      return channel.dl(minimum, this.c) >= 0 &&
-        channel.at(lo, this.c) >= -GAMUT_EPS && channel.at(hi, this.c) <= 1 + GAMUT_EPS;
-    });
-  }
-
-  private colorAt(tick: number): ColorRgba {
-    const l = tick / RESOLUTION;
-    const { c } = this.gamut(l);
-    const rgb = this.channels.map((channel) => byteOf(channel.at(l, c)));
-    return new ColorRgba(rgb[0]!, rgb[1]!, rgb[2]!, this.alpha);
-  }
-
-  /** Within an increasing, unclipped interval each channel is one cubic in L.
-   * Bisect the rounded bytes directly. Consecutive RGB values prove that
-   * further lightness bits cannot change either colour of the bracket. */
-  private fullChromaBracket(target: number, low: number, high: number): readonly [ColorRgba, ColorRgba] {
-    const [r, g, b] = this.channels;
-    const colorAt = (tick: number): ColorRgba => {
-      const l = tick / RESOLUTION;
-      return new ColorRgba(byteOf(r!.at(l, this.c)), byteOf(g!.at(l, this.c)), byteOf(b!.at(l, this.c)), this.alpha);
-    };
-    let dim = colorAt(low);
-    let bright = colorAt(high);
-    if (relativeLuminance(dim) >= target) return low === 0 ? [dim, this.colorAt(1)] : [this.colorAt(low - 1), dim];
-    if (relativeLuminance(bright) < target) return high === RESOLUTION ? [this.colorAt(high - 1), bright] : [bright, this.colorAt(high + 1)];
-    while (high - low > 1 && bright.red - dim.red + bright.green - dim.green + bright.blue - dim.blue > 1) {
-      const tick = (low + high) >>> 1;
-      const color = colorAt(tick);
-      if (relativeLuminance(color) < target) {
-        low = tick;
-        dim = color;
-      } else {
-        high = tick;
-        bright = color;
-      }
-    }
-    return [dim, bright];
-  }
-
-  bracket(target: number): readonly [ColorRgba, ColorRgba] {
-    const [start, end] = this.window(target);
-    const low = Math.floor(start * RESOLUTION), high = Math.ceil(end * RESOLUTION);
-    if (this.increasing(low / RESOLUTION, high / RESOLUTION)) return this.fullChromaBracket(target, low, high);
-    const estimate = Math.round(this.estimate(target) * RESOLUTION);
-    let left = 0, right = RESOLUTION;
-    for (;;) {
-      const crossing = this.byteCrossing(target, estimate, left, right);
-      if (left + 1 === right) return crossing.pair;
-
-      // A clipping face can slope down in one channel. Its rounded luminance
-      // can cross the target several times (saturated yellow is one example).
-      // A candidate crossing is reachable exactly when its dyadic ancestors
-      // are dim on the left and bright on the right. Their positions follow
-      // directly from the candidate's bits; only a contradictory witness
-      // requires another inverse, in the subtree that witness selects.
-      const lastDim = crossing.tick - 1;
-      let corrected = false;
-      for (let stride = (right - left) / 2; stride >= 1; stride /= 2) {
-        const tick = (lastDim & -(2 * stride)) + stride;
-        if (tick <= left || tick >= right) continue;
-        if (crossing.brackets && (tick === lastDim || tick === crossing.tick)) continue;
-        const l = tick / RESOLUTION;
-        const dim = l < start || (l <= end && relativeLuminance(this.colorAt(tick)) < target);
-        if (dim === (tick <= lastDim)) continue;
-        left = dim ? tick : tick - stride;
-        right = dim ? tick + stride : tick;
-        corrected = true;
-        break;
-      }
-      if (!corrected) return crossing.pair;
-    }
-  }
-
-  private byteCrossing(target: number, estimate: number, left: number, right: number) {
-    // In 8-bit RGB the crossing is a channel's half-byte boundary. Advance
-    // to the next such boundary along the tangent until the ticks are adjacent.
-    let low = left;
-    let high = right;
-    let dim: ColorRgba | undefined;
-    let bright: ColorRgba | undefined;
-    let tick = Math.max(left, Math.min(right, estimate));
-    for (let probe = 0; probe < 12; probe++) {
-      const { values, slopes } = this.sample(tick / RESOLUTION);
-      const bytes = values.map(byteOf);
-      const color = new ColorRgba(bytes[0]!, bytes[1]!, bytes[2]!, this.alpha);
-      const up = tick === 0 || (tick < RESOLUTION && relativeLuminance(color) < target);
-      if (up) { low = tick; dim = color; }
-      else { high = tick; bright = color; }
-      if (high - low <= 1) {
-        return { tick: high, brackets: true, pair: [dim ?? this.colorAt(low), bright ?? this.colorAt(high)] as const };
-      }
-      let distance = Infinity;
-      for (let j = 0; j < 3; j++) {
-        const rate = up ? slopes[j]! : -slopes[j]!;
-        if (!Number.isFinite(rate) || rate === 0) continue;
-        const edge = RGB_EDGES[bytes[j]! - (rate < 0 ? 1 : 0)];
-        if (edge !== undefined) distance = Math.min(distance, (edge - values[j]!) / rate);
-      }
-      const ticks = Math.max(1, Math.ceil(distance * RESOLUTION));
-      tick = up ? Math.min(high - 1, tick + ticks) : Math.max(low + 1, tick - ticks);
-    }
-    // A tangent grazing a channel boundary can make little progress. Offer
-    // the adjacent ticks at its estimate to the same dyadic witness check.
-    // Each contradiction consumes at least one of the 24 lightness bits.
-    const next = Math.max(low + 1, Math.min(high, tick));
-    return { tick: next, brackets: false, pair: [this.colorAt(next - 1), this.colorAt(next)] as const };
-  }
 }

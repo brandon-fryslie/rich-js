@@ -497,21 +497,31 @@ function swell(shape: SwellShape, s: number, k: number): number {
   return k * (l0 + ((l1 - l0) * (1 - Math.cos((Math.PI * (p - t0)) / (t1 - t0)))) / 2);
 }
 
-/**
- * How much of a swell's light has been given by `s`, in [0, 1]: `swell`'s own
- * running integral over its whole, by the midpoint rule, so the two cannot
- * disagree. Paced by it, a motion is quickest at the swell's height and still
- * at both its ends. `k` is above 0.
- */
-function given(shape: SwellShape, k: number): (s: number) => number {
-  const whole = lasts(shape, k);
-  const area = (to: number): number => {
-    let sum = 0;
-    for (let i = 0; i < 24; i++) sum += swell(shape, ((i + 0.5) / 24) * to, k);
-    return sum * to;
+/** Normalized integral of the piecewise raised cosine used by swell.
+ * Dividing time by strength cancels both amplitude and duration. */
+function integratedSwell(shape: SwellShape): (phase: number) => number {
+  let total = 0;
+  let start = 0;
+  let level = 0;
+  const pieces = shape.map(([end, next]) => {
+    const width = end - start;
+    const mean = (level + next) / 2;
+    const scale = ((next - level) / 2) * width / Math.PI;
+    const piece = { start, end, mean, scale, frequency: Math.PI / width, area: total };
+    total += mean * width;
+    start = end;
+    level = next;
+    return piece;
+  });
+  return (phase) => {
+    if (phase <= 0) return 0;
+    for (const piece of pieces) {
+      if (phase >= piece.end) continue;
+      const x = phase - piece.start;
+      return (piece.area + piece.mean * x - piece.scale * Math.sin(piece.frequency * x)) / total;
+    }
+    return 1;
   };
-  const total = area(whole);
-  return (s) => area(Math.min(Math.max(s, 0), whole)) / total;
 }
 
 /**
@@ -764,7 +774,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     const HOP = 5;
     const GLIDE = 4;
     const TURN = curve.seconds;
-    const glides = new Memo<(s: number) => number, number>();
+    const glide = integratedSwell(FLASH);
     // How far from its slot's middle a firefly's light can reach a cell: its
     // home's jitter, a hop, a glide, its wander, and its halo; across rows,
     // its wander and its halo, which counts a row as two columns.
@@ -799,7 +809,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
           left +
           home * PER +
           HOP * (2 * draw(3) - 1) +
-          GLIDE * strength * (2 * draw(4) - 1) * glides.get(strength, (k) => given(FLASH, k))(s) +
+          GLIDE * strength * (2 * draw(4) - 1) * glide(s / strength) +
           1.5 * noise(id, 0.1, t * 0.035),
         y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
         glow,
@@ -1366,6 +1376,9 @@ export function wheel(curve: Curve, z: number): Effect {
   // A repeated turn of the same colour and bounds can share its result.
   const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
   const regions = new WeakMemo<ReturnType<typeof segmentsOf>, Drawn>();
+  // Neighbouring one-degree samples interpolate continuously, including
+  // from 359 degrees through zero. Only RGB output rounds to a byte.
+  const palette = new Memo<readonly [ColorRgba, ColorRgba], number>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     // Whether a slot shows one of the element's colors.
@@ -1394,8 +1407,28 @@ export function wheel(curve: Curve, z: number): Effect {
     // turns round its own luminance rather than snapping back unturned.
     const choose = (color: ColorRgba, rested: ColorRgba, key: string, degrees: number): ColorRgba => {
       const bound = bounds.get(key) ?? UNBOUNDED;
-      if (degrees === 0 || bound === STILL) return color;
-      const [dim, bright] = Oklch.bracketLuminance(color, relativeLuminance(color), degrees);
+      if (bound === STILL || degrees % 360 === 0) return color;
+      const angle = ((degrees % 360) + 360) % 360;
+      const bin = Math.floor(angle);
+      const fraction = angle - bin;
+      const rgb = colorKey(color);
+      const sample = (index: number): readonly [ColorRgba, ColorRgba] => {
+        const compute = (): readonly [ColorRgba, ColorRgba] => index === 0
+          ? [color, color]
+          : Oklch.bracketLuminance(color, relativeLuminance(color), index);
+        return typeof rgb === "number" ? palette.get(index * 0x1000000 + rgb, compute) : compute();
+      };
+      const [d0, b0] = sample(bin);
+      const [d1, b1] = fraction === 0 ? [d0, b0] : sample((bin + 1) % 360);
+      const between = (a: ColorRgba, b: ColorRgba): ColorRgba => {
+        const r = Math.round(a.red + fraction * (b.red - a.red));
+        const g = Math.round(a.green + fraction * (b.green - a.green));
+        const blue = Math.round(a.blue + fraction * (b.blue - a.blue));
+        if (r === a.red && g === a.green && blue === a.blue) return a;
+        if (r === b.red && g === b.green && blue === b.blue) return b;
+        return new ColorRgba(r, g, blue, a.alpha);
+      };
+      const bright = between(b0, b1);
       const lit = stop(color) - stop(rested);
       const lo = bound.lo + lit;
       const hi = bound.hi + lit;
@@ -1403,9 +1436,18 @@ export function wheel(curve: Curve, z: number): Effect {
         // The bright candidate is the target: if admissible its distance is zero.
         const light = stop(bright);
         if (light >= lo && light <= hi) return bright;
+        const dim = between(d0, d1);
         const dark = stop(dim);
-        if (dark < lo || dark > hi) return color;
-        return nearestOf(bright, [measured(color), measured(dim)])!.color;
+        if (dark >= lo && dark <= hi) return dim;
+        // Rounding the interpolated channels can move both candidates
+        // across a tight contrast bound. Re-bracket this angle before
+        // returning the resting colour, which can be a distant hue.
+        const exact = Oklch.bracketLuminance(color, relativeLuminance(color), angle);
+        for (const candidate of [exact[1], exact[0]]) {
+          const at = stop(candidate);
+          if (at >= lo && at <= hi) return candidate;
+        }
+        return color;
       }
       return nearestWithin(bright, color, indexed, { lo, hi });
     };

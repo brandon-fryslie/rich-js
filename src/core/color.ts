@@ -116,7 +116,11 @@ export const SURFACE_BLACK = new ColorRgba(0, 0, 0);
  * [LAW:one-source-of-truth]
  */
 export function relativeLuminance(c: ColorRgba): number {
-  return 0.2126 * CHANNEL_LUMINANCE[c.red]! + 0.7152 * CHANNEL_LUMINANCE[c.green]! + 0.0722 * CHANNEL_LUMINANCE[c.blue]!;
+  return linearLuminance(CHANNEL_LUMINANCE[c.red]!, CHANNEL_LUMINANCE[c.green]!, CHANNEL_LUMINANCE[c.blue]!);
+}
+
+export function linearLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**
@@ -125,10 +129,10 @@ export function relativeLuminance(c: ColorRgba): number {
  * every candidate a color search tries, and the channel function is the same
  * expression whichever byte it is handed.
  */
-const CHANNEL_LUMINANCE: readonly number[] = Array.from({ length: 256 }, (_, v) => {
+export const CHANNEL_LUMINANCE: readonly number[] = Object.freeze(Array.from({ length: 256 }, (_, v) => {
   const x = v / 255;
   return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-});
+}));
 
 /**
  * WCAG 2.x contrast ratio between two colors, in [1, 21]. Symmetric — the
