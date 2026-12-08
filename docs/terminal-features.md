@@ -206,7 +206,7 @@ terminal forgets nothing when its window loses focus.
 An `App` on kitty can push a theme onto the terminal itself with
 `app.setPalette(colors)`: the sixteen ANSI colors, the foreground and the
 background. The terminal then draws in them, and so does every program it
-starts, a shell the app suspends to included. While the terminal holds the
+starts while the app holds it. While the terminal holds the
 palette, `app.palette` is those colors and every frame is drawn against them;
 `app.terminal` stays the colors the program says its terminal has. A terminal
 holding the palette would answer a question about its colors with the
