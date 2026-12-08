@@ -4,15 +4,22 @@
     {
       "version": "pr-624",
       "ref": "refs/pull/624/merge",
-      "sha": "6736d9b546965960d686014122945e0fe5b90769",
-      "timestamp": "2026-12-08T01:40:54.033Z",
+      "sha": "3cdb17da8870dd03cf634995abe162804371ea8f",
+      "timestamp": "2026-12-08T01:59:35.534Z",
       "commits": [
         {
-          "sha": "6736d9b546965960d686014122945e0fe5b90769",
+          "sha": "3cdb17da8870dd03cf634995abe162804371ea8f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:38:45-07:00",
-          "message": "Merge 65e71b9054aa22e956947e1ce113254f4299689b into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+          "timestamp": "2026-12-08T01:57:44Z",
+          "message": "Merge 5daa6d8f6b9f0decae180162ff273bd2d3629b2f into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "5daa6d8f6b9f0decae180162ff273bd2d3629b2f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T18:57:29-07:00",
+          "message": "Review pass 1 on 3vr: Live releases its take as App does, a withheld undo is logged, a push whose write threw is never repeated (rich-app-exit-nieh.3vr)\n\n- Live holds its take with its live region and releases it at the hand-back, ahead of the painter's; App's take is never null, so a change always lands on the record its hand-back releases.\n- An undo not safe to send for an attempted change is withheld and logged as not sent, once.\n- The painter's title save is one field's to say, and it settles for the take before the push is written.\n- One rule for what a decision is on a non-terminal output (DeclaredState.forOutput).\n- Console.carry is Console.send, and refuses a render pass at the write; App.change refuses one too.\n- UndoStack keeps its records in State/ListState (render-purity); undo-stack sits at core tier 5, paint at 6.\n"
         },
         {
           "sha": "65e71b9054aa22e956947e1ce113254f4299689b",
