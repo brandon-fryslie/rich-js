@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-630",
+      "ref": "refs/pull/630/merge",
+      "sha": "d4c0c33a6e1176e8040beec86a4c804a3dcff55d",
+      "timestamp": "2026-12-08T05:43:09.319Z",
+      "commits": [
+        {
+          "sha": "d4c0c33a6e1176e8040beec86a4c804a3dcff55d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:40:31Z",
+          "message": "Merge 7e8f4edfb6e59e6d4322e2ee6f6491d386a27a68 into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
+        },
+        {
+          "sha": "7e8f4edfb6e59e6d4322e2ee6f6491d386a27a68",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:40:18-07:00",
+          "message": "A segment's seed is the element's, named by colour and order (rich-unfiled-791c.yyoz)\n\nLaw-review pass 1 on #630.\n\n- One seed rule: `Drawn.seed(name)` is FNV-1a of the element key and a\n  name, the rule `cellSeed` now derives from. The wheel names a segment\n  `hex:nth` through it instead of hashing for itself, so segment seeds read\n  the element key and two keyed elements pace apart. `drawnOf` takes the key.\n- The handed cell is the listed cell: `EffectCell` extends `ListedCell`, so\n  the wheel reads a seam's width off the cell it is handed; the lookup and\n  its one-column default are gone. A seam colour no neighbouring region\n  carries turns at its colour's own seed, wherever it falls.\n- The stray spreads its seed over a whole noise period on two axes\n  (`NOISE_PERIOD`, now exported by core/noise), so two segments pace alike\n  about one pair in sixteen thousand.\n- Docs and the segmentsOf comment claim what the naming does: a join or a\n  part of two same-colour runs, and multi-row growth past a region's first\n  row, rename.\n- Tests: the growing run's own hue, a same-colour segment appearing after,\n  and the key, each mutation-checked; the layered test asserts each layer\n  shows exactly when it moves the element alone.\n- The 1 fps wheel guard excludes colours on the gamut surface in both\n  frames, a cited exception: the base turn already outruns the step at a\n  primary's steep side, on master too, where a damped sample hid it.\n  rich-effects-ad1r.1ab owns it.\n"
+        },
+        {
+          "sha": "be673f0904ec11fd343bcf2f8f3b8f6074b9aed5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:17:57-07:00",
+          "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "5e84740ce67c89dabd8e16ee43b4996327cc8980",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T22:31:49-07:00",
           "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v) (#628)\n\n* The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n\n* A write changes nothing until it is sent, and one log per output hears it in byte order (rich-app-exit-nieh.a1v, review pass 1)\n\nLaw review pass 1 on #628 found the painter keeping two timelines: `committed`\nadvanced when a commit was built, the title's record when its write returned.\n\n- `TerminalWrite.completed(arrival)` replaces `written()`: every write tells\n  whoever decided it how it ended, `written` or `unknown`, before the log hears\n  it. Building a write changes nothing.\n- `DeclaredState.commit`, `resend` and `handBack` are pure: `committed` and the\n  title's record move only in the completion. The `deciding` accumulator and\n  `toWrite` are gone. `handBack` returns thunks, so each step decides inside\n  the `attemptEach` step that sends it.\n- `makeLasting` and `Undo.undo` return writes; a record is made as its write\n  completes (`held`, or `attempted` after a throw), so `attempted` now means\n  only \"a write threw\". `ExitStack.undo(record)` sends a let-go.\n- `SurfaceRenderer`'s rows/at/shown/shaped are one `Painted` value, computed by\n  a pure `over` and set by the write's completion: a commit or second `over`\n  that throws no longer leaves the painter ahead of the terminal.\n- `sendLog`: one queue per output. A handler that writes mid-batch is heard\n  after the rest of that batch. App shares one road between painter and take;\n  Live sends through its console's log (`Console.sendLog`).\n- `sender` runs write, completion and every log through `attemptAll` (new tier-0\n  `attempt-all.ts`, with `raised`), so one throwing handler no longer stops the\n  rest of a write's decisions being logged.\n- `FinalFrameRenderer` uses the console's road (no throwing dead writer); its\n  hand-back logs the frame's declarations even when the print throws.\n- `TerminalWrite`, `Arrival`, `SendLog` exported as types: `LiveRegion.around`\n  returns one, so a consumer can name and build it.\n\n* One road per output: the App's drawing console and Live's frames send through the owner's log; completions compose (rich-app-exit-nieh.a1v, review pass 2)\n\n* A write is built only by its constructors and decided inside the send that carries it (rich-app-exit-nieh.a1v, review pass 3)\n\n* Send-log prose: arrival unknown only for a decision that sent bytes; two consoles over one stream keep a log each (rich-app-exit-nieh.a1v, review pass 4)"
-        }
-      ]
-    },
-    {
-      "version": "pr-630",
-      "ref": "refs/pull/630/merge",
-      "sha": "a5a52a35adae4797e477aa51e843db97a00fbb8e",
-      "timestamp": "2026-12-08T05:20:44.955Z",
-      "commits": [
-        {
-          "sha": "a5a52a35adae4797e477aa51e843db97a00fbb8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:18:20-07:00",
-          "message": "Merge be673f0904ec11fd343bcf2f8f3b8f6074b9aed5 into ae6d837f0d1152d9202c78c57f685af2277efb65\n"
-        },
-        {
-          "sha": "be673f0904ec11fd343bcf2f8f3b8f6074b9aed5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:17:57-07:00",
-          "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n"
         }
       ]
     },
