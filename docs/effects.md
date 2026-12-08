@@ -313,6 +313,10 @@ Keep the child and its effect across frames when only time changes. When the chi
 
 ## What an effect cannot change
 
+Keep a status bar's `FlexStrip` or `Strip` and its effects between frames. When its cells are `RichText` and its separator is a `CellSeparator`, the first draw lays out the bar. Later draws reuse that layout while the items, their text and spans, the layout options, and the child's validity interval still match. A `FrameSequence` is laid out again when it reaches a new frame or seeks outside its current frame.
+
+Custom renderables can implement `layoutSnapshot()` to return a predicate that checks the inputs captured at layout time. For example, a renderable with a revision counter can capture its current revision and return a function comparing it with the live revision. The renderable must report its own time validity and treat the observation callbacks as reports. Renderables with untracked inputs can omit the method. A drawing that schedules a commit is drawn again on the next frame.
+
 An effect changes how cells look, never which cells exist or who drew them. Text, links, and the anchors that let a click or Tab reach a widget all pass through, so a button under an effect still takes clicks. A cell whose look comes back unchanged is drawn exactly as before: the identity effect, `() => Animation.constant((look) => look)`, produces byte-identical output. Neighbouring cells of one segment that the terminal is sent alike stay one segment: below truecolor, two colors that land on one palette index are one run, and a cell moved too little for the depth to show keeps the color it was written in, none included. Cells from two segments stay two, as the wrapped renderable drew them.
 
 With no color output at all, an effect has nothing to change, and the wrapped renderable draws as it would without it.

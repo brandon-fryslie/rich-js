@@ -17,10 +17,10 @@ export class DrawingMemo<T> {
       effect,
       () => ({ segments, inputs, prepared: prepare() }),
       (entry) => entry.inputs.length === inputs.length && inputs.every((value, i) => value === entry.inputs[i])
-        && entry.segments.length === segments.length && segments.every((segment, i) => {
+        && (entry.segments === segments || entry.segments.length === segments.length && segments.every((segment, i) => {
           const previous = entry.segments[i]!;
           return segment === previous || (segment.text === previous.text && segment.style === previous.style && segment.control === previous.control);
-        }),
+        })),
     ).prepared;
   }
 }

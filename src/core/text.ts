@@ -241,6 +241,13 @@ export class RichText implements Renderable, Measurable {
     this._tabSize = parseTabSize(options?.tabSize ?? 8);
   }
 
+  layoutSnapshot(): (() => boolean) | undefined {
+    if (this.constructor !== RichText) return undefined;
+    const text = this._text.get(), format = this._format.get(), spans = this._spans.get();
+    const count = spans.length;
+    return () => text === this._text.get() && format === this._format.get() && spans === this._spans.get() && spans.length === count;
+  }
+
   /** The part of the text whose direction state nothing has closed. */
   private _unclosed(): string {
     const text = this._text.get();

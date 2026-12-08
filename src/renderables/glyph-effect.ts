@@ -52,13 +52,13 @@
  * what the child drew.
  */
 
+import { retainedLayout } from "./retained-layout.js";
 import { DrawingMemo } from "./drawing-memo.js";
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
 import { cellLen, graphemes, isPrintableAscii } from "../core/cells.js";
 import { Memo, WeakMemo } from "../core/memo.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
-import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
 import { finiteTime } from "../core/easing.js";
 import { sanitized, type RichText } from "../core/text.js";
@@ -126,7 +126,7 @@ export class Reglyphed implements Renderable, Measurable {
   }
 
   render(options: RenderOptions): Iterable<Segment> {
-    const segments = [...render(this.renderable, options)];
+    const segments = retainedLayout(this.renderable, options);
     const asciiOnly = options.asciiOnly === true;
     const { placed, cells } = glyphDrawings.get(this.renderable, this.effect, segments, [this.key], () => placeGlyphs(segments, this.key));
     const animation = this.effect({ cells, asciiOnly });
