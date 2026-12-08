@@ -4,11 +4,15 @@
  * every path out.
  *
  * [LAW:single-enforcer] Every change this runtime makes to the terminal —
- * the alternate screen, pointer reporting, the hidden cursor, raw mode, the
- * notifications it asked to hear clicks on, and what the painter commits: each
- * frame's declarations, the pointer and chrome settled between frames, a
- * reattached client's resend — is made by `enter`, `notify` and the painter,
- * and undone by the steps `release` lists, the painter's hand-back among them.
+ * the alternate screen, pointer reporting, the hidden cursor, raw mode, its
+ * lasting changes, and what the painter commits: each frame's declarations,
+ * the pointer and chrome settled between frames, a reattached client's resend
+ * — is made by `enter`, `notify`, `change` and the painter, and undone by the
+ * steps `release` lists, the painter's hand-back among them. A lasting change
+ * the app makes (the kitty keyboard, a notification's click report, one a
+ * subclass makes through `change`) is held on the take's `ExitStack` with the
+ * undo decided with it, so the hand-back unwinds every one in one step and
+ * names none of their kinds. The painter holds its own (the title saved).
  * Stopping, suspending, an error in a frame, a take that fails and the program
  * ending by a signal or a crash all hand the terminal back through that one
  * list, so no exit path can hold a shorter one.
@@ -49,14 +53,16 @@
 
 import { frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.js";
-import { Console, type AppNotifyOptions, type ConsoleOptions } from "../core/console.js";
+import { attemptEach, raised } from "../core/attempt.js";
+import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
+import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import type { TerminalFeatures } from "../core/terminal-capabilities.js";
+import type { TerminalFeatures, TerminalSend } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
-import { betweenPasses, fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
+import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
 import { refuseRenderWrite } from "../core/state.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
@@ -165,8 +171,11 @@ const FOCUS_REPORTS = { on: "\x1b[?1004h", off: "\x1b[?1004l" } as const;
 // beside Tab, Alt chords) unambiguously; flag 4 adds to each the shifted key,
 // so Alt+Shift+1 is `meta+!` as legacy names it, and the base-layout key, so a
 // shortcut is named the same on every layout. A terminal that does not answer
-// keeps legacy keys.
-const KITTY_KEYBOARD = { query: "\x1b[?u", push: "\x1b[>5u", pop: "\x1b[<u" } as const;
+// keeps legacy keys: the push, and its pop with it, are decided by the
+// terminal's own answer, never by what the features infer.
+const KITTY_KEYBOARD_QUERY = "\x1b[?u";
+const kittyKeyboard = (bytes: string): TerminalSend => ({ feature: "kitty keyboard", bytes, reason: "the terminal answered the kitty keyboard query", wrapped: false });
+const KITTY_KEYBOARD: Lasting = { made: kittyKeyboard("\x1b[>5u"), undo: { send: kittyKeyboard("\x1b[<u"), idempotent: false } };
 const isKittyKeyboardReply = (reply: TerminalReply): boolean => reply.kind === "csi" && /^\?\d+u$/.test(reply.body);
 
 /**
@@ -225,12 +234,12 @@ const isWheelTurn = (event: TerminalMouseEvent): event is WheelTurn => event.typ
 // hears it, so the app that hears the clicks is the one that asks for them, and
 // withdraws what it asked for as it leaves the terminal.
 class DrawingConsole extends Console {
-  notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): string {
+  notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): RaisedNotification {
     return this.raise(title, body, options);
   }
 
-  withdrawHeard(id: string): void {
-    this.withdraw(id);
+  override send(decided: TerminalSend): void {
+    super.send(decided);
   }
 }
 
@@ -266,11 +275,13 @@ export class App implements FrameHost {
   private owedDa1 = 0;
 
   private _phase: AppPhase = "idle";
-  // [LAW:one-source-of-truth] This take of the terminal, while the app holds
-  // it, and whether it pushed the kitty keyboard: an ask's answer acts only on
-  // the take that asked, since a hand-back can run between the answer and its
-  // handler, and the hand-back pops exactly what its take pushed.
-  private held: { pushed: boolean } | null = null;
+  // [LAW:one-source-of-truth] This take of the terminal: the lasting changes
+  // it made, each with the undo decided with it, which its hand-back unwinds
+  // and nothing else does. Between takes it is the record the next take
+  // begins with, so no change is made on one its hand-back does not unwind.
+  // An ask's answer acts only on the take that asked, since a hand-back can
+  // run between the answer and its handler.
+  private take: ExitStack = this.newTake();
   // The pointer's shape the app wants shown, declared on every frame: what the
   // terminal was actually sent is the painter's commit's to remember.
   private pointer: ParsedPointerShape = pointerShape("default");
@@ -285,8 +296,6 @@ export class App implements FrameHost {
   private readonly keyHandlers = new Set<(press: KeyEvent) => void>();
   private readonly pasteHandlers = new Set<(text: string) => void>();
   private readonly clickHandlers = new Set<(click: NotificationClick) => void>();
-  // The notifications `notify` raised with a click report: withdrawn as the app leaves the terminal.
-  private readonly clickReports = new Set<string>();
   private readonly mouseHandlers = new Set<(event: AppMouseEvent) => void>();
   private readonly wheelHandlers = new Set<(wheel: WheelEvent) => boolean>();
   private readonly quitKeys: ReadonlySet<string>;
@@ -494,10 +503,10 @@ export class App implements FrameHost {
         // and code resumed after `run` would run inside it; what the hand-back
         // threw goes to the host, which reports it.
         if (ending === "ended") {
-          if (errors.length > 0) throw raised(errors);
+          if (errors.length > 0) throw raised(errors, "App: the app");
           return;
         }
-        if (errors.length > 0) return reject(raised(errors));
+        if (errors.length > 0) return reject(raised(errors, "App: the app"));
         resolve();
       };
     });
@@ -534,7 +543,7 @@ export class App implements FrameHost {
       // that rejection unheard.
       return ran.then(
         () => Promise.reject(late),
-        (first: unknown) => Promise.reject(raised([first, late])),
+        (first: unknown) => Promise.reject(raised([first, late], "App: the app")),
       );
     }
     return ran;
@@ -654,9 +663,25 @@ export class App implements FrameHost {
    */
   notify(title: string, body?: string, options: AppNotifyOptions = {}): string {
     if (this._phase !== "running") throw new Error(`App.notify: an app notifies while it runs, and this one is ${this._phase}`);
-    const id = this.console.notifyHeard(title, body, options);
-    if (options.reportClicks === true) this.clickReports.add(id);
+    const { id, raised: notification, close } = this.console.notifyHeard(title, body, options);
+    // A click report is a lasting change: until it is closed, a click is typed
+    // at whatever reads the terminal. Its close was decided with its raise.
+    if (options.reportClicks === true) this.change(() => ({ made: notification, undo: { send: close, idempotent: true } }));
+    else this.console.send(notification);
     return id;
+  }
+
+  /**
+   * Makes a lasting change to the terminal and holds its undo for this take's
+   * hand-back to write, on a stop, a failure or a suspend alike. `decide` is
+   * handed the features once and returns the change and its undo, so the two
+   * are decided together. Returns the record, whose `undo` undoes it early, or
+   * `undefined` where the change sends nothing. Only while the app runs.
+   */
+  protected change(decide: (features: TerminalFeatures) => Lasting): Undo | undefined {
+    refuseRenderWrite(undefined);
+    if (this._phase !== "running") throw new Error(`App.change: an app changes the terminal while it runs, and this one is ${this._phase}`);
+    return this.take.make(decide(this.console.terminalFeatures));
   }
 
   /**
@@ -755,35 +780,34 @@ export class App implements FrameHost {
 
   // --- the terminal ---
 
+  private newTake(): ExitStack {
+    return new ExitStack({ write: (bytes) => this.host.write(bytes), log: (decided) => this.console.terminalFeatures.onSend?.(decided) });
+  }
+
   private enter(): void {
+    const take = this.take;
     this.host.setRawMode(true);
     this.painter.take();
     this.host.write(POINTER[this.surface].on + BRACKETED_PASTE.on + FOCUS_REPORTS.on);
-    const take = { pushed: false };
-    this.held = take;
     if (this.keyboard !== "kitty") return;
-    this.ask([KITTY_KEYBOARD.query])
+    this.ask([KITTY_KEYBOARD_QUERY])
       .then(({ ended, replies }) => {
         // Pushed only onto the take that asked, while the app still holds it.
-        if (this.held !== take || ended !== "answered" || !replies.some(isKittyKeyboardReply)) return;
-        this.host.write(KITTY_KEYBOARD.push);
-        take.pushed = true;
+        if (this.take !== take || ended !== "answered" || !replies.some(isKittyKeyboardReply)) return;
+        take.make(KITTY_KEYBOARD);
       })
       .catch((error: unknown) => this.fail(error));
   }
 
-  // The steps that hand the terminal back, in the order they run. The take,
-  // the click reports and the owed replies are taken as the steps are listed,
-  // so a hand-back re-entered from one of them — from the send log, say — owes
-  // none of them again. The writes and raw mode are not taken: the phase,
-  // flipped before the list is made, is what keeps a re-entered hand-back from
-  // listing them twice.
+  // The steps that hand the terminal back, in the order they run. The take
+  // and the owed replies are taken as the steps are listed, so a hand-back
+  // re-entered from one of them — from the send log, say — owes none of them
+  // again. The writes and raw mode are not taken: the phase, flipped before
+  // the list is made, is what keeps a re-entered hand-back from listing them
+  // twice.
   private release(): (() => void)[] {
-    const held = this.held;
-    this.held = null;
-    // A click on a notification this app asked to hear is typed at whatever reads the terminal next, so it is withdrawn as the app leaves.
-    const reports = [...this.clickReports];
-    this.clickReports.clear();
+    const take = this.take;
+    this.take = this.newTake();
     // Whatever answers the terminal sends from here reach whoever holds it next.
     this.owedDa1 = 0;
     const asking = this.asking;
@@ -792,8 +816,11 @@ export class App implements FrameHost {
       () => this.tick(),
       () => this.input.reset(),
       () => asking?.finish("left"),
-      ...reports.map((id) => () => this.console.withdrawHeard(id)),
-      () => this.host.write((held?.pushed === true ? KITTY_KEYBOARD.pop : "") + FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
+      // [LAW:dataflow-not-control-flow] Every lasting change the take made is
+      // undone here as it was decided, whatever its kind: inside the
+      // alternate screen, whose kitty keyboard stack is its own.
+      ...take.unwind(),
+      () => this.host.write(FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
       // The hand-back commits the empty state: the pointer's default included.
       () => this.painter.handBack(),
       () => this.host.setRawMode(false),
@@ -812,7 +839,7 @@ export class App implements FrameHost {
     // [LAW:no-silent-failure] An error after the app ended has no `run` left
     // to reject, so it is thrown to whoever raised it instead of dropped.
     if (phase === "idle" || phase === "stopped") {
-      if (errors.length > 0) throw raised(errors);
+      if (errors.length > 0) throw raised(errors, "App: the app");
       return;
     }
     this.pointer = pointerShape("default");
@@ -942,25 +969,3 @@ export class App implements FrameHost {
 /** How an app ended: stopped by itself — `stop`, or `fail` with its error — or ended by the program. */
 type Ending = "stopped" | "ended";
 
-// [LAW:no-silent-failure] Every step is attempted whatever an earlier one
-// threw, and what each threw is returned to be raised once all have run.
-// Between passes: an exit asked from a view is the app's own act, so the
-// withdraw it makes is not a write the view makes.
-function attemptEach(steps: readonly (() => void)[]): unknown[] {
-  return betweenPasses(() =>
-    steps.flatMap((step) => {
-      try {
-        step();
-        return [];
-      } catch (error) {
-        return [error];
-      }
-    }),
-  );
-}
-
-// One error as itself, several as one AggregateError holding each in the
-// order it was thrown — the frame's or `fail`'s first.
-function raised(errors: readonly unknown[]): unknown {
-  return errors.length === 1 ? errors[0] : new AggregateError(errors, `App: the app ended with ${errors.length} errors`);
-}

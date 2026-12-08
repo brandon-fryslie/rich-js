@@ -11,6 +11,7 @@ import { identifyTerminal } from "./terminal-identity.js";
 import { ATTENTION, BELL, CLIPBOARD, NOTIFICATION, NOTIFICATION_CLOSE, POINTER, SEMANTIC_MARK, TITLE, parseAttention, parseMark, parseNotification, pointerShape, type Attention, type NotificationUrgency, type PointerShape, type SemanticMark } from "./terminal-requests.js";
 import { underlineSupport } from "./style-effects.js";
 import { heldLayers, inferCapabilities, notSent, pick, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { send } from "./exit-stack.js";
 import type { ColorSystemName, OutputTarget } from "./color.js";
 import type { Env } from "./env.js";
 import type { TerminalColors, TerminalTheme } from "./color.js";
@@ -410,6 +411,13 @@ export interface NotifyOptions {
 export interface AppNotifyOptions extends NotifyOptions {
   readonly buttons?: readonly string[];
   readonly reportClicks?: boolean;
+}
+
+/** A notification decided and not yet sent, with the close that withdraws it, decided with it. */
+export interface RaisedNotification {
+  readonly id: string;
+  readonly raised: TerminalSend;
+  readonly close: TerminalSend;
 }
 
 export class Console {
@@ -845,24 +853,27 @@ export class Console {
     if (buttons !== undefined || reportClicks !== undefined) {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
-    return this.raise(title, body, options);
-  }
-
-  /**
-   * What `notify` raises, with the click options too: for the app that hears the
-   * clicks on what it raises, and returns the id a click names.
-   */
-  protected raise(title: string, body: string | undefined, options: AppNotifyOptions): string {
-    // Random, so no other console or run shares it: kitty updates in place a
-    // notification whose id it has seen.
-    const id = Math.random().toString(36).slice(2, 12);
-    this._request(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks }));
+    const { id, raised } = this.raise(title, body, options);
+    this.send(raised);
     return id;
   }
 
-  /** Withdraws a notification `raise` made, so a click on it is no longer reported (kitty's `p=close`). */
-  protected withdraw(id: string): void {
-    this._request(NOTIFICATION_CLOSE, id);
+  /**
+   * What `notify` raises, with the click options too, decided and not yet
+   * sent: the notification and the close that withdraws it (kitty's
+   * `p=close`), decided together under one set of features, for the app that
+   * hears the clicks on what it raises to send the close as it was decided.
+   * Its id is the one a click names.
+   */
+  protected raise(title: string, body: string | undefined, options: AppNotifyOptions): RaisedNotification {
+    // Random, so no other console or run shares it: kitty updates in place a
+    // notification whose id it has seen.
+    const id = Math.random().toString(36).slice(2, 12);
+    return {
+      id,
+      raised: this._decide(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks })),
+      close: this._decide(NOTIFICATION_CLOSE, id),
+    };
   }
 
   /** Asks for the reader's attention through the dock or taskbar (iTerm2's RequestAttention). */
@@ -875,19 +886,29 @@ export class Console {
     this._request(SEMANTIC_MARK, parseMark(value));
   }
 
-  // [LAW:single-enforcer] Every request to the terminal goes through here: it
-  // reaches whoever is at the terminal and no one else, straight to the sink, because it moves no cursor and a live region
-  // would repaint its frame.
-  // Every decision lands in the send log, those that write nothing included.
-  private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    refuseRenderWrite(this._madeIn);
-    const send: TerminalSend = !this._attended
+  // [LAW:single-enforcer] Every request this console makes of the terminal is
+  // decided here: it reaches whoever is at the terminal and no one else.
+  private _decide<A>(feature: TerminalFeature<A>, value: A): TerminalSend {
+    return !this._attended
       ? notSent(feature.name, "not sent: no one is at a terminal")
       : this._capture.get() !== null
         ? notSent(feature.name, "not sent: output is being captured")
         : pick(feature, value, this._features);
-    if (send.bytes !== undefined) this.file.write(send.bytes);
-    this._features.onSend?.(send);
+  }
+
+  /**
+   * Sends a decision this console made: its bytes straight to the sink,
+   * because a request moves no cursor and a live region would repaint its
+   * frame, then the decision to the send log, those that write nothing
+   * included. A render pass is refused one, as it is every write.
+   */
+  protected send(decided: TerminalSend): void {
+    refuseRenderWrite(this._madeIn);
+    send({ write: (bytes) => void this.file.write(bytes), log: (logged) => this._features.onSend?.(logged) }, decided);
+  }
+
+  private _request<A>(feature: TerminalFeature<A>, value: A): void {
+    this.send(this._decide(feature, value));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of
