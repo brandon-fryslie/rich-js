@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e",
+      "timestamp": "2026-12-08T12:02:28.424Z",
+      "commits": [
+        {
+          "sha": "380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:59:34-07:00",
+          "message": "Reduce repeated work in colour and glyph effects (rich-effect-cost-3fx7.ve7) (#637)\n\n* bench:effects: what each catalogued effect costs a moving frame, beside the element with none (rich-effect-cost-3fx7.ve7)\n\n* Reuse settled colour transforms and glyph validation across effect frames\n\n* Measure the whole bar and advance nested effects on the host frame\n\n* Keep UTF-8 seed encoding with the platform encoder for non-ASCII names\n\n* Validate printable ASCII replacements without retaining frame text\n\n* Reuse walked cell widths and gather neighbours only for joins\n\n* Limit colour match lifetime to its inputs and exercise active glyph transitions\n\n* Bound complete lighting lookups and exercise marching ants on a frame\n\n* Measure each uneffected subject once and verify transitions move\n\n* Retain one settled drawing per terminal with one budget for wheel samples\n\n* Reuse Unicode seam counts for the lifetime of a glyph effect\n\n* Share the cell width implementation’s printable ASCII predicate\n\n* Reuse immutable colour hex keys throughout a moving frame\n\n* Prepare effects once for identical finished segments while observing every child draw\n\n* Check preparation reuse against fresh and changed child drawings\n\n* Document drawing reuse and comparable benchmark subjects\n\n* Bracket wheel luminance on its hue and skip unlit sparkle work\n\n* Show how to reuse an effected view across frame times\n\n* Preserve the opaque-colour check on unchanged moves\n\n* Preserve the original rounded crossing at folded gamut boundaries\n\n* Reuse drawing geometry while sampling caller-provided effects afresh\n\n* Use exact numeric lighting keys and avoid redundant truecolor matching\n\n* Reuse source colour coordinates and freeze the wheel lookup table\n\n* Retain wheel regions with their drawing and share exact frame turns\n\n* Avoid palette matching and repeated geometry on moving truecolour frames\n\n* Interpolate cached wheel colours and integrate sparkle motion analytically"
+        }
+      ]
+    },
+    {
       "version": "pr-634",
       "ref": "refs/pull/634/merge",
       "sha": "f4287b519ea67c06e110b26e8cbf107b1ac1d8ad",
@@ -70,21 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T01:41:51-07:00",
           "message": "Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "62fbed15db0aecf2b37241e2980024e49f52b617",
-      "timestamp": "2026-12-08T08:18:41.607Z",
-      "commits": [
-        {
-          "sha": "62fbed15db0aecf2b37241e2980024e49f52b617",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:16:29-07:00",
-          "message": "A settle made while the send log hears a frame follows the frame (rich-control-codes-xh4n.6ch.rgt) (#633)\n\n* A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n\n* A write between frames has one owner: sender refuses a send begun inside another's write, and the painter refuses a settle it does not hold the terminal for (rich-control-codes-xh4n.6ch.rgt)\n\nLaw review pass 1 on #633: the painter test pinned the ticket's repro at an\ninternal seam with a vacuous assertion. The repro is now also pinned through\nApp's pointerShape and chrome setters, and two re-entry roads the review found\nopen (a host's write calling back, a settle after the hand-back) are refused\nby their owners."
         }
       ]
     },
