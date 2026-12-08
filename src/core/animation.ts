@@ -90,13 +90,45 @@ import { intersection, NEVER_CHANGES, Style, type ValidityInterval } from "./sty
  * moments. Parts sharing both share the intersection of what was drawn:
  * narrower and never wider. A drawing a container hid, by not handing on its
  * options, reads as none and stays early, unless a part sharing its key and
- * `t` told. A measurement, which draws nothing, answers never-changes for
- * every part (`UNLAID`). An animation that does not read it ignores it, and
- * one that forwards it to no part stays early. [LAW:one-source-of-truth] The
- * frame's one drawing says it, so the answer cannot disagree with what the
- * frame shows.
+ * `t` told. An animation that does not read it ignores it, and one that
+ * forwards it to no part stays early.
+ *
+ * Every part read here is a paint change: an effect's frame, reported by its
+ * drawing (`RenderOptions.onReads`, whose contract that is), or an animation
+ * declared paint-only (`Animation.paintOnly`, read under `PAINT`). So one
+ * animation answers two questions from one set of reads. Asked with what the
+ * drawing said, it answers when its cells next change, which they carry
+ * (`Style.validity`). Asked under `LAYOUT`, every paint change read as never,
+ * it answers when which cells it draws, and where, may next change.
+ *
+ * [LAW:single-enforcer] Why two answers, and where each goes, is said here and
+ * nowhere else: a crop drops cells, so a paint change out of view rides only
+ * on its cells and wakes no host; a layout change out of view still moves the
+ * rows in view, so `placed` tells it to the frame (`RenderOptions.onValidity`),
+ * which no crop can drop. No crop does anything to get either right, so a
+ * container written outside the library crops exactly as `Viewport` does.
  */
-export type Reads = (t: number, key: string) => ValidityInterval | undefined;
+export type Reads = (t: number, key: ReadsKey) => ValidityInterval | undefined;
+
+/** What `Reads` is asked by: an element's key, or `PAINT`. */
+export type ReadsKey = string | typeof PAINT;
+
+/**
+ * The key an animation declared paint-only (`Animation.paintOnly`) is read
+ * under. A drawing reports only under an element's string key
+ * (`RenderOptions.onReads`), so a frame's drawing says nothing here and the
+ * declared animation answers its own hold, exactly; `LAYOUT` answers it never.
+ * [LAW:types-are-the-program] A symbol, so no element's key can be it.
+ */
+export const PAINT: unique symbol = Symbol("paint");
+
+/**
+ * The layout question (`Reads`): every paint change read as never. A
+ * combinator's own switches and every undeclared part still answer. What
+ * `placed` tells the frame, and what a measurement answers, since it draws
+ * nothing.
+ */
+export const LAYOUT: Reads = () => NEVER_CHANGES;
 
 /** A value of `T` at a time in seconds, and the validity interval it is in: what every animation answers, whatever its values. */
 export interface Behavior<T> {
@@ -186,12 +218,9 @@ function drawable(value: unknown): Renderable {
  * An animation placed in the frame `options` draws: its value at the frame's
  * time (`frameTimeOf`, `shownAt`), drawn whole by `draw` under the options it
  * is handed, every segment then stamped with its validity there under whatever
- * its own cells say. The frame is told (`RenderOptions.onValidity`) that
- * validity without an effect's frames (`UNLAID`): a frame of no cells, an element
- * not yet entered, must say when it will have some without a row to say it
- * in, and a switch cropped away may move the rows that show. An effect's
- * frame changes how cells look and never which exist, so its validity rides only
- * on its cells, and a crop that drops them drops it. Drawn first,
+ * its own cells say, and the frame told (`RenderOptions.onValidity`) its
+ * layout validity (`LAYOUT`; `Reads` says why the two differ), which a frame
+ * of no cells, an element not yet entered, needs too. Drawn first,
  * because the validity is asked with what the drawing said (`Reads`); each report
  * goes on outward too, since a value drawn inside a placement in this value
  * may be a part of an animation placed further out. [LAW:single-enforcer]
@@ -203,20 +232,19 @@ function drawable(value: unknown): Renderable {
 export function* placed<T>(animation: Behavior<T>, options: RenderOptions, draw: (value: T, options: RenderOptions) => Iterable<Segment>): Iterable<Segment> {
   const t = frameTimeOf(options);
   const shown = shownAt(animation, t, options);
-  const said = new Map<string, ValidityInterval>();
-  const part = (at: number, key: string): string => `${at} ${key}`;
+  // What the drawing said, by the time each part was drawn at and its key.
+  const said = new Map<number, Map<ReadsKey, ValidityInterval>>();
   const onReads = (at: number, key: string, validity: ValidityInterval): void => {
-    const known = said.get(part(at, key));
-    said.set(part(at, key), known === undefined ? validity : intersection(known, validity));
+    const atTime = said.get(at) ?? new Map<ReadsKey, ValidityInterval>();
+    said.set(at, atTime);
+    const known = atTime.get(key);
+    atTime.set(key, known === undefined ? validity : intersection(known, validity));
     options.onReads?.(at, key, validity);
   };
   const segments = [...draw(shown.value, { ...options, onReads })];
-  // The cells carry the whole validity interval, so a crop takes it away with them. The frame is told the validity
-  // without an effect's frames (`UNLAID`): a switch may move the rows that show even when it is
-  // cropped away, and an effect's frame never does. Two walks: a drawing nothing read reads as none
-  // and stays early, which is not `UNLAID`'s answer.
-  options.onValidity?.(validityOf(shown, t, UNLAID));
-  yield* stampValidityFrame(segments, validityOf(shown, t, (at, key) => said.get(part(at, key))));
+  // Two walks: a drawing nothing read reads as none and stays early, which is not `LAYOUT`'s answer.
+  options.onValidity?.(validityOf(shown, t, LAYOUT));
+  yield* stampValidityFrame(segments, validityOf(shown, t, (at, key) => said.get(at)?.get(key)));
 }
 
 /**
@@ -237,18 +265,9 @@ export function placedRender(animation: Behavior<unknown>, options: RenderOption
 export function placedMeasure(animation: Behavior<unknown>, options: RenderOptions): { minimum: number; maximum: number } {
   const t = frameTimeOf(options);
   const shown = shownAt(animation, t, options);
-  options.onValidity?.(validityOf(shown, t, UNLAID));
+  options.onValidity?.(validityOf(shown, t, LAYOUT));
   return Measurement.get(options, drawable(shown.value));
 }
-
-/**
- * What a measurement's drawing would say, and what `placed` tells the frame
- * past its cells: it never changes. An effect changes
- * how cells look and never which exist, so nothing it does can change a
- * layout; a combinator's own switches and a child's validity intervals still reach the
- * measurement. [LAW:types-are-the-program]
- */
-const UNLAID: Reads = () => NEVER_CHANGES;
 
 /** What `Animation.of` makes of `X`: `X`, with the face its values call for. */
 export type Faced<X extends Behavior<unknown>> = X & Animation<X extends Behavior<infer T> ? T : never>;
@@ -378,6 +397,27 @@ export const Animation = {
       validUntil: (t: number, moves?: Reads) => animation.validUntil(t, moves),
       validFrom: (t: number, moves?: Reads) => animation.validFrom(t, moves),
       reduced: () => Animation.map(animation.reduced(), f),
+    });
+  },
+
+  /**
+   * `animation`, declared paint-only: every value it takes draws the same
+   * cells in the same places — a sequence of frames padded to one width, a
+   * caret's blink, a tween mapped to the color of one fixed text — so a
+   * change of it is a paint change (`Reads`): in view it changes exactly when
+   * `animation` does, and out of view it wakes no host. Undeclared, a change
+   * is taken to be a layout change, early and never late.
+   * [LAW:types-are-the-program] The declaration is a value, read under
+   * `PAINT`, so it holds wherever the animation is placed, on its own or as a
+   * part of any combinator. A declaration that is false, values that draw
+   * different cells, leaves a layout change out of view unseen.
+   */
+  paintOnly<T>(animation: Behavior<T>): Animation<T> {
+    return Animation.of({
+      at: (t: number) => animation.at(t),
+      validUntil: (t: number, moves?: Reads) => moves?.(t, PAINT)?.validUntil ?? animation.validUntil(t, moves),
+      validFrom: (t: number, moves?: Reads) => moves?.(t, PAINT)?.validFrom ?? animation.validFrom(t, moves),
+      reduced: () => Animation.paintOnly(animation.reduced()),
     });
   },
 

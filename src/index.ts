@@ -131,7 +131,7 @@ export type { StepSequence, Easing, SpringOptions, StepPosition, Timing } from "
 export { Animation, cyclic } from "./core/animation.js";
 // What every animation answers whatever its values — the type a generic
 // animation implements, and what `Animation.of` and `map` take.
-export type { Reads, Behavior } from "./core/animation.js";
+export type { Reads, ReadsKey, Behavior } from "./core/animation.js";
 // A number eased from one value to another over seconds, then held: the
 // value animation a fill, a counter or a width moves by instead of jumping.
 export { tween } from "./core/tween.js";

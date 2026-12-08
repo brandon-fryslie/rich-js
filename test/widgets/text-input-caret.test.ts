@@ -21,6 +21,8 @@ import { Segment } from "../../src/core/segment.js";
 import { render } from "../../src/core/protocol.js";
 import { Timeline } from "../../src/core/timeline.js";
 import { Group } from "../../src/renderables/group.js";
+import { RichText } from "../../src/core/text.js";
+import { Viewport } from "../../src/renderables/viewport.js";
 import { scriptedHost, type ScriptedHost } from "../host/scripted-host.js";
 import { fakeClock, type FakeClock } from "../core/fake-clock.js";
 
@@ -38,7 +40,7 @@ interface Running {
   readonly lit: () => boolean;
 }
 
-function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "function" | "renderable" } = {}): Running {
+function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "function" | "renderable" | "scrolled away" } = {}): Running {
   const { reducedMotion = false, focused = true, view = "function" } = options;
   const clock = fakeClock(0);
   const host = scriptedHost({ cols: 20, rows: 2 });
@@ -46,7 +48,7 @@ function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "fu
   if (focused) input.focus(0);
   // A terminal that reorders each line itself: the one an app draws its own
   // caret on, since a cell's place in the frame is not its column there.
-  const app = new WidgetApp({ host, surface: "alternate", clock, reducedMotion, textOrder: "logical", view: view === "function" ? () => input : input });
+  const app = new WidgetApp({ host, surface: "alternate", clock, reducedMotion, textOrder: "logical", view: VIEWS[view](input) });
   let paints = 0;
   // Every frame the app paints moves the cursor home first.
   const write = host.write.bind(host);
@@ -58,6 +60,13 @@ function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "fu
   const lit = (): boolean => app.frame.some((line) => line.some((s) => s.style?.reverse === true));
   return { app, host, input, clock, paints: () => paints, lit };
 }
+
+/** What the app draws: the field, asked for each frame or as it stands, or under two rows a Viewport the screen's height shows instead. */
+const VIEWS = {
+  function: (input: TextInput) => () => input,
+  renderable: (input: TextInput) => input,
+  "scrolled away": (input: TextInput) => new Viewport().showing(new Group(new RichText("above"), new RichText("above"), input)),
+} as const;
 
 /** Whether the blink restarted at `typedAt` is lit at `t`: lit the first half of each second. */
 const litAt = (t: number, typedAt = 0): boolean => (((t - typedAt) % 1) + 1) % 1 < 0.5;
@@ -189,6 +198,16 @@ describe("TextInput caret blink", () => {
     expect(clock.timers()).toBe(0);
     clock.advance(3);
     expect(lit()).toBe(true);
+    expect(paints()).toBe(first);
+    app.stop();
+  });
+
+  it("scrolled out of a Viewport while focused, paints nothing at the blink rate and leaves nothing waiting", () => {
+    const { app, clock, lit, paints } = start({ view: "scrolled away" });
+    const first = paints();
+    expect(lit()).toBe(false);
+    expect(clock.timers()).toBe(0);
+    clock.advance(3);
     expect(paints()).toBe(first);
     app.stop();
   });

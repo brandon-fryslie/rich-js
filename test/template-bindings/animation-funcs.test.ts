@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createEngine, marked, sprigConversions, sprigLists, sprigMath, type Engine, type EngineConfig, type FuncMap } from "@promptctl/go-template-js";
 import { renderToString } from "../../src/core/render.js";
-import { Style, type ValidityInterval } from "../../src/core/style.js";
+import { intersection, NEVER_CHANGES, Style, type ValidityInterval } from "../../src/core/style.js";
 import { RichText } from "../../src/core/text.js";
 import { FrameSequence, type Frame } from "../../src/renderables/frames.js";
 import { paletteFuncs, renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
@@ -361,11 +361,11 @@ describe("a validity interval reaches the frame only through what is drawn or de
   const STEPPED = `stepped 1 "#ff0000" 1 "#0000ff"`;
   const TWEEN = `tween 2 "linear" 0 0 1`;
 
-  /** `source` evaluated at `t`: the validity interval its emitted cells are in, and every validity interval told to the frame. */
-  function heldAt(source: string, t: number, options: { reducedMotion?: boolean } = {}): { cells: ValidityInterval; told: ValidityInterval[] } {
+  /** `source` evaluated at `t`: the validity interval its emitted cells are in, and the one the frame was told, which no crop drops. */
+  function heldAt(source: string, t: number, options: { reducedMotion?: boolean } = {}): { cells: ValidityInterval; told: ValidityInterval } {
     const clock = { t, told: [] as ValidityInterval[] };
     const segments = [...RichText.fromFragments(toolboxAt(clock, options).compile(source)({})).render({ maxWidth: 80 })];
-    return { cells: { validFrom: Segment.validFrom(segments), validUntil: Segment.validUntil(segments) }, told: clock.told };
+    return { cells: { validFrom: Segment.validFrom(segments), validUntil: Segment.validUntil(segments) }, told: clock.told.reduce(intersection, NEVER_CHANGES) };
   }
 
   describe("a value computed and never drawn or decided on tells nothing, at t = 0.25", () => {
@@ -374,11 +374,13 @@ describe("a validity interval reaches the frame only through what is drawn or de
       `{{ $t := ${TWEEN} }}still`,
       `{{ $l := loop 2 0 }}still`,
     ])("%s", (source) => {
-      expect(heldAt(source, 0.25)).toEqual({ cells: NEVER, told: [] });
+      expect(heldAt(source, 0.25)).toEqual({ cells: NEVER, told: NEVER });
     });
   });
 
-  describe("a stepped color drawn carries its step, [0, 1), on the cells, through whatever it passed", () => {
+  // Told too: an emission's cells may be cropped away, and what a template computes from a value — a
+  // comparison printing `true` or `false` — may change which cells it draws.
+  describe("a stepped color drawn carries its step, [0, 1), on the cells and to the frame, through whatever it passed", () => {
     it.each([
       [`a color sink`, `{{ fg (${STEPPED}) "x" }}`],
       [`a variable`, `{{ $c := ${STEPPED} }}{{ fg $c "x" }}`],
@@ -388,12 +390,12 @@ describe("a validity interval reaches the frame only through what is drawn or de
       [`the dot of a template invocation`, `{{ define "paint" }}{{ fg . "x" }}{{ end }}{{ $c := ${STEPPED} }}{{ template "paint" $c }}`],
       [`a frame flattened by printf`, `{{ printf "%s" (frames 1 "a" 1 "b") }}`],
     ])("%s", (_, source) => {
-      expect(heldAt(source, 0.25)).toEqual({ cells: { validFrom: 0, validUntil: 1 }, told: [] });
+      expect(heldAt(source, 0.25)).toEqual({ cells: { validFrom: 0, validUntil: 1 }, told: { validFrom: 0, validUntil: 1 } });
     });
   });
 
-  it("a tween through sprig maths moves every frame on the cells it reaches", () => {
-    expect(heldAt(`{{ printf "%.0f" (add 1 (${TWEEN})) }}`, 0.25)).toEqual({ cells: { validFrom: 0.25, validUntil: 0.25 }, told: [] });
+  it("a tween through sprig maths moves every frame on the cells it reaches, and tells the frame so", () => {
+    expect(heldAt(`{{ printf "%.0f" (add 1 (${TWEEN})) }}`, 0.25)).toEqual({ cells: { validFrom: 0.25, validUntil: 0.25 }, told: { validFrom: 0.25, validUntil: 0.25 } });
   });
 
   it("a tween moves until it lands, then never changes", () => {
@@ -416,11 +418,11 @@ describe("a validity interval reaches the frame only through what is drawn or de
       [`a range over an empty list from an animated count`, `{{ range $i := until (int (${TWEEN})) }}x{{ end }}still`],
       [`a variable decided on later`, `{{ $t := ${TWEEN} }}{{ if gt $t 0.5 }}on{{ end }}still`],
     ])("%s", (_, source) => {
-      expect(heldAt(source, 0.25)).toEqual({ cells: NEVER, told: [{ validFrom: 0.25, validUntil: 0.25 }] });
+      expect(heldAt(source, 0.25)).toEqual({ cells: NEVER, told: { validFrom: 0.25, validUntil: 0.25 } });
     });
 
     it("and the arm it takes carries the validity interval on its cells too", () => {
-      expect(heldAt(`{{ if lt (loop 2 0) 0.5 }}on{{ end }}`, 0.25)).toEqual({ cells: { validFrom: 0.25, validUntil: 0.25 }, told: [{ validFrom: 0.25, validUntil: 0.25 }] });
+      expect(heldAt(`{{ if lt (loop 2 0) 0.5 }}on{{ end }}`, 0.25)).toEqual({ cells: { validFrom: 0.25, validUntil: 0.25 }, told: { validFrom: 0.25, validUntil: 0.25 } });
     });
   });
 
@@ -432,7 +434,7 @@ describe("a validity interval reaches the frame only through what is drawn or de
   });
 
   it("a consumer's own mark is not a validity interval, and passes through both hooks untouched", () => {
-    expect(heldAt(`{{ if eq pulse "p" }}{{ pulse }}{{ end }}`, 0.25)).toEqual({ cells: NEVER, told: [] });
+    expect(heldAt(`{{ if eq pulse "p" }}{{ pulse }}{{ end }}`, 0.25)).toEqual({ cells: NEVER, told: NEVER });
   });
 
   it("the hooks a config brought still hear every emission and decision, and what they emit is what gets stamped", () => {
@@ -474,19 +476,19 @@ describe("a template drawn in a frame is drawn as the frame says", () => {
       return renderTemplate(engine, source, {}, options);
     },
   });
-  /** What `source` draws at `time` in a frame: its text, when its cells say they change, and every validity interval told to the frame. */
-  const drawnAt = (source: string, time: number, reducedMotion: boolean): { text: string; validUntil: number; told: ValidityInterval[] } => {
-    const told: ValidityInterval[] = [];
-    const segments = [...render(templated(source), { maxWidth: 20, reducedMotion, frame: { time, host: {} }, onValidity: (validity) => told.push(validity) })];
+  /** What `source` draws at `time` in a frame: its text, when its cells say they change, and the validity interval the frame was told. */
+  const drawnAt = (source: string, time: number, reducedMotion: boolean): { text: string; validUntil: number; told: ValidityInterval } => {
+    let told = NEVER_CHANGES;
+    const segments = [...render(templated(source), { maxWidth: 20, reducedMotion, frame: { time, host: {} }, onValidity: (validity) => (told = intersection(told, validity)) })];
     return { text: segments.map((s) => s.text).join(""), validUntil: Segment.validUntil(segments), told };
   };
 
-  it("draws at the frame's time and stamps the frame's cells", () => {
-    expect(drawnAt(`{{ loop 2 0 | printf "%.2f" }}`, 0.5, false)).toEqual({ text: "0.25", validUntil: 0.5, told: [] });
+  it("draws at the frame's time, stamps the frame's cells and tells the frame", () => {
+    expect(drawnAt(`{{ loop 2 0 | printf "%.2f" }}`, 0.5, false)).toEqual({ text: "0.25", validUntil: 0.5, told: { validFrom: 0.5, validUntil: 0.5 } });
   });
 
   it("tells the frame's own listener of a decision that drew nothing", () => {
-    expect(drawnAt(`{{ if gt (loop 2 0) 0.9 }}late{{ end }}`, 0.5, false)).toEqual({ text: "", validUntil: Number.POSITIVE_INFINITY, told: [{ validFrom: 0.5, validUntil: 0.5 }] });
+    expect(drawnAt(`{{ if gt (loop 2 0) 0.9 }}late{{ end }}`, 0.5, false)).toEqual({ text: "", validUntil: Number.POSITIVE_INFINITY, told: { validFrom: 0.5, validUntil: 0.5 } });
   });
 
   it("holds still under the frame's reduced motion", () => {

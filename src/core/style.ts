@@ -328,7 +328,9 @@ export class Style {
    * holds the composed frame reads it off (`Segment.validUntil`, and
    * `Segment.validFrom` for a host running its timeline backwards), so a
    * host knows when to draw again without asking each container. Two styles
-   * laid together are in the intersection of their validity intervals.
+   * laid together are in the intersection of their validity intervals. A crop
+   * drops it with the cells, so a change to which cells exist is told to the
+   * frame as well (`RenderOptions.onValidity`; `Reads`, `./animation.ts`).
    */
   readonly validity: ValidityInterval;
 

@@ -27,7 +27,7 @@ import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js"
 import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
 import { Recolored } from "./effect.js";
-import { requireCurve, transition, mask, type Curve, type Transition } from "./effects.js";
+import { requireCurve, transition, mask, Transition, type Curve } from "./effects.js";
 
 /** What a change is between: the renderable drawn until now and the one drawn from now on. */
 export interface Between {
@@ -52,13 +52,15 @@ const shows = (p: number): number => Math.abs(2 * p - 1);
 /** The change over `curve`, each cell as far through it as `progress` says. */
 function change(curve: Curve, progress: Progress): Transition<Change> {
   requireCurve(curve);
-  return transition(curve.seconds, ({ from, to }) =>
+  const ran = transition(curve.seconds, ({ from, to }: Between) =>
     Animation.sequence(
       Animation.continuous((t) => new ChangeFrame(from, to, progress, t, curve.swing)),
       curve.seconds,
       Animation.constant(to),
     ),
   );
+  // Paint-only, its settling included: every frame, and the new renderable after, is drawn at the new one's size.
+  return new Transition((drawn) => Animation.paintOnly(ran.effect(drawn)), ran.schedule);
 }
 
 /** A crossfade: the old renderable fades to the terminal's ground and the new one rises from it, every cell together, over `curve`. */

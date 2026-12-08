@@ -33,7 +33,8 @@
  * (`Segment.validUntil`), so a host drawing at `t` knows when to draw again,
  * and one drawing slower than the frames turn can see that it is skipping
  * them. Nothing an animation's `at` returns carries a stamp of its own: the
- * stamp is put on where the frame's time is known.
+ * stamp is put on where the frame's time is known. Every frame draws the
+ * same cells (below), so a turn is a paint change (`Animation.paintOnly`).
  *
  * Every frame is drawn at one width, the widest frame's, each padded on the
  * right to it, so whatever sits beside the frames never moves as they turn;
@@ -45,7 +46,7 @@
  * children do.
  */
 
-import { Animation, placedRender } from "../core/animation.js";
+import { Animation, placedRender, type Reads } from "../core/animation.js";
 import { stepSequence, type StepSequence } from "../core/easing.js";
 import type { RenderOptions } from "../core/protocol.js";
 import type { Segment } from "../core/segment.js";
@@ -66,6 +67,8 @@ export class FrameSequence implements Animation<RichText> {
   readonly width: number;
   // Each frame as it draws: a line fragment padded to `width`, made once.
   private readonly _shown: readonly RichText[];
+  // Which frame is shown when, each turn a paint change since every frame is `width` cells: what the sequence answers from.
+  private readonly _turns: Animation<number>;
 
   constructor(frames: readonly Frame[]) {
     this.stepSequence = stepSequence(frames.map((frame) => frame.seconds));
@@ -79,6 +82,7 @@ export class FrameSequence implements Animation<RichText> {
       text.overflow = "crop";
       return text.padRight(this.width - widths[i]!);
     });
+    this._turns = Animation.paintOnly(this.stepSequence);
   }
 
   /**
@@ -88,22 +92,22 @@ export class FrameSequence implements Animation<RichText> {
    * refuses a `t` that is not finite.
    */
   at(t: number): RichText {
-    return this._shown[this.stepSequence.at(t)]!.copy();
+    return this._shown[this._turns.at(t)]!.copy();
   }
 
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
-  validUntil(t: number): number {
-    return this.stepSequence.validUntil(t);
+  validUntil(t: number, moves?: Reads): number {
+    return this._turns.validUntil(t, moves);
   }
 
   /** When the frame in progress at `t` began: the step sequence's answer. */
-  validFrom(t: number): number {
-    return this.stepSequence.validFrom(t);
+  validFrom(t: number, moves?: Reads): number {
+    return this._turns.validFrom(t, moves);
   }
 
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced(): Animation<RichText> {
-    return Animation.map(this.stepSequence.reduced(), (i) => this._shown[i]!.copy());
+    return Animation.map(this._turns.reduced(), (i) => this._shown[i]!.copy());
   }
 
   render(options: RenderOptions): Iterable<Segment> {
