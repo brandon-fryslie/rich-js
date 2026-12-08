@@ -33,7 +33,7 @@ const quick = wheel({ seconds: 6, ease: EASES.linear, swing: 0 }, 0);
 /** The fill's hue at `t` under `effect`, in truecolor. */
 function fillAt(effect: Effect, t: number): number {
   const segments = [...new Effected(label, effect, { key: "k" }).at(t).render({ maxWidth: 20, colorSystem: ColorDepth.TRUECOLOR, terminal: CATPPUCCIN_MOCHA })];
-  const { pairs } = drawnOf(segments, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA);
+  const { pairs } = drawnOf(segments, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "element");
   expect(pairs).toHaveLength(1);
   return Oklch.fromRgba(pairs[0]!.bg).h;
 }
@@ -80,6 +80,6 @@ describe("sampleAndHold — an effect sampled and held on a step sequence", () =
   it("the held time reaches the effect as a time: an effect that reads nothing of it is unchanged", () => {
     const red: Effect = () => Animation.continuous(() => (colors) => ({ ...colors, fg: new ColorRgba(255, 0, 0) }));
     const held = sampleAndHold(red, stepSequence([1]));
-    for (const t of [0, 0.3, 7.9]) expect(held(drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA)).at(t)({ fg: new ColorRgba(0, 0, 0), bg: new ColorRgba(0, 0, 0), attributes: PLAIN }, { row: 0, col: 0, seed: 0, pair: { fg: new ColorRgba(0, 0, 0), bg: new ColorRgba(0, 0, 0), terminal: { fg: false, bg: false }, reverse: false }, anchor: undefined, boxFrame: undefined }).fg.hex).toBe("#ff0000");
+    for (const t of [0, 0.3, 7.9]) expect(held(drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "element")).at(t)({ fg: new ColorRgba(0, 0, 0), bg: new ColorRgba(0, 0, 0), attributes: PLAIN }, { row: 0, col: 0, seed: 0, pair: { fg: new ColorRgba(0, 0, 0), bg: new ColorRgba(0, 0, 0), terminal: { fg: false, bg: false }, reverse: false }, anchor: undefined, boxFrame: undefined, width: 1, seam: false }).fg.hex).toBe("#ff0000");
   });
 });

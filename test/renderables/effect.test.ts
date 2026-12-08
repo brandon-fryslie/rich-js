@@ -645,7 +645,7 @@ describe("confined — an effect on its owners' cells", () => {
 
   it("asks for the cells only when its effect does", () => {
     const asked: number[] = [];
-    const drawn = { ...drawnOf([], ColorDepth.TRUECOLOR, DEFAULT_TERMINAL_THEME), cells: () => (asked.push(1), []) };
+    const drawn = { ...drawnOf([], ColorDepth.TRUECOLOR, DEFAULT_TERMINAL_THEME, "element"), cells: () => (asked.push(1), []) };
     confined(() => Animation.constant<EffectFrame>((colors) => colors), {})(drawn).at(0);
     expect(asked).toHaveLength(0);
     confined((frame) => (frame.cells(), Animation.constant<EffectFrame>((colors) => colors)), {})(drawn).at(0);

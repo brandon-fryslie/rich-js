@@ -54,7 +54,7 @@
 import { Animation, type Reads } from "../core/animation.js";
 import { ColorDepth, ColorRgba, ColorSpec, contrastRatio, relativeLuminance, type TerminalColors } from "../core/color.js";
 import { EASES, WrapMode, stepSequence, type StepSequence, type Timing } from "../core/easing.js";
-import { fbm, hash, noise, smoothstep } from "../core/noise.js";
+import { NOISE_PERIOD, fbm, hash, noise, smoothstep } from "../core/noise.js";
 import { Memo, WeakMemo } from "../core/memo.js";
 import { Oklch } from "../core/oklch.js";
 import { Style } from "../core/style.js";
@@ -971,22 +971,13 @@ const STRAY_PERIODS = [211, 337] as const;
 const STRAY = 180;
 
 /** A region of cells the wheel turns as one segment: the color it is a region of, and its seed. */
-interface Segment {
+interface Region {
   readonly hex: string;
   readonly seed: number;
 }
 
 /**
- * The seed of the `nth` segment of `hex`: a number in [0, 1), as a cell's is,
- * unrelated to the seed of any other color's or any other `nth`'s.
- */
-const segmentSeed = (hex: string, nth: number): number => hash(nth, Number.parseInt(hex.slice(1), 16) / 0x1_0000);
-
-/** How many units of the noise the seeds are spread over: enough that any two segments' strays are as good as unrelated. */
-const SEED_SPREAD = 256;
-
-/**
- * The segments `drawn` draws, as where each color of each cell turns: a
+ * The segments `drawn` draws, as the seed each color of each cell turns at: a
  * segment is a region of adjacent cells — beside or above one another — of
  * one color of the element's own, each cell carrying it as its ground or,
  * on the terminal's ground, as its ink, read off `Drawn.all` once a frame.
@@ -998,24 +989,25 @@ const SEED_SPREAD = 256;
  * of a seam cell turns with the region of that color past the seam on
  * either side — a two-cell rail reads past its other cell — so a powerline
  * cap keeps the color of the cell it caps, a custom separator's handed cap
- * included, and with the cell's own seed where none is beside it — a
- * neighbour's edge the frame does not show, handed at the seam's cell. Any
- * other cell's colors turn with the region covering it: a letter in a
- * neighbour's fill color is a word, not a cap. A cell the frame lists
- * nowhere, which a hand-built `Drawn` hands, is one column wide.
+ * included. Any other cell's colors turn with the region covering it: a
+ * letter in a neighbour's fill color is a word, not a cap.
  *
- * A segment's seed names it by its color and which of that color's regions
- * it is in the order the element draws them, never by its columns: a region
- * that grows, or one of another color that appears or leaves beside it,
- * moves no region's name, so no seed is read anywhere new. Only a region of
- * the same color appearing or leaving before it renames it. A cell no region
- * covers keeps its own seed (`EffectCell.seed`), which is where it sits,
- * so a layout moves it: the one seed that does.
+ * A region is named by its color and how many regions of that color start
+ * before it, in the order the element draws them, never by its columns, and
+ * its seed is the element's for that name (`Drawn.seed`). So a region that
+ * grows along its row renames none, nor does one of another color appearing
+ * or leaving, unless that joins two regions of one color into one or parts
+ * one into two: two runs of a fill with nothing between them are one
+ * segment. A region is renamed only when the count of its color's regions
+ * starting before it changes — one appearing, leaving, joining or parting
+ * before it, or, over more than one row, one growing up past the row it
+ * starts on. A seam's color that no region beside the seam carries — a
+ * neighbour's edge the frame does not show, handed at the seam's cell —
+ * turns at its color's own seed, wherever it falls.
  */
 function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
   const { colors } = drawn;
   const at = (row: number, col: number): string => `${row}:${col}`;
-  const listed = new Map<string, ListedCell>();
   // Every column a seam cell covers: what a seam's colors look past to the region beside the seam.
   const seams = new Set<string>();
   // The color a cell is a region of: its own ground, else on the terminal's ground its own ink, else none.
@@ -1028,7 +1020,6 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
   const covered: { readonly row: number; readonly col: number; readonly hex: string }[] = [];
   const index = new Map<string, number>();
   for (const cell of drawn.all()) {
-    listed.set(at(cell.row, cell.col), cell);
     const hex = regionColor(cell);
     for (let col = cell.col; col < cell.col + cell.width; col++) {
       if (cell.seam) seams.add(at(cell.row, col));
@@ -1054,36 +1045,34 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
     joinWith(i, row, col - 1);
     joinWith(i, row - 1, col);
   });
-  // Each region's name, given as its first cell is reached in walk order: its color, and how many of that color came before it.
+  // Each region's name, given as its first cell is reached in walk order: its color, and how many of that color started before it.
   const before = new Map<string, number>();
-  const segments = new Map<number, Segment>();
+  const regions = new Map<number, Region>();
   covered.forEach(({ hex }, i) => {
     const root = find(i);
-    if (segments.has(root)) return;
+    if (regions.has(root)) return;
     const nth = before.get(hex) ?? 0;
     before.set(hex, nth + 1);
-    segments.set(root, { hex, seed: segmentSeed(hex, nth) });
+    regions.set(root, { hex, seed: drawn.seed(`${hex}:${nth}`) });
   });
-  const segmentAt = (row: number, col: number): Segment | undefined => {
+  const regionAt = (row: number, col: number): Region | undefined => {
     const i = index.get(at(row, col));
-    return i === undefined ? undefined : segments.get(find(i));
+    return i === undefined ? undefined : regions.get(find(i));
   };
-  // The segment past the seam from `col` in `step`'s direction: what a seam's color turns with.
-  const pastSeam = (row: number, col: number, step: -1 | 1): Segment | undefined => {
+  // The region past the seam from `col` in `step`'s direction: what a seam's color turns with.
+  const pastSeam = (row: number, col: number, step: -1 | 1): Region | undefined => {
     let past = col;
     while (seams.has(at(row, past))) past += step;
-    return segmentAt(row, past);
+    return regionAt(row, past);
   };
   return (cell, hex) => {
-    const own = listed.get(at(cell.row, cell.col));
-    const width = own?.width ?? 1;
-    const beside = (own?.seam === true ? [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + width, 1)] : []).find((segment) => segment?.hex === hex);
-    return (beside ?? segmentAt(cell.row, cell.col))?.seed ?? cell.seed;
+    const beside = (cell.seam ? [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + cell.width, 1)] : []).find((region) => region?.hex === hex);
+    return (beside ?? regionAt(cell.row, cell.col))?.seed ?? drawn.seed(hex);
   };
 }
 
 /**
- * WheelEvent, as the color of daylight going round: every hue turning the whole
+ * The wheel, as the color of daylight going round: every hue turning the whole
  * way round once a period — far too slowly to be seen moving, so a glance
  * sees a steady palette and an hour's absence a different one — each
  * segment of the element at its own pace. Swing: how far the segments stray
@@ -1096,11 +1085,10 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
  * cell it caps. An ink that is no fill turns with the ground it sits on, so
  * a cell's words and fill turn together. A segment's stray is slow noise at
  * its seed, at `STRAY_PERIODS` in time, so the row never shows one spread of
- * hues twice. The pace goes with the segment wherever a layout moves it:
- * a stray read off where it sits steps every segment after one that grows,
- * by up to a third of a turn for thirteen columns on a bar late in a
- * session, and a pace in the shared turn would step it without bound in
- * `t` (`360·t·Δ/P`).
+ * hues twice, and the seed names the segment rather than where it sits, so
+ * its pace goes with it wherever a layout moves it. Only the stray reads the
+ * seed: a seed in the shared turn would step a renamed segment by
+ * `360·t·Δ/P`, without bound in `t`.
  * A color keeps its luminance as it turns (`hueTurned`), so every pair of
  * words reads at the contrast it rested at; at 256 colors a turned color
  * lands on a color the depth writes, one that keeps every pair of words it
@@ -1113,13 +1101,18 @@ export function wheel(curve: Curve, z: number): Effect {
   requireCurve(curve);
   requireZ("wheel", z);
   const P = curve.seconds;
-  // A segment's stray at its seed, the two noises read from different
-  // fields. The offsets keep a sample off the lattice lines along `t`, where
-  // a whole `y` and `z` read zero at every multiple of the period, and every
-  // segment there would return to the shared turn together.
+  // A segment's stray at its seed. The seed is spread over a whole period
+  // of two of the noise's axes (`NOISE_PERIOD`): its leading digits across
+  // `y`, the next across `z`. Noise is alike only within about a unit, so
+  // two segments pace alike only where both coordinates are that close,
+  // about one pair in sixteen thousand, where one axis would make it one in
+  // a hundred; and a sample all but never falls on a lattice line along `t`,
+  // where it would read zero at every multiple of the period. The second
+  // noise is read half a period along `y`, another part of the field.
   const stray = (seed: number, t: number): number => {
-    const y = seed * SEED_SPREAD;
-    return noise(t / STRAY_PERIODS[0], y + 5.9, z + 2.3) + 0.5 * noise(t / STRAY_PERIODS[1], y + 97.3, z + 7.1);
+    const y = seed * NOISE_PERIOD;
+    const w = z + ((y * NOISE_PERIOD) % NOISE_PERIOD);
+    return noise(t / STRAY_PERIODS[0], y, w) + 0.5 * noise(t / STRAY_PERIODS[1], y + NOISE_PERIOD / 2, w);
   };
   // Measured from where it stood at the start, as pulse's wander is, so the
   // first frame turns nothing and the second has turned only a frame's worth.

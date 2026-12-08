@@ -105,25 +105,10 @@ export interface CellLook extends CellColors {
   readonly attributes: CellAttributes;
 }
 
-/**
- * Where a cell is in the output of the renderable an effect wraps, its seed:
- * a number in [0, 1) that is the same for that cell on every frame, for an
- * effect that varies cell by cell (a per-cell offset in time, a sparkle) —
- * and what the element drew it in.
- */
-export interface EffectCell {
+/** Where a cell sits in the output of the renderable an effect wraps, and who drew it. */
+export interface Placed {
   readonly row: number;
   readonly col: number;
-  readonly seed: number;
-  /**
-   * The ink and ground the element drew the cell in: what the cell is, where
-   * the `CellLook` beside it is what is there now. Under one effect they are
-   * the same colors; under `layered` (`./effects.ts`) the look is what the
-   * layers beneath left, so an effect recognises a cell by its pair and moves
-   * its look. [LAW:one-source-of-truth] A pair's `terminal` is what tells a
-   * color the terminal resolved from one the element wrote at the same hex.
-   */
-  readonly pair: Pair;
   /**
    * Who drew the cell, and where it sits in their output, as
    * `Segment.anchorAt` reads it off a frame: what tells one owner's cells
@@ -133,9 +118,6 @@ export interface EffectCell {
   /** The drawing of a box the cell is the frame of (`Style.boxFrame`), or none. */
   readonly boxFrame: object | undefined;
 }
-
-/** Where a cell sits and who drew it: an `EffectCell` before it has a seed or colors. */
-export type Placed = Pick<EffectCell, "row" | "col" | "anchor" | "boxFrame">;
 
 /**
  * A cell as `Drawn.all` lists it: where it sits and who drew it, the
@@ -148,8 +130,26 @@ export type Placed = Pick<EffectCell, "row" | "col" | "anchor" | "boxFrame">;
  */
 export interface ListedCell extends Placed {
   readonly width: number;
+  /**
+   * The ink and ground the element drew the cell in: what the cell is, where
+   * the `CellLook` beside it is what is there now. Under one effect they are
+   * the same colors; under `layered` (`./effects.ts`) the look is what the
+   * layers beneath left, so an effect recognises a cell by its pair and moves
+   * its look. [LAW:one-source-of-truth] A pair's `terminal` is what tells a
+   * color the terminal resolved from one the element wrote at the same hex.
+   */
   readonly pair: Pair;
   readonly seam: boolean;
+}
+
+/**
+ * A cell as an effect is handed it: the cell as `Drawn.all` lists it, and
+ * its seed — `Drawn.seed` of its row and column, a number in [0, 1) that is
+ * the same for that cell on every frame, for an effect that varies cell by
+ * cell (a per-cell offset in time, a sparkle).
+ */
+export interface EffectCell extends ListedCell {
+  readonly seed: number;
 }
 
 /**
@@ -215,6 +215,14 @@ export interface Drawn {
   readonly depth: ColorDepth;
   /** The terminal the frame is drawn on. */
   readonly terminal: TerminalColors;
+  /**
+   * The element's seed for `name`, a number in [0, 1): the same for that name
+   * on every frame, and unrelated to any other name's or any other element's
+   * (`EffectedOptions.key`). A cell's seed is its row and column's
+   * (`EffectCell.seed`); an effect that names what it varies by some other
+   * way — `wheel`'s segments, by color and order — asks for it by that name.
+   */
+  seed(name: string): number;
 }
 
 /** What an effect does to the cells of one frame: each cell's look and where it is in, its look out. Return `look` to leave a cell be. */
@@ -293,7 +301,7 @@ export class Recolored implements Renderable, Measurable {
     // the one measure is what the effect's animation is made from.
     const looked = looks(segments, depth, terminal);
     const walked = walk(looked);
-    const drawn = measured(looked, () => walked, depth, terminal);
+    const drawn = measured(looked, () => walked, depth, terminal, this.key);
     const shown = shownAt(this.effect(drawn), this._t, options);
     options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined)), shown, this._t));
     return this._recolored(walked, shown.value, drawn);
@@ -308,7 +316,7 @@ export class Recolored implements Renderable, Measurable {
       const joined = joinedCell(look.style.anchor);
       if (joined?.follows === true) return { joined };
       const from: CellLook = { fg: look.pair.fg, bg: look.pair.bg, attributes: look.attributes };
-      return { painted: glyphs.map(({ cell }) => (cell === undefined ? from : returned(frame(from, { ...cell, seed: cellSeed(this.key, cell.row, cell.col), pair: look.pair })))) };
+      return { painted: glyphs.map(({ cell, width }) => (cell === undefined ? from : returned(frame(from, handed(listedCell(cell, width, look.pair, look.seam), this.key))))) };
     });
     const beside = edgesBeside(walked, drawings);
     for (const [i, { segment, look, glyphs }] of walked.entries()) {
@@ -365,10 +373,12 @@ export class Recolored implements Renderable, Measurable {
    */
   private _rejoined(segment: Segment, look: Look, joined: JoinedCell, glyphs: readonly WalkedGlyph[], beside: EdgesBeside, frame: EffectFrame, measure: Drawn): Segment {
     const { depth, terminal } = measure;
-    const cells = glyphs.flatMap(({ cell }) => (cell === undefined ? [] : [cell]));
+    const placed = glyphs.flatMap(({ cell, width }) => (cell === undefined ? [] : [{ cell, width }]));
+    const cells = placed.map(({ cell }) => cell);
     // A join cell that draws no cell shows nothing an effect could move.
-    const [at] = cells;
-    if (at === undefined) return segment;
+    const [first] = placed;
+    if (first === undefined) return segment;
+    const at = first.cell;
     // [LAW:one-source-of-truth] A moved edge is the spec the depth writes its
     // slot in, the spec the separator reads of an item drawn so: a palette slot
     // stays that slot, which the lift tells apart by number, never an RGB read
@@ -400,7 +410,7 @@ export class Recolored implements Renderable, Measurable {
       const wire = edge.drawnColors(depth);
       const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
       const own = { fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true };
-      return moved(slots, returned(frame({ ...slots, attributes: cellAttributes(edge) }, { ...at, seed: cellSeed(this.key, at.row, at.col), pair: { ...slots, terminal: own, reverse: false } })));
+      return moved(slots, returned(frame({ ...slots, attributes: cellAttributes(edge) }, handed(listedCell(at, first.width, { ...slots, terminal: own, reverse: false }, look.seam), this.key))));
     };
     const moveOf = (side: "left" | "right"): EdgeMove | undefined => {
       const read = joined.reads[side];
@@ -523,7 +533,27 @@ export class Effected implements Animation<Renderable> {
  * and a glyph effect's, so one element under both twinkles from one seed.
  */
 export function cellSeed(key: string, row: number, col: number): number {
-  return Number.parseInt(fnv1a(`${key}:${row}:${col}`), 16) / 0x1_0000_0000;
+  return seedOf(key, `${row}:${col}`);
+}
+
+/**
+ * The seed of `name` in the element `key` names: FNV-1a of the two, scaled
+ * into [0, 1). [LAW:one-source-of-truth] The one rule every seed an effect
+ * reads is made by, a cell's and anything an effect names through
+ * `Drawn.seed` alike, so each is the element's (`EffectedOptions.key`).
+ */
+function seedOf(key: string, name: string): number {
+  return Number.parseInt(fnv1a(`${key}:${name}`), 16) / 0x1_0000_0000;
+}
+
+/** `cell` as `Drawn.all` lists it, `width` columns wide, drawn in `pair`, `seam` if a separator drew it. */
+function listedCell(cell: Placed, width: number, pair: Pair, seam: boolean): ListedCell {
+  return { ...cell, width, pair, seam };
+}
+
+/** `cell` as an effect of the element `key` names is handed it: listed, with its seed. */
+function handed(cell: ListedCell, key: string): EffectCell {
+  return { ...cell, seed: cellSeed(key, cell.row, cell.col) };
 }
 
 const DEFAULT = ColorSpec.default();
@@ -700,7 +730,7 @@ function drawsLines(style: Style): boolean {
  * a glyph walk is what measuring the words alone, a segment at a time, is
  * spared (`drawnOf`).
  */
-function measured(looked: readonly Looked[], walked: () => readonly Walked[], depth: ColorDepth, terminal: TerminalColors): Drawn {
+function measured(looked: readonly Looked[], walked: () => readonly Walked[], depth: ColorDepth, terminal: TerminalColors, key: string): Drawn {
   const ground = terminal.backgroundColor.hex;
   // [LAW:one-source-of-truth] One listing, each cell with whether it shows; `all` and `cells` are read off it.
   let everything: readonly { readonly cell: ListedCell; readonly shows: boolean }[] | undefined;
@@ -709,7 +739,7 @@ function measured(looked: readonly Looked[], walked: () => readonly Walked[], de
       if (look === undefined) return [];
       // A blank glyph shows its ground, and any line its style draws in its ink.
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      return glyphs.flatMap(({ glyph, cell, width }) => (cell === undefined ? [] : [{ cell: { ...cell, width, pair: look.pair, seam: look.seam }, shows: inked(glyph) || blankShows }]));
+      return glyphs.flatMap(({ glyph, cell, width }) => (cell === undefined ? [] : [{ cell: listedCell(cell, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]));
     });
   const listed = (): readonly { readonly cell: ListedCell; readonly shows: boolean }[] => (everything ??= list());
   let all: readonly ListedCell[] | undefined;
@@ -726,6 +756,7 @@ function measured(looked: readonly Looked[], walked: () => readonly Walked[], de
     fills: new Set(own("bg")),
     depth,
     terminal,
+    seed: (name) => seedOf(key, name),
   };
 }
 
@@ -759,13 +790,14 @@ export function confined(effect: Effect, ...owners: readonly object[]): Effect {
 /**
  * What `segments`, drawn at `depth` on `terminal`, draw their words in, measured
  * as `Effected` measures its child for every frame, so `options.terminal` means
- * here what it means on a frame. Measure an element's output under an effect to
+ * here what it means on a frame, and `key` names the element for its seeds as
+ * `EffectedOptions.key` does. Measure an element's output under an effect to
  * read the contrast its words are left at.
  */
-export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, terminal?: TerminalColors): Drawn {
+export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, terminal: TerminalColors | undefined, key: string): Drawn {
   const on = resolveTerminal(terminal, depth);
   const looked = looks(segments, depth, on);
-  return measured(looked, () => walk(looked), depth, on);
+  return measured(looked, () => walk(looked), depth, on, key);
 }
 
 /**

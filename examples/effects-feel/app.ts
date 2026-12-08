@@ -147,7 +147,7 @@ function* worstContrast(
   let worst = Number.POSITIVE_INFINITY;
   for (const subject of subjects) {
     for (const t of times) {
-      const { pairs } = drawnOf(draw(subject, t), subject.options.colorSystem ?? ColorDepth.TRUECOLOR, theme);
+      const { pairs } = drawnOf(draw(subject, t), subject.options.colorSystem ?? ColorDepth.TRUECOLOR, theme, subject.name);
       worst = Math.min(worst, ...pairs.map(({ fg, bg }) => contrastRatio(fg, bg)));
       yield;
     }

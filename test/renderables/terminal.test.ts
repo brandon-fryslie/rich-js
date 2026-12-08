@@ -102,7 +102,7 @@ describe("what fades, fades toward the ground of the frame's terminal", () => {
 
 describe("drawnOf", () => {
   it("measures on the terminal the depth assumes where a frame names none", () => {
-    expect(drawnOf([], ColorDepth.WINDOWS, undefined).terminal).toBe(resolveTerminal(undefined, ColorDepth.WINDOWS));
+    expect(drawnOf([], ColorDepth.WINDOWS, undefined, "element").terminal).toBe(resolveTerminal(undefined, ColorDepth.WINDOWS));
   });
 });
 

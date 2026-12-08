@@ -14,6 +14,12 @@
  * the effects playground reaches it as source.
  */
 
+/**
+ * The units after which the noise repeats along every axis: the length of
+ * Perlin's permutation, which each lattice coordinate is taken modulo.
+ */
+export const NOISE_PERIOD = 256;
+
 /** Ken Perlin's reference permutation, doubled so a lookup never wraps. */
 const P: readonly number[] = (() => {
   const base = [
@@ -48,9 +54,9 @@ export function noise(x: number, y: number, z: number): number {
   const fx = Math.floor(x);
   const fy = Math.floor(y);
   const fz = Math.floor(z);
-  const X = fx & 255;
-  const Y = fy & 255;
-  const Z = fz & 255;
+  const X = fx & (NOISE_PERIOD - 1);
+  const Y = fy & (NOISE_PERIOD - 1);
+  const Z = fz & (NOISE_PERIOD - 1);
   x -= fx;
   y -= fy;
   z -= fz;

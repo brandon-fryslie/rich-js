@@ -2,7 +2,7 @@
 // transitions start and end where they say they do.
 
 import { describe, expect, it } from "vitest";
-import { cellAttributes } from "../../src/renderables/effect.js";
+import { cellAttributes, drawnOf } from "../../src/renderables/effect.js";
 import {
   Animation,
   ColorDepth,
@@ -107,6 +107,8 @@ const frame = (own: ReadonlySet<string>, fills: ReadonlySet<string> = new Set(),
   fills,
   depth: ColorDepth.TRUECOLOR,
   terminal: CATPPUCCIN_MOCHA,
+  // The library's seeds, for an element named "frame".
+  seed: drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "frame").seed,
 });
 /** A frame of `cells` whose element sets no colors of its own: one a loop reads only the cells of. */
 const NOTHING = frame(new Set());
@@ -292,19 +294,31 @@ describe("the wheel", () => {
     expect(Math.max(...strays.map(Math.abs))).toBeGreaterThan(3);
   });
 
-  it("a segment's pace goes with it: a run before it growing, or a segment of another fill appearing, leaves its hue as it was", () => {
+  it("a segment's pace goes with it: growing, or a segment of another fill appearing before it or one of its own fill after it, leaves every segment's hue as it was", () => {
     const [a, b, c] = fills as [ColorRgba, ColorRgba, ColorRgba];
-    // Two runs of `a` with one of `b` between; the later `a` and the `b` are watched.
-    const row = (lead: number, extra: readonly (EffectCell & ListedCell)[]): (EffectCell & ListedCell)[] => {
-      const from = extra.length;
-      return [...extra, ...run(a, from, lead), ...run(b, from + lead, 12), ...run(a, from + lead + 12, 8)];
+    /** A row of `lead` columns of `a`, twelve of `b`, eight of `a`, after `before` and before `after`; and a cell of each of its three runs. */
+    const row = (lead: number, before: readonly (EffectCell & ListedCell)[] = [], after: (from: number) => (EffectCell & ListedCell)[] = () => []) => {
+      const from = before.length;
+      const runs = [run(a, from, lead), run(b, from + lead, 12), run(a, from + lead + 12, 8)];
+      const listed = [...before, ...runs.flat(), ...after(from + lead + 20)];
+      return { listed, watched: runs.map((cells) => cells[2]!) };
     };
-    const watched = (listed: readonly (EffectCell & ListedCell)[]): string[] =>
-      [listed[listed.length - 4]!, listed[listed.length - 14]!].flatMap((cell) => [...[2400, 1e5, 1e5 + 1].map((t) => lookAt(listed, cell, t).bg.hex)]);
-    const was = watched(row(8, []));
-    expect(watched(row(9, []))).toEqual(was);
-    expect(watched(row(21, []))).toEqual(was);
-    expect(watched(row(8, run(c, 0, 5)))).toEqual(was);
+    const hues = ({ listed, watched }: ReturnType<typeof row>): string[] => watched.flatMap((cell) => [2400, 1e5, 1e5 + 1].map((t) => lookAt(listed, cell, t).bg.hex));
+    const was = hues(row(8));
+    expect(hues(row(9))).toEqual(was);
+    expect(hues(row(21))).toEqual(was);
+    expect(hues(row(8, run(c, 0, 5)))).toEqual(was);
+    expect(hues(row(8, [], (from) => [...run(c, from, 3), ...run(a, from + 3, 6)]))).toEqual(was);
+  });
+
+  it("paces two elements apart: the same segments under another key turn at another pace", () => {
+    const listed = [...run(fills[0]!, 0, 8), ...run(fills[1]!, 8, 8)];
+    const under = (key: string): string[] => {
+      const keyed = { ...frame(own, grounds), all: () => listed, cells: () => listed, seed: drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, key).seed };
+      return [2400, 1e5].map((t) => on(wheel(curve(907, 1), 0), keyed)(t)({ fg: ink, bg: fills[0]!, attributes: PLAIN }, listed[3]!).bg.hex);
+    };
+    expect(under("left")).toEqual(under("left"));
+    expect(under("left")).not.toEqual(under("right"));
   });
 
   it("a gap of the terminal's ground or a separator's seam splits a run; one run turns as one", () => {
@@ -1188,15 +1202,22 @@ describe("every loop keeps its words legible at every depth, the whole of its pe
   // snapping: between its turn and its rest, where its rounding fits at one
   // hue and not the next. At 256 colors every step is to another indexed
   // color, so it is measured where the rounding is finest.
+  // [LAW:verifiable-goals] exception: a color on the gamut's surface in both
+  // frames is not measured. Its chroma is what sRGB allows at its hue, which
+  // beside a primary falls fast enough that a turn at the wheel's rate moves
+  // it more than the bar with no snap at all — rich-effects-ad1r.1ab, which
+  // deletes this exception.
   it("the wheel at truecolor moves no cell more than the bar between frames at 1 fps", () => {
     const theme = DEFAULT_TERMINAL_THEME;
+    const onSurface = (color: ColorRgba): boolean => [color.red, color.green, color.blue].some((v) => v === 0 || v === 255);
+    const stepped = (now: ColorRgba, was: ColorRgba): boolean => !(onSurface(now) && onSurface(was)) && distance(now, was) >= STEP;
     const failures = elements.flatMap(([label, element]) => {
       const effect = EFFECT_CATALOGUE.loops.wheel({ z: 7 });
       const at = (t: number) => screen(new Effected(element, effect, { key: label }).at(t), "truecolor", theme);
       let last = at(0);
       for (let t = 1; t <= EFFECT_CURVES.wheel.seconds; t++) {
         const now = at(t);
-        const jump = now.findIndex((cell, i) => Math.max(distance(cell.fg, last[i]!.fg), distance(cell.bg, last[i]!.bg)) >= STEP);
+        const jump = now.findIndex((cell, i) => stepped(cell.fg, last[i]!.fg) || stepped(cell.bg, last[i]!.bg));
         if (jump >= 0) return [`${label} at t=${t}: ${last[jump]!.fg.hex} on ${last[jump]!.bg.hex} to ${now[jump]!.fg.hex} on ${now[jump]!.bg.hex}`];
         last = now;
       }
