@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import xterm from "@xterm/headless";
 import { Console } from "../../src/core/console.js";
+import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
 import { RichText } from "../../src/core/text.js";
 import { Segment } from "../../src/core/segment.js";
 import { Style } from "../../src/core/style.js";
@@ -155,6 +156,47 @@ describe("Live outside start() and stop()", () => {
     const stopped = out();
     display.refresh();
     expect(out()).toBe(stopped);
+  });
+});
+
+describe("Live's title", () => {
+  const TITLE_PUSH = "\x1b[22;0t";
+  const TITLE_POP = "\x1b[23;0t";
+  // A view that declares the window's title, as a frame declares any part of the terminal's state.
+  const titled: Renderable = {
+    render(options) {
+      options.declare?.({ kind: "chrome", chrome: { title: "build" } });
+      return render(new RichText("good"), options);
+    },
+  };
+
+  it.each([
+    ["inline", false, SHOW_CURSOR + "\n"],
+    ["on the alternate screen", true, SHOW_CURSOR + EXIT_ALT_SCREEN],
+  ])("saves the terminal's title as a frame's goes over it, and gives it back once as the terminal is handed back %s", (_mode, altScreen, handBack) => {
+    const chunks: string[] = [];
+    const logged: string[] = [];
+    const console = new Console({
+      width: 20,
+      height: 5,
+      colorSystem: null,
+      forceTerminal: true,
+      hyperlinks: false,
+      terminalFeatures: { capabilities: declareCapabilities([], "kitty"), layers: [], onSend: (decided) => void logged.push(decided.bytes ?? `not sent: ${decided.feature}`) },
+      file: { write: (s: string) => void chunks.push(s) },
+    });
+    const display = new Live(titled, { console, autoRefresh: false, altScreen });
+    display.start();
+    display.refresh();
+    display.refresh();
+    display.stop();
+
+    const out = chunks.join("");
+    expect(out.indexOf(TITLE_PUSH)).toBeLessThan(out.indexOf("\x1b]2;build"));
+    expect(out.split(TITLE_PUSH).length - 1).toBe(1);
+    expect(out.split(TITLE_POP).length - 1).toBe(1);
+    expect(out.indexOf(TITLE_POP)).toBeLessThan(out.lastIndexOf(handBack));
+    expect(logged.filter((sent) => sent === TITLE_PUSH || sent === TITLE_POP)).toEqual([TITLE_PUSH, TITLE_POP]);
   });
 });
 

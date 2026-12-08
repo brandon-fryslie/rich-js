@@ -18,17 +18,24 @@
  * holds no record at all. Whether an attempted change is undone is the
  * undo's to say (`idempotent`): a close by id does nothing to a notification
  * that never arrived, while a second pop takes someone else's entry off a
- * stack.
+ * stack. An undo not written for that reason is `withheld`, and logged as a
+ * decision not to send, so the log tells a change left standing from one
+ * never made.
  *
  * [LAW:no-ambient-temporal-coupling] A record's state follows the bytes, not
  * the send log: it is set as each write returns, before the decision is
  * logged, so a hand-back the log starts reads what the terminal was written.
  */
 
-import type { TerminalSend } from "./terminal-capabilities.js";
+import { ListState, State } from "./state.js";
+import { notSent, type TerminalSend } from "./terminal-capabilities.js";
 
-/** Where one lasting change stands: made and owed its undo, a write under way or thrown, or undone. */
-export type UndoState = "held" | "attempted" | "undone";
+/**
+ * Where one lasting change stands: made and owed its undo, a write under way
+ * or thrown, undone, or left standing because its undo is not safe to send
+ * for a change that may never have arrived.
+ */
+export type UndoState = "held" | "attempted" | "undone" | "withheld";
 
 /** The send that undoes a lasting change, and whether sending it again, or for a change that never arrived, does no more than sending it once. */
 export interface UndoSend {
@@ -39,7 +46,7 @@ export interface UndoSend {
 /** One lasting change's record, and the handle that undoes it early. */
 export interface Undo {
   readonly state: UndoState;
-  /** Writes the undo while it is owed; otherwise does nothing. */
+  /** Writes the undo while it is owed, withholds it once for an attempted change it is not safe for, and otherwise does nothing. */
   undo(): void;
 }
 
@@ -50,25 +57,39 @@ export interface UndoOutput {
 }
 
 class Change implements Undo {
-  state: UndoState = "attempted";
+  private readonly _state = new State<UndoState>("attempted");
 
   constructor(
     private readonly output: UndoOutput,
     private readonly undoing: UndoSend,
   ) {}
 
+  get state(): UndoState {
+    return this._state.get();
+  }
+
+  /** Writes the change: held once its bytes are written. */
+  make(bytes: string): void {
+    this.output.write(bytes);
+    this._state.set("held");
+  }
+
   undo(): void {
-    const owed = this.state === "held" || (this.state === "attempted" && this.undoing.idempotent);
-    if (!owed) return;
-    this.state = "attempted";
+    if (this.state === "undone" || this.state === "withheld") return;
+    if (this.state === "attempted" && !this.undoing.idempotent) {
+      this._state.set("withheld");
+      this.output.log(notSent(this.undoing.send.feature, `not sent: the write that made or undid this change did not finish, and a second ${this.undoing.send.feature} may take what it did not put there (would be ${this.undoing.send.reason})`));
+      return;
+    }
+    this._state.set("attempted");
     if (this.undoing.send.bytes !== undefined) this.output.write(this.undoing.send.bytes);
-    this.state = "undone";
+    this._state.set("undone");
     this.output.log(this.undoing.send);
   }
 }
 
 export class UndoStack {
-  private readonly changes: Change[] = [];
+  private readonly changes = new ListState<Change>();
 
   constructor(private readonly output: UndoOutput) {}
 
@@ -84,8 +105,7 @@ export class UndoStack {
     }
     const change = new Change(this.output, undo);
     this.changes.push(change);
-    this.output.write(made.bytes);
-    change.state = "held";
+    change.make(made.bytes);
     this.output.log(made);
     return change;
   }
@@ -96,6 +116,6 @@ export class UndoStack {
    * one whatever another throws.
    */
   release(): (() => void)[] {
-    return [...this.changes].reverse().map((change) => () => change.undo());
+    return [...this.changes.get()].reverse().map((change) => () => change.undo());
   }
 }

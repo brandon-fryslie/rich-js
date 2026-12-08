@@ -236,8 +236,8 @@ class DrawingConsole extends Console {
     return this.raise(title, body, options);
   }
 
-  send(decided: TerminalSend): void {
-    this.carry(decided);
+  override send(decided: TerminalSend): void {
+    super.send(decided);
   }
 }
 
@@ -273,12 +273,13 @@ export class App implements FrameHost {
   private owedDa1 = 0;
 
   private _phase: AppPhase = "idle";
-  // [LAW:one-source-of-truth] This take of the terminal, while the app holds
-  // it: the lasting changes it made, each with the undo decided with it, which
-  // its hand-back writes and nothing else does. An ask's answer acts only on
-  // the take that asked, since a hand-back can run between the answer and its
-  // handler.
-  private take: UndoStack | null = null;
+  // [LAW:one-source-of-truth] This take of the terminal: the lasting changes
+  // it made, each with the undo decided with it, which its hand-back writes
+  // and nothing else does. Between takes it is the record the next take
+  // begins with, so a change is never made on one its hand-back does not
+  // release. An ask's answer acts only on the take that asked, since a
+  // hand-back can run between the answer and its handler.
+  private take: UndoStack = this.newTake();
   // The pointer's shape the app wants shown, declared on every frame: what the
   // terminal was actually sent is the painter's commit's to remember.
   private pointer: ParsedPointerShape = pointerShape("default");
@@ -675,7 +676,8 @@ export class App implements FrameHost {
    * `made` sends nothing. Only while the app holds the terminal.
    */
   protected change(made: TerminalSend, undo: UndoSend): Undo | undefined {
-    if (this.take === null) throw new Error(`App.change: an app changes the terminal while it holds it, and this one is ${this._phase}`);
+    refuseRenderWrite(undefined);
+    if (this._phase !== "running") throw new Error(`App.change: an app changes the terminal while it holds it, and this one is ${this._phase}`);
     return this.take.make(made, undo);
   }
 
@@ -775,9 +777,12 @@ export class App implements FrameHost {
 
   // --- the terminal ---
 
+  private newTake(): UndoStack {
+    return new UndoStack({ write: (bytes) => this.host.write(bytes), log: (decided) => this.console.terminalFeatures.onSend?.(decided) });
+  }
+
   private enter(): void {
-    const take = new UndoStack({ write: (bytes) => this.host.write(bytes), log: (decided) => this.console.terminalFeatures.onSend?.(decided) });
-    this.take = take;
+    const take = this.take;
     this.host.setRawMode(true);
     this.painter.take(take);
     this.host.write(POINTER[this.surface].on + BRACKETED_PASTE.on + FOCUS_REPORTS.on);
@@ -798,9 +803,8 @@ export class App implements FrameHost {
   // and raw mode are not taken: the phase, flipped before the list is made, is
   // what keeps a re-entered hand-back from listing them twice.
   private release(): (() => void)[] {
-    // A take that failed before it began made no change.
     const take = this.take;
-    this.take = null;
+    this.take = this.newTake();
     // Whatever answers the terminal sends from here reach whoever holds it next.
     this.owedDa1 = 0;
     const asking = this.asking;
@@ -812,7 +816,7 @@ export class App implements FrameHost {
       // [LAW:dataflow-not-control-flow] Every lasting change the take made is
       // undone here, as it was decided, whatever kind it is — inside the
       // alternate screen, whose kitty keyboard stack is its own.
-      ...(take?.release() ?? []),
+      ...take.release(),
       () => this.host.write(FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
       // The hand-back commits the empty state: the pointer's default included.
       () => this.painter.handBack(),

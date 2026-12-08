@@ -20,7 +20,7 @@ import type { Height } from "./protocol.js";
 import { segmentsToString, shownOn } from "./render.js";
 import { Segment } from "./segment.js";
 import type { CaretShape } from "./style.js";
-import { notSent, pick, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { notSent, pick, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
 import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
 import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
 import type { Undo, UndoStack } from "./undo-stack.js";
@@ -206,12 +206,13 @@ export interface Renderer {
 class DeclaredState {
   private pending: TerminalDeclaration[] = [];
   private committed: Committed = NOTHING_COMMITTED;
-  // The take's lasting changes, and what became of saving the terminal's
-  // title under the program's: nothing yet, a push those features refused, or
-  // the push's record, held from the commit that first shows a title to the
-  // one that takes it away.
+  // The take's lasting changes, and where saving the terminal's title under
+  // the program's stands: not saved; saved, with the record that gives it
+  // back, held from the commit that first shows a title to the one that takes
+  // it away; or settled for the take, the push refused by those features or
+  // its write unfinished, so neither a push nor a pop is sent again.
   private undos: UndoStack | null = null;
-  private titleSaved: Undo | "refused" | undefined;
+  private titleSaved: Undo | "refused" | "unfinished" | undefined;
 
   constructor(
     // [LAW:one-source-of-truth] Read from whoever holds them at each commit,
@@ -243,7 +244,7 @@ class DeclaredState {
   commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): string {
     const features = this.featuresOf();
     const committed = commitTerminalState(this.committed, wanted, features);
-    this.saveTitle(this.committed.sent.title, committed.next.sent.title, features);
+    this.saveTitle(committed.next.sent.title, features);
     return this.written(committed, features);
   }
 
@@ -252,21 +253,28 @@ class DeclaredState {
   // push written now, ahead of the commit's bytes, and its pop decided with it
   // under the same features. A push those features refuse stands for the
   // take: taking the title away sends nothing, so the program's stays shown,
-  // and a later push would save it.
-  private saveTitle(was: string | undefined, now: string | undefined, features: TerminalFeatures): void {
-    if ((was === undefined) === (now === undefined) || this.titleSaved === "refused") return;
-    if (now === undefined) {
-      this.titleSaved?.undo();
+  // and a later push would save it. Whether the title is saved is this one
+  // field's to say, read against the title the commit leaves shown.
+  private saveTitle(shown: string | undefined, features: TerminalFeatures): void {
+    const saved = this.titleSaved;
+    if (typeof saved === "string") return;
+    if (shown === undefined) {
+      saved?.undo();
       this.titleSaved = undefined;
       return;
     }
+    if (saved !== undefined) return;
     if (this.undos === null) throw new Error("DeclaredState: a title was committed to an output not taken");
-    const pop = { send: this.decided(TITLE_STACK, "pop", features), idempotent: false };
-    this.titleSaved = this.undos.make(this.decided(TITLE_STACK, "push", features), pop) ?? "refused";
+    const pop = { send: this.forOutput(pick(TITLE_STACK, "pop", features)), idempotent: false };
+    // Settled until the push's write returns: one that throws leaves the
+    // take's record attempted, its pop withheld, and no second push owed.
+    this.titleSaved = "unfinished";
+    this.titleSaved = this.undos.make(this.forOutput(pick(TITLE_STACK, "push", features)), pop) ?? "refused";
   }
 
-  private decided<A>(feature: TerminalFeature<A>, value: A, features: TerminalFeatures): TerminalSend {
-    const send = pick(feature, value, features);
+  // [LAW:single-enforcer] What a decision is on this output: itself on a
+  // terminal, and otherwise a decision not to send it.
+  private forOutput(send: TerminalSend): TerminalSend {
     return this.terminal ? send : notSent(send.feature, `not sent: not a terminal (would be ${send.reason})`);
   }
 
@@ -280,12 +288,9 @@ class DeclaredState {
     this.committed = next;
     let bytes = "";
     for (const decided of sends) {
-      if (!this.terminal) {
-        features.onSend?.(notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`));
-        continue;
-      }
-      bytes += decided.bytes ?? "";
-      features.onSend?.(decided);
+      const send = this.forOutput(decided);
+      bytes += send.bytes ?? "";
+      features.onSend?.(send);
     }
     return bytes;
   }

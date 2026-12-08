@@ -2,7 +2,8 @@
  * Contract of a take's `UndoStack`: a lasting change is written and then
  * held, its undo is the one decided with it, written once and the last change
  * first, a write that throws leaves the change `attempted`, and only an
- * idempotent undo is written for an attempted change.
+ * idempotent undo is written for an attempted change: any other is withheld,
+ * and the log says so.
  *
  * [LAW:behavior-not-structure] Asserted on what reaches the output and the
  * send log, and on each handle's state.
@@ -90,15 +91,18 @@ describe("an UndoStack", () => {
 
   describe("a write that throws", () => {
     // [LAW:behavior-not-structure] The same two failures for each kind of
-    // undo: what the terminal is written afterwards is the whole difference.
+    // undo: what the terminal is written afterwards, and what the log says of
+    // it, is the whole difference.
     it.each([
-      ["a pop, which a second write would take off someone else's stack", pop, [], []],
-      ["a close by id, which does nothing more when sent again", close, ["u"], ["u"]],
-    ] as const)("leaves the change attempted, and an attempted %s is written afterwards only if idempotent", (_, undo, afterMake, afterUndo) => {
+      ["a pop, which a second write would take off someone else's stack, is withheld and logged as not sent", pop, [], ["refused pop"], "withheld"],
+      ["a close by id, which does nothing more when sent again, is written", close, ["u"], ["u"], "undone"],
+    ] as const)("leaves the change attempted, and afterwards %s, once", (_, undo, afterwards, loggedAfterwards, settled) => {
       const failingMake = stack(new Set(["M"]));
       expect(() => failingMake.undos.make(sent("make", "M"), undo("u"))).toThrow("write M");
       releaseAll(failingMake.undos);
-      expect(failingMake.written).toEqual(afterMake);
+      releaseAll(failingMake.undos);
+      expect(failingMake.written).toEqual(afterwards);
+      expect(failingMake.logged).toEqual(loggedAfterwards);
 
       const throwing = new Set(["u"]);
       const failingUndo = stack(throwing);
@@ -107,7 +111,10 @@ describe("an UndoStack", () => {
       expect(change.state).toBe("attempted");
       throwing.clear();
       releaseAll(failingUndo.undos);
-      expect(failingUndo.written).toEqual(["M", ...afterUndo]);
+      releaseAll(failingUndo.undos);
+      expect(change.state).toBe(settled);
+      expect(failingUndo.written).toEqual(["M", ...afterwards]);
+      expect(failingUndo.logged).toEqual(["M", ...loggedAfterwards]);
     });
   });
 });

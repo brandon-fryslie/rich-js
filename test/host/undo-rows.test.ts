@@ -182,6 +182,24 @@ describe("the title saved under the app's", () => {
     expect([count(written, TITLE_PUSH), count(written, TITLE_POP)]).toEqual([2, 2]);
     expect(written.indexOf(TITLE_POP)).toBeLessThan(written.lastIndexOf(TITLE_PUSH));
   });
+  it("is not saved a second time after a push whose write threw, and its pop is withheld and logged", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    let failing = true;
+    const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data) === TITLE_PUSH ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
+    const withheld: string[] = [];
+    const { app, done } = start(failingHost, { terminalFeatures: { ...kitty, onSend: (send) => void (send.feature === "title stack" && send.bytes === undefined && withheld.push(send.reason)) } });
+    expect(() => (app.chrome = { title: "build" })).toThrow("EPIPE");
+    app.chrome = { title: "test" };
+    await tick();
+    app.stop();
+    await done;
+    const written = host.output();
+    expect(written).not.toContain(TITLE_PUSH);
+    expect(written).toContain(`${ESC}]2;test${ST}`);
+    expect(written).not.toContain(TITLE_POP);
+    expect(withheld).toHaveLength(1);
+    expect(withheld[0]).toContain("did not finish");
+  });
 });
 
 describe("a notification's click report", () => {

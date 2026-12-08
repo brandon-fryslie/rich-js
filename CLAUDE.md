@@ -87,8 +87,8 @@ Build order within `src/core/`. Each tier imports only from tiers above it, but 
 2   segment · bidi · terminal-requests · style-effects
 3   box · protocol · seal · orient · terminal-state
 4   measure · emoji · text · strip · render · export-lines · state
-5   animation · markup · highlighter · ansi · place · paint · export-html · export-svg
-6   timeline · tween · pretty · json
+5   animation · markup · highlighter · ansi · place · undo-stack · export-html · export-svg
+6   timeline · tween · pretty · json · paint
 7   view · console                    (orchestrator)
 ```
 
@@ -136,6 +136,7 @@ A third upward edge is not a fact to append here. It is the signal to stop and r
 - **style-effects** — the feature rows for what a style draws beyond the codes every terminal reads (`UNDERLINE_STYLE`, SGR `4:3`–`4:5`; `UNDERLINE_COLOR`, SGR 58) and `underlineSupport`, which a console runs once to set `OutputTarget.underlines`. Drawing, not requests: the decision is held on the destination and every run is encoded for it, so nothing is sent once.
 - **terminal-capabilities** — what may be sent, decided purely: `Evidence` per fact, the `strict`/`bestGuess` policy, the `Layer` stack between program and terminal, and `pick`, the one choice of encoding or fallback, with its reason, that every terminal feature is a row of. `docs/terminal-features.md` is its page.
 - **terminal-state** — what a frame declares the terminal should show (`RenderOptions.declare`, through `afterPass`) and `commitTerminalState`, the pure diff the painter that owns the terminal writes. Every decision reaches `TerminalFeatures.onSend`, the one send log.
+- **undo-stack** — `UndoStack`: one take's record of the lasting changes made to the terminal — a pushed kitty keyboard mode, the title saved on the title stack, a notification whose clicks are reported — each with the undo decided under the features that made it, which whoever hands the terminal back writes, the last made first. A change whose write threw is `attempted`, and its undo is written then only if sending it again is harmless; otherwise it is withheld, and the send log says so.
 - **memo** — `Memo`: a string-keyed memo holding at most `MEMO_MAX` entries. Every library cache keyed by strings a long-running host derives without end — `cellLen`, `ColorTable`'s matches, `ColorSpec.parse`, `Style.parse` — is one, so the bound has one definition. `WeakMemo` is the same contract for an object key (a `TerminalTheme`), held as long as the key is; these two are the only caches a render may fill (`test/seam/render-purity.ts`).
 - **fnv1a** — `fnv1a`: FNV-1a over a string's UTF-8 bytes, as hex. The one hash behind every identifier the library derives from what it names — an OSC 8 link id, an SVG export's class prefix.
 - **noise** — Perlin's improved gradient noise (`noise`, `fbm`) plus `hash` and `smoothstep`: the smooth texture the effect catalogue (`renderables/effects.ts`) is drawn from. Not exported from the package; the effects playground carries its source into each program instead (`examples/effects-playground/programs.ts`).

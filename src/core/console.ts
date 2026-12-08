@@ -853,7 +853,7 @@ export class Console {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
     const { id, raised } = this.raise(title, body, options);
-    this.carry(raised);
+    this.send(raised);
     return id;
   }
 
@@ -865,7 +865,6 @@ export class Console {
    * click names.
    */
   protected raise(title: string, body: string | undefined, options: AppNotifyOptions): RaisedNotification {
-    refuseRenderWrite(this._madeIn);
     // Random, so no other console or run shares it: kitty updates in place a
     // notification whose id it has seen.
     const id = Math.random().toString(36).slice(2, 12);
@@ -886,8 +885,8 @@ export class Console {
     this._request(SEMANTIC_MARK, parseMark(value));
   }
 
-  // [LAW:single-enforcer] Every request to the terminal is decided here: it
-  // reaches whoever is at the terminal and no one else.
+  // [LAW:single-enforcer] Every request this console makes of the terminal is
+  // decided here: it reaches whoever is at the terminal and no one else.
   private _decide<A>(feature: TerminalFeature<A>, value: A): TerminalSend {
     return !this._attended
       ? notSent(feature.name, "not sent: no one is at a terminal")
@@ -897,19 +896,19 @@ export class Console {
   }
 
   /**
-   * Carries out a decision `raise` or this console made: its bytes straight
-   * to the sink, because a request moves no cursor and a live region would
-   * repaint its frame, then the decision to the send log, those that write
-   * nothing included.
+   * Sends a decision `raise` or this console made: its bytes straight to the
+   * sink, because a request moves no cursor and a live region would repaint
+   * its frame, then the decision to the send log, those that write nothing
+   * included. A render pass is refused one, as it is every write.
    */
-  protected carry(send: TerminalSend): void {
-    if (send.bytes !== undefined) this.file.write(send.bytes);
-    this._features.onSend?.(send);
+  protected send(decided: TerminalSend): void {
+    refuseRenderWrite(this._madeIn);
+    if (decided.bytes !== undefined) this.file.write(decided.bytes);
+    this._features.onSend?.(decided);
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    refuseRenderWrite(this._madeIn);
-    this.carry(this._decide(feature, value));
+    this.send(this._decide(feature, value));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of

@@ -83,10 +83,10 @@ export class Live implements FrameHost {
   // The one wait for the next auto-refresh frame, armed after each frame, and
   // the clock moment it is due at.
   private readonly _waking = new State<{ readonly at: number; readonly stop: Unsubscribe } | undefined>(undefined);
-  // [LAW:one-source-of-truth] The console's live region, held from `start()`
-  // to the hand-back — which is what "started" means, so there is no separate
-  // flag to disagree with it.
-  private readonly _held = new State<Unsubscribe | null>(null);
+  // [LAW:one-source-of-truth] The console's live region and this take's
+  // lasting changes, held from `start()` to the hand-back — which is what
+  // "started" means, so there is no separate flag to disagree with it.
+  private readonly _held = new State<Held | null>(null);
 
   constructor(view?: View, options?: LiveOptions) {
     this._view = new State(hostView(view ?? NOTHING));
@@ -151,11 +151,12 @@ export class Live implements FrameHost {
     if (this._held.get() !== null) return;
     // Claimed before a byte is written, so a console another Live is running
     // on refuses this one with the terminal untouched.
-    const held = this._console.claimLiveRegion({ around: (text) => this._stepAround(text) });
+    const held: Held = {
+      region: this._console.claimLiveRegion({ around: (text) => this._stepAround(text) }),
+      take: new UndoStack({ write: (bytes) => void this._console.file.write(bytes), log: (decided) => this._console.terminalFeatures.onSend?.(decided) }),
+    };
     this._held.set(held);
-    // The painter's lasting changes — the title saved under one a frame
-    // declares — are its own to undo at its hand-back.
-    this._painter.take(new UndoStack({ write: (bytes) => void this._console.file.write(bytes), log: (decided) => this._console.terminalFeatures.onSend?.(decided) }));
+    this._painter.take(held.take);
     // Nothing is drawn yet, so nothing has said when it changes: the first
     // auto-refresh frame comes at the rate, from now.
     this._wake(held, undrawn(this._clock.now()));
@@ -226,7 +227,7 @@ export class Live implements FrameHost {
   // does not stretch by what a frame cost to draw, and a change that fell
   // due while it was drawn is drawn at once (`Clock.at` fires now for a time
   // already past).
-  private _wake(held: Unsubscribe, { t, validUntil }: FrameSays): void {
+  private _wake(held: Held, { t, validUntil }: FrameSays): void {
     this._waking.get()?.stop();
     this._waking.set(undefined);
     const rate = t + this._rate.interval;
@@ -297,15 +298,25 @@ export class Live implements FrameHost {
   }
 
   // [LAW:single-enforcer] The one way the terminal is handed back — the timer
-  // stopped, the cursor shown, the alternate screen left — whether `stop()`
-  // ran or a frame threw with no caller to run it.
-  private _release(held: Unsubscribe): void {
-    held();
+  // stopped, every lasting change the take made undone as it was decided (the
+  // title saved under one a frame declared among them), the cursor shown, the
+  // alternate screen left — whether `stop()` ran or a frame threw with no
+  // caller to run it.
+  private _release(held: Held): void {
+    held.region();
     this._held.set(null);
     this._waking.get()?.stop();
     this._waking.set(undefined);
+    for (const undo of held.take.release()) undo();
     this._painter.handBack();
   }
+}
+
+// What a started Live holds until its hand-back: the console's live region,
+// released by calling it, and the take's record of lasting changes.
+interface Held {
+  readonly region: Unsubscribe;
+  readonly take: UndoStack;
 }
 
 // A drawn frame as a renderable, each row a line, for the console to print.
