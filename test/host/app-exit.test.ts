@@ -35,6 +35,7 @@ const KITTY = { terminalFeatures: { capabilities: declareCapabilities([], "kitty
 // A terminal that shows a progress indicator (OSC 9;4).
 const ITERM2 = { terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } } as const;
 const PROGRESS = `${ESC}]9;4;`;
+const SYNC_END = `${ESC}[?2026l`;
 
 // A view that moves every moment, so the app's clock is ticking while it shows.
 const moving = Animation.map(Animation.time(), (t) => new RichText(`t=${t}`, { end: "" }));
@@ -283,6 +284,47 @@ describe("an exit asked from inside a frame", () => {
     app.refresh();
     await expect(done).rejects.toBeInstanceOf(RenderWriteError);
     expect(host.raw()).toBe(false);
+  });
+});
+
+describe("a setter called from the send log as it hears a frame", () => {
+  // The ticket's repro through the road a program takes
+  // (rich-control-codes-xh4n.6ch.rgt): the first value is committed with the
+  // first frame, and the handler hearing it sets the second.
+  it.each<[string, (app: App, value: string) => void, string, string]>([
+    ["pointerShape", (app, value) => (app.pointerShape = value as "text"), `${ESC}]22;text${ST}`, `${ESC}]22;crosshair${ST}`],
+    ["chrome", (app, value) => (app.chrome = { title: value }), "first-title", "second-title"],
+  ])("%s: the second value follows the frame, and the app believes what the wire shows", async (_, set, first, second) => {
+    const host = scriptedHost();
+    const values = (marker: string): string => (marker.startsWith(ESC) ? marker.slice(`${ESC}]22;`.length, -ST.length) : marker);
+    let settled = false;
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      view: new RichText("frame", { end: "" }),
+      terminalFeatures: {
+        capabilities: declareCapabilities([], "kitty"),
+        onSend: (send) => {
+          // Once only: setting the first value again below is heard too.
+          if (settled || !send.bytes?.includes(first)) return;
+          settled = true;
+          set(app, values(second));
+        },
+      },
+    });
+    set(app, values(first));
+    const done = app.run();
+    await nextTask();
+    const wire = host.output();
+    // The frame's write is its synchronized rows, then its declarations.
+    expect(wire.indexOf(first)).toBeGreaterThan(wire.lastIndexOf(SYNC_END));
+    expect(wire.indexOf(second)).toBeGreaterThan(wire.indexOf(first));
+    const before = wire.length;
+    set(app, values(first));
+    expect(host.output().slice(before)).toContain(first);
+    app.stop();
+    await done;
   });
 });
 
