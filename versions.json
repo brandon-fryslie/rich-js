@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-626",
-      "ref": "refs/pull/626/merge",
-      "sha": "be61d4b2584db7a2b0e50ac1efa5ed6f8a085da5",
-      "timestamp": "2026-12-08T03:43:22.025Z",
-      "commits": [
-        {
-          "sha": "be61d4b2584db7a2b0e50ac1efa5ed6f8a085da5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T03:40:37Z",
-          "message": "Merge f3f78438d9cce4fc5d9b8abe30f68c225410ee4a into 8ac8dce10c920e86e2abf40c186fa64cd3250f48\n"
-        },
-        {
-          "sha": "f3f78438d9cce4fc5d9b8abe30f68c225410ee4a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:40:22-07:00",
-          "message": "Review pass 4 on 7lr: a kept change's record is held before its write, and one whose write threw is not kept (rich-app-exit-nieh.7lr)\n\nPass 4 returned NO MAJOR FINDINGS, and named this one local bug: App.change kept a change whose make threw, with no function returned to let it go, and assigned its record only after the write returned. ExitStack.make now hands the record to the caller as it holds it, and a change whose write threw is not kept; the take's own record still withholds its pop at exit.\n"
-        },
-        {
-          "sha": "31b9f28ac0fcafcfa32f21554910e821c643451a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:33:41-07:00",
-          "message": "Review pass 3 on 7lr: a change whose undo sends nothing is not made, and what App.change keeps is made on every take (rich-app-exit-nieh.7lr)\n\n- makeLasting makes a change only with an undo that sends bytes, and a record's undo is typed to hold them, so `undone` always means an undo was written. A change whose undo the features refuse is logged as not sent, with why.\n- App.notify holds a click report only where its close can be sent (kitty's OSC 99); elsewhere the notification is a plain request.\n- App.change keeps a change for as long as the app holds the terminal: made now if it runs, at run() otherwise, and again on each resume; undone by every hand-back; let go by the function it returns. It throws once the app has stopped.\n- Undo, Undone and UndoState are no longer exported: change() returns a function, so only Lasting and UndoSend are on its surface. docs/app.md says what change keeps and when.\n"
-        },
-        {
-          "sha": "2eacb3a4fdae7d1e66be49f1404114d75777f4dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:20:37-07:00",
-          "message": "Review pass 2 on 7lr: the title's save is one tagged state, an early undo is refused in a frame, every kitty keyboard ending is logged (rich-app-exit-nieh.7lr)\n\n- DeclaredState holds the title as TitleSave (unsaved | saved with its record | settled, because why), switched on exhaustively. An output that is not a terminal is a PaintedOutput whose decide is the one rule for what a decision is there; its give-back no longer logs a refused push that never happened.\n- Undo.undo() returns where it leaves the change (Undone), so no caller reads state after it.\n- App.change refuses a render-pass write for the change and for the early undo it hands out, both before the record moves: a refusal inside the write would read as a write that threw and withhold the pop for good.\n- The kitty keyboard logs why it was not pushed (handed back, the query's ending, no answer), and its pop has its own reason.\n- send and SendOutput move beside TerminalSend in terminal-capabilities.ts. Their claim, and the send log's in docs/terminal-features.md, now cover only what is logged after its write: a painter's commit is still logged before (a1v).\n- App.change is documented in docs/app.md (\"Lasting changes\"); Lasting, Undo, Undone, UndoSend and UndoState are exported from ./host.\n"
-        },
-        {
-          "sha": "3b8e9e7a81d44b422ecc7c16dfb4330ddd4d57e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:03:31-07:00",
-          "message": "Review pass 1 on 7lr: the title's give-back is its own hand-back step, Live hands back whole, a push not made is logged (rich-app-exit-nieh.7lr, rich-unfiled-791c.a50w)\n\n- DeclaredState.handBack returns two steps for the painter to attempt: the title given back by its record, then the empty state committed. A pop whose write throws no longer keeps the pointer, progress and chrome resets from being sent and logged.\n- A title shown over a settled title record (a push refused, or a pop not finished) logs the push not made.\n- Live._release is a step list run through attemptEach; stop() raises the final frame's error and the hand-back's together, the frame's first (a50w).\n- send: a send log that throws while recording a write that threw no longer hides the write's error. A decision whose write threw is logged with arrival \"unknown\", a typed field, not prose in its reason.\n- RaisedNotification.raised is now notification; the hand-back error labels are named once each.\n- Tests: attempt.ts's contract directly; the pop-throws hand-back; the throwing log; Live's two hand-back proofs.\n"
-        },
-        {
-          "sha": "b93263191b62da849948132e75a382c08bc6981d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:47:08-07:00",
-          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "8ac8dce10c920e86e2abf40c186fa64cd3250f48",
-      "timestamp": "2026-12-08T03:29:52.247Z",
+      "sha": "b8bb0a48d0141d006954b00ee63cd24855085f87",
+      "timestamp": "2026-12-08T03:59:38.219Z",
       "commits": [
         {
-          "sha": "8ac8dce10c920e86e2abf40c186fa64cd3250f48",
+          "sha": "b8bb0a48d0141d006954b00ee63cd24855085f87",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:27:06-07:00",
-          "message": "0.33.0: a palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq) (#627)"
+          "timestamp": "2026-12-07T20:57:17-07:00",
+          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr) (#626)\n\n* Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n\n* Review pass 1 on 7lr: the title's give-back is its own hand-back step, Live hands back whole, a push not made is logged (rich-app-exit-nieh.7lr, rich-unfiled-791c.a50w)\n\n- DeclaredState.handBack returns two steps for the painter to attempt: the title given back by its record, then the empty state committed. A pop whose write throws no longer keeps the pointer, progress and chrome resets from being sent and logged.\n- A title shown over a settled title record (a push refused, or a pop not finished) logs the push not made.\n- Live._release is a step list run through attemptEach; stop() raises the final frame's error and the hand-back's together, the frame's first (a50w).\n- send: a send log that throws while recording a write that threw no longer hides the write's error. A decision whose write threw is logged with arrival \"unknown\", a typed field, not prose in its reason.\n- RaisedNotification.raised is now notification; the hand-back error labels are named once each.\n- Tests: attempt.ts's contract directly; the pop-throws hand-back; the throwing log; Live's two hand-back proofs.\n\n* Review pass 2 on 7lr: the title's save is one tagged state, an early undo is refused in a frame, every kitty keyboard ending is logged (rich-app-exit-nieh.7lr)\n\n- DeclaredState holds the title as TitleSave (unsaved | saved with its record | settled, because why), switched on exhaustively. An output that is not a terminal is a PaintedOutput whose decide is the one rule for what a decision is there; its give-back no longer logs a refused push that never happened.\n- Undo.undo() returns where it leaves the change (Undone), so no caller reads state after it.\n- App.change refuses a render-pass write for the change and for the early undo it hands out, both before the record moves: a refusal inside the write would read as a write that threw and withhold the pop for good.\n- The kitty keyboard logs why it was not pushed (handed back, the query's ending, no answer), and its pop has its own reason.\n- send and SendOutput move beside TerminalSend in terminal-capabilities.ts. Their claim, and the send log's in docs/terminal-features.md, now cover only what is logged after its write: a painter's commit is still logged before (a1v).\n- App.change is documented in docs/app.md (\"Lasting changes\"); Lasting, Undo, Undone, UndoSend and UndoState are exported from ./host.\n\n* Review pass 3 on 7lr: a change whose undo sends nothing is not made, and what App.change keeps is made on every take (rich-app-exit-nieh.7lr)\n\n- makeLasting makes a change only with an undo that sends bytes, and a record's undo is typed to hold them, so `undone` always means an undo was written. A change whose undo the features refuse is logged as not sent, with why.\n- App.notify holds a click report only where its close can be sent (kitty's OSC 99); elsewhere the notification is a plain request.\n- App.change keeps a change for as long as the app holds the terminal: made now if it runs, at run() otherwise, and again on each resume; undone by every hand-back; let go by the function it returns. It throws once the app has stopped.\n- Undo, Undone and UndoState are no longer exported: change() returns a function, so only Lasting and UndoSend are on its surface. docs/app.md says what change keeps and when.\n\n* Review pass 4 on 7lr: a kept change's record is held before its write, and one whose write threw is not kept (rich-app-exit-nieh.7lr)\n\nPass 4 returned NO MAJOR FINDINGS, and named this one local bug: App.change kept a change whose make threw, with no function returned to let it go, and assigned its record only after the write returned. ExitStack.make now hands the record to the caller as it holds it, and a change whose write threw is not kept; the take's own record still withholds its pop at exit."
         }
       ]
     },
