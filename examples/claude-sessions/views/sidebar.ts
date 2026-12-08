@@ -22,22 +22,22 @@ function fmtMtime(d: Date): string {
 
 export function buildSidebar(state: AppState, viewport: Viewport, focused: boolean): Renderable {
   const project = state.projects[state.selectedProjectIndex];
-  const rootLabel = new RichText(
+  let rootLabel = new RichText(
     state.sidebarLevel === "project" ? "Projects" : (project?.displayName ?? "?"),
     { end: "", noWrap: true, overflow: "ellipsis" },
   );
-  rootLabel.stylize("bold white");
+  rootLabel = rootLabel.stylize("bold white");
   const tree = new Tree(rootLabel, { guideStyle: "dim" });
 
   if (state.sidebarLevel === "project") {
     state.projects.forEach((p, i) => {
       const isSel = i === state.selectedProjectIndex;
-      const label = new RichText(
+      let label = new RichText(
         `${p.displayName}  (${p.sessions.length})`,
         { end: "", noWrap: true, overflow: "ellipsis" },
       );
-      if (isSel) label.stylize("reverse bold");
-      else label.stylize("white");
+      if (isSel) label = label.stylize("reverse bold");
+      else label = label.stylize("white");
       tree.add(label);
     });
   } else {
@@ -46,9 +46,9 @@ export function buildSidebar(state: AppState, viewport: Viewport, focused: boole
       const isSel = i === state.selectedSessionIndex;
       const titleText = s.title ?? s.fileName.slice(0, 8);
       const meta = `${fmtSize(s.size)} · ${fmtMtime(s.mtime)}`;
-      const label = new RichText(`${titleText}  `, { end: "", noWrap: true, overflow: "ellipsis" });
-      label.append(meta, "dim");
-      if (isSel) label.stylize("reverse bold", 0, titleText.length);
+      let label = new RichText(`${titleText}  `, { end: "", noWrap: true, overflow: "ellipsis" });
+      label = label.append(meta, "dim");
+      if (isSel) label = label.stylize("reverse bold", 0, titleText.length);
       tree.add(label);
     });
   }

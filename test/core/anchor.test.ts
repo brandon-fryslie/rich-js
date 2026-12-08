@@ -249,8 +249,8 @@ describe("reading a cell off a frame", () => {
 describe("a RichText lays its text out anew", () => {
   it("admits no anchor, so a wrapped line names no cell it no longer holds", () => {
     const [stamped] = Segment.anchorLines([[new Segment("ab cd", Style.parse("red"))]], {});
-    const text = new RichText("", { end: "" });
-    for (const seg of stamped!) text.append(seg.text, seg.style);
+    let text = new RichText("", { end: "" });
+    for (const seg of stamped!) text = text.append(seg.text, seg.style);
     const frame = Segment.splitLines(text.render({ maxWidth: 2 }));
     expect(frame.flat().map((s) => s.style?.anchor)).toEqual(frame.flat().map(() => undefined));
   });

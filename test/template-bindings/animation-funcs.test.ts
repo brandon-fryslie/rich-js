@@ -280,8 +280,8 @@ describe("glyphs in a template", () => {
     const fragment = RichText.fromFragments(toolboxAt({ t: 1e6 }).compile(`{{ "ok " | bold | glyphs "wave" 0 }}`)({}));
     expect(fragment.plain).toHaveLength(3);
     expect(renderToString(fragment, { width: 10, colorSystem: "truecolor" })).toContain("\u001b[1m");
-    const spanned = new RichText("ab");
-    spanned.stylize("italic", 1, 2);
+    let spanned = new RichText("ab");
+    spanned = spanned.stylize("italic", 1, 2);
     const typed = reglyphText(spanned, GLYPH_EFFECT_CATALOGUE.transitions.typewriter({ z: 0 }).effect, { key: "ab", asciiOnly: false });
     expect(typed.at(1).spans.map((s) => [s.start, s.end, String(s.style)])).toEqual([[1, 2, "italic"]]);
   });

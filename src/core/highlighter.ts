@@ -2,24 +2,30 @@
  * Highlighters — apply styled spans to RichText based on pattern matching.
  */
 
-import { RichText } from "./text.js";
+import { RichText, RichTextBuilder } from "./text.js";
 
 // --- Base ---
 
 export abstract class Highlighter {
-  abstract highlight(text: RichText): void;
+  abstract applyTo(text: RichTextBuilder): void;
+
+  highlight(text: RichText): RichText {
+    const builder = text.toBuilder();
+    this.applyTo(builder);
+    return builder.finish();
+  }
 
   call(input: string): RichText {
-    const text = new RichText(input);
-    this.highlight(text);
-    return text;
+    const text = new RichTextBuilder(input);
+    this.applyTo(text);
+    return text.finish();
   }
 }
 
 // --- NullHighlighter ---
 
 export class NullHighlighter extends Highlighter {
-  highlight(_text: RichText): void {
+  applyTo(_text: RichTextBuilder): void {
     // No-op
   }
 }
@@ -35,7 +41,7 @@ export class RegexHighlighter extends Highlighter {
    *  (e.g. "bold red" applies "bold red" to every named group). */
   static readonly baseStyle: string = "";
 
-  highlight(text: RichText): void {
+  applyTo(text: RichTextBuilder): void {
     const ctor = this.constructor as typeof RegexHighlighter;
     const baseStyle = ctor.baseStyle;
     // Namespace mode: "repr." + groupName → "repr.url"
@@ -156,8 +162,8 @@ export class JSONHighlighter extends RegexHighlighter {
   // its own and then checked for a colon. One `string(?=:)` pattern would get
   // this wrong: its lazy body can stretch past a value's closing quote to the
   // next key's, marking `"b", "c"` in `{"a": "b", "c": 1}` as one key.
-  override highlight(text: RichText): void {
-    super.highlight(text);
+  override applyTo(text: RichTextBuilder): void {
+    super.applyTo(text);
     const colon = /[ \n\r\t]*:/y;
     for (const { index, 0: str } of text.plain.matchAll(new RegExp(JSON_STR, "gu"))) {
       const end = index + str.length;

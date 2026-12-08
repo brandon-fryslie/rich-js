@@ -74,11 +74,11 @@ export function section7Transposition(out: Console): void {
     const t = adjustPalette(base, key, `gruvbox +${deg}°`);
     const tbg = t.get("background")!;
     const tfg = t.get("foreground")!;
-    const row = new RichText("").append(`  +${String(deg).padStart(3)}°  `, bgFgStyle(tbg, tfg, tbg));
+    let row = new RichText("").append(`  +${String(deg).padStart(3)}°  `, bgFgStyle(tbg, tfg, tbg));
     for (const v of SEMANTIC_VARS) {
       const c = t.get(v)!;
       const lock = isHueLocked(v) ? "ʟ" : " ";
-      row.append(` ${lock}${v.padEnd(8)} `, bgFgStyle(c, tfg, tbg));
+      row = row.append(` ${lock}${v.padEnd(8)} `, bgFgStyle(c, tfg, tbg));
     }
     out.print(row);
   }
@@ -102,10 +102,10 @@ export function section7Transposition(out: Console): void {
     const t = adjustPalette(nord, key, `nord ×${scale}`);
     const tbg = t.get("background")!;
     const tfg = t.get("foreground")!;
-    const row = new RichText("").append(`  ×${scale.toFixed(1)}  `, bgFgStyle(tbg, tfg, tbg));
+    let row = new RichText("").append(`  ×${scale.toFixed(1)}  `, bgFgStyle(tbg, tfg, tbg));
     for (const v of SEMANTIC_VARS) {
       const c = t.get(v)!;
-      row.append(` ${v.padEnd(9)} `, bgFgStyle(c, tfg, tbg));
+      row = row.append(` ${v.padEnd(9)} `, bgFgStyle(c, tfg, tbg));
     }
     out.print(row);
   }
@@ -129,10 +129,10 @@ export function section7Transposition(out: Console): void {
   ]) {
     const pbg = p.get("background")!;
     const pfg = p.get("foreground")!;
-    const row = new RichText("").append(`  ${label}  `, bgFgStyle(pbg, pfg, pbg));
+    let row = new RichText("").append(`  ${label}  `, bgFgStyle(pbg, pfg, pbg));
     for (const v of SEMANTIC_VARS) {
       const c = p.get(v)!;
-      row.append(` ${v.padEnd(9)} `, bgFgStyle(c, pfg, pbg));
+      row = row.append(` ${v.padEnd(9)} `, bgFgStyle(c, pfg, pbg));
     }
     out.print(row);
   }
@@ -146,13 +146,13 @@ export function section7Transposition(out: Console): void {
   const aimed = adjustPalette(base, key, "gruvbox→primary@200°");
   const abg = aimed.get("background")!;
   const afg = aimed.get("foreground")!;
-  const aimedRow = new RichText("").append(
+  let aimedRow = new RichText("").append(
     `  key.hueShift=${key.hueShift.toFixed(1)}°  `,
     bgFgStyle(abg, afg, abg),
   );
   for (const v of SEMANTIC_VARS) {
     const c = aimed.get(v)!;
-    aimedRow.append(` ${v.padEnd(9)} `, bgFgStyle(c, afg, abg));
+    aimedRow = aimedRow.append(` ${v.padEnd(9)} `, bgFgStyle(c, afg, abg));
   }
   out.print(aimedRow);
   out.print(

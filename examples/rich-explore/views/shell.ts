@@ -23,8 +23,8 @@ export class ExploreView {
 export function buildShell(state: AppState, view: ExploreView): Layout {
   const selected = selectedNode(state);
   const headerText = ` rich-explore  ${selected?.entry.path ?? state.rootPath}`;
-  const header = new RichText(headerText, { end: "" });
-  header.stylize("bold white on blue");
+  let header = new RichText(headerText, { end: "" });
+  header = header.stylize("bold white on blue");
 
   const root = new Layout();
   const headerLayout = new Layout(header, { size: 1, name: "header" });

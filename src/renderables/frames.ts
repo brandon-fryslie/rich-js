@@ -72,15 +72,13 @@ export class FrameSequence implements Animation<RichText> {
 
   constructor(frames: readonly Frame[]) {
     this.stepSequence = stepSequence(frames.map((frame) => frame.seconds));
-    const texts = frames.map((frame) => setIntoLine(frame.text.copy()));
+    const texts = frames.map((frame) => setIntoLine(frame.text));
     const widths = texts.map((text) => text.cellLength);
     this.width = Math.max(...widths);
     this._shown = texts.map((text, i) => {
       // One picture: a slot narrower than the frame crops it, never folds
       // or wraps it onto a second line, which `measure` says it cannot take.
-      text.noWrap = true;
-      text.overflow = "crop";
-      return text.padRight(this.width - widths[i]!);
+      return text.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]!);
     });
     this._turns = Animation.paintOnly(this.stepSequence);
   }
@@ -92,7 +90,7 @@ export class FrameSequence implements Animation<RichText> {
    * refuses a `t` that is not finite.
    */
   at(t: number): RichText {
-    return this._shown[this._turns.at(t)]!.copy();
+    return this._shown[this._turns.at(t)]!;
   }
 
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
@@ -107,7 +105,7 @@ export class FrameSequence implements Animation<RichText> {
 
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced(): Animation<RichText> {
-    return Animation.map(this._turns.reduced(), (i) => this._shown[i]!.copy());
+    return Animation.map(this._turns.reduced(), (i) => this._shown[i]!);
   }
 
   layoutSnapshot(): (() => boolean) | undefined {

@@ -185,10 +185,10 @@ export function section8Contrast(out: Console): void {
   // passes 360 and hslToRgb wraps it.
   out.print(bold("    rgbToHsl / hslToRgb — the base color's hue stepped by the golden angle:"));
   const baseHsl = rgbToHsl(baseTint);
-  const walk = new RichText("      ");
+  let walk = new RichText("      ");
   for (let i = 0; i < 6; i++) {
     const hued = hslToRgb({ ...baseHsl, h: baseHsl.h + i * 137.508 });
-    walk.append(`  ${hued.hex}  `, Style.parse(`${contrastFor(hued).hex} on ${hued.hex}`));
+    walk = walk.append(`  ${hued.hex}  `, Style.parse(`${contrastFor(hued).hex} on ${hued.hex}`));
   }
   out.print(walk);
   out.print(blank());

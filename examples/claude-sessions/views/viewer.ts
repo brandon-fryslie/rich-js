@@ -12,8 +12,8 @@ import { buildGlobalResults } from "./global-results.js";
 
 function blockItems(state: AppState): Renderable[] {
   if (state.blocks.length === 0) {
-    const empty = new RichText("(no session loaded — pick one in the sidebar)", { end: "" });
-    empty.stylize("dim italic");
+    let empty = new RichText("(no session loaded — pick one in the sidebar)", { end: "" });
+    empty = empty.stylize("dim italic");
     return [empty];
   }
   const searchQuery = state.search.mode === "results-local" ? state.search.query : undefined;

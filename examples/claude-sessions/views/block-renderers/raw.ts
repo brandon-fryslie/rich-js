@@ -11,9 +11,9 @@ export function renderRaw(block: Block, opts: RenderOpts): Renderable {
     expandAll: true,
     maxString: 500,
   });
-  const title = new RichText(`{ } ${block.kind}  `, { end: "" });
-  title.append(styledTimestamp(block.timestamp));
-  title.append("  [raw]");
+  let title = new RichText(`{ } ${block.kind}  `, { end: "" });
+  title = title.append(styledTimestamp(block.timestamp));
+  title = title.append("  [raw]");
   return new Panel(pretty, {
     title,
     borderStyle: borderFor("white", opts.isSelected),

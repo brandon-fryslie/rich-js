@@ -22,11 +22,11 @@ const RLM = "‏";
 /** Each text with spans across its breaks, its gaps and its edges. */
 function texts(): RichText[] {
   const spanned = (plain: string, style?: string): RichText => {
-    const text = new RichText(plain, { end: "", ...(style === undefined ? {} : { style }) });
+    let text = new RichText(plain, { end: "", ...(style === undefined ? {} : { style }) });
     // A span over the middle of the text, one over its tail, and one character's worth.
-    text.stylize("bold", 2, Math.floor(plain.length / 2) + 3);
-    text.stylize("on blue", Math.floor(plain.length / 3), plain.length);
-    text.stylize(new Style({ italic: true }), 1, 2);
+    text = text.stylize("bold", 2, Math.floor(plain.length / 2) + 3);
+    text = text.stylize("on blue", Math.floor(plain.length / 3), plain.length);
+    text = text.stylize(new Style({ italic: true }), 1, 2);
     return text;
   };
   return [
@@ -96,7 +96,7 @@ describe("RichText.wrap: a row says all it draws in its text, spans and format",
         for (const justify of justifies) {
           const options: WrapOptions = { maxWidth: 12, textOrder: order, justify };
           for (const row of text.wrap(options)) {
-            const rebuilt = new RichText(row.plain, {
+            let rebuilt = new RichText(row.plain, {
               style: row.style,
               justify: row.justify,
               overflow: row.overflow,
@@ -104,7 +104,7 @@ describe("RichText.wrap: a row says all it draws in its text, spans and format",
               noWrap: row.noWrap,
               direction: row.direction,
             });
-            for (const span of row.spans) rebuilt.stylize(span.style, span.start, span.end);
+            for (const span of row.spans) rebuilt = rebuilt.stylize(span.style, span.start, span.end);
             expect(drawn([...rebuilt.render(options)], order)).toEqual(drawn([...row.render(options)], order));
           }
         }
@@ -113,8 +113,8 @@ describe("RichText.wrap: a row says all it draws in its text, spans and format",
   });
 
   it("holds the characters of the text, spans intact, as Rich's Text.wrap does", () => {
-    const text = new RichText("The quick brown fox", { end: "" });
-    text.stylize("bold", 4, 15);
+    let text = new RichText("The quick brown fox", { end: "" });
+    text = text.stylize("bold", 4, 15);
     const rows = text.wrap({ maxWidth: 10 });
     expect(rows.map((row) => row.plain)).toEqual(["The quick ", "brown fox"]);
     expect(rows.map((row) => row.spans.map((span) => [span.start, span.end, span.style]))).toEqual([
@@ -144,12 +144,12 @@ describe("RichText.wrap: a row says all it draws in its text, spans and format",
     expect(bytes(new RichText("abc", { end: "" }))).toBe("abc");
     expect(bytes(new RichText("abc", { end: "", direction: "rtl", justify: "start" }))).toBe(`${" ".repeat(17)}${RLI}abc${PDI}`);
     // The edge a separator meets is the one the stated direction shows there.
-    const mixed = new RichText("abc שלום", { end: "" });
-    mixed.stylize("bold", 0, 3);
+    let mixed = new RichText("abc שלום", { end: "" });
+    mixed = mixed.stylize("bold", 0, 3);
     const edges = () => ["left", "right"].map((side) => mixed.edgeStyle(side as "left" | "right", { maxWidth: 20, textOrder: "visual" }).bold === true);
     // Its first strong character is Latin, so unstated it is left to right.
     expect(edges()).toEqual([true, false]);
-    mixed.direction = "rtl";
+    mixed = mixed.withFormat({ direction: "rtl" });
     expect(edges()).toEqual([false, true]);
   });
 
@@ -160,16 +160,16 @@ describe("RichText.wrap: a row says all it draws in its text, spans and format",
   });
 
   it("finds a stated direction's edges in a row with no bidi character", () => {
-    const text = new RichText("hello!", { end: "", direction: "rtl" });
-    text.stylize("bold", 5, 6);
+    let text = new RichText("hello!", { end: "", direction: "rtl" });
+    text = text.stylize("bold", 5, 6);
     const bold = (side: "left" | "right") => text.edgeStyle(side, { maxWidth: 20, textOrder: "logical" }).bold === true;
     expect([bold("left"), bold("right")]).toEqual([true, false]);
   });
 
   it("styles the ellipsis as Rich's truncate does: by the spans begun before it", () => {
-    const text = new RichText("abcdefghij", { end: "", overflow: "ellipsis" });
-    text.stylize("red", 8, 10);
-    text.stylize("bold", 2, 6);
+    let text = new RichText("abcdefghij", { end: "", overflow: "ellipsis" });
+    text = text.stylize("red", 8, 10);
+    text = text.stylize("bold", 2, 6);
     const [row] = text.wrap({ maxWidth: 5 });
     expect(row!.plain).toBe("abcd…");
     expect(row!.spans.map((span) => [span.start, span.end, String(span.style)])).toEqual([[2, 5, "bold"]]);

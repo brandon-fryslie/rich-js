@@ -23,8 +23,8 @@ const iso8601 = new ISO8601Highlighter();
  */
 export function styledTimestamp(iso: string): RichText {
   if (!iso) return new RichText("", { end: "" });
-  const text = new RichText(iso.slice(11, 19) || iso.slice(0, 19), { end: "" });
-  iso8601.highlight(text);
+  let text = new RichText(iso.slice(11, 19) || iso.slice(0, 19), { end: "" });
+  text = iso8601.highlight(text);
   return text;
 }
 
@@ -61,7 +61,7 @@ export function highlightSearch(text: RichText, query: string | undefined): void
     static override baseStyle = "bold on yellow";
     static override highlights = [new RegExp(`(?<match>${escaped})`, "gi")];
   }
-  new SearchHighlighter().highlight(text);
+  text = new SearchHighlighter().highlight(text);
 }
 
 export type { Renderable };

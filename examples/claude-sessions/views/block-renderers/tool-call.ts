@@ -58,8 +58,8 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
     const resultDisplay = opts.isExpanded
       ? block.result
       : truncate(block.result, RESULT_PREVIEW_LINES);
-    const resultText = new RichText(resultDisplay || "(empty)", { end: "" });
-    if (block.isError) resultText.stylize("red");
+    let resultText = new RichText(resultDisplay || "(empty)", { end: "" });
+    if (block.isError) resultText = resultText.stylize("red");
     highlightSearch(resultText, opts.searchQuery);
     items.push(resultText);
   } else {
@@ -69,9 +69,9 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
   const body = new Group(...items);
 
   const errorTag = block.isError ? `  ${emoji(":warning:")} ERROR` : "";
-  const title = new RichText(`${emoji(":gear:")} ${block.toolName}  `, { end: "" });
-  title.append(styledTimestamp(block.timestamp));
-  title.append(errorTag);
+  let title = new RichText(`${emoji(":gear:")} ${block.toolName}  `, { end: "" });
+  title = title.append(styledTimestamp(block.timestamp));
+  title = title.append(errorTag);
   return new Panel(body, {
     title,
     borderStyle: borderFor(baseColor, opts.isSelected),

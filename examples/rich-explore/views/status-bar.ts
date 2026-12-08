@@ -13,14 +13,14 @@ const HINTS: ReadonlyArray<[string, string]> = [
 ];
 
 export function buildStatusBar(): Renderable {
-  const text = new RichText("", { end: "" });
-  text.append(" ", "on blue");
+  let text = new RichText("", { end: "" });
+  text = text.append(" ", "on blue");
   HINTS.forEach(([key, label], i) => {
-    if (i > 0) text.append("  ", "on blue");
-    text.append(key, "bold white on blue");
-    text.append(" ", "on blue");
-    text.append(label, "white on blue");
+    if (i > 0) text = text.append("  ", "on blue");
+    text = text.append(key, "bold white on blue");
+    text = text.append(" ", "on blue");
+    text = text.append(label, "white on blue");
   });
-  text.append(" ", "on blue");
+  text = text.append(" ", "on blue");
   return text;
 }

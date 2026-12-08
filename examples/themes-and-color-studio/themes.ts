@@ -101,14 +101,14 @@ export function section4ThemeRegistry(out: Console): void {
       `  ${base.name.padEnd(nameWidth)} [${tag}]  `,
       bgFgStyle(base.bg, base.fg, base.bg),
     );
-    const row = new RichText("");
+    let row = new RichText("");
     for (const v of SEMANTIC_VARS) {
       const c = palette.get(v);
       if (c === undefined) {
-        row.append(`  ${v} ∅`, "dim");
+        row = row.append(`  ${v} ∅`, "dim");
         continue;
       }
-      row.append(` ${v.padEnd(9)} `, bgFgStyle(c, base.fg, base.bg));
+      row = row.append(` ${v.padEnd(9)} `, bgFgStyle(c, base.fg, base.bg));
     }
     out.print(header.append("  ").append(row));
   }
@@ -301,7 +301,7 @@ export function section5ColorRefs(out: Console): void {
   // ramp is the theme's opinion, the composed one is arithmetic on the spot.
   out.print(blank());
   out.print(bold("    …and the theme's own pre-derived ramp, reached by plain name:"));
-  const namedRamp = new RichText("      ");
+  let namedRamp = new RichText("      ");
   for (const name of [
     "primary-darken-3",
     "primary-darken-1",
@@ -310,7 +310,7 @@ export function section5ColorRefs(out: Console): void {
     "primary-lighten-3",
   ]) {
     const c = resolveColorRef(palette, name);
-    namedRamp.append(`  ${c.hex}  `, bgFgStyle(c, fg, bg));
+    namedRamp = namedRamp.append(`  ${c.hex}  `, bgFgStyle(c, fg, bg));
   }
   out.print(namedRamp.append(dim('   ref("primary-darken-3") …')));
   out.print(blank());
@@ -341,9 +341,9 @@ export function section5ColorRefs(out: Console): void {
   ];
   for (const [label, ease] of eases) {
     const ramp = new ColorRamp(ease, stops);
-    const row = new RichText(`      ${label.padEnd(24)}`);
+    let row = new RichText(`      ${label.padEnd(24)}`);
     for (const value of [0, 25, 50, 65, 80, 100]) {
-      row.append(` ${String(value).padStart(3)} `, bgFgStyle(ramp.at(value), fg, bg));
+      row = row.append(` ${String(value).padStart(3)} `, bgFgStyle(ramp.at(value), fg, bg));
     }
     out.print(row);
   }
@@ -357,9 +357,9 @@ export function section5ColorRefs(out: Console): void {
     { at: 0, color: surface },
     { at: 1, color: resolveColorRef(palette, "primary") },
   ]);
-  const pulseRow = new RichText(`      ${"pingPong(2s) · sine".padEnd(24)}`);
+  let pulseRow = new RichText(`      ${"pingPong(2s) · sine".padEnd(24)}`);
   for (let quarter = 0; quarter <= 8; quarter++) {
-    pulseRow.append("    ", bgFgStyle(pulseRamp.at(pulse(quarter / 4)), fg, bg));
+    pulseRow = pulseRow.append("    ", bgFgStyle(pulseRamp.at(pulse(quarter / 4)), fg, bg));
   }
   out.print(bold("    WrapMode — seconds → progress; t = 0 … 2 s in quarter seconds:"));
   out.print(pulseRow);
@@ -371,12 +371,12 @@ export function section5ColorRefs(out: Console): void {
   const settle = spring({ stiffness: 300, damping: 20 });
   const count = tween(0, 100, settle);
   const fade = pulseRamp.over(2);
-  const countRow = new RichText(`      ${`tween(0, 100, spring) ${settle.seconds.toFixed(2)}s`.padEnd(28)}`);
-  const fadeRow = new RichText(`      ${"ramp.over(2s) · sine".padEnd(28)}`);
+  let countRow = new RichText(`      ${`tween(0, 100, spring) ${settle.seconds.toFixed(2)}s`.padEnd(28)}`);
+  let fadeRow = new RichText(`      ${"ramp.over(2s) · sine".padEnd(28)}`);
   for (let quarter = 0; quarter <= 8; quarter++) {
     const t = quarter / 4;
-    countRow.append(` ${count.at(t).toFixed(0).padStart(3)} `, bgFgStyle(fade.at(t), fg, bg));
-    fadeRow.append("     ", bgFgStyle(fade.at(t), fg, bg));
+    countRow = countRow.append(` ${count.at(t).toFixed(0).padStart(3)} `, bgFgStyle(fade.at(t), fg, bg));
+    fadeRow = fadeRow.append("     ", bgFgStyle(fade.at(t), fg, bg));
   }
   out.print(bold("    tween — a value eased to its target; t = 0 … 2 s in quarter seconds:"));
   out.print(countRow);
@@ -498,19 +498,19 @@ export function section6TerminalThemes(out: Console): void {
     const fg = theme.foregroundColor;
     const palette = theme.palette;
     const ansi = theme.ansiColors;
-    const row = new RichText("").append(
+    let row = new RichText("").append(
       `  ${label.padEnd(24)} `,
       bgFgStyle(bg, fg, bg),
     );
     for (const v of SEMANTIC_VARS) {
       const c = palette.get(v);
       if (c === undefined) {
-        row.append("  ∅  ", "dim");
+        row = row.append("  ∅  ", "dim");
         continue;
       }
-      row.append("  ◼  ", Style.parse(`${c.hex} on ${bg.hex}`));
+      row = row.append("  ◼  ", Style.parse(`${c.hex} on ${bg.hex}`));
     }
-    row.append(dim(`  ansi=${ansi.size}`));
+    row = row.append(dim(`  ansi=${ansi.size}`));
     out.print(row);
   }
   out.print(blank());

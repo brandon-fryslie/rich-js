@@ -34,9 +34,7 @@ export function applyStyleToFragment(child: unknown, style: Style): RichText {
  * one fragment a scope holds to more than one emission.
  */
 export function styleOver(fragment: RichText, style: Style): RichText {
-  const result = fragment.copy();
-  result.style = layerStyle(fragment.style, style);
-  return result;
+  return fragment.withFormat({ style: layerStyle(fragment.style, style) });
 }
 
 /**

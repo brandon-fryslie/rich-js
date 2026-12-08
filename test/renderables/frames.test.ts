@@ -81,17 +81,17 @@ describe("FrameSequence — the frame in progress at the frame's time", () => {
     expect(sequence.at(0).end).toBe("");
   });
 
-  it("the text handed back is a copy: changing it changes no later frame", () => {
+  it("transforming the returned text leaves the prepared frame available", () => {
     const sequence = new FrameSequence(chevrons);
-    sequence.at(0).plain = "x";
+    expect(sequence.at(0).withPlain("x").plain).toBe("x");
     expect(sequence.at(0).plain).toBe(CHEVRONS[0]);
     expect(renderToString(inFrame(sequence, 0), { width: 1 })).toContain(CHEVRONS[0]);
   });
 
   it("the frames handed in are the caller's: changing one later changes no draw", () => {
-    const own = new RichText("a");
+    let own = new RichText("a");
     const sequence = new FrameSequence([{ text: own, seconds: 1 }]);
-    own.plain = "b";
+    own = own.withPlain("b");
     expect(sequence.at(0).plain).toBe("a");
   });
 

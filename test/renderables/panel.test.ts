@@ -62,8 +62,8 @@ describe("Panel", () => {
   // Spec: first argument can be RichText
 
   it("accepts RichText content", () => {
-    const text = new RichText("Hello");
-    text.stylize("bold");
+    let text = new RichText("Hello");
+    text = text.stylize("bold");
     const panel = new Panel(text, { box: ASCII });
     const lines = collectLines(panel, { maxWidth: 20 });
     expect(lines[1]).toContain("Hello");

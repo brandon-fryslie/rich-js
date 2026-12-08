@@ -21,9 +21,9 @@ export function renderAssistant(block: AssistantBlock, opts: RenderOpts): Render
   body = new Padding(body, [1, 0]);
 
   const tokenCounts = `${block.inputTokens}↑ ${block.outputTokens}↓`;
-  const title = new RichText(`${emoji(":sparkles:")} ${block.model}  `, { end: "" });
-  title.append(styledTimestamp(block.timestamp));
-  title.append(`  ·  ${tokenCounts}`);
+  let title = new RichText(`${emoji(":sparkles:")} ${block.model}  `, { end: "" });
+  title = title.append(styledTimestamp(block.timestamp));
+  title = title.append(`  ·  ${tokenCounts}`);
   return new Panel(body, {
     title,
     borderStyle: borderFor("blue", opts.isSelected),

@@ -22,8 +22,8 @@ describe("each C1 control in content", () => {
   });
 
   it("holds one code unit for one, so a span past it stays on its cells", () => {
-    const text = new RichText("\u009b\u0085ab");
-    text.stylize("bold", 2, 4);
+    let text = new RichText("\u009b\u0085ab");
+    text = text.stylize("bold", 2, 4);
     expect(text.plain).toBe(`${STAND_IN}\nab`);
     expect(text.spans.map((span) => [span.start, span.end])).toEqual([[2, 4]]);
   });

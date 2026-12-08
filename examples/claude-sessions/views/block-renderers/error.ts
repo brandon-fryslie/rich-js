@@ -13,12 +13,12 @@ export function renderError(block: ErrorBlock, opts: RenderOpts): Renderable {
     err.stack = block.text;
     body = new Traceback(err);
   } else {
-    const text = new RichText(block.text, { end: "" });
-    text.stylize("red");
+    let text = new RichText(block.text, { end: "" });
+    text = text.stylize("red");
     body = text;
   }
-  const title = new RichText(`${emoji(":cross_mark:")} ${block.errorType}  `, { end: "" });
-  title.append(styledTimestamp(block.timestamp));
+  let title = new RichText(`${emoji(":cross_mark:")} ${block.errorType}  `, { end: "" });
+  title = title.append(styledTimestamp(block.timestamp));
   return new Panel(body, {
     title,
     borderStyle: borderFor("red", opts.isSelected),

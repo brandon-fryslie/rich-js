@@ -53,14 +53,14 @@ export function buildPreviewPane(
   }
 
   if (!entry) {
-    const empty = new RichText("(nothing selected)", { end: "" });
-    empty.stylize("dim italic");
+    let empty = new RichText("(nothing selected)", { end: "" });
+    empty = empty.stylize("dim italic");
     return wrap(empty, "Preview", "white");
   }
 
   if (entry.error) {
-    const text = new RichText(`Cannot read: ${entry.error}`, { end: "" });
-    text.stylize("red");
+    let text = new RichText(`Cannot read: ${entry.error}`, { end: "" });
+    text = text.stylize("red");
     return wrap(text, entry.name, "red");
   }
 
@@ -69,8 +69,8 @@ export function buildPreviewPane(
     return wrap(inner, `${entry.name}  [${entry.kind}]`, "green");
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const text = new RichText(msg, { end: "" });
-    text.stylize("red");
+    let text = new RichText(msg, { end: "" });
+    text = text.stylize("red");
     return wrap(text, `Error: ${entry.name}`, "red");
   }
 }

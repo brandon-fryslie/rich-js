@@ -800,10 +800,9 @@ export class Pretty implements Renderable, Measurable {
       from = arrow + 1;
     }
     const text = new RichText(reading + plain.slice(from), { end: "" });
-    this.highlighter.highlight(text);
-    text.plain = plain;
-    for (const [start, end] of guides) text.stylize("repr.indent", start, end);
-    return text;
+    const body = this.highlighter.highlight(text).withPlain(plain).toBuilder();
+    for (const [start, end] of guides) body.stylize("repr.indent", start, end);
+    return body.finish();
   }
 
   measure(_options: RenderOptions): { minimum: number; maximum: number } {

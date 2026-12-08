@@ -53,10 +53,10 @@ export function section1ColorValues(out: Console): void {
 
   // blendRgb interpolates two ColorRgba values; ratio 0 → first, 1 → second.
   out.print(dim("    blendRgb(sky, ink, t) — steps across the gradient:"));
-  const gradient = new RichText("    ");
+  let gradient = new RichText("    ");
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const blended = blendRgb(sky, ink, t);
-    gradient.append(`  t=${t.toFixed(2)}  `, bgFgStyle(blended, paper, paper));
+    gradient = gradient.append(`  t=${t.toFixed(2)}  `, bgFgStyle(blended, paper, paper));
   }
   out.print(gradient);
   out.print(blank());
@@ -198,10 +198,10 @@ export function section2ColorSpec(out: Console): void {
   );
   // Show a strip of the first 16 colors from EIGHT_BIT_TABLE (which mirrors
   // STANDARD_TABLE for indices 0–15 but exposes the wider catalog).
-  const strip = new RichText("    ");
+  let strip = new RichText("    ");
   for (let i = 0; i < 16; i++) {
     const c = EIGHT_BIT_TABLE.get(i);
-    strip.append("  ", Style.parse(`default on ${c.hex}`));
+    strip = strip.append("  ", Style.parse(`default on ${c.hex}`));
   }
   out.print(strip.append("   ").append(dim("(indices 0–15 of EIGHT_BIT_TABLE)")));
   out.print(blank());

@@ -63,9 +63,9 @@ class StatusBar implements Renderable {
     const shown = Array.from({ length: this.hints.length + 1 }, (_, n) => n)
       .filter((n) => this.bar(n).cellLength <= options.maxWidth)
       .pop() ?? 0;
-    const bar = this.bar(shown);
-    bar.noWrap = true;
-    bar.overflow = "ellipsis";
+    let bar = this.bar(shown);
+    bar = bar.withFormat({ noWrap: true });
+    bar = bar.withFormat({ overflow: "ellipsis" });
     return bar.render(options);
   }
 

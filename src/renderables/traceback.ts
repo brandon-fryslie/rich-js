@@ -17,7 +17,7 @@
  */
 
 import { Segment } from "../core/segment.js";
-import { RichText } from "../core/text.js";
+import { RichText, RichTextBuilder } from "../core/text.js";
 import { Pretty, UNSEEN_DATA_BOUNDS } from "../core/pretty.js";
 import { render, type Renderable, type RenderOptions } from "../core/protocol.js";
 import { paddedContentWidth } from "./padding.js";
@@ -389,7 +389,7 @@ const MEMBER_MIN_WIDTH = 20;
 function* report(reported: Reported, settings: Settings, options: RenderOptions): Iterable<Segment> {
   const { caught, group } = reported;
   const header: Block = function* (options) {
-    const text = new RichText("", { end: "" });
+    const text = new RichTextBuilder("", { end: "" });
     text.append(caught.name, "traceback.exc_type");
     text.append(": ");
     // The message starts after the name, so a value `Pretty` lays out fits the
@@ -397,7 +397,7 @@ function* report(reported: Reported, settings: Settings, options: RenderOptions)
     text.append(caught.message({ ...options, maxWidth: Math.max(1, options.maxWidth - text.cellLength) }));
     text.append("\n");
     // The report sets its own lines: a right-to-left message line stays after the name it follows (`Segment.settled`).
-    yield* Segment.settled(render(text, options));
+    yield* Segment.settled(render(text.finish(), options));
   };
 
   // A suppressed frame keeps its place and shows its file and line only: it
@@ -464,17 +464,16 @@ function readGroupBlocks(group: Extract<Group, { kind: "read" }>, settings: Sett
 function unreadGroupBlock(error: unknown): Block {
   const thrown = prettyMessage(error);
   return (options) => indented([(inner) => {
-    const label = new RichText("errors:", { style: "traceback.title", end: "" });
+    const label = new RichTextBuilder("errors:", { style: "traceback.title", end: "" });
     label.append(" reading them threw ", "traceback.text");
     label.append(thrown({ ...inner, maxWidth: Math.max(1, inner.maxWidth - label.cellLength) }));
-    return render(label, inner);
+    return render(label.finish(), inner);
   }], 2, options);
 }
 
 function memberLabel(member: Member): RichText {
   const label = new RichText(`errors[${member.index}]:`, { style: "traceback.title", end: "" });
-  if (member.kind === "circular") label.append(" [Circular]", "traceback.text");
-  return label;
+  return member.kind === "circular" ? label.append(" [Circular]", "traceback.text") : label;
 }
 
 /**
@@ -502,7 +501,7 @@ function* indented(
 }
 
 function frameEntry(frame: StackFrame): RichText {
-  const entry = new RichText("", { end: "" });
+  const entry = new RichTextBuilder("", { end: "" });
   if (frame.function) {
     entry.append(frame.function, "bold");
     entry.append(" ");
@@ -512,5 +511,5 @@ function frameEntry(frame: StackFrame): RichText {
     entry.append(":");
     entry.append(String(frame.line), "traceback.offset");
   }
-  return entry;
+  return entry.finish();
 }

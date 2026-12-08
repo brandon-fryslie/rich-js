@@ -10,8 +10,8 @@ export function renderSubagent(block: SubagentBlock, opts: RenderOpts): Renderab
   const items: Renderable[] = [];
 
   if (block.description) {
-    const desc = new RichText(block.description, { end: "" });
-    desc.stylize("italic");
+    let desc = new RichText(block.description, { end: "" });
+    desc = desc.stylize("italic");
     highlightSearch(desc, opts.searchQuery);
     items.push(desc);
   }
@@ -35,8 +35,8 @@ export function renderSubagent(block: SubagentBlock, opts: RenderOpts): Renderab
   }
 
   const body = new Group(...items);
-  const title = new RichText(`${emoji(":robot:")} subagent: ${block.subagentType}  `, { end: "" });
-  title.append(styledTimestamp(block.timestamp));
+  let title = new RichText(`${emoji(":robot:")} subagent: ${block.subagentType}  `, { end: "" });
+  title = title.append(styledTimestamp(block.timestamp));
   return new Panel(body, {
     title,
     borderStyle: borderFor("magenta", opts.isSelected),

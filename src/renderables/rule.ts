@@ -73,8 +73,8 @@ export class Rule implements Renderable, Measurable {
     // Rich's `render_str(title, style="rule.text")`: the title is read in its
     // own style and set beside the line, never in the line's style.
     const text = this._label.text(options, "rule.text");
-    cutLabel(text, room, drawable(options, "\u2026", "."));
-    const title = drawLabel(text, options, undefined);
+    const cut = cutLabel(text, room, drawable(options, "\u2026", "."));
+    const title = drawLabel(cut, options, undefined);
     const titleWidth = Segment.getLineLength(title);
 
     // As Rich lays the line out: the gaps of a centred title are the rule's,

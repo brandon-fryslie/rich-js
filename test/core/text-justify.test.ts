@@ -177,8 +177,8 @@ describe("RichText justification", () => {
         for (const justify of JUSTIFY) {
           const plain = placed(value, width, justify);
           for (let offset = 0; offset < value.length; offset += 1) {
-            const styled = new RichText(value);
-            styled.stylize("red", offset, offset + 1);
+            let styled = new RichText(value);
+            styled = styled.stylize("red", offset, offset + 1);
             const rendered = [...styled.render({ maxWidth: width, justify })]
               .map((segment) => segment.text)
               .join("")
@@ -222,8 +222,8 @@ describe("RichText justification", () => {
    */
   it("styles an inserted gap from the words it separates", () => {
     const gapStyle = (...spans: (readonly [number, number, string])[]): string => {
-      const text = new RichText("aaaa bbbb cccc dddd");
-      for (const [start, end, style] of spans) text.stylize(style, start, end);
+      let text = new RichText("aaaa bbbb cccc dddd");
+      for (const [start, end, style] of spans) text = text.stylize(style, start, end);
       // The run of spaces `full` inserted is the only all-whitespace segment:
       // every other one carries a word, and the gap is built as its own.
       return (

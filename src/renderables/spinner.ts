@@ -241,7 +241,6 @@ export class Spinner implements Animation<Renderable & Measurable> {
     const line = new RichText("", { end: "" }).append(frame);
     // Unhighlighted: Rich's label is a `Text` from the moment it is handed over, and a `Text` is never highlighted.
     const label = new EmbeddedText(this.text).text({ ...options, highlight: false });
-    if (label.plain !== "") line.append(" ").append(label);
-    return line;
+    return label.plain === "" ? line : line.append(" ").append(label);
   }
 }

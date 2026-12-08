@@ -5,7 +5,7 @@ import {
   type ConsoleEnvironment,
   type ConsoleStream,
 } from "../../src/core/console.js";
-import { RichText } from "../../src/core/text.js";
+import { RichText, RichTextBuilder } from "../../src/core/text.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import { Style, StyleSyntaxError, Theme } from "../../src/core/style.js";
 import { ColorDepth } from "../../src/core/color.js";
@@ -420,7 +420,7 @@ describe("Console.print()", () => {
       // distinguishes them: was the console's highlighter the one consulted?
       const seen: string[] = [];
       class Recorder extends Highlighter {
-        highlight(text: RichText): void {
+        applyTo(text: RichTextBuilder): void {
           seen.push(text.plain);
         }
       }
@@ -1873,9 +1873,9 @@ describe("Console theme resolution", () => {
 
   it("counts and draws words highlighted with a name only its console's theme defines", () => {
     for (const [hex, sgr] of COLORS) {
-      const text = new RichText("the cat");
+      const text = new RichTextBuilder("the cat");
       expect(text.highlightWords(["cat"], "my.word")).toBe(1);
-      expect(printed(text, { theme: new Theme({ "my.word": hex }) })).toContain(sgr);
+      expect(printed(text.finish(), { theme: new Theme({ "my.word": hex }) })).toContain(sgr);
     }
   });
 });
@@ -1885,8 +1885,8 @@ describe("Console theme resolution", () => {
 describe("print leaves a printed RichText as the caller made it", () => {
   it("prints the same text the same way twice and leaves it unchanged", () => {
     const { console: c } = makeConsole({ record: true, width: 20 });
-    const text = new RichText("42 apples", { style: "bold", end: "!!" });
-    text.stylize("red", 0, 2);
+    let text = new RichText("42 apples", { style: "bold", end: "!!" });
+    text = text.stylize("red", 0, 2);
     const before = { plain: text.plain, end: text.end, spans: text.spans.length, justify: text.justify };
     c.print(text, "x", { justify: "center", style: "italic" });
     const first = c.exportText();

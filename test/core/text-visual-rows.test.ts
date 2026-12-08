@@ -27,9 +27,9 @@ const destination = (textOrder: TextOrder) =>
 /** Each text under the default `end`, so the render ends its last row in a break as it does every other. */
 function texts(): RichText[] {
   const spanned = (plain: string): RichText => {
-    const text = new RichText(plain);
-    text.stylize("bold", 2, Math.floor(plain.length / 2) + 3);
-    text.stylize("on blue", Math.floor(plain.length / 3), plain.length);
+    let text = new RichText(plain);
+    text = text.stylize("bold", 2, Math.floor(plain.length / 2) + 3);
+    text = text.stylize("on blue", Math.floor(plain.length / 3), plain.length);
     return text;
   };
   return [
