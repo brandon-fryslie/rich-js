@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-626",
+      "ref": "refs/pull/626/merge",
+      "sha": "d5d2d5c6de04cdb9789c17ccf5f9a8bbb1bfe5a3",
+      "timestamp": "2026-12-08T03:06:16.780Z",
+      "commits": [
+        {
+          "sha": "d5d2d5c6de04cdb9789c17ccf5f9a8bbb1bfe5a3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T03:03:45Z",
+          "message": "Merge 3b8e9e7a81d44b422ecc7c16dfb4330ddd4d57e9 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "3b8e9e7a81d44b422ecc7c16dfb4330ddd4d57e9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:03:31-07:00",
+          "message": "Review pass 1 on 7lr: the title's give-back is its own hand-back step, Live hands back whole, a push not made is logged (rich-app-exit-nieh.7lr, rich-unfiled-791c.a50w)\n\n- DeclaredState.handBack returns two steps for the painter to attempt: the title given back by its record, then the empty state committed. A pop whose write throws no longer keeps the pointer, progress and chrome resets from being sent and logged.\n- A title shown over a settled title record (a push refused, or a pop not finished) logs the push not made.\n- Live._release is a step list run through attemptEach; stop() raises the final frame's error and the hand-back's together, the frame's first (a50w).\n- send: a send log that throws while recording a write that threw no longer hides the write's error. A decision whose write threw is logged with arrival \"unknown\", a typed field, not prose in its reason.\n- RaisedNotification.raised is now notification; the hand-back error labels are named once each.\n- Tests: attempt.ts's contract directly; the pop-throws hand-back; the throwing log; Live's two hand-back proofs.\n"
+        },
+        {
+          "sha": "b93263191b62da849948132e75a382c08bc6981d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:47:08-07:00",
+          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-625",
       "ref": "refs/pull/625/merge",
       "sha": "99be095cf3d447e8737eb02ad334647a54d5bd4e",
@@ -34,28 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T19:26:49-07:00",
           "message": "A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-626",
-      "ref": "refs/pull/626/merge",
-      "sha": "7f8f7670f708d15a30efc8506865c86e9999f161",
-      "timestamp": "2026-12-08T02:49:34.492Z",
-      "commits": [
-        {
-          "sha": "7f8f7670f708d15a30efc8506865c86e9999f161",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:47:31-07:00",
-          "message": "Merge b93263191b62da849948132e75a382c08bc6981d into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
-        },
-        {
-          "sha": "b93263191b62da849948132e75a382c08bc6981d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:47:08-07:00",
-          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
         }
       ]
     },
