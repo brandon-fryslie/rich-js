@@ -50,6 +50,32 @@ function start(host: ScriptedHost, options: Partial<AppOptions> = {}, view: Rend
 }
 
 describe("a palette an app pushes onto its terminal", () => {
+  it("puts nothing back on a second let-go: a cursor color set after the pop is still reset once cleared", async () => {
+    const host = scriptedHost();
+    let cursor: ColorRgba | undefined;
+    const view: Renderable = {
+      render(options) {
+        if (cursor !== undefined) options.declare?.({ kind: "cursor", color: cursor });
+        return new RichText("hi").render(options);
+      },
+    };
+    const { app, run } = start(host, {}, view);
+    const done = run();
+    const letGo = app.setPalette(DUSK);
+    letGo();
+    cursor = new ColorRgba(255, 136, 0);
+    app.refresh();
+    await tick();
+    const orange = host.output().indexOf(`${ESC}]12;#ff8800${ST}`);
+    expect(orange).toBeGreaterThan(-1);
+    cursor = undefined;
+    letGo();
+    await tick();
+    app.stop();
+    await done;
+    expect(host.output().slice(orange)).toContain(`${ESC}]112${ST}`);
+  });
+
   it("is pushed once with its colors, popped once when let go, and a second let-go sends nothing", async () => {
     const host = scriptedHost();
     const { app, run } = start(host);

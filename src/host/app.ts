@@ -787,8 +787,10 @@ export class App implements FrameHost {
     const letGo = (): void => {
       refuseRenderWrite(undefined);
       this.kept.delete(kept);
+      // Only while its undo is owed: a second let-go finds it undone and
+      // puts nothing back.
       const made = this.take.made.get(kept);
-      if (made?.kind === "made") {
+      if (made?.kind === "made" && owed(made)) {
         this.take.exits.undo(made.record);
         this.restoreUndone([made]);
       }
@@ -822,7 +824,8 @@ export class App implements FrameHost {
 
   // What the undos that landed put back stands as the painter had it when
   // each change was made, the last made put back first as the stack unwinds,
-  // so its next commit sends only what differs. An undo withheld put nothing back.
+  // so its next commit sends only what differs. `made` is what was owed an
+  // undo just before it was sent; one withheld put nothing back.
   private restoreUndone(made: readonly MadeKept[]): void {
     [...made].reverse().filter(({ record }) => record.state === "undone").forEach(({ saved }) => this.painter.restored(saved));
   }
@@ -959,7 +962,7 @@ export class App implements FrameHost {
     const take = this.take;
     this.take = this.newTake();
     // The kept changes this hand-back undoes: those not undone already.
-    const owed = [...take.made.values()].filter((made): made is MadeKept => made.kind === "made" && (made.record.state === "held" || made.record.state === "attempted"));
+    const undoing = [...take.made.values()].filter((made): made is MadeKept => made.kind === "made" && owed(made));
     // Whatever answers the terminal sends from here reach whoever holds it next.
     this.owedDa1 = 0;
     const asking = this.asking;
@@ -972,7 +975,7 @@ export class App implements FrameHost {
       // undone here as it was decided, whatever its kind: inside the
       // alternate screen, whose kitty keyboard stack is its own.
       ...take.exits.unwind(),
-      () => this.restoreUndone(owed),
+      () => this.restoreUndone(undoing),
       () => this.host.write(FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
       // The hand-back commits the empty state: the pointer's default included.
       () => this.painter.handBack(),
@@ -1171,6 +1174,9 @@ interface MadeKept {
   readonly record: Undo;
   readonly saved: Partial<TerminalState>;
 }
+
+// Whether a kept change's undo is still to be sent: held, or its outcome unknown.
+const owed = (made: MadeKept): boolean => made.record.state === "held" || made.record.state === "attempted";
 
 /** One take of the terminal: its lasting changes, and what each kept change's make came to on it. */
 interface Take {
