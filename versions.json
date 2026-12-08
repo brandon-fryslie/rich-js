@@ -2,6 +2,105 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-637",
+      "ref": "refs/pull/637/merge",
+      "sha": "08eb613cdb460557d1de41a4269fc72865215a1b",
+      "timestamp": "2026-12-08T09:11:16.809Z",
+      "commits": [
+        {
+          "sha": "08eb613cdb460557d1de41a4269fc72865215a1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:08:12-07:00",
+          "message": "Merge 66b40136c2c978a61eee556e8b80929322768b92 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "66b40136c2c978a61eee556e8b80929322768b92",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:08:00-07:00",
+          "message": "Share the cell width implementation’s printable ASCII predicate\n"
+        },
+        {
+          "sha": "61480d69bd1a8e65b1e289ff5b92492f163dca3d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:07:33-07:00",
+          "message": "Reuse Unicode seam counts for the lifetime of a glyph effect\n"
+        },
+        {
+          "sha": "0c78577d944c2b517d5e06250d0b8a681b47d39e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:06:20-07:00",
+          "message": "Retain one settled drawing per terminal with one budget for wheel samples\n"
+        },
+        {
+          "sha": "3a4c7bd87c180482f7695283ae259d299ecfc461",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:05:51-07:00",
+          "message": "Measure each uneffected subject once and verify transitions move\n"
+        },
+        {
+          "sha": "1d2cae7b762fb45ba21ca5469edc5d40a3668f11",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:05:16-07:00",
+          "message": "Bound complete lighting lookups and exercise marching ants on a frame\n"
+        },
+        {
+          "sha": "fb3f9fabdd71fd13f8fbd3a44cfb7b415cbd15c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:04:46-07:00",
+          "message": "Limit colour match lifetime to its inputs and exercise active glyph transitions\n"
+        },
+        {
+          "sha": "ba678d50b54d18677e43af323b46c32a0da49196",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:04:11-07:00",
+          "message": "Reuse walked cell widths and gather neighbours only for joins\n"
+        },
+        {
+          "sha": "bf30b445c03e1fc0a6339cfd5aa843a9d2caab5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:03:34-07:00",
+          "message": "Validate printable ASCII replacements without retaining frame text\n"
+        },
+        {
+          "sha": "5d189f2b183cddec628d8f9e8332151f2519038c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:02:53-07:00",
+          "message": "Keep UTF-8 seed encoding with the platform encoder for non-ASCII names\n"
+        },
+        {
+          "sha": "1392ce150af4342ece1f6dc1e6dc00506e04a755",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:01:21-07:00",
+          "message": "Measure the whole bar and advance nested effects on the host frame\n"
+        },
+        {
+          "sha": "0230a0e9363874a390a9cbe94c20794e41709117",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:00:01-07:00",
+          "message": "Reuse settled colour transforms and glyph validation across effect frames\n"
+        },
+        {
+          "sha": "91c0db8f781d5319c4401aa953a334c665329e75",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:25:03-07:00",
+          "message": "bench:effects: what each catalogued effect costs a moving frame, beside the element with none (rich-effect-cost-3fx7.ve7)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-634",
       "ref": "refs/pull/634/merge",
       "sha": "f4287b519ea67c06e110b26e8cbf107b1ac1d8ad",
