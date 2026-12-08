@@ -4,15 +4,22 @@
     {
       "version": "pr-622",
       "ref": "refs/pull/622/merge",
-      "sha": "566227b765a013b5f4bb9fe7858f79f1d535e3fd",
-      "timestamp": "2026-12-07T23:59:42.844Z",
+      "sha": "7c6aa11e828b6c56de92fdf2a6d2d3661c18e8a7",
+      "timestamp": "2026-12-08T00:11:28.721Z",
       "commits": [
         {
-          "sha": "566227b765a013b5f4bb9fe7858f79f1d535e3fd",
+          "sha": "7c6aa11e828b6c56de92fdf2a6d2d3661c18e8a7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:57:46Z",
-          "message": "Merge 66ecaa65fba9f49ff8272c551077db4836227174 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
+          "timestamp": "2026-12-08T00:08:41Z",
+          "message": "Merge 1394ce0fa0c0414f18f8322e477194d792428577 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
+        },
+        {
+          "sha": "1394ce0fa0c0414f18f8322e477194d792428577",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:08:27-07:00",
+          "message": "Review pass 2 (rich-app-exit-nieh.vf0): a failed read of errors costs the members, not the error; the budget is the one member bound\n\n- errors is read in its own guarded unit (membersOf), so a strict Proxy or a\n  throwing getter no longer turns a real error into NonError; the report\n  shows what the read threw where the members would be.\n- The member budget is the only bound: membersOf reads at most what the\n  report still has room for.\n- writeAll reads an errno code without trusting the thrown value.\n- A real process on a stderr pipe shows the rich reporter's crash report\n  after all of the program's queued output (fails without the drain).\n- report.ts's header claims only what is shared.\n"
         },
         {
           "sha": "66ecaa65fba9f49ff8272c551077db4836227174",
