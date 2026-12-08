@@ -302,10 +302,17 @@ interface EncodingShape<A> {
   encode(value: A): string;
 }
 
+/** A stack a terminal keeps, which a push adds to and a pop takes the top of — kitty's color stack, say. Compared by identity. */
+export interface TerminalStack {
+  readonly name: string;
+}
+
 /** A thing a program asks of a terminal, and the encodings that ask it, best first. */
 export interface TerminalFeature<A> {
   readonly name: string;
   readonly encodings: readonly Encoding<A>[];
+  /** The stack a send of this feature pushes onto, where it pushes one: its pop takes the top entry, whoever pushed it. */
+  readonly pushes?: TerminalStack;
 }
 
 /**

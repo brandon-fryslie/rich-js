@@ -25,7 +25,7 @@ import { raised } from "./attempt-all.js";
 import { makeLasting, type Undo } from "./exit-stack.js";
 import { decisionWrite, joined, notSent, pick, plainWrite, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
-import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, staled, type Committed, type TerminalState } from "./terminal-state.js";
+import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
 
 /**
  * Where a frame is painted. `alternate` is the whole terminal, in the
@@ -373,9 +373,14 @@ class DeclaredState {
     return [() => this.giveBackTitle(this.committed.sent.title), () => this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, this.featuresOf()))];
   }
 
-  /** `parts` no longer known to stand as committed: the next commit sends them again. */
-  invalidate(parts: readonly (keyof TerminalState)[]): void {
-    this.committed = staled(this.committed, parts);
+  /** What is committed of `parts` now. */
+  saved(parts: readonly (keyof TerminalState)[]): Partial<TerminalState> {
+    return Object.fromEntries(parts.map((part) => [part, this.committed.sent[part]]));
+  }
+
+  /** The terminal shows `values` again, put back by something other than a commit. */
+  restored(values: Partial<TerminalState>): void {
+    this.committed = { ...this.committed, sent: { ...this.committed.sent, ...values } };
   }
 
   /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
@@ -460,12 +465,21 @@ export class SurfaceRenderer implements Renderer {
   }
 
   /**
-   * `parts` no longer known to stand as committed — a lasting change's undo
-   * put them back to what they were when it was made — so the next commit,
-   * a frame's or the hand-back's, sends each again.
+   * What the terminal is believed to show of `parts` now: what a lasting
+   * change that will put them back saves as it is made (kitty's color stack
+   * saves the cursor color with the palette).
    */
-  invalidate(parts: readonly (keyof TerminalState)[]): void {
-    this.state.invalidate(parts);
+  saved(parts: readonly (keyof TerminalState)[]): Partial<TerminalState> {
+    return this.state.saved(parts);
+  }
+
+  /**
+   * The terminal shows `values` again — a lasting change's undo put back what
+   * `saved` said it held when the change was made — so the next commit, a
+   * frame's or the hand-back's, sends only what differs from them.
+   */
+  restored(values: Partial<TerminalState>): void {
+    this.state.restored(values);
   }
 
   /**

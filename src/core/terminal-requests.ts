@@ -8,7 +8,7 @@
 
 import type { ColorRgba, TerminalColors } from "./color.js";
 import { stripOscControls } from "./osc8.js";
-import { ESC, ST, utf8, type TerminalFeature } from "./terminal-capabilities.js";
+import { ESC, ST, utf8, type TerminalFeature, type TerminalStack } from "./terminal-capabilities.js";
 
 const OSC = `${ESC}]`;
 
@@ -65,6 +65,9 @@ export const TITLE_STACK: TerminalFeature<"push" | "pop"> = {
 /** A color as these sequences carry it, `#rrggbb` with no alpha: two colors that write the same are the same to the terminal. */
 export const wireHex = (color: ColorRgba): string => color.hex.slice(0, 7);
 
+/** kitty's stack of saved colors (OSC 30001 pushes, OSC 30101 pops). */
+export const KITTY_COLOR_STACK: TerminalStack = { name: "kitty's color stack" };
+
 /**
  * kitty's color stack (OSC 30001), then the colors a program draws in set on
  * it: the sixteen ANSI slots (OSC 4), the foreground (OSC 10) and the
@@ -76,6 +79,7 @@ export const wireHex = (color: ColorRgba): string => color.hex.slice(0, 7);
  */
 export const PALETTE: TerminalFeature<TerminalColors> = {
   name: "palette",
+  pushes: KITTY_COLOR_STACK,
   encodings: [
     {
       name: "OSC 30001 palette",

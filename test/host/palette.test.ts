@@ -124,7 +124,7 @@ describe("a palette an app pushes onto its terminal", () => {
     const done = run();
     const letGo = app.setPalette(DUSK);
     const before = host.output();
-    expect(() => app.setPalette(DAWN)).toThrow("App.setPalette: palette is already kept; let it go first");
+    expect(() => app.setPalette(DAWN)).toThrow("App.setPalette: kitty's color stack already holds a push the app keeps; let it go first");
     expect(host.output()).toBe(before);
     letGo();
     app.setPalette(DAWN);
@@ -233,6 +233,47 @@ describe("a palette an app pushes onto its terminal", () => {
     expect(count(host.output(), orange)).toBe(2);
     app.stop();
     await done;
+  });
+
+  it("sends no cursor color when let go where the app never gave the cursor one: kitty's pop put back the terminal's own", async () => {
+    const host = scriptedHost();
+    const { app, run } = start(host);
+    const done = run();
+    await tick();
+    const letGo = app.setPalette(DUSK);
+    await tick();
+    letGo();
+    await tick();
+    app.stop();
+    await done;
+    expect(host.output()).toContain(POP);
+    expect(host.output()).not.toContain(`${ESC}]112`);
+    expect(host.output()).not.toContain(`${ESC}]12;`);
+  });
+
+  it("resets at exit a cursor color its pop put back there, though the app had cleared it", async () => {
+    const host = scriptedHost();
+    let cursor: ColorRgba | undefined = new ColorRgba(255, 136, 0);
+    const view: Renderable = {
+      render(options) {
+        // A frame that gives the cursor no color declares none.
+        if (cursor !== undefined) options.declare?.({ kind: "cursor", color: cursor });
+        return new RichText("hi").render(options);
+      },
+    };
+    const { app, run } = start(host, {}, view);
+    const done = run();
+    await tick();
+    // Pushed while the cursor is orange, so kitty's stack saves orange with it.
+    app.setPalette(DUSK);
+    cursor = undefined;
+    app.refresh();
+    await tick();
+    const cleared = host.output().length;
+    app.stop();
+    await done;
+    const exit = host.output().slice(cleared);
+    expect(exit.indexOf(`${ESC}]112${ST}`)).toBeGreaterThan(exit.indexOf(POP));
   });
 
   it("is never asked about by terminalColors while the terminal holds it, which would answer with its colors", async () => {

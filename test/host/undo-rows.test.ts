@@ -16,7 +16,7 @@ import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
 import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
-import { declareCapabilities, type TerminalFeature, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, type TerminalFeature, type TerminalSend, type TerminalStack } from "../../src/core/terminal-capabilities.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
@@ -38,9 +38,12 @@ const count = (text: string, part: string): number => text.split(part).length - 
 
 const PALETTE_COLORS = new TerminalColors(new ColorRgba(0, 0, 0), new ColorRgba(255, 255, 255), STANDARD_TABLE);
 
-// A change any terminal takes, through any layer.
+const TEST_STACK: TerminalStack = { name: "the test stack" };
+
+// A push any terminal takes, through any layer.
 const ANY_CHANGE: TerminalFeature<string> = {
   name: "test change",
+  pushes: TEST_STACK,
   encodings: [{ name: "T", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[T${sign}` }],
 };
 
@@ -186,7 +189,7 @@ describe("every lasting change an app makes", () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const { app, done } = start(host);
     const letGo = app.lastingChange();
-    expect(() => app.lastingChange()).toThrow("App.change: test change is already kept; let it go first");
+    expect(() => app.lastingChange()).toThrow("App.change: the test stack already holds a push the app keeps; let it go first");
     letGo();
     app.lastingChange();
     app.stop();
