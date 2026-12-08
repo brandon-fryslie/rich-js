@@ -27,7 +27,7 @@ import { ProgressBar } from "../../src/renderables/progressBar.js";
 import { CATPPUCCIN_LATTE, CATPPUCCIN_MOCHA, SOLARIZED_LIGHT } from "../../src/themes/terminalThemes.js";
 import { WidgetApp } from "../../src/widgets/widget-app.js";
 import { scriptedHost } from "../host/scripted-host.js";
-import { inFrame } from "./in-frame.js";
+import { firstChange, inFrame } from "./in-frame.js";
 
 /** A container the library has never heard of: it draws its child through the protocol and nothing else. */
 const box = (child: Renderable): Renderable => ({ render: (options) => render(child, options) });
@@ -108,8 +108,11 @@ describe("drawnOf", () => {
 
 describe("a pulsing bar reads the frame's terminal", () => {
   // A back in an ANSI color: only the terminal says what shade the light falls on.
-  const pulsing = inFrame(new ProgressBar({ width: 40, pulse: true, style: "red" }), 3);
-  const drawn = (terminal?: TerminalColors): string => renderToString(pulsing, { width: 40, colorSystem: "truecolor", terminal });
+  const bar = new ProgressBar({ width: 40, pulse: true, style: "red" });
+  const at = (t: number, terminal?: TerminalColors): string => renderToString(inFrame(bar, t), { width: 40, colorSystem: "truecolor", terminal });
+  // At a moment a pass is out, so there is light to fall on the back.
+  const shows = firstChange((t) => at(t));
+  const drawn = (terminal?: TerminalColors): string => at(shows, terminal);
 
   it("with none named, as the terminal the depth assumes", () => {
     expect(drawn()).toBe(drawn(resolveTerminal(undefined, ColorDepth.TRUECOLOR)));

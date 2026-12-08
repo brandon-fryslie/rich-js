@@ -51,6 +51,7 @@ import {
   EFFECT_CATALOGUE,
   EFFECT_CURVES,
   EFFECT_LIGHTS,
+  LOOP_LIGHTS,
   SHIMMER_WIDTH,
   atShares,
   blink,
@@ -71,6 +72,7 @@ import {
   type AttributeLoopName,
   type Curve,
   type Loop,
+  type LightLoopName,
   type LoopName,
 } from "../../src/renderables/effects.js";
 import { inFrame } from "./in-frame.js";
@@ -441,29 +443,34 @@ describe("the loops move", () => {
     expect(rows.some((row) => !row.includes(" "))).toBe(false);
   });
 
-  it("shimmer's passes come unevenly, as the sun goes in and out", () => {
+  it("shimmer's passes come unevenly, as the sun goes in and out, and never leave the row still for long", () => {
     const P = 10;
-    const loop = shimmer(curve(P, 0.7), 8, sun, 0);
-    // Whether any light is on the row, second by second, over sixty periods.
-    const on = Array.from({ length: 60 * P }, (_, t) => cells.map(loop.field(t, NOTHING)).some((w) => w > 0));
-    // The lengths of the unbroken runs where the light is `want`.
-    const spells = (want: boolean): number[] =>
-      on
-        .map((now) => (now === want ? "x" : " "))
-        .join("")
-        .split(" ")
-        .filter((run) => run.length > 0)
-        .map((run) => run.length);
-    // The first and last runs are cut by the window, so they measure it, not
-    // the sky.
-    const still = spells(false).slice(1, -1);
-    const lit = spells(true).slice(1, -1);
-    // Under cloud the row lies still for over a period, but never for long;
-    // in sun, passes follow close enough that the light hardly leaves it.
+    // The lengths of the unbroken runs where light is on the row (`true`) or
+    // off it, second by second over sixty periods, for an element at `z`. The
+    // first and last runs are cut by the window, so they measure it, not the
+    // sky.
+    const spells = (z: number): Record<"lit" | "still", number[]> => {
+      const loop = shimmer(curve(P, 0.7), 8, sun, z);
+      const on = Array.from({ length: 60 * P }, (_, t) => cells.map(loop.field(t, NOTHING)).some((w) => w > 0));
+      const runs = (want: boolean): number[] =>
+        on
+          .map((now) => (now === want ? "x" : " "))
+          .join("")
+          .split(" ")
+          .filter((run) => run.length > 0)
+          .map((run) => run.length)
+          .slice(1, -1);
+      return { lit: runs(true), still: runs(false) };
+    };
+    // Under cloud the row lies still for over a period; in sun, passes follow
+    // close enough that the light hardly leaves it.
+    const { lit, still } = spells(0);
     expect(Math.max(...still)).toBeGreaterThan(P);
-    expect(Math.max(...still)).toBeLessThan(4 * P);
     expect(Math.min(...still)).toBeLessThan(P / 2);
     expect(Math.max(...lit)).toBeGreaterThan(2 * P);
+    // But never still for long, wherever the element sits: a bound the draws'
+    // odds broke at each of these before an empty run of slots was capped.
+    for (const z of [0, 1, 1.7, 2, 9.9]) expect(Math.max(...spells(z).still)).toBeLessThan(3 * P);
   });
 
   it.each([
@@ -895,15 +902,16 @@ describe("the loops never jump", () => {
   const fills: ColorRgba[] = [new ColorRgba(137, 180, 250), new ColorRgba(166, 227, 161), new ColorRgba(69, 71, 90), ink];
   // The curves as the demo runs them with no flags.
   const curves = EFFECT_CURVES;
-  // Every loop that lights, as the catalogue makes it: one added to `LoopName` does not compile until it is here.
+  // Every loop that lights, as the catalogue makes it: one added to `LightLoopName` does not compile until it is here.
+  const lit = (name: LightLoopName) => EFFECT_LIGHTS[LOOP_LIGHTS[name]];
   const loops = {
-    pulse: (z: number) => pulse(curves.pulse, sun, z),
-    shimmer: (z: number) => shimmer(curves.shimmer, SHIMMER_WIDTH, sun, z),
-    sparkle: (z: number) => sparkle(curves.sparkle, EFFECT_LIGHTS.firefly, z),
-    tide: (z: number) => tide(curves.tide, EFFECT_LIGHTS.moon, z),
-    ember: (z: number) => ember(curves.ember, EFFECT_LIGHTS.ember, z),
-    dapple: (z: number) => dapple(curves.dapple, EFFECT_LIGHTS.leaf, z),
-  } satisfies Record<Exclude<LoopName, "wheel">, (z: number) => Loop>;
+    pulse: (z: number) => pulse(curves.pulse, lit("pulse"), z),
+    shimmer: (z: number) => shimmer(curves.shimmer, SHIMMER_WIDTH, lit("shimmer"), z),
+    sparkle: (z: number) => sparkle(curves.sparkle, lit("sparkle"), z),
+    tide: (z: number) => tide(curves.tide, lit("tide"), z),
+    ember: (z: number) => ember(curves.ember, lit("ember"), z),
+    dapple: (z: number) => dapple(curves.dapple, lit("dapple"), z),
+  } satisfies Record<LightLoopName, (z: number) => Loop>;
   // No loop repeats, so any watch is a sample of the moves it makes: five
   // minutes passed loops that jumped later on. Half an hour is a status
   // line's sitting, and every one of its seconds is a frame checked, on two

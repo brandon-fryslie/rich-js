@@ -30,7 +30,7 @@ import { renderToString, segmentsToString } from "../../src/core/render.js";
 import { fakeClock } from "../core/fake-clock.js";
 import { SPINNERS } from "../../src/core/spinnerData.js";
 import { ProgressBar } from "../../src/renderables/progressBar.js";
-import { inFrame } from "./in-frame.js";
+import { firstChange, inFrame } from "./in-frame.js";
 
 const OPTS: RenderOptions = {
   maxWidth: 80,
@@ -358,13 +358,14 @@ describe("BarColumn pulses (rich-effects-fxiy.3rg)", () => {
     progress.addTask("running", { total: 10 });
     progress.addTask("queued", { total: 10, start: false });
     progress.addTask("open-ended");
-    clock.advance(7.5);
     // The bar Rich draws for each task, drawn in a frame for `t`.
     const bar = (total: number, pulse: boolean, t: number): string =>
       renderToString(inFrame(new ProgressBar({ total, completed: 0, width: 20, pulse }), t), { width: 20 }).trimEnd();
-    // Printed, the progress draws its bars at 7.5s on its own clock: a pulse there is not the pulse at 0.
-    expect(bar(10, true, 7.5)).not.toBe(bar(10, true, 0));
-    expect(renderToString(progress, { width: 20, frame: progress.frameNow() }).trimEnd().split("\n")).toEqual([bar(10, false, 7.5), bar(10, true, 7.5), bar(100, true, 7.5)]);
+    // Printed, the progress draws its bars at the moment on its own clock, one
+    // where a pulse is not the pulse at 0.
+    const shown = firstChange((t) => bar(10, true, t));
+    clock.advance(shown);
+    expect(renderToString(progress, { width: 20, frame: progress.frameNow() }).trimEnd().split("\n")).toEqual([bar(10, false, shown), bar(10, true, shown), bar(100, true, shown)]);
   });
 
   it("moves a task with no total along as the clock does", () => {

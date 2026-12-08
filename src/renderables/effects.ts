@@ -266,11 +266,11 @@ export function gradient(ramp: Animation<ColorRamp>, colors?: readonly string[])
   const litIn = (drawn: Drawn): ReadonlySet<string> => (named === undefined ? drawn.colors : new Set(named.map((spec) => shown(spec, drawn))));
   return staticWhereUnchanged(["fg"], litIn, (drawn, lit) => {
     const inkOn = legible(drawn);
-    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
+    const { left, width } = bounds(drawn);
     return Animation.map(ramp, (now): EffectFrame => {
       const first = now.stops[0]!.at;
       const span = now.stops[now.stops.length - 1]!.at - first;
-      const along = (col: number): ColorRgba => now.at(first + (span * (col - left + 0.5)) / (right - left + 1));
+      const along = (col: number): ColorRgba => now.at(first + (span * (col - left + 0.5)) / width);
       return (look, { col, pair }) => (pair.terminal.fg || !lit.has(pair.fg.hex) ? look : { ...look, fg: inkOn(along(col), pair) });
     });
   });
@@ -396,13 +396,7 @@ export const EFFECT_CURVES = {
   dissolve: { seconds: 30, ease: EASES["ease-in-out"], swing: 1 },
 } as const satisfies Record<LoopName | TransitionName, Curve>;
 
-/**
- * The lights the loops were signed off casting. Two loops casting one light
- * compose the same in either order — light moves a color straight toward
- * its own, and two moves toward one point commute — so a loop cast in a
- * light of its own is one whose place in a `layered` stack shows: moon,
- * ember and leaf are far apart on the hue circle and from sun and firefly.
- */
+/** The lights the loops were signed off casting, by name; `LOOP_LIGHTS` says which loop casts which. */
 export const EFFECT_LIGHTS = {
   sun: new ColorRgba(255, 228, 176),
   firefly: new ColorRgba(222, 245, 140),
@@ -410,6 +404,27 @@ export const EFFECT_LIGHTS = {
   ember: new ColorRgba(255, 140, 70),
   leaf: new ColorRgba(160, 232, 170),
 } as const satisfies Record<string, ColorRgba>;
+
+/**
+ * The light each loop that lights was signed off casting, by its name in
+ * `EFFECT_LIGHTS`. Two loops casting one light draw the same stacked either
+ * way, to within rounding: `light` moves a color straight toward the light's
+ * own in OKLab, and every layer takes the share of the color the element
+ * drew, so the two are moves toward one point, which commute. Two loops in
+ * different lights do not commute, so a loop cast in a light no other loop
+ * casts is one whose place in a `layered` stack shows against every other.
+ * How far apart it shows is measured, not read off the hue circle: ember is
+ * 34° round from sun and leaf 29° from firefly, and lightness and chroma set
+ * them apart as much as hue does.
+ */
+export const LOOP_LIGHTS = {
+  shimmer: "sun",
+  pulse: "sun",
+  sparkle: "firefly",
+  tide: "moon",
+  ember: "ember",
+  dapple: "leaf",
+} as const satisfies Record<LightLoopName, keyof typeof EFFECT_LIGHTS>;
 
 /** How far a shimmer's light reaches either side of its centre, in columns, as signed off. */
 export const SHIMMER_WIDTH = 24;
@@ -489,6 +504,67 @@ function given(shape: SwellShape, s: number, k: number): number {
   return area(Math.min(Math.max(s, 0), whole)) / area(whole);
 }
 
+/**
+ * A loop casting `glow`, its field made by `level` once its curve and `z` are
+ * checked: how strongly the light falls on each cell at each moment, in
+ * [0, 1], which the curve's ease carries onto its swing.
+ * [LAW:single-enforcer] Every loop that lights is one of these, so each is
+ * checked, eased and lit alike, and one differs from another only in where
+ * and when its light falls.
+ */
+function lightLoop(what: string, curve: Curve, glow: ColorRgba, z: number, level: () => Field): Loop {
+  requireCurve(curve);
+  requireZ(what, z);
+  const falls = level();
+  const field: Field = (t, drawn) => {
+    const at = falls(t, drawn);
+    return (cell) => curve.swing * curve.ease(at(cell));
+  };
+  return { touch: light(glow), field };
+}
+
+/**
+ * Where an element is: the first column and top row its frame lists a cell
+ * at (`Drawn.cells`), and how many columns and rows it spans from there.
+ * [LAW:one-source-of-truth] Never a size its caller states, so a padded,
+ * wrapped or confined element is lit where it shows. Every loop lays its
+ * light from `left` and `top`, so the light rides with an element whose
+ * first column moves, as centred words that change length do.
+ */
+function bounds(drawn: Drawn): { left: number; top: number; width: number; height: number } {
+  const cells = drawn.cells();
+  const [left, right] = extent(cells.map((cell) => cell.col));
+  const [top, bottom] = extent(cells.map((cell) => cell.row));
+  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/**
+ * The events out at `t` of a loop that sets one off a slot, slots `slot`
+ * seconds long from slot 0: `event(j)` for every slot `j` whose event, over
+ * `lasts` slots after its slot began, may still be out, oldest first. Before
+ * the first slot there are none.
+ */
+function eventsOut<E>(t: number, slot: number, lasts: number, event: (j: number) => E): E[] {
+  const last = Math.floor(t / slot);
+  const first = Math.max(0, Math.ceil(last - lasts));
+  return Array.from({ length: last - first + 1 }, (_, i) => event(first + i));
+}
+
+/** How many draws one event may take from `draws`. */
+const DRAWS = 8;
+
+/**
+ * Event `n`'s own draws for an element at `z`, each uniform in [0, 1): draw
+ * `k`, under `DRAWS`, sits beside the event on `hash`'s first axis, and `z`
+ * alone on its second. A draw told apart by a salt added to `z` is another
+ * element's draw a whole number further along, which leaves two status lines
+ * at z 0 and 1 moving as one.
+ */
+const draws =
+  (n: number, z: number) =>
+  (k: number): number =>
+    hash(n * DRAWS + k, z);
+
 /** A firefly's brightest flash, in turns: it kindles quicker than it fades, and the rest of its turn is dark. */
 const FLASH: SwellShape = [[0.24, 1], [0.6, 0]];
 
@@ -506,27 +582,26 @@ const FLASH: SwellShape = [[0.24, 1], [0.6, 0]];
  * element untouched.
  */
 export function pulse(curve: Curve, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("pulse", z);
-  // How much quicker or slower than `curve.seconds` this element beats.
-  const rate = 0.9 + 0.2 * hash(z, 3.1);
-  // How far, in beats, the rhythm wanders ahead and behind its metronome. Noise's
-  // slope stays within ±2.3 over its 3-beat length, so the wander never turns
-  // the beat back.
-  const WANDER = 0.1;
-  const wander = (t: number): number => WANDER * noise(t / (3 * curve.seconds), 0.5, 0.5 + z);
-  const start = wander(0);
-  const field: Field = (t) => {
-    const beats = (rate * t) / curve.seconds + wander(t) - start;
-    const n = Math.floor(beats);
-    // Each beat's own depth, 70% to the whole of the swing; it changes where
-    // the beat is at rest, so nothing jumps.
-    const depth = 0.7 + 0.3 * smoothstep(-0.5, 0.5, noise(n * 0.37, 2.1, z));
-    const phase = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
-    const level = curve.swing * curve.ease(depth * phase);
-    return () => level;
-  };
-  return { touch: light(glow), field };
+  return lightLoop("pulse", curve, glow, z, () => {
+    // How much quicker or slower than `curve.seconds` this element beats.
+    const rate = 0.9 + 0.2 * hash(z, 3.1);
+    // How far, in beats, the rhythm wanders ahead and behind its metronome. Noise's
+    // slope stays within ±2.3 over its 3-beat length, so the wander never turns
+    // the beat back.
+    const WANDER = 0.1;
+    const wander = (t: number): number => WANDER * noise(t / (3 * curve.seconds), 0.5, 0.5 + z);
+    const start = wander(0);
+    return (t) => {
+      const beats = (rate * t) / curve.seconds + wander(t) - start;
+      const n = Math.floor(beats);
+      // Each beat's own depth, 70% to the whole of the swing; it changes where
+      // the beat is at rest, so nothing jumps.
+      const depth = 0.7 + 0.3 * smoothstep(-0.5, 0.5, noise(n * 0.37, 2.1, z));
+      const phase = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
+      const level = depth * phase;
+      return () => level;
+    };
+  });
 }
 
 /**
@@ -556,71 +631,66 @@ const bump = (d: number): number => (Math.abs(d) >= 1 ? 0 : (1 - d * d) ** 3);
  * the band glides. Before the first pass enters, the row is untouched.
  */
 export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("shimmer", z);
-  const P = curve.seconds;
-  // Passes are events on slots of half a period. Whether slot `j` holds one,
-  // and how bright, is the sky's: slow noise over the slots, so sunny and
-  // cloudy spells each last a few periods, and a pass is likelier and
-  // brighter the clearer the sky.
-  const SLOT = P / 2;
-  const sky = (j: number): number => smoothstep(-0.4, 0.4, noise(j / 7, 3.3, 5.5 + z));
-  // Pass `j` at `t`, over a crossing `across` columns long — the element's
-  // and the band's either side: how bright its band is and where its centre
-  // stands from the element's first column, off the element before it sets
-  // off and once it is done. It sets off somewhere in the first `SETS_OFF`
-  // of its slot and carries its centre `STRIDE` columns in `LEAST` to
-  // `LEAST + SPREAD` periods, give or take its drift, so a pass's centre moves
-  // at the same pace however long the crossing.
-  const SETS_OFF = 0.7;
-  const LEAST = 0.51;
-  const SPREAD = 0.4;
-  const pass = (j: number, t: number, across: number): { strength: number; centre: number } => {
-    const clear = sky(j);
-    // Even under cloud about one slot in three holds a pass, a faint one, so a
-    // still spell lasts a period or so, the way a cloud's shadow does, and
-    // never long enough to read as the light gone out.
-    const present = hash(j, 7.5 + z) < 0.35 + 0.6 * clear ? 1 : 0;
-    const strength = present * (0.3 + 0.7 * clear * (0.6 + 0.4 * hash(j, 8.5 + z)));
-    const crossing = ((P * across) / STRIDE) * (LEAST + SPREAD * hash(j, 5.5 + z));
-    const q = clamp01((t - (j + SETS_OFF * hash(j, 6.5 + z)) * SLOT) / crossing);
-    // It drifts ahead and behind on slow noise, by nothing at either edge of
-    // the element and never enough to turn it back.
-    const centre = q * across - width + 0.06 * across * Math.sin(Math.PI * q) * noise(q, 2.7, j + z);
-    return { strength, centre };
-  };
-  // The passes on the element at `t`, every one off it `up` slots after its
-  // own began; the first slot is 0, so before it there are none.
-  const passing = (t: number, across: number): { strength: number; centre: number }[] => {
-    const up = SETS_OFF + ((LEAST + SPREAD) * P * across) / STRIDE / SLOT;
-    const last = Math.floor(t / SLOT);
-    const passes = [];
-    for (let j = Math.max(0, Math.ceil(last - up)); j <= last; j++) passes.push(pass(j, t, across));
-    return passes;
-  };
-  // A ripple's crest: a Gaussian ridge, 1 where the field crosses zero and in
-  // (0, 1] for any noise, smooth throughout, so a crest sliding through a cell
-  // lights it smoothly.
-  const ripple = (a: number, b: number, c: number): number => Math.exp(-((noise(a, b, c) / 0.8) ** 2));
-  const field: Field = (t, drawn) => {
-    // [LAW:one-source-of-truth] The element is as wide as the cells its frame
-    // lists, never as a width its caller states: a padded, wrapped or
-    // confined element is crossed where it shows.
-    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
-    const passes = passing(t, right - left + 1 + 2 * width);
-    return (cell) => {
-      // Where two passes overlap the brighter wins, so light never doubles up.
-      let lit = 0;
-      for (const { strength, centre } of passes) lit = Math.max(lit, strength * bump((cell.col - left - centre) / width));
-      const row = cell.row + z;
-      const current = 0.8 * noise(cell.col * 0.05, row * 0.3 + 1.3, t * 0.02);
-      const caustic =
-        (ripple(cell.col * 0.21 + current, row * 0.9, t * 0.022) * ripple(cell.col * 0.33 + 9.1 - current, row * 0.7, t * 0.018 + 4.2)) **
-        2;
-      return curve.swing * curve.ease(lit * (0.1 + 0.6 * caustic));
+  return lightLoop("shimmer", curve, glow, z, () => {
+    const P = curve.seconds;
+    // Passes are events on slots of half a period. Whether slot `j` holds one,
+    // and how bright, is the sky's: slow noise over the slots, so sunny and
+    // cloudy spells each last a few periods, and a pass is likelier and
+    // brighter the clearer the sky.
+    const SLOT = P / 2;
+    const sky = (j: number): number => smoothstep(-0.4, 0.4, noise(j / 7, 3.3, 5.5 + z));
+    // Pass `j` at `t`, over a crossing `across` columns long — the element's
+    // and the band's either side: how bright its band is and where its centre
+    // stands from the element's first column, off the element before it sets
+    // off and once it is done. It sets off somewhere in the first `SETS_OFF`
+    // of its slot and carries its centre `STRIDE` columns in `LEAST` to
+    // `LEAST + SPREAD` periods, give or take its drift, so a pass's centre moves
+    // at the same pace however long the crossing.
+    const SETS_OFF = 0.7;
+    const LEAST = 0.51;
+    const SPREAD = 0.4;
+    // Even under cloud about one slot in three draws a pass, a faint one, so a
+    // still spell lasts a period or so, the way a cloud's shadow does.
+    const drawn = (j: number): boolean => draws(j, z)(0) < 0.35 + 0.6 * sky(j);
+    // [LAW:types-are-the-program] And never long enough to read as the light
+    // gone out: a slot after `DRIEST` slots that drew none holds a pass however
+    // it drew, so no more than `DRIEST` slots in a row are empty, by
+    // construction rather than by the odds of the draws.
+    const DRIEST = 4;
+    const present = (j: number): boolean => drawn(j) || Array.from({ length: DRIEST }, (_, k) => j - 1 - k).every((i) => !drawn(i));
+    const pass = (j: number, t: number, across: number): { strength: number; centre: number } => {
+      const clear = sky(j);
+      const draw = draws(j, z);
+      const strength = (present(j) ? 1 : 0) * (0.3 + 0.7 * clear * (0.6 + 0.4 * draw(1)));
+      const crossing = ((P * across) / STRIDE) * (LEAST + SPREAD * draw(2));
+      const q = clamp01((t - (j + SETS_OFF * draw(3)) * SLOT) / crossing);
+      // It drifts ahead and behind on slow noise, by nothing at either edge of
+      // the element and never enough to turn it back.
+      const centre = q * across - width + 0.06 * across * Math.sin(Math.PI * q) * noise(q, 2.7, j + z);
+      return { strength, centre };
     };
-  };
-  return { touch: light(glow), field };
+    // A ripple's crest: a Gaussian ridge, 1 where the field crosses zero and in
+    // (0, 1] for any noise, smooth throughout, so a crest sliding through a cell
+    // lights it smoothly.
+    const ripple = (a: number, b: number, c: number): number => Math.exp(-((noise(a, b, c) / 0.8) ** 2));
+    return (t, drawn) => {
+      const { left, top, width: wide } = bounds(drawn);
+      const across = wide + 2 * width;
+      // Every pass that may still be on the element: one is off it by its
+      // slowest crossing after it set off.
+      const passes = eventsOut(t, SLOT, SETS_OFF + ((LEAST + SPREAD) * P * across) / STRIDE / SLOT, (j) => pass(j, t, across));
+      return (cell) => {
+        const col = cell.col - left;
+        // Where two passes overlap the brighter wins, so light never doubles up.
+        let lit = 0;
+        for (const { strength, centre } of passes) lit = Math.max(lit, strength * bump((col - centre) / width));
+        const row = cell.row - top + z;
+        const current = 0.8 * noise(col * 0.05, row * 0.3 + 1.3, t * 0.02);
+        const caustic = (ripple(col * 0.21 + current, row * 0.9, t * 0.022) * ripple(col * 0.33 + 9.1 - current, row * 0.7, t * 0.018 + 4.2)) ** 2;
+        return lit * (0.1 + 0.6 * caustic);
+      };
+    };
+  });
 }
 
 /**
@@ -644,83 +714,80 @@ export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number)
  * dimmer one less.
  */
 export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("sparkle", z);
-  // The columns a firefly has to itself along a row of the lattice, and the
-  // rows between two rows of it: more than a halo's reach, so a one-row
-  // element is lit by one row of fireflies.
-  const PER = 8;
-  const ROWS = 3;
-  const HALO = 5;
-  // How far from home a flash may begin, and how far the brightest drifts while lit.
-  const HOP = 5;
-  const GLIDE = 5;
-  const TURN = curve.seconds;
-  // How far from its slot's middle a firefly's light can reach a cell: its
-  // home's jitter, a hop, a glide, its wander, and its halo; across rows,
-  // its wander and its halo, which counts a row as two columns.
-  const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
-  const REACH_ROWS = 0.6 + HALO / 2;
-  // The firefly of slot `i` along lattice row `k` at `t`, from the element's
-  // first column and top row: where it is, and how bright. Flash `n` is one
-  // event: whether it comes, how bright, when in its turn and where are its
-  // own. Between flashes the firefly is dark, so where it moves to is never
-  // seen moving.
-  const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } => {
-    const id = i * 4.9 + k * 31.7 + 0.3 + z;
-    const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
-    // Out of step with every other firefly from the first moment.
-    const u = t + hash(i + k * 1013, 0.7 + z) * TURN;
-    const n = Math.floor(u / TURN);
-    // A dark turn is a flash with no light: it keeps its length, so
-    // every flash is timed alike.
-    const lit = hash(n, id + 1) < 0.15 ? 0 : 1;
-    const strength = 0.5 + 0.5 * hash(n, id + 2);
-    const at = hash(n, id + 3) * (1 - lasts(FLASH, strength));
-    const s = u / TURN - n - at;
-    // While it glows it drifts a few cells one way or the other, as
-    // fast as it is bright: quickest at its height, slowing as it
-    // fades — the lit stroke a firefly draws on the dusk. A brighter
-    // flash lasts longer and draws a longer stroke at the same pace.
-    return {
-      x:
-        left +
-        home * PER +
-        HOP * (2 * hash(n, id + 4) - 1) +
-        GLIDE * strength * (2 * hash(n, id + 5) - 1) * given(FLASH, s, strength) +
-        1.5 * noise(id, 0.1, t * 0.035),
-      y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
-      glow: lit * swell(FLASH, s, strength),
+  return lightLoop("sparkle", curve, glow, z, () => {
+    // The columns a firefly has to itself along a row of the lattice, and the
+    // rows between two rows of it: more than a halo's reach, so a one-row
+    // element is lit by one row of fireflies.
+    const PER = 8;
+    const ROWS = 3;
+    const HALO = 5;
+    // How far from home a flash may begin, and how far the brightest drifts while lit.
+    const HOP = 5;
+    const GLIDE = 5;
+    const TURN = curve.seconds;
+    // How far from its slot's middle a firefly's light can reach a cell: its
+    // home's jitter, a hop, a glide, its wander, and its halo; across rows,
+    // its wander and its halo, which counts a row as two columns.
+    const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
+    const REACH_ROWS = 0.6 + HALO / 2;
+    // The firefly of slot `i` along lattice row `k` at `t`, from the element's
+    // first column and top row: where it is, and how bright. Flash `n` is one
+    // event: whether it comes, how bright, when in its turn and where are its
+    // own. Between flashes the firefly is dark, so where it moves to is never
+    // seen moving.
+    const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } => {
+      const id = i * 4.9 + k * 31.7 + 0.3 + z;
+      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
+      // Out of step with every other firefly from the first moment.
+      const u = t + hash(i + k * 1013, 0.7 + z) * TURN;
+      const n = Math.floor(u / TURN);
+      const draw = draws(n, id);
+      // A dark turn is a flash with no light: it keeps its length, so
+      // every flash is timed alike.
+      const lit = draw(0) < 0.15 ? 0 : 1;
+      const strength = 0.5 + 0.5 * draw(1);
+      const at = draw(2) * (1 - lasts(FLASH, strength));
+      const s = u / TURN - n - at;
+      // While it glows it drifts a few cells one way or the other, as
+      // fast as it is bright: quickest at its height, slowing as it
+      // fades — the lit stroke a firefly draws on the dusk. A brighter
+      // flash lasts longer and draws a longer stroke at the same pace.
+      return {
+        x:
+          left +
+          home * PER +
+          HOP * (2 * draw(3) - 1) +
+          GLIDE * strength * (2 * draw(4) - 1) * given(FLASH, s, strength) +
+          1.5 * noise(id, 0.1, t * 0.035),
+        y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
+        glow: lit * swell(FLASH, s, strength),
+      };
     };
-  };
-  const field: Field = (t, drawn) => {
-    // [LAW:one-source-of-truth] The element is where its frame lists cells,
-    // never a width its caller states: a padded, wrapped or confined element
-    // has its fireflies over it. Its extent only bounds which slots are
-    // worked out; where each firefly is never depends on it.
-    const cells = drawn.cells();
-    const [left, right] = extent(cells.map((cell) => cell.col));
-    const [top, bottom] = extent(cells.map((cell) => cell.row));
-    const slot = (col: number): number => (col - left) / PER - 0.5;
-    const band = (row: number): number => (row - top) / ROWS;
-    const [i0, i1] = [Math.ceil(slot(left - REACH)), Math.floor(slot(right + REACH))];
-    const [k0, k1] = [Math.ceil(band(top - REACH_ROWS)), Math.floor(band(bottom + REACH_ROWS))];
-    const flies = Array.from({ length: k1 - k0 + 1 }, (_, k) => Array.from({ length: i1 - i0 + 1 }, (_, i) => firefly(i0 + i, k0 + k, t, left, top)));
-    return (cell) => {
-      // A cell is asked only of the fireflies whose light can reach it, and
-      // where two halos overlap the brighter wins, so light never doubles up.
-      let shine = 0;
-      const [ia, ib] = [Math.max(i0, Math.ceil(slot(cell.col - REACH))), Math.min(i1, Math.floor(slot(cell.col + REACH)))];
-      const [ka, kb] = [Math.max(k0, Math.ceil(band(cell.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell.row + REACH_ROWS)))];
-      for (let k = ka; k <= kb; k++)
-        for (let i = ia; i <= ib; i++) {
-          const fly = flies[k - k0]![i - i0]!;
-          shine = Math.max(shine, fly.glow * bump(Math.hypot(cell.col - fly.x, 2 * (cell.row - fly.y)) / HALO));
-        }
-      return curve.swing * curve.ease(shine);
+    return (t, drawn) => {
+      // The element's extent only bounds which slots are worked out; where
+      // each firefly is never depends on it.
+      const { left, top, width, height } = bounds(drawn);
+      const [right, bottom] = [left + width - 1, top + height - 1];
+      const slot = (col: number): number => (col - left) / PER - 0.5;
+      const band = (row: number): number => (row - top) / ROWS;
+      const [i0, i1] = [Math.ceil(slot(left - REACH)), Math.floor(slot(right + REACH))];
+      const [k0, k1] = [Math.ceil(band(top - REACH_ROWS)), Math.floor(band(bottom + REACH_ROWS))];
+      const flies = Array.from({ length: k1 - k0 + 1 }, (_, k) => Array.from({ length: i1 - i0 + 1 }, (_, i) => firefly(i0 + i, k0 + k, t, left, top)));
+      return (cell) => {
+        // A cell is asked only of the fireflies whose light can reach it, and
+        // where two halos overlap the brighter wins, so light never doubles up.
+        let shine = 0;
+        const [ia, ib] = [Math.max(i0, Math.ceil(slot(cell.col - REACH))), Math.min(i1, Math.floor(slot(cell.col + REACH)))];
+        const [ka, kb] = [Math.max(k0, Math.ceil(band(cell.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell.row + REACH_ROWS)))];
+        for (let k = ka; k <= kb; k++)
+          for (let i = ia; i <= ib; i++) {
+            const fly = flies[k - k0]![i - i0]!;
+            shine = Math.max(shine, fly.glow * bump(Math.hypot(cell.col - fly.x, 2 * (cell.row - fly.y)) / HALO));
+          }
+        return shine;
+      };
     };
-  };
-  return { touch: light(glow), field };
+  });
 }
 
 /** How many columns a tide's edge ramps over, from lit behind its front to dark ahead of it. */
@@ -743,39 +810,33 @@ const SHORE_RAMP = 16;
  * first wave the shore is dark.
  */
 export function tide(curve: Curve, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("tide", z);
-  const P = curve.seconds;
-  const SLOT = P / 2;
-  const SETS_OFF = 0.6;
-  const [NEAREST, FURTHEST] = [0.33, 0.95];
-  // Wave `j` on an element `width` columns wide at `t`: how strong, how far
-  // it reaches, and where its front stands, in columns from the shore.
-  const wave = (j: number, t: number, width: number): { strength: number; reach: number; front: number } => {
-    const reach = width * (NEAREST + (FURTHEST - NEAREST) * hash(j, 1.5 + z));
-    const strength = 0.55 + 0.45 * hash(j, 2.5 + z);
-    const s = clamp01((t - (j + SETS_OFF * hash(j, 3.5 + z)) * SLOT) / ((P * reach) / STRIDE));
-    return { strength, reach, front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
-  };
-  const field: Field = (t, drawn) => {
-    // [LAW:one-source-of-truth] The shore is where the frame lists its first
-    // column, and the element as wide as the cells it lists, as shimmer reads it.
-    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
-    const width = right - left + 1;
-    // Every wave that may still be out: one sets off within its slot and is
-    // home by a period per `STRIDE` columns of its reach.
-    const up = SETS_OFF + (P * FURTHEST * width) / STRIDE / SLOT;
-    const last = Math.floor(t / SLOT);
-    const first = Math.max(0, Math.ceil(last - up));
-    const waves = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => wave(first + i, t, width));
-    return (cell) => {
-      const x = cell.col - left + 0.5;
-      let lit = 0;
-      for (const { strength, reach, front } of waves) lit = Math.max(lit, strength * (1 - (0.5 * x) / reach) * smoothstep(0, SHORE_RAMP, front - x));
-      return curve.swing * curve.ease(lit);
+  return lightLoop("tide", curve, glow, z, () => {
+    const P = curve.seconds;
+    const SLOT = P / 2;
+    const SETS_OFF = 0.6;
+    const [NEAREST, FURTHEST] = [0.33, 0.95];
+    // Wave `j` on an element `width` columns wide at `t`: how strong, how far
+    // it reaches, and where its front stands, in columns from the shore.
+    const wave = (j: number, t: number, width: number): { strength: number; reach: number; front: number } => {
+      const draw = draws(j, z);
+      const reach = width * (NEAREST + (FURTHEST - NEAREST) * draw(0));
+      const strength = 0.55 + 0.45 * draw(1);
+      const s = clamp01((t - (j + SETS_OFF * draw(2)) * SLOT) / ((P * reach) / STRIDE));
+      return { strength, reach, front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
     };
-  };
-  return { touch: light(glow), field };
+    return (t, drawn) => {
+      const { left, width } = bounds(drawn);
+      // Every wave that may still be out: one is home by a period per
+      // `STRIDE` columns of its reach after it set off.
+      const waves = eventsOut(t, SLOT, SETS_OFF + (P * FURTHEST * width) / STRIDE / SLOT, (j) => wave(j, t, width));
+      return (cell) => {
+        const x = cell.col - left + 0.5;
+        let lit = 0;
+        for (const { strength, reach, front } of waves) lit = Math.max(lit, strength * (1 - (0.5 * x) / reach) * smoothstep(0, SHORE_RAMP, front - x));
+        return lit;
+      };
+    };
+  });
 }
 
 /**
@@ -787,26 +848,25 @@ export function tide(curve: Curve, glow: ColorRgba, z: number): Loop {
  * element untouched.
  */
 export function ember(curve: Curve, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("ember", z);
-  const P = curve.seconds;
-  // How bright the coals glow at their dimmest, and how much hotter the hot patch is.
-  const [LOW, HOT] = [0.45, 0.55];
-  const field: Field = (t, drawn) => {
-    const [left, right] = extent(drawn.cells().map((cell) => cell.col));
-    const width = right - left + 1;
-    const kindled = smoothstep(0, P, t);
-    // The hot patch's half-width grows with the element, so on any element
-    // it crosses a cell no quicker however far along the row it wanders.
-    const reach = Math.max(4, 0.15 * width);
-    const centre = left + (width - 1) * clamp01(0.5 + 0.8 * noise(t / (2 * P), 4.1, 0.5 + z));
-    return (cell) => {
-      const coals = LOW * (0.55 + 0.45 * noise(cell.col * 0.15, cell.row * 0.6 + 7.3, t / P + z));
-      const hot = HOT * bump((cell.col + 0.5 - centre) / reach);
-      return curve.swing * curve.ease(kindled * clamp01(coals + hot));
+  return lightLoop("ember", curve, glow, z, () => {
+    const P = curve.seconds;
+    // How bright the coals glow at their dimmest, and how much hotter the hot patch is.
+    const [LOW, HOT] = [0.45, 0.55];
+    return (t, drawn) => {
+      const { left, top, width } = bounds(drawn);
+      const kindled = smoothstep(0, P, t);
+      // The hot patch's half-width grows with the element, so on any element
+      // it crosses a cell no quicker however far along the row it wanders.
+      const reach = Math.max(4, 0.15 * width);
+      const centre = (width - 1) * clamp01(0.5 + 0.8 * noise(t / (2 * P), 4.1, 0.5 + z));
+      return (cell) => {
+        const col = cell.col - left;
+        const coals = LOW * (0.55 + 0.45 * noise(col * 0.15, (cell.row - top) * 0.6 + 7.3, t / P + z));
+        const hot = HOT * bump((col + 0.5 - centre) / reach);
+        return kindled * clamp01(coals + hot);
+      };
     };
-  };
-  return { touch: light(glow), field };
+  });
 }
 
 /** How many columns dapple's pools drift along the row in a period. */
@@ -820,18 +880,18 @@ const DAPPLE_DRIFT = 4;
  * nothing over the first period, so `t = 0` draws the element untouched.
  */
 export function dapple(curve: Curve, glow: ColorRgba, z: number): Loop {
-  requireCurve(curve);
-  requireZ("dapple", z);
-  const P = curve.seconds;
-  // How many pools to a column: a pool and the shade beside it span about seven.
-  const SCALE = 0.14;
-  const field: Field = (t) => {
-    const risen = smoothstep(0, P, t);
-    const drift = (DAPPLE_DRIFT * t) / P;
-    const sway = t / P;
-    return (cell) => curve.swing * curve.ease(risen * smoothstep(-0.05, 0.55, noise((cell.col - drift) * SCALE, cell.row * 0.5 + 2.3 + z, sway)));
-  };
-  return { touch: light(glow), field };
+  return lightLoop("dapple", curve, glow, z, () => {
+    const P = curve.seconds;
+    // How many pools to a column: a pool and the shade beside it span about seven.
+    const SCALE = 0.14;
+    return (t, drawn) => {
+      const { left, top } = bounds(drawn);
+      const risen = smoothstep(0, P, t);
+      const drift = (DAPPLE_DRIFT * t) / P;
+      const sway = t / P;
+      return (cell) => risen * smoothstep(-0.05, 0.55, noise((cell.col - left - drift) * SCALE, (cell.row - top) * 0.5 + 2.3 + z, sway));
+    };
+  });
 }
 
 /**
@@ -1708,8 +1768,11 @@ export interface EffectTarget {
   readonly z: number;
 }
 
-/** The names of the effects that loop. */
-export type LoopName = "shimmer" | "pulse" | "sparkle" | "wheel" | "tide" | "ember" | "dapple";
+/** The names of the loops that light an element's colors, each casting its light in `LOOP_LIGHTS`. */
+export type LightLoopName = "shimmer" | "pulse" | "sparkle" | "tide" | "ember" | "dapple";
+
+/** The names of the effects that loop: those that light, and the wheel, which turns hues. */
+export type LoopName = LightLoopName | "wheel";
 
 /** The names of the effects that run once. */
 export type TransitionName = "fade" | "dissolve";
@@ -1731,13 +1794,13 @@ export const EFFECT_CATALOGUE: {
   readonly attributes: Readonly<Record<AttributeLoopName, (element: EffectTarget) => Effect>>;
 } = {
   loops: {
-    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS.sun, element.z)),
-    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS.sun, element.z)),
-    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS.firefly, element.z)),
+    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
+    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
+    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
     wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
-    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS.moon, element.z)),
-    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS.ember, element.z)),
-    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS.leaf, element.z)),
+    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
+    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
+    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z)),
   },
   transitions: {
     fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),

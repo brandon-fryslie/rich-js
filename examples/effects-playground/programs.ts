@@ -69,13 +69,13 @@ const PLAYABLE = { shimmer, pulse, sparkle, wheel, tide, ember, dapple, fadeIn, 
  * demo's subjects as the demo does (`scene` and `view` in app.ts).
  */
 const PLAYED: Readonly<Record<EffectName, { readonly fn: keyof typeof PLAYABLE; readonly play: string }>> = {
-  shimmer: { fn: "shimmer", play: `play((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS.sun, s.z)), ${LOOPING});` },
-  pulse: { fn: "pulse", play: `play((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS.sun, z)), ${LOOPING});` },
-  sparkle: { fn: "sparkle", play: `play((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS.firefly, s.z)), ${LOOPING});` },
+  shimmer: { fn: "shimmer", play: `play((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], s.z)), ${LOOPING});` },
+  pulse: { fn: "pulse", play: `play((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)), ${LOOPING});` },
+  sparkle: { fn: "sparkle", play: `play((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], s.z)), ${LOOPING});` },
   wheel: { fn: "wheel", play: `play((s) => wheel(CURVE, s.z), ${LOOPING});` },
-  tide: { fn: "tide", play: `play((s) => onColors(tide(CURVE, EFFECT_LIGHTS.moon, s.z)), ${LOOPING});` },
-  ember: { fn: "ember", play: `play((s) => onColors(ember(CURVE, EFFECT_LIGHTS.ember, s.z)), ${LOOPING});` },
-  dapple: { fn: "dapple", play: `play((s) => onColors(dapple(CURVE, EFFECT_LIGHTS.leaf, s.z)), ${LOOPING});` },
+  tide: { fn: "tide", play: `play((s) => onColors(tide(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.tide], s.z)), ${LOOPING});` },
+  ember: { fn: "ember", play: `play((s) => onColors(ember(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.ember], s.z)), ${LOOPING});` },
+  dapple: { fn: "dapple", play: `play((s) => onColors(dapple(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], s.z)), ${LOOPING});` },
   fade: { fn: "fadeIn", play: `play((s) => fadeIn(CURVE, s.z).effect, ${REPLAYING});` },
   dissolve: { fn: "dissolveOut", play: `play((s) => dissolveOut(CURVE, s.z).effect, ${REPLAYING});` },
 };

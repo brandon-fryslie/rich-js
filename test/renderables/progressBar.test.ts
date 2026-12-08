@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ProgressBar, type ProgressBarOptions } from "../../src/renderables/progressBar.js";
-import { inFrame } from "./in-frame.js";
+import { firstChange, inFrame } from "./in-frame.js";
 import { Segment } from "../../src/core/segment.js";
 import type { Renderable, RenderOptions } from "../../src/core/protocol.js";
 import { getStyle } from "../../src/core/protocol.js";
@@ -184,8 +184,10 @@ describe("ProgressBar", () => {
 
     it("carries its band along the bar as t moves on", () => {
       const at = (t: number) => lit(pulsing(t), TRUECOLOR);
-      const early = at(2.5);
-      const later = at(4.5);
+      // From the moment the first pass shows, a second on.
+      const shows = firstChange((t) => at(t).join());
+      const early = at(shows);
+      const later = at(shows + 1);
       expect(early.length).toBeGreaterThan(0);
       expect(later.length).toBeGreaterThan(0);
       expect(centre(later)).toBeGreaterThan(centre(early) + 5);

@@ -329,6 +329,7 @@ export {
   EFFECT_CATALOGUE,
   EFFECT_CURVES,
   EFFECT_LIGHTS,
+  LOOP_LIGHTS,
   blink,
   dapple,
   dissolveOut,
@@ -345,7 +346,7 @@ export {
   tide,
   wheel,
 } from "./renderables/effects.js";
-export type { AttributeLoopName, Blink, ColorStep, Curve, EffectTarget, Field, Loop, LoopName, ColorModifier, Transition, TransitionName } from "./renderables/effects.js";
+export type { AttributeLoopName, Blink, ColorStep, Curve, EffectTarget, Field, LightLoopName, Loop, LoopName, ColorModifier, Transition, TransitionName } from "./renderables/effects.js";
 export { crossfade, wipe } from "./renderables/change.js";
 export type { Between, Change } from "./renderables/change.js";
 export { lifecycle, throughColors, throughGlyphs } from "./renderables/lifecycle.js";
