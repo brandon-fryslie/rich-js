@@ -66,7 +66,12 @@
  * variable, dot and function the value passes through, reporting it where
  * the output depends on it. `emitted` is where a template's cells take a
  * validity: every fragment the template emits, stamped with the validity intervals of the
- * marked values its action read. `decided` is the route for a validity interval no cell
+ * marked values its action read, and the frame told them too: a fragment cropped out
+ * of view that changes which cells it draws moves the ones in view, and none can be
+ * shown not to — the engine hands an emission the marks of everything its action
+ * read, and a template computes what it likes from a value, a comparison of a color
+ * printing `true` or `false`. So a template's change is a layout change, never a look
+ * (`Animation.looks`), and a crop does not silence it. `decided` is the route for a validity interval no cell
  * can carry, told to the frame (`TemplateFrame.onValidity`): a mark an
  * `if`/`with`/`range` consumed, whichever arm it took, because the frame may
  * show cells for it later and must say when without a cell to say it on, as
@@ -303,7 +308,10 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   return {
     ...config,
     funcs: { ...config.funcs, ...funcs },
-    emitted: (fragment, marks) => stamped(emitted(fragment, marks), marks),
+    emitted: (fragment, marks) => {
+      told(marks);
+      return stamped(emitted(fragment, marks), marks);
+    },
     // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
     decided: (marks) => {
       try {

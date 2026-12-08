@@ -42,7 +42,7 @@
  * backwards — it draws nothing too, but is not gone.
  */
 
-import { Animation } from "../core/animation.js";
+import { Animation, type Reads } from "../core/animation.js";
 import { firstReaching } from "../core/easing.js";
 import type { Measurable, Renderable } from "../core/protocol.js";
 import { Timeline } from "../core/timeline.js";
@@ -78,15 +78,18 @@ export function throughGlyphs(transition: GlyphTransition): Half {
  * `placed` — an element under a transition's effect — changing when
  * `schedule`, the transition's own, says: its frames with the one word on
  * when they change that the transition has and the wrapper lacks, whose own
- * answer is "now" until it is drawn. [LAW:one-source-of-truth] Reduced,
+ * answer is "now" until it is drawn. Drawn, the frame's drawing says it
+ * exactly, under the wrapper's key (`Reads`), as for the wrapper itself: so a
+ * fade is a look, which the layout question reads as never changing, and a
+ * fade cropped out of view wakes no host. [LAW:one-source-of-truth] Reduced,
  * both are reduced together, as `sampleAndHold` steps both: a one-shot's effect
  * and its schedule each reduce to a cut at 0 (`transition`, `./effects.ts`).
  */
-function scheduled(placed: Animation<Renderable>, schedule: Animation<unknown>): Animation<Renderable> {
+function scheduled(placed: Effected | GlyphEffected, schedule: Animation<unknown>): Animation<Renderable> {
   return Animation.of({
     at: (t: number) => placed.at(t),
-    validUntil: (t: number) => schedule.validUntil(t),
-    validFrom: (t: number) => schedule.validFrom(t),
+    validUntil: (t: number, moves?: Reads) => moves?.(t, placed.key)?.validUntil ?? schedule.validUntil(t),
+    validFrom: (t: number, moves?: Reads) => moves?.(t, placed.key)?.validFrom ?? schedule.validFrom(t),
     reduced: () => scheduled(placed.reduced(), schedule.reduced()),
   });
 }
@@ -178,18 +181,23 @@ function life(element: Renderable, options: LifecycleOptions, halves: Halves, en
   const arriving = Timeline.run(Timeline.play(entered), arrival);
   // What the element draws by `t` if it is not leaving: arriving through `enter`, then itself.
   const shown = (t: number): Renderable => (t < arrived ? arrival.at(t - entered) : element);
-  const held = (schedule: Animation<unknown>, t: number) => ({ last: schedule.validFrom(t), next: schedule.validUntil(t) });
+  // A phase's hold: its halves', drawn as the frame's drawing said (`Reads`), within the span the phase is
+  // drawn over — entering and going are the cells there changing, which no half's word may outlast.
+  const held = (halves: Animation<unknown>, t: number, moves: Reads | undefined, from: number, until: number) => ({
+    last: Math.max(halves.validFrom(t, moves), from),
+    next: Math.min(halves.validUntil(t, moves), until),
+  });
   // [LAW:one-source-of-truth] Each phase's frame and its validity, side by side, so the two cannot disagree.
   // The frames say nothing of when they change — the validity does, stamped where the lifecycle is placed.
-  const phase = (t: number): { readonly frame: Renderable; readonly last: number; readonly next: number } => {
+  const phase = (t: number, moves?: Reads): { readonly frame: Renderable; readonly last: number; readonly next: number } => {
     if (t < entered) return { frame: NOTHING, last: Number.NEGATIVE_INFINITY, next: entered };
     if (t >= goneAt) return { frame: NOTHING, last: goneAt, next: Number.POSITIVE_INFINITY };
     // Leaving is drawn over whatever arriving draws, so both schedules count; once arrived, the arrival's never changes again.
     if (t >= left) {
       const leaving = Animation.all([arriving, Timeline.run(Timeline.play(left), departure)]);
-      return { frame: exit(shown(t), key).at(t - left), ...held(leaving, t) };
+      return { frame: exit(shown(t), key).at(t - left), ...held(leaving, t, moves, left, goneAt) };
     }
-    if (t < arrived) return { frame: shown(t), ...held(arriving, t) };
+    if (t < arrived) return { frame: shown(t), ...held(arriving, t, moves, entered, Math.min(arrived, left)) };
     return { frame: element, last: arrived, next: left };
   };
   // [LAW:dataflow-not-control-flow] The spans `phase` draws, the transitions gone from them: told to
@@ -210,8 +218,8 @@ function life(element: Renderable, options: LifecycleOptions, halves: Halves, en
     entered,
     left,
     at: (t: number) => phase(t).frame,
-    validUntil: (t: number) => phase(t).next,
-    validFrom: (t: number) => phase(t).last,
+    validUntil: (t: number, moves?: Reads) => phase(t, moves).next,
+    validFrom: (t: number, moves?: Reads) => phase(t, moves).last,
     // Reduced, the element is there from when it entered until it is told to leave: no arrival or exit to show, and the times kept.
     reduced: () => present,
     // [LAW:one-source-of-truth] The moment `phase` draws nothing from, so an element not yet told to leave is never asked its exit at -Infinity.

@@ -51,7 +51,7 @@
  * (`examples/effects-playground/programs.ts`), on the published library.
  */
 
-import { Animation } from "../core/animation.js";
+import { Animation, type Reads } from "../core/animation.js";
 import { ColorDepth, ColorRgba, ColorSpec, contrastRatio, relativeLuminance, type TerminalColors } from "../core/color.js";
 import { EASES, WrapMode, stepSequence, type StepSequence, type Timing } from "../core/easing.js";
 import { fbm, hash, noise, smoothstep } from "../core/noise.js";
@@ -800,9 +800,9 @@ export function transition<D, F>(seconds: number, effect: (drawn: D) => Animatio
       const moving = effect(drawn);
       return Animation.of({
         at: (t: number) => moving.at(t),
-        validUntil: (t: number): number => (ran.done(t) ? Number.POSITIVE_INFINITY : moving.validUntil(t)),
+        validUntil: (t: number, moves?: Reads): number => (ran.done(t) ? Number.POSITIVE_INFINITY : moving.validUntil(t, moves)),
         // Done, the frame settled when the transition did; until then it is the effect's.
-        validFrom: (t: number) => (ran.done(t) ? schedule.validFrom(t) : moving.validFrom(t)),
+        validFrom: (t: number, moves?: Reads) => (ran.done(t) ? schedule.validFrom(t) : moving.validFrom(t, moves)),
         // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
         reduced: () => Animation.cut(moving.at(0), moving.at(seconds)),
       });

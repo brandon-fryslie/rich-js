@@ -52,11 +52,14 @@ const shows = (p: number): number => Math.abs(2 * p - 1);
 /** The change over `curve`, each cell as far through it as `progress` says. */
 function change(curve: Curve, progress: Progress): Transition<Change> {
   requireCurve(curve);
+  // A look (`Animation.looks`): every frame, and the new renderable after, is drawn at the new one's size.
   return transition(curve.seconds, ({ from, to }) =>
-    Animation.sequence(
-      Animation.continuous((t) => new ChangeFrame(from, to, progress, t, curve.swing)),
-      curve.seconds,
-      Animation.constant(to),
+    Animation.looks(
+      Animation.sequence(
+        Animation.continuous((t) => new ChangeFrame(from, to, progress, t, curve.swing)),
+        curve.seconds,
+        Animation.constant(to),
+      ),
     ),
   );
 }

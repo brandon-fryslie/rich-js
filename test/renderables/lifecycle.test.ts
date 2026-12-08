@@ -111,10 +111,10 @@ describe("a lifecycle", () => {
     expect(early.gone(4)).toBe(true);
   });
 
-  it("with no color output, still says it moves while it leaves and that it is gone after", () => {
+  it("with no color output, a fade shows no change, so it holds until the moment it is gone", () => {
     const life = made().leave(5);
     expect(text(draw(inFrame(life, 4), PLAIN))).toBe(`${line.plain}\n`);
-    for (const t of [5, 6, 6.9]) expect(Segment.validUntil(draw(inFrame(life, t), PLAIN))).toBe(t);
+    for (const t of [5, 6, 6.9]) expect(Segment.validUntil(draw(inFrame(life, t), PLAIN))).toBe(7);
     expect(text(draw(inFrame(life, 7), PLAIN))).toBe("");
     expect(Segment.validUntil(draw(inFrame(life, 7), PLAIN))).toBe(Number.POSITIVE_INFINITY);
   });

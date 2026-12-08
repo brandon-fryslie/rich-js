@@ -328,7 +328,10 @@ export class Style {
    * holds the composed frame reads it off (`Segment.validUntil`, and
    * `Segment.validFrom` for a host running its timeline backwards), so a
    * host knows when to draw again without asking each container. Two styles
-   * laid together are in the intersection of their validity intervals.
+   * laid together are in the intersection of their validity intervals. It is a
+   * look's hold: a crop that drops the cells drops it, so content out of view
+   * wakes no host for it. A change to which cells exist, which would move the
+   * ones in view, is told to the frame instead (`RenderOptions.onValidity`).
    */
   readonly validity: ValidityInterval;
 

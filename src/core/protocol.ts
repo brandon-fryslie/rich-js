@@ -185,11 +185,15 @@ export interface RenderOptions {
    */
   onVisibility?: (renderable: Renderable, visibility: Visibility) => void;
   /**
-   * Told of a validity interval the frame is in that no cell of it may carry: an animation
-   * placed in the view reports its own, an effect's frames left out, whether
-   * or not it drew a cell — one not yet entered draws none — and one a
-   * container crops away is still reported, since its switch may move the
-   * rows in view. An effect's frames ride only on the effect's cells. It reaches whatever `frame` reaches, so a container that hands
+   * Told of a layout validity interval the frame is in: when which cells exist, and
+   * where they sit, may next change — a hold no cell may carry, since a crop
+   * drops cells and a layout change out of view moves the rows in view. An
+   * animation placed in the view reports its own (`LAYOUT`, `./animation.ts`),
+   * whether or not it drew a cell — one not yet entered draws none — and one a
+   * container crops away is still reported. A look — when a cell will look
+   * different, an effect's frame or a caret's blink — rides only on its cells
+   * (`Style.validity`), so a crop that drops them drops it: content out of view
+   * changing how it looks wakes no host. It reaches whatever `frame` reaches, so a container that hands
    * its child the frame's time hands back the child's validity with no word about
    * either. [LAW:composability] Absent, nobody is listening. A measurement
    * (`measuring`) and a hidden render (`hiding`) tell too: what they find

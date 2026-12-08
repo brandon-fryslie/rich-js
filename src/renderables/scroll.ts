@@ -165,11 +165,9 @@ class ScrollFrame implements Renderable, Measurable {
     const { col, row, height } = this.window({ width: natural, rows: lines.length, slot: width });
     const blank = Math.min(width, Math.max(0, -col));
     const start = Math.max(0, col);
-    // [LAW:one-source-of-truth] What the window shows is cut from the whole content, so it may change
-    // when anything in the content does — a row above the slot entering pushes every row down, and run
-    // backwards, leaving it pulls them up. The cut throws away the cells that validity rode on, so it is
-    // told to the frame (`RenderOptions.onValidity`).
-    options.onValidity?.({ validFrom: Segment.validFrom(drawn), validUntil: Segment.validUntil(drawn) });
+    // The cut drops the cells it does not show, and their looks' validity with them: a look out of the slot
+    // wakes no host. A change that moves the cells in the slot — a row above it entering — was told to the
+    // frame by whatever drew it (`RenderOptions.onValidity`), and no cut reaches a tell.
     for (let r = 0; r < height; r++) {
       const line = lines[row + r] ?? [];
       const shown = Segment.divide(line, [start, start + width - blank])[1] ?? [];
