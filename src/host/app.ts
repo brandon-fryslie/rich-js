@@ -7,10 +7,11 @@
  * the alternate screen, pointer reporting, the hidden cursor, raw mode, its
  * lasting changes, and what the painter commits: each frame's declarations,
  * the pointer and chrome settled between frames, a reattached client's resend
- * — is made by `enter`, `notify`, `change` and the painter, and undone by the
- * steps `release` lists, the painter's hand-back among them. A lasting change
- * the app makes (the kitty keyboard, a notification's click report, one a
- * subclass keeps through `change`, made again on every take) is held on the
+ * — is made by `enter`, `notify`, `change`, `setPalette` and the painter, and
+ * undone by the steps `release` lists, the painter's hand-back among them. A
+ * lasting change the app makes (the kitty keyboard, a notification's click
+ * report, the palette, one a subclass keeps through `change`, the last two
+ * made again on every take) is held on the
  * take's `ExitStack` with the undo decided with it, so the hand-back unwinds
  * every one in one step and names none of their kinds. The painter holds its own (the title saved).
  * Stopping, suspending, an error in a frame, a take that fails and the program
@@ -57,7 +58,7 @@ import { attemptEach } from "../core/attempt.js";
 import { raised } from "../core/attempt-all.js";
 import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
 import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
-import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
+import { PALETTE, PALETTE_POP, notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
 import { decisionWrite, notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../core/terminal-capabilities.js";
@@ -251,6 +252,14 @@ class DrawingConsole extends Console {
     return this.raise(title, body, options);
   }
 
+  // [LAW:single-enforcer] The palette's push and its pop, decided together
+  // through the one gate every request takes, so nothing is pushed where no
+  // one is at a terminal. A second pop would take an entry off kitty's stack
+  // that is not the app's, so it is never sent again.
+  paletteHeard(colors: TerminalColors): Lasting {
+    return { made: this.decideRequest(PALETTE, colors), undo: { send: this.decideRequest(PALETTE_POP, undefined), idempotent: false } };
+  }
+
   // [LAW:single-enforcer] What this console writes takes the app's road, so
   // the host has one send log whichever console draws on it now: a request
   // made from a log handler is heard after the rest of the frame it was
@@ -306,6 +315,9 @@ export class App implements FrameHost {
   private take: ExitStack = this.newTake();
   // What `change` keeps, made on every take until it is let go.
   private readonly kept = new Set<Kept>();
+  // The palette `setPalette` keeps, with its colors. Kept while the program
+  // holds it; held on the terminal while this take's record of it says so.
+  private palette: { readonly colors: TerminalColors; readonly kept: Kept } | undefined;
   // The pointer's shape the app wants shown, declared on every frame: what the
   // terminal was actually sent is the painter's commit's to remember.
   private pointer: ParsedPointerShape = pointerShape("default");
@@ -361,7 +373,7 @@ export class App implements FrameHost {
    * depth assumes (`resolveTerminal`).
    */
   get terminal(): TerminalColors {
-    return resolveTerminal(this.console.options.terminal, this.console.colorSystem ?? ColorDepth.TRUECOLOR);
+    return resolveTerminal(this.drawnTerminal(), this.console.colorSystem ?? ColorDepth.TRUECOLOR);
   }
 
   /** Draw on `terminal` from the next frame on — what `terminalColors` learned, say. */
@@ -388,7 +400,12 @@ export class App implements FrameHost {
     // What the old features refused is still unsent, so the next paint's
     // commit decides it again under these: all but a refused save of the
     // terminal's title, which the program's title has already gone over.
-    this.refresh();
+    // [LAW:no-ambient-temporal-coupling] A kept change this take refused is
+    // decided again under these too, so whether it shows does not depend on
+    // whether it was kept before the features were learned or after. One this
+    // take made stands: its undo was decided with it.
+    if (this._phase === "running") [...this.kept].filter((kept) => kept.record === undefined).forEach((kept) => this.make(kept));
+    this.redraw();
   }
 
   /** What the environment the app's host gives says its terminal is (`identifyTerminal`). */
@@ -419,7 +436,21 @@ export class App implements FrameHost {
 
   // The one way the app builds the console it draws with.
   private drawingConsole(): DrawingConsole {
-    return new DrawingConsole({ ...this.drawing, environment: hostEnvironment(this.host) }, this.send);
+    return new DrawingConsole({ ...this.drawing, terminal: this.drawnTerminal(), environment: hostEnvironment(this.host) }, this.send);
+  }
+
+  // [LAW:one-source-of-truth] The colors a cell that sets none is drawn in:
+  // the palette while this take's record says the terminal holds it, and the
+  // colors the program said its terminal has otherwise.
+  private drawnTerminal(): TerminalColors | undefined {
+    return this.palette?.kept.record?.state === "held" ? this.palette.colors : this.drawing.terminal;
+  }
+
+  // The console rebuilt against what the terminal holds now, and the frame
+  // drawn again with it: after anything that moves the palette's record.
+  private redraw(): void {
+    this.console = this.drawingConsole();
+    this.refresh();
   }
 
   private askNow(queries: readonly string[], timeout: number): Promise<Asked> {
@@ -715,9 +746,49 @@ export class App implements FrameHost {
   // the write would read as a write that threw, and its pop would be withheld
   // for good. The unwind runs between passes.
   protected change(decide: (features: TerminalFeatures) => Lasting): () => void {
+    return this.keep({ decide, record: undefined }, "App.change");
+  }
+
+  /**
+   * Pushes `colors` onto the terminal's own palette while the app holds it:
+   * the sixteen ANSI colors, the foreground and the background, on kitty's
+   * color stack, which gives the terminal's own back. Kept as `change` keeps a
+   * change — pushed on every take, popped on every way out — and refused,
+   * with the reason in the send log, where the terminal is not known to be
+   * kitty or a layer sits between. While the terminal holds it, `terminal` is
+   * these colors and frames are drawn against them. Returns the function that
+   * lets it go now. One palette at a time.
+   */
+  setPalette(colors: TerminalColors): () => void {
     refuseRenderWrite(undefined);
-    if (this._phase === "stopped") throw new Error("App.change: a stopped app has handed its terminal back for good");
-    const kept: Kept = { decide, record: undefined };
+    // Held by the program, or still on the terminal's stack: a second push
+    // would be popped by the first's let-go, last in first out.
+    if (this.palette !== undefined && (this.kept.has(this.palette.kept) || this.palette.kept.record?.state === "held")) {
+      throw new Error("App.setPalette: a palette is already set; let it go first");
+    }
+    // Recorded before it is made, so a push whose log handler throws is still
+    // known to be on the terminal.
+    const kept: Kept = { decide: () => this.console.paletteHeard(colors), record: undefined };
+    this.palette = { colors, kept };
+    try {
+      const letGo = this.keep(kept, "App.setPalette");
+      return () => {
+        try {
+          letGo();
+        } finally {
+          this.redraw();
+        }
+      };
+    } finally {
+      this.redraw();
+    }
+  }
+
+  // Keeps `kept`, making it now if the app runs: the door both `change` and
+  // `setPalette` keep a change through.
+  private keep(kept: Kept, caller: string): () => void {
+    refuseRenderWrite(undefined);
+    if (this._phase === "stopped") throw new Error(`${caller}: a stopped app has handed its terminal back for good`);
     this.kept.add(kept);
     try {
       if (this._phase === "running") this.make(kept);
@@ -848,6 +919,8 @@ export class App implements FrameHost {
     this.painter.take();
     this.host.write(POINTER[this.surface].on + BRACKETED_PASTE.on + FOCUS_REPORTS.on);
     this.kept.forEach((kept) => this.make(kept));
+    // This take may hold what the last did not, or refuse what it held.
+    this.redraw();
     if (this.keyboard !== "kitty") return;
     this.ask([KITTY_KEYBOARD_QUERY])
       .then(({ ended, replies }) => {

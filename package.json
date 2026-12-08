@@ -96,6 +96,7 @@
     "terminal-colors": "node scripts/build-demos.ts && node dist-demo/examples/terminal-colors/index.js",
     "terminal-features": "node scripts/build-demos.ts && node dist-demo/examples/terminal-features/index.js",
     "terminal-identity": "node scripts/build-demos.ts && node dist-demo/examples/terminal-identity/index.js",
+    "terminal-palette": "node scripts/build-demos.ts && node dist-demo/examples/terminal-palette/index.js",
     "test:demos": "playwright test"
   },
   "keywords": [

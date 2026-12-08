@@ -20,7 +20,9 @@ Every fact about the terminal carries how it is known:
 | `unknown` | Nothing says either way. |
 
 Each encoding also records what a terminal *without* it does on receiving it:
-`ignored`, drawn as `garbage`, or `misread` as a different request. The policy
+`ignored`, drawn as `garbage`, `misread` as a different request, or `kept`:
+taken in part with nothing to undo it, as a terminal with no color stack takes
+the colors of [a palette](#the-terminals-palette). The policy
 weighs the two:
 
 - **`strict`** (the default) acts on `declared`, `confirmed` and `identified` evidence.
@@ -198,6 +200,42 @@ reattach from a terminal of the same size is not seen, and what went through
 the passthrough stays lost until the app next takes the terminal. Only those
 are sent again. What tmux took natively it re-emits itself, and a bare
 terminal forgets nothing when its window loses focus.
+
+## The terminal's palette
+
+An `App` on kitty can push a theme onto the terminal itself with
+`app.setPalette(colors)`: the sixteen ANSI colors, the foreground and the
+background. The terminal then draws in them, and so does every program it
+starts, a shell the app suspends to included. While the terminal holds the
+palette, `app.terminal` is those colors and every frame is drawn against them.
+A `TerminalTheme`, a bundled one among them, is such a set of colors.
+
+```ts silent
+import { NORD, RichText } from "@promptctl/rich-js";
+import { App } from "@promptctl/rich-js/host";
+import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
+
+const app = new App({ host: new NodeTerminalHost(), surface: "alternate", view: new RichText("in nord") });
+app.setPalette(NORD);
+```
+
+The palette goes onto kitty's color stack (OSC 30001, then OSC 4, 10 and 11),
+and the pop (OSC 30101) gives the terminal its own colors back. Like a change
+made through `change`, it is pushed each time the app takes the terminal: at
+`run`, or then if it was set before, and again on each resume. It is popped on
+every way out: a stop, a failure, a suspend. Calling the function
+`setPalette` returns pops it now, and only once. The push and the pop are
+decided together, so a pop is never sent for a push that was not. One palette
+is set at a time; let the last go before setting the next.
+
+It is sent only to a terminal the app knows is kitty, by a declaration or by
+the terminal naming itself (`askTerminalIdentity`). A terminal that reads OSC 4
+and keeps no color stack would take the colors and never give its own back,
+so the failure is `kept` and the environment's word is not enough under either
+policy. A palette refused that way is pushed as soon as the app learns it is
+on kitty. It never crosses a multiplexer or an editor: a push through tmux
+lands on whichever client is attached, which can detach before the pop. Every
+refusal is in the send log with its reason.
 
 ## Events
 

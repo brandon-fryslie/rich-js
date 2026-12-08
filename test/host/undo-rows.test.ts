@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
+import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
 import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
@@ -34,6 +35,8 @@ const DA1_REPLY = `${ESC}[?62;22c`;
 const kitty = { capabilities: declareCapabilities([], "kitty") };
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const count = (text: string, part: string): number => text.split(part).length - 1;
+
+const PALETTE_COLORS = new TerminalColors(new ColorRgba(0, 0, 0), new ColorRgba(255, 255, 255), STANDARD_TABLE);
 
 const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, reason: "test", wrapped: false });
 
@@ -90,6 +93,12 @@ const ROWS: Record<string, Row> = {
     async make(app) {
       const id = app.notify("Done", undefined, { reportClicks: true });
       return { made: `${ESC}]99;i=${id}:a=focus,report;Done${ST}`, undone: `${ESC}]99;i=${id}:p=close;${ST}` };
+    },
+  },
+  "the palette pushed onto the terminal's": {
+    async make(app) {
+      app.setPalette(PALETTE_COLORS);
+      return { made: `${ESC}]30001${ST}`, undone: `${ESC}]30101${ST}` };
     },
   },
   "a change the library does not make": {

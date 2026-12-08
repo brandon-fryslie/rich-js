@@ -35,9 +35,12 @@ export type Evidence = "declared" | "confirmed" | "identified" | "inferred" | "u
  * What a terminal that lacks an encoding does on receiving it: `ignored`, as
  * any terminal does an OSC it does not know; `garbage`, drawn as text; or
  * `misread`, taken for a different request — bare OSC 9 is a notification, so
- * a terminal without OSC 9;4 progress raises one reading "4;1;50".
+ * a terminal without OSC 9;4 progress raises one reading "4;1;50"; or `kept`,
+ * taken in part and kept with nothing to undo it — a terminal with OSC 4 and
+ * no color stack sets the colors and ignores the push that would give its own
+ * back.
  */
-export type Failure = "ignored" | "garbage" | "misread";
+export type Failure = "ignored" | "garbage" | "misread" | "kept";
 
 /**
  * Which evidence a program acts on. `strict`, the default, acts on what the
