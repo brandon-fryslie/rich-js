@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "62fbed15db0aecf2b37241e2980024e49f52b617",
+      "timestamp": "2026-12-08T08:18:41.607Z",
+      "commits": [
+        {
+          "sha": "62fbed15db0aecf2b37241e2980024e49f52b617",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:16:29-07:00",
+          "message": "A settle made while the send log hears a frame follows the frame (rich-control-codes-xh4n.6ch.rgt) (#633)\n\n* A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n\n* A write between frames has one owner: sender refuses a send begun inside another's write, and the painter refuses a settle it does not hold the terminal for (rich-control-codes-xh4n.6ch.rgt)\n\nLaw review pass 1 on #633: the painter test pinned the ticket's repro at an\ninternal seam with a vacuous assertion. The repro is now also pinned through\nApp's pointerShape and chrome setters, and two re-entry roads the review found\nopen (a host's write calling back, a settle after the hand-back) are refused\nby their owners."
+        }
+      ]
+    },
+    {
       "version": "pr-634",
       "ref": "refs/pull/634/merge",
       "sha": "566f217de222a53aa2fd9ae704c39ffa3079fe3f",
@@ -27,72 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T00:51:05-07:00",
           "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-635",
-      "ref": "refs/pull/635/merge",
-      "sha": "1cdef75a4c79ad88698500e9fbd79292db573064",
-      "timestamp": "2026-12-08T08:09:21.210Z",
-      "commits": [
-        {
-          "sha": "1cdef75a4c79ad88698500e9fbd79292db573064",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:06:24Z",
-          "message": "Merge 1407d3a7c653890397e1ba54d9d87d289d2e441f into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
-        },
-        {
-          "sha": "1407d3a7c653890397e1ba54d9d87d289d2e441f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:57:39-07:00",
-          "message": "The live library's entry points are read off their code: an entry reaching what the docs worker lacks is kept out, and says what (rich-unfiled-791c.xbxw)\n\nNO_STAND_IN, a hand list of the two entry points left out of the live\nlibrary, is gone. docs/.vitepress/live-entries.ts walks each entry's runtime\ngraph and keeps it out when it imports a builtin with no stand-in, takes a\nname its stand-in does not export, reads a process member the simulated\nprocess lacks, or listens for an event it never raises. A live example\nimporting one is refused with that reason.\n\nDeriving it found a real defect: since #622 node/terminal-host reaches\nnode:fs through src/node/report.ts, which the browser bundle stubbed, so a\ncontained exit-handler throw in any demo wrote no report. node-fs.ts now\nstands in writeSync for fd 1/2, and report.ts encodes with TextEncoder\ninstead of Node's Buffer.\n\nThe graph walk, identifier slots and process-read scan moved from test/seam/\nto scripts/ so the docs runner can share them; HOST_ACCESS stays in the test.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-633",
-      "ref": "refs/pull/633/merge",
-      "sha": "80e347ae6a30258132633bf52e1641566fe2a5dd",
-      "timestamp": "2026-12-08T08:06:18.788Z",
-      "commits": [
-        {
-          "sha": "80e347ae6a30258132633bf52e1641566fe2a5dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:03:25Z",
-          "message": "Merge d7e8ee3c500d65c4491c48bb044dca6d58ca6b8f into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
-        },
-        {
-          "sha": "d7e8ee3c500d65c4491c48bb044dca6d58ca6b8f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:03:11-07:00",
-          "message": "A write between frames has one owner: sender refuses a send begun inside another's write, and the painter refuses a settle it does not hold the terminal for (rich-control-codes-xh4n.6ch.rgt)\n\nLaw review pass 1 on #633: the painter test pinned the ticket's repro at an\ninternal seam with a vacuous assertion. The repro is now also pinned through\nApp's pointerShape and chrome setters, and two re-entry roads the review found\nopen (a host's write calling back, a settle after the hand-back) are refused\nby their owners.\n"
-        },
-        {
-          "sha": "d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:48:04-07:00",
-          "message": "A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "6a4c48451835712b1a1d85dcdd18b328f5bcbb36",
-      "timestamp": "2026-12-08T07:47:08.426Z",
-      "commits": [
-        {
-          "sha": "6a4c48451835712b1a1d85dcdd18b328f5bcbb36",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:44:34-07:00",
-          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp) (#631)\n\n* An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n\n* The palette is a change kept through App.keep and decided through the console's request gate; frames draw against app.palette, derived at draw time (rich-control-codes-xh4n.6ch.4jp review pass 1)\n\n* A kept change is requests the app decides through its console's gate; a pop that puts back the cursor color makes the painter send it again; terminalColors refuses while the palette is held (rich-control-codes-xh4n.6ch.4jp review pass 2)\n\n* A pop puts back what its push saved, and the app takes it as shown; a feature names the stack it pushes onto; terminal is the program's word (rich-control-codes-xh4n.6ch.4jp review pass 3)\n\n* A let-go puts back only what an undo it sent restored, so a second let-go leaves the cursor color as committed (rich-control-codes-xh4n.6ch.4jp review pass 4)\n\n* What an undo puts back is restored by the undo's own write, once and in unwind order (rich-control-codes-xh4n.6ch.4jp review pass 5)\n\n* The palette page says what a suspend does to the palette: it is popped (rich-control-codes-xh4n.6ch.4jp review pass 6)"
         }
       ]
     },
