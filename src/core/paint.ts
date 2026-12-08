@@ -250,7 +250,6 @@ class DeclaredState {
   }
 
   handBack(): string {
-    this.pending = [];
     return this.commit(EMPTY_TERMINAL_STATE);
   }
 
@@ -321,8 +320,13 @@ export class SurfaceRenderer implements Renderer {
     this.write(this.state.resend());
   }
 
-  /** Take the terminal: the surface entered, the cursor hidden. */
+  /**
+   * Take the terminal: the surface entered, the cursor hidden. Nothing is
+   * declared yet: what a frame declared after the last take was handed back —
+   * a view that suspended its app mid-frame — belongs to no frame of this one.
+   */
   take(): void {
+    this.state.drop();
     this.write(this.geometry.enter + HIDE_CURSOR);
   }
 
