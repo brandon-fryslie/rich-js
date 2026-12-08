@@ -53,13 +53,19 @@ export function asFragment(child: unknown): RichText {
   return child;
 }
 
-/**
- * A fragment slot whose result's text is computed from the fragment's text
- * alone, never from its style (`content`, go-template-js's `ArgRole`): what
- * `fg` or `bold` styles, a frame `frames` shows, the text `glyphs` reglyphs.
- * A mark on the fragment keeps the side it arrived on, so a color animated
- * inside it is still a paint change when it reaches the output.
- * [LAW:types-are-the-program] A body that read its fragment's style to choose
- * its text would make that claim false, and the slot must then carry no role.
- */
+// The two slot roles a binding function declares (go-template-js's `ArgRole`),
+// which say whether a mark on the argument may change the text the function
+// returns: `withAnimation`'s `emitted` (./animation-funcs.ts) tells the frame
+// only the marks that may. `test/template-bindings/slot-roles.test.ts` checks
+// every registered function's body against the roles its slots declare.
+// [LAW:types-are-the-program]
+
+/** A fragment the result's text is computed from by its text alone, never its style: a mark on it keeps the side it arrived on. */
 export const FRAGMENT = { type: "liftable", role: "content" } as const;
+
+/**
+ * A string that changes only how the result looks — a color, a style spec, a URL — so a mark on it is a paint change.
+ * [LAW:escape-local-minima] exception: true of every value the function accepts, and false of one it refuses, which
+ * replaces the template's text with an error that a crop delays to the next frame drawn (rich-animation-27tq.zr2).
+ */
+export const STYLE_ARG = { type: "string", role: "style" } as const;

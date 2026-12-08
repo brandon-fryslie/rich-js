@@ -28,18 +28,7 @@ import {
   type AttributeName,
 } from "../core/style.js";
 import { ColorSpec } from "../core/color.js";
-import { applyStyleToFragment, FRAGMENT } from "./helpers.js";
-
-// [LAW:types-are-the-program] What each argument is to the text a style function
-// returns is declared on its slot, so the engine can tell a mark that may change
-// what is printed from one that changes only how it looks (`EngineConfig.emitted`'s
-// `styleOnly`): the child is the result's text, unchanged (`content`), and the
-// color, attribute spec or URL never reaches the text (`style`). An animated
-// color drawn through `fg` is then a paint change, which a crop hides
-// (`withAnimation` in ./animation-funcs.ts). That holds for every value the
-// function accepts; one it refuses is an error, which replaces the template's
-// text, and a crop delays it to the next frame drawn (rich-animation-27tq.zr2).
-const STYLE_ARG = { type: "string", role: "style" } as const;
+import { applyStyleToFragment, FRAGMENT, STYLE_ARG } from "./helpers.js";
 
 function attrFunc(style: Style): TemplateFunc {
   return {
