@@ -4,15 +4,36 @@
     {
       "version": "pr-637",
       "ref": "refs/pull/637/merge",
-      "sha": "08eb613cdb460557d1de41a4269fc72865215a1b",
-      "timestamp": "2026-12-08T09:11:16.809Z",
+      "sha": "b62f1939aa6c50d0a1337822c732f9f55706b447",
+      "timestamp": "2026-12-08T09:16:46.696Z",
       "commits": [
         {
-          "sha": "08eb613cdb460557d1de41a4269fc72865215a1b",
+          "sha": "b62f1939aa6c50d0a1337822c732f9f55706b447",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:08:12-07:00",
-          "message": "Merge 66b40136c2c978a61eee556e8b80929322768b92 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+          "timestamp": "2026-12-08T02:14:19-07:00",
+          "message": "Merge f2dcae619c6e6923c3c07933c25dc63171a1b686 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "f2dcae619c6e6923c3c07933c25dc63171a1b686",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:14:08-07:00",
+          "message": "Check preparation reuse against fresh and changed child drawings\n"
+        },
+        {
+          "sha": "490b09abcf7a648cd501948916670316194b7ab4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:13:14-07:00",
+          "message": "Prepare effects once for identical finished segments while observing every child draw\n"
+        },
+        {
+          "sha": "e8c8b1bc8164b347dc564852d727355b5fa4d620",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:10:31-07:00",
+          "message": "Reuse immutable colour hex keys throughout a moving frame\n"
         },
         {
           "sha": "66b40136c2c978a61eee556e8b80929322768b92",
