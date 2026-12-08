@@ -356,7 +356,16 @@ function onlySlots(depth: ColorDepth): boolean {
  * off is another slot.
  */
 function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba {
-  return w === 0 ? color : touches.get(touch, () => new Memo()).get(`${colorKey(color)}:${w}`, () => touch(color, w));
+  if (w === 0) return color;
+  const rgb = colorKey(color);
+  // Pack common discrete strengths and RGB bytes without converting the
+  // strength to decimal. The round trip keeps every other weight distinct.
+  const denominator = LEVELS * 1024;
+  const numerator = Math.round(w * denominator);
+  const key = typeof rgb === "number" && numerator >= 0 && numerator <= denominator && numerator / denominator === w
+    ? numerator * 0x1000000 + rgb
+    : `${rgb}:${w}`;
+  return touches.get(touch, () => new Memo()).get(key, () => touch(color, w));
 }
 
 /**
@@ -366,7 +375,7 @@ function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba
  * search for a color in gamut is run once a color and strength, not once a
  * cell, layer and frame.
  */
-const touches = new WeakMemo<Memo<ColorRgba>, ColorModifier>();
+const touches = new WeakMemo<Memo<ColorRgba, number | string>, ColorModifier>();
 
 /**
  * A color exactly, as a key: an opaque one's channels as one number, a
@@ -1346,7 +1355,7 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
  * segment rather than where it sits, so its pace goes with it wherever a
  * layout moves it. Only the stray reads the seed: a seed in the shared turn
  * would step a renamed segment by `360·t·Δ/P`, without bound in `t`.
- * A color keeps its luminance as it turns (`hueTurned`), so every pair of
+ * A color keeps its luminance as it turns (`Oklch.bracketLuminance`), so every pair of
  * words reads at the contrast it rested at; at 256 colors a turned color
  * lands on a color the depth writes, one that keeps every pair of words it
  * is drawn in at its floor (`floorOf`) — its resting contrast or WCAG AA,
@@ -1403,10 +1412,21 @@ export function wheel(curve: Curve, z: number): Effect {
     // beneath may have lit it, so they travel with it, and a lit color
     // turns round its own luminance rather than snapping back unturned.
     const choose = (color: ColorRgba, rested: ColorRgba, key: string, degrees: number): ColorRgba => {
-      const turn = hueTurned(color, degrees);
-      const { lo, hi } = bounds.get(key) ?? UNBOUNDED;
+      const bound = bounds.get(key) ?? UNBOUNDED;
+      if (degrees === 0 || bound === STILL) return color;
+      const [dim, bright] = Oklch.bracketLuminance(color, relativeLuminance(color), degrees);
       const lit = stop(color) - stop(rested);
-      return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured) : indexed, { lo: lo + lit, hi: hi + lit });
+      const lo = bound.lo + lit;
+      const hi = bound.hi + lit;
+      if (depth === ColorDepth.TRUECOLOR) {
+        // The bright candidate is the target: if admissible its distance is zero.
+        const light = stop(bright);
+        if (light >= lo && light <= hi) return bright;
+        const dark = stop(dim);
+        if (dark < lo || dark > hi) return color;
+        return nearestOf(bright, [measured(color), measured(dim)])!.color;
+      }
+      return nearestWithin(bright, color, indexed, { lo, hi });
     };
     return Animation.continuous((t): EffectFrame => {
       // Every cell in a segment turns through the same angle this frame.
@@ -1415,7 +1435,7 @@ export function wheel(curve: Curve, z: number): Effect {
       return (shown, cell) => {
         const { pair } = cell;
         const key = keys.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
-        // [LAW:one-source-of-truth] A color is turned once for its bounds, the color it was handed and its step, wherever it falls.
+        // [LAW:one-source-of-truth] A color is turned once for its bounds, the color it was handed and its angle, wherever it falls.
         const turn = (side: Side): ColorRgba => {
           const bound = key[side];
           if (bound === undefined) return shown[side];
@@ -1428,38 +1448,10 @@ export function wheel(curve: Curve, z: number): Effect {
   });
 }
 
-/** A color turned round the hue circle at its luminance (`hueTurned`). */
-interface Turned {
-  /** The turned color, the nearest written stands in for. */
-  readonly looks: ColorRgba;
-  /** The 8-bit colors of the turned hue either side of the luminance, darker first. */
-  readonly either: readonly ColorRgba[];
-}
-
-/**
- * `color` turned `degrees` round the hue circle at its own relative
- * luminance, and at its own chroma where the gamut has it. WCAG contrast is
- * a ratio of luminances, so a pair of colors each turned this way reads at
- * the contrast it did; one turned at its OKLCH lightness instead does not,
- * since equal lightness is not equal luminance across hues. Rounding to 8-bit
- * sRGB lands the luminance between two colors, so both are kept. At 0
- * degrees the color itself, exactly: an OKLCH round trip can land a step
- * off (`touchedAt`).
- */
-function hueTurned(color: ColorRgba, degrees: number): Turned {
-  return degrees === 0 ? { looks: color, either: [color] } : atLuminance(color, degrees, relativeLuminance(color));
-}
-
 /** `color` with its chroma taken out. */
 function greyOf(color: ColorRgba): ColorRgba {
   const { l, h, alpha } = Oklch.fromRgba(color);
   return new Oklch(l, 0, h, alpha).toRgba();
-}
-
-/** `color` turned `degrees` round the hue circle and brought to `luminance`: the two 8-bit colors either side of it. */
-function atLuminance(color: ColorRgba, degrees: number, luminance: number): Turned {
-  const either = Oklch.fromRgba(color).bracketLuminance(luminance, degrees);
-  return { looks: either[1], either };
 }
 
 /**
@@ -1467,7 +1459,8 @@ function atLuminance(color: ColorRgba, degrees: number, luminance: number): Turn
  * black. Two colors' contrast ratio is `exp` of the gap between their
  * stops, so a contrast to keep is a distance a color may move.
  */
-const stop = (color: ColorRgba): number => Math.log(contrastRatio(color, new ColorRgba(0, 0, 0)));
+const stops = new WeakMemo<number, ColorRgba>();
+const stop = (color: ColorRgba): number => stops.get(color, (value) => Math.log((relativeLuminance(value) + 0.05) / 0.05));
 
 /** Where a color's luminance may land, as `stop`: none is bounded until a pair bounds it. */
 interface Bounds {
@@ -1479,7 +1472,7 @@ const UNBOUNDED: Bounds = { lo: -Infinity, hi: Infinity };
 const STILL: Bounds = { lo: Infinity, hi: -Infinity };
 
 /**
- * The widest 8-bit rounding parts `hueTurned`'s two colors, in stops. They
+ * The widest 8-bit rounding parts the two colors at a luminance, in stops. They
  * are one point of the hue rounded two ways, so they differ by at most a
  * step in each channel, and a channel of a color that dark or light can
  * take a step only so large: worst near a luminance of 0.05, at 3.03% of
@@ -1640,7 +1633,7 @@ export function layered(...effects: readonly Effect[]): Effect {
         const inside = (stop: number): boolean => stop >= lo - MEASURE && stop <= hi + MEASURE;
         if (inside(at)) return color;
         const aim = 0.05 * Math.exp(Math.min(hi, Math.max(lo, at))) - 0.05;
-        const found = nearestOf(color, [measured(rested), ...(offered ?? [color, greyOf(color)].flatMap((from) => atLuminance(from, 0, aim).either.map(measured)))].filter(({ stop }) => inside(stop)));
+        const found = nearestOf(color, [measured(rested), ...(offered ?? [color, greyOf(color)].flatMap((from) => Oklch.bracketLuminance(from, aim).map(measured)))].filter(({ stop }) => inside(stop)));
         if (found !== undefined) return found.color;
       }
       return color;

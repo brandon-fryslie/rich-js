@@ -383,7 +383,7 @@ describe("a turned colour at a fixed luminance", () => {
     [new ColorRgba(0, 0, 255), 0.01, 0.0722, ["#002ddf", "#002de0"]],
     [new ColorRgba(255, 255, 0), 720.125, 0.9278, ["#feff01", "#ffff01"]],
   ] as const)("keeps the original sRGB bracket at a folded gamut boundary", (color, angle, luminance, expected) => {
-    const bracket = Oklch.fromRgba(color).bracketLuminance(luminance, angle);
+    const bracket = Oklch.bracketLuminance(color, luminance, angle);
     expect(bracket.map((value) => value.hex)).toEqual(expected);
   });
 });

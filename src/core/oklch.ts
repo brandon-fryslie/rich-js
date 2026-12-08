@@ -239,12 +239,13 @@ export class Oklch {
   }
 
   /**
-   * The two 8-bit sRGB colours on this chroma and shifted hue bracketing
-   * a WCAG luminance, with the darker one first. Both retain this alpha.
+   * The two 8-bit sRGB colours on the input's chroma and shifted hue bracketing
+   * a WCAG luminance, darker first. Both retain the input alpha.
    */
-  bracketLuminance(luminance: number, hueShift = 0): readonly [ColorRgba, ColorRgba] {
+  static bracketLuminance(color: ColorRgba, luminance: number, hueShift = 0): readonly [ColorRgba, ColorRgba] {
     if (!Number.isFinite(luminance) || !Number.isFinite(hueShift)) throw new RangeError("luminance and hue shift must be finite");
-    return new HueLine(Math.max(0, this.c), this.h + hueShift, this.alpha).bracket(luminance, Math.cbrt(clamp01(luminance)));
+    const from = Oklch.fromRgba(color);
+    return new HueLine(from.c, from.h + hueShift, color.alpha).bracket(luminance);
   }
 
   /**
@@ -376,6 +377,18 @@ export class Oklch {
   readonly #lab: readonly [number, number];
 }
 
+const LAB_TO_LMS = [
+  [0.3963377774, 0.2158037573],
+  [-0.1055613458, -0.0638541728],
+  [-0.0894841775, -1.2914855480],
+] as const;
+
+const LMS_TO_RGB = [
+  [4.0767416621, -3.3077115913, 0.2309699292],
+  [-1.2684380046, 2.6097574011, -0.3413193965],
+  [-0.0041960863, -0.7034186147, 1.7076147010],
+] as const;
+
 /**
  * Linear-sRGB coordinates for an explicit (l, C) on the hue whose cosine and
  * sine are `cos` and `sin`; `C * cos` and `C * sin` are OKLab's a and b as
@@ -386,18 +399,18 @@ function linearRgb(l: number, C: number, cos: number, sin: number): { r: number;
   const aLab = C * cos;
   const bLab = C * sin;
 
-  const lCube = l + 0.3963377774 * aLab + 0.2158037573 * bLab;
-  const mCube = l - 0.1055613458 * aLab - 0.0638541728 * bLab;
-  const sCube = l - 0.0894841775 * aLab - 1.2914855480 * bLab;
+  const lCube = l + LAB_TO_LMS[0][0] * aLab + LAB_TO_LMS[0][1] * bLab;
+  const mCube = l + LAB_TO_LMS[1][0] * aLab + LAB_TO_LMS[1][1] * bLab;
+  const sCube = l + LAB_TO_LMS[2][0] * aLab + LAB_TO_LMS[2][1] * bLab;
 
   const lLong = lCube * lCube * lCube;
   const mLong = mCube * mCube * mCube;
   const sLong = sCube * sCube * sCube;
 
   return {
-    r: +4.0767416621 * lLong - 3.3077115913 * mLong + 0.2309699292 * sLong,
-    g: -1.2684380046 * lLong + 2.6097574011 * mLong - 0.3413193965 * sLong,
-    b: -0.0041960863 * lLong - 0.7034186147 * mLong + 1.7076147010 * sLong,
+    r: LMS_TO_RGB[0][0] * lLong + LMS_TO_RGB[0][1] * mLong + LMS_TO_RGB[0][2] * sLong,
+    g: LMS_TO_RGB[1][0] * lLong + LMS_TO_RGB[1][1] * mLong + LMS_TO_RGB[1][2] * sLong,
+    b: LMS_TO_RGB[2][0] * lLong + LMS_TO_RGB[2][1] * mLong + LMS_TO_RGB[2][2] * sLong,
   };
 }
 
@@ -477,6 +490,8 @@ class HueChannel {
 function crossing(a: number, b: number, c: number, d: number): number {
   // A nearly quadratic cubic loses precision in the translation by b/(3a).
   // In this case the quadratic root is already a good Newton estimate.
+  if (d === 0) return 0;
+  if (a + b + c + d === 0) return 1;
   let x: number;
   if (Math.abs(a) < 1e-5 * Math.max(Math.abs(b), Math.abs(c))) {
     const discriminant = Math.sqrt(Math.max(0, c * c - 4 * b * d));
@@ -504,8 +519,20 @@ function crossing(a: number, b: number, c: number, d: number): number {
   return clamp01(slope === 0 ? x : x - (((a * x + b) * x + c) * x + d) / slope);
 }
 
-const byteOf = (v: number): number => Math.round(255 * linearToSrgb(clamp01(v)));
 const RGB_EDGES: readonly number[] = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
+// One table bin is narrower than the darkest sRGB byte. The bin's lower
+// endpoint gives the answer or its predecessor; one exact edge decides.
+const BYTE_BINS = 4096;
+const BYTE_AT_BIN = Uint8Array.from({ length: BYTE_BINS + 1 }, (_, i) => Math.round(255 * linearToSrgb(i / BYTE_BINS)));
+function byteOf(linear: number): number {
+  const v = clamp01(linear);
+  const byte = BYTE_AT_BIN[Math.floor(v * BYTE_BINS)]!;
+  const edge = RGB_EDGES[byte];
+  if (edge === undefined) return byte;
+  if (Math.abs(v - edge) < 1e-14) return Math.round(255 * linearToSrgb(v));
+  return v < edge ? byte : byte + 1;
+}
+
 // The representable lightness and chroma fractions of the original 24-bit conversions.
 const RESOLUTION = 2 ** 24;
 const LUMINANCE_WEIGHTS = [0.2126, 0.7152, 0.0722] as const;
@@ -521,16 +548,10 @@ function coarsestTick(lo: number, hi: number): number {
 class HueLine {
   readonly channels: readonly HueChannel[];
 
-  constructor(readonly c: number, readonly h: number, readonly alpha: number) {
+  constructor(readonly c: number, h: number, readonly alpha: number) {
     const [a, b] = labOf(1, h);
-    const u = 0.3963377774 * a + 0.2158037573 * b;
-    const v = -0.1055613458 * a - 0.0638541728 * b;
-    const w = -0.0894841775 * a - 1.2914855480 * b;
-    this.channels = [
-      new HueChannel(4.0767416621, -3.3077115913, 0.2309699292, u, v, w),
-      new HueChannel(-1.2684380046, 2.6097574011, -0.3413193965, u, v, w),
-      new HueChannel(-0.0041960863, -0.7034186147, 1.7076147010, u, v, w),
-    ];
+    const shifts = LAB_TO_LMS.map(([x, y]) => x * a + y * b);
+    this.channels = LMS_TO_RGB.map(([r, g, b]) => new HueChannel(r, g, b, shifts[0]!, shifts[1]!, shifts[2]!));
   }
 
   private gamut(l: number): { c: number; face?: HueChannel } {
@@ -552,8 +573,17 @@ class HueLine {
           if ((x < limit) === (y < limit)) continue;
           const span = right - left;
           const fraction = crossing(face.d * span ** 3, (face.b * l + 3 * face.d * left) * span ** 2, face.dc(l, left) * span, x - limit);
-          const tick = Math.floor((left + span * fraction) / this.c * RESOLUTION);
-          edges.push({ tick, face, exits: limit < 0 ? y < limit : y > limit });
+          let tick = Math.floor((left + span * fraction) / this.c * RESOLUTION);
+          const exits = limit < 0 ? y < limit : y > limit;
+          // A point on a face belongs to the cube. Correct a root on a tick
+          // using the original inequality, on either side of a re-entry.
+          const before = (at: number): boolean => {
+            const v = face.at(l, this.c * (at / RESOLUTION));
+            return (limit < 0 ? v >= limit : v <= limit) === exits;
+          };
+          if (!before(tick)) tick--;
+          else if (tick < RESOLUTION && before(tick + 1)) tick++;
+          edges.push({ tick, face, exits });
         }
         left = right;
         x = y;
@@ -591,10 +621,10 @@ class HueLine {
     return { values, slopes };
   }
 
-  private estimate(target: number, initial: number): number {
+  private estimate(target: number): number {
     // Invert continuous luminance using the tangent on the active gamut face.
     // This locates the relevant sRGB rounding cells, including on a clipped hue.
-    let l = initial;
+    let l = Math.cbrt(clamp01(target));
     for (let i = 0; i < 5; i++) {
       const { values, slopes } = this.sample(l);
       let luminance = 0;
@@ -617,8 +647,8 @@ class HueLine {
     // white (the steepest point of the transfer function), plus gamut slack.
     const error = 1 - RGB_EDGES[254]! + GAMUT_EPS;
     let below = -error, above = error;
-    for (const [power, name] of ["a", "b", "d"].entries()) {
-      const coefficient = this.channels.reduce((sum, channel, j) => sum + LUMINANCE_WEIGHTS[j]! * channel[name as "a" | "b" | "d"], 0);
+    for (const [power, name] of (["a", "b", "d"] as const).entries()) {
+      const coefficient = this.channels.reduce((sum, channel, j) => sum + LUMINANCE_WEIGHTS[j]! * channel[name], 0);
       const term = coefficient * this.c ** (power + 1);
       below += Math.min(0, term);
       above += Math.max(0, term);
@@ -636,14 +666,21 @@ class HueLine {
     });
   }
 
-  bracket(target: number, initial: number): readonly [ColorRgba, ColorRgba] {
-    const estimate = Math.round(this.estimate(target, initial) * RESOLUTION);
+  private colorAt(tick: number): ColorRgba {
+    const l = tick / RESOLUTION;
+    const { c } = this.gamut(l);
+    const rgb = this.channels.map((channel) => byteOf(channel.at(l, c)));
+    return new ColorRgba(rgb[0]!, rgb[1]!, rgb[2]!, this.alpha);
+  }
+
+  bracket(target: number): readonly [ColorRgba, ColorRgba] {
+    const estimate = Math.round(this.estimate(target) * RESOLUTION);
     const [start, end] = this.window(target);
     const monotone = this.increasing(start, end);
     let left = 0, right = RESOLUTION;
     for (;;) {
       const crossing = this.byteCrossing(target, estimate, left, right, monotone);
-      if (monotone || left + 1 === right) return crossing.pair;
+      if ((monotone && crossing.brackets) || left + 1 === right) return crossing.pair;
 
       // A clipping face can slope down in one channel. Its rounded luminance
       // can cross the target several times (saturated yellow is one example).
@@ -655,12 +692,10 @@ class HueLine {
       let corrected = false;
       for (let stride = (right - left) / 2; stride >= 1; stride /= 2) {
         const tick = (lastDim & -(2 * stride)) + stride;
-        if (tick <= left || tick >= right || tick === lastDim || tick === crossing.tick) continue;
+        if (tick <= left || tick >= right) continue;
+        if (crossing.brackets && (tick === lastDim || tick === crossing.tick)) continue;
         const l = tick / RESOLUTION;
-        if (l < start || l > end) continue;
-        const { c } = this.gamut(l);
-        const rgb = this.channels.map((channel) => byteOf(channel.at(l, c)));
-        const dim = relativeLuminance(new ColorRgba(rgb[0]!, rgb[1]!, rgb[2]!)) < target;
+        const dim = l < start || (l <= end && relativeLuminance(this.colorAt(tick)) < target);
         if (dim === (tick <= lastDim)) continue;
         left = dim ? tick : tick - stride;
         right = dim ? tick + stride : tick;
@@ -675,8 +710,8 @@ class HueLine {
     // In 8-bit RGB the crossing is a channel's half-byte boundary. Advance
     // to the next such boundary along the tangent. Once opposite sides
     // differ by one byte there is no intermediate colour to consider.
-    let low = left - 1;
-    let high = right + 1;
+    let low = left;
+    let high = right;
     let dim: ColorRgba | undefined;
     let bright: ColorRgba | undefined;
     let tick = Math.max(left, Math.min(right, estimate));
@@ -688,7 +723,7 @@ class HueLine {
       if (up) { low = tick; dim = color; }
       else { high = tick; bright = color; }
       if (high - low <= 1 || (monotone && dim && bright && Math.abs(dim.red - bright.red) + Math.abs(dim.green - bright.green) + Math.abs(dim.blue - bright.blue) === 1)) {
-        return { tick: high, pair: [dim ?? color, bright ?? color] as const };
+        return { tick: high, brackets: true, pair: [dim ?? this.colorAt(low), bright ?? this.colorAt(high)] as const };
       }
       let distance = Infinity;
       for (let j = 0; j < 3; j++) {
@@ -700,17 +735,10 @@ class HueLine {
       const ticks = Math.max(1, Math.ceil(distance * RESOLUTION));
       tick = up ? Math.min(high - 1, tick + ticks) : Math.max(low + 1, tick - ticks);
     }
-    // A grazing tangent can advance a single lightness tick at a time.
-    // Finish inside the witnessed interval in at most 24 more probes.
-    const at = lineOf(this.c, this.h, this.alpha);
-    low = left;
-    high = right;
-    while (high - low > 1) {
-      const mid = Math.floor((low + high) / 2);
-      if (relativeLuminance(at(mid / RESOLUTION)) < target) low = mid;
-      else high = mid;
-    }
-    return { tick: high, pair: [at(low / RESOLUTION), at(high / RESOLUTION)] as const };
-
+    // A tangent grazing a channel boundary can make little progress. Offer
+    // the adjacent ticks at its estimate to the same dyadic witness check.
+    // Each contradiction consumes at least one of the 24 lightness bits.
+    const next = Math.max(low + 1, Math.min(high, tick));
+    return { tick: next, brackets: false, pair: [this.colorAt(next - 1), this.colorAt(next)] as const };
   }
 }

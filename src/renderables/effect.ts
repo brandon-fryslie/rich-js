@@ -533,6 +533,8 @@ export class Effected implements Animation<Renderable> {
    * moved slot is written with.
    */
   static shows(pair: Pair, to: CellColors, depth: ColorDepth, terminal: TerminalColors): CellColors {
+    // Truecolor writes opaque RGB exactly in both slots, including under reverse.
+    if (depth === ColorDepth.TRUECOLOR && to.fg.alpha === 1 && to.bg.alpha === 1 && pair.fg.alpha === 1 && pair.bg.alpha === 1) return to;
     const from = onScreen(pair, pair.reverse);
     const moved = movedSpecs(from, onScreen(to, pair.reverse), depth, terminal);
     return onScreen({ fg: moved.fg?.getTruecolor(terminal, true) ?? from.fg, bg: moved.bg?.getTruecolor(terminal, false) ?? from.bg }, pair.reverse);
