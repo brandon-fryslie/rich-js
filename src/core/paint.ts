@@ -206,8 +206,8 @@ const ON_A_TERMINAL: Decide = (decided) => decided;
 // [LAW:single-enforcer] What a decision is on an output that is not a
 // terminal: a decision not to send it. Every decision a painter picks — each
 // send `commitTerminalState` decides, the title's push and its pop — passes
-// here, so none of them carries a byte. The rest it makes are built as
-// decisions not to send.
+// here, so none of them carries a byte. The rest it makes, the title's refused
+// push and its settled pop among them, are built as decisions not to send.
 const NOT_A_TERMINAL: Decide = (decided) => notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`);
 
 // A commit's part that decided nothing: no bytes, no decision, nothing learned.
@@ -321,8 +321,9 @@ class DeclaredState {
           this.title = made.kind === "made" ? { kind: "saved", record: made.record } : { kind: "settled", because: `no push saved it (${made.refused.reason})` };
         });
       // [LAW:nothing-unseen] A push not made is a decision too. Saved while
-      // its title is not shown only when the write of its pop threw: a push
-      // goes out in the write of the title it saves the terminal's from.
+      // its title is not shown: no restore puts a title back today, so only
+      // when the write of its pop threw — a push goes out in the write of the
+      // title it saves the terminal's from.
       case "saved":
         return refused(`the write that gave back the terminal's title did not finish, so a push now might save the program's own`);
       case "settled":
@@ -414,6 +415,9 @@ export class SurfaceRenderer implements Renderer {
   // gone over next — and before the send log hears it, so a log that prints,
   // or ends the app, finds the painter matching the terminal.
   private painted: Painted = UNPAINTED;
+  // Whether the painter holds the terminal: from `take` to `handBack`, the
+  // only span a write between frames has a terminal to land on.
+  private held = false;
   private readonly state: DeclaredState;
   readonly declare: (declaration: TerminalDeclaration) => void;
 
@@ -446,9 +450,14 @@ export class SurfaceRenderer implements Renderer {
   /**
    * Bring the terminal to `wanted` now, between frames — a pointer shape set
    * while the frame stands — through the same commit a frame's declarations
-   * take, so what was sent and what was refused have one record.
+   * take, so what was sent and what was refused have one record. A send-log
+   * handler hearing a frame may settle: `sender` has written the frame and
+   * moved the record before the log hears it, so the settle follows the frame
+   * and commits against what the terminal shows. Refused while the painter
+   * does not hold the terminal.
    */
   settle<P extends keyof TerminalState>(wanted: Pick<TerminalState, P>): void {
+    this.refuseUnheld("settle");
     this.send(() => this.state.commit(wanted));
   }
 
@@ -457,7 +466,12 @@ export class SurfaceRenderer implements Renderer {
    * passthrough: a tmux client that reattached shows none of it.
    */
   resend(): void {
+    this.refuseUnheld("resend");
     this.send(() => this.state.resend());
+  }
+
+  private refuseUnheld(what: string): void {
+    if (!this.held) throw new Error(`SurfaceRenderer.${what}: the painter does not hold the terminal — before its take or after its hand-back`);
   }
 
   /**
@@ -477,6 +491,7 @@ export class SurfaceRenderer implements Renderer {
    * a view that suspended its app mid-frame — belongs to no frame of this one.
    */
   take(): void {
+    this.held = true;
     this.state.drop();
     this.send(() => plainWrite(this.geometry.enter + HIDE_CURSOR));
   }
@@ -566,6 +581,7 @@ export class SurfaceRenderer implements Renderer {
    * throws does not keep the rest from being taken away.
    */
   handBack(): void {
+    this.held = false;
     const { rows, at, shaped } = this.painted;
     const shape = shaped === undefined ? "" : DEFAULT_SHAPE;
     const leave = RESET_STYLE + down(rows - 1 - at) + shape + SHOW_CURSOR + this.geometry.below(rows) + this.geometry.leave;

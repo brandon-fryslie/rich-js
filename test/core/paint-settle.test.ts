@@ -21,24 +21,45 @@ const target: OutputTarget = { colorSystem: null, hyperlinks: false, underlines:
 const pointer = (shape: string): string => `\x1b]22;${shape}\x1b\\`;
 const SYNC_END = "\x1b[?2026l";
 
-/** A painter whose send log hands each send it hears to `hear`, with the painter to settle through. */
-function painter(hear: (send: TerminalSend, renderer: SurfaceRenderer) => void): { renderer: SurfaceRenderer; out: () => string } {
+interface Painted {
+  renderer: SurfaceRenderer;
+  out: () => string;
+  /** The bytes of each send the log heard, in the order heard. */
+  heard: () => readonly (string | undefined)[];
+}
+
+/**
+ * A painter that has taken the terminal, whose send log hands each send it
+ * hears to `hear` with the painter to settle through, and whose host's write
+ * is `write` — a plain sink unless a test makes it call back.
+ */
+function painter(hear: (send: TerminalSend, renderer: SurfaceRenderer) => void, write: (bytes: string, renderer: SurfaceRenderer) => void = () => {}): Painted {
   let bytes = "";
+  const heard: (string | undefined)[] = [];
   const features = (): TerminalFeatures => ({
     capabilities: declareCapabilities([], "kitty"),
     policy: "strict",
     layers: [],
-    onSend: (send) => hear(send, renderer),
+    onSend: (send) => {
+      heard.push(send.bytes);
+      hear(send, renderer);
+    },
   });
-  const renderer: SurfaceRenderer = new SurfaceRenderer("inline", sender((written) => (bytes += written), sendLog(features)), features);
+  const out = sender((written) => {
+    bytes += written;
+    write(written, renderer);
+  }, sendLog(features));
+  const renderer: SurfaceRenderer = new SurfaceRenderer("inline", out, features);
   renderer.take();
-  return { renderer, out: () => bytes };
+  return { renderer, out: () => bytes, heard: () => heard };
 }
 
 describe("a settle made while the send log hears a frame", () => {
   // The ticket's repro (rich-control-codes-xh4n.6ch.rgt): the frame declares
   // the text pointer, and the handler hearing it settles the crosshair.
-  function settledOnHearing(): { renderer: SurfaceRenderer; out: () => string } {
+  function settledOnHearing(): Painted {
+    // Once only: a later settle back to "text" is heard as pointer("text") too,
+    // and must not settle the crosshair again.
     let settled = false;
     const painted = painter((send, renderer) => {
       if (settled || send.bytes !== pointer("text")) return;
@@ -52,11 +73,13 @@ describe("a settle made while the send log hears a frame", () => {
 
   it("writes its bytes after the whole frame's", () => {
     const { out } = settledOnHearing();
-    const wire = out();
-    expect(wire.indexOf(pointer("text"))).toBeGreaterThan(-1);
-    expect(wire.indexOf(pointer("text"))).toBeLessThan(wire.indexOf(pointer("crosshair")));
-    expect(wire.lastIndexOf(SYNC_END)).toBeLessThan(wire.indexOf(pointer("crosshair")));
-    expect(wire.endsWith(pointer("crosshair"))).toBe(true);
+    expect(out().endsWith(SYNC_END + pointer("text") + pointer("crosshair"))).toBe(true);
+  });
+
+  it("is heard by the log after the frame's decision", () => {
+    const { heard } = settledOnHearing();
+    const pointers = heard().filter((bytes) => bytes?.startsWith("\x1b]22;"));
+    expect(pointers).toEqual([pointer("text"), pointer("crosshair")]);
   });
 
   it("leaves the painter believing the terminal shows what the settle sent", () => {
@@ -66,5 +89,36 @@ describe("a settle made while the send log hears a frame", () => {
     expect(out().slice(before)).toBe("");
     renderer.settle({ pointer: pointerShape("text") });
     expect(out().slice(before)).toBe(pointer("text"));
+  });
+});
+
+describe("a painter's write between frames", () => {
+  it("is refused after the hand-back, and writes nothing", () => {
+    const { renderer, out } = painter(() => {});
+    renderer.handBack();
+    const before = out().length;
+    expect(() => renderer.settle({ pointer: pointerShape("crosshair") })).toThrow(/does not hold the terminal/);
+    expect(() => renderer.resend()).toThrow(/does not hold the terminal/);
+    expect(out().slice(before)).toBe("");
+  });
+
+  it("is refused when the host's write calls back into it, and the frame's record stands", () => {
+    let calledBack = false;
+    const { renderer, out } = painter(
+      () => {},
+      (bytes, painter) => {
+        if (calledBack || !bytes.includes(SYNC_END)) return;
+        calledBack = true;
+        painter.settle({ pointer: pointerShape("crosshair") });
+      },
+    );
+    renderer.declare({ kind: "pointer", shape: pointerShape("text") });
+    expect(() => renderer.paint(() => [[new Segment("frame")]], screen, target)).toThrow();
+    expect(out()).not.toContain(pointer("crosshair"));
+    // The frame's write is complete whatever its host threw: a settle of the
+    // pointer the frame declared sends nothing.
+    const before = out().length;
+    renderer.settle({ pointer: pointerShape("text") });
+    expect(out().slice(before)).toBe("");
   });
 });

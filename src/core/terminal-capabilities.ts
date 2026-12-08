@@ -202,7 +202,8 @@ export function joined(writes: readonly TerminalWrite[], completed: Completion =
  * only as an earlier write is completed — a record's undo, the declarations a
  * painter last committed — so it is decided inside the send that carries it,
  * after every earlier send's completion, and no decided write waits to be sent
- * later, or twice.
+ * later, or twice. The one exception is deliberate: a lasting change's undo is
+ * decided with the change and kept until exit (`exit-stack.ts` owns why).
  */
 export type SendOutput = (decide: () => TerminalWrite) => void;
 
@@ -271,16 +272,28 @@ const arrivedUnknown = (decided: TerminalSend): TerminalSend => (decided.bytes =
  * log threw is raised together, the write's first.
  */
 export function sender(write: (bytes: string) => void, log: SendLog): SendOutput {
+  // [LAW:single-enforcer] From a decision to its completion, the state the
+  // next write is decided from has not moved yet: a send begun inside that
+  // window — a host whose write calls back into the program — would be decided
+  // against it, go out ahead of the bytes being written, and be overwritten by
+  // their completion. It is refused here, for every writer; the log hears
+  // after the window closes, so a handler's write is not one.
+  let writing = false;
   return (decide) => {
-    const { bytes, decisions, completed } = decide();
-    // A write carrying no bytes — decisions not to send — is not made.
-    const failed = attemptAll(bytes === "" ? [] : [() => write(bytes)]);
-    const arrival: Arrival = failed.length === 0 ? "written" : "unknown";
-    const errors = [
-      ...failed,
-      ...attemptAll([() => completed(arrival)]),
-      ...log.hear(arrival === "written" ? decisions : decisions.map(arrivedUnknown)),
-    ];
+    if (writing) throw new Error("a write to the terminal began while another was being written: a host's write may not write to the terminal");
+    writing = true;
+    const { decisions, arrival, errors: writeErrors } = (() => {
+      try {
+        const { bytes, decisions, completed } = decide();
+        // A write carrying no bytes — decisions not to send — is not made.
+        const failed = attemptAll(bytes === "" ? [] : [() => write(bytes)]);
+        const arrival: Arrival = failed.length === 0 ? "written" : "unknown";
+        return { decisions, arrival, errors: [...failed, ...attemptAll([() => completed(arrival)])] };
+      } finally {
+        writing = false;
+      }
+    })();
+    const errors = [...writeErrors, ...log.hear(arrival === "written" ? decisions : decisions.map(arrivedUnknown))];
     if (errors.length > 0) throw raised(errors, "a write to the terminal");
   };
 }
