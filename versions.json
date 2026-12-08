@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-633",
+      "ref": "refs/pull/633/merge",
+      "sha": "ecb166a14e6745cb6881f948c6673741ddb7f0d3",
+      "timestamp": "2026-12-08T07:50:55.057Z",
+      "commits": [
+        {
+          "sha": "ecb166a14e6745cb6881f948c6673741ddb7f0d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:48:29-07:00",
+          "message": "Merge d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
+        },
+        {
+          "sha": "d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:48:04-07:00",
+          "message": "A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "6a4c48451835712b1a1d85dcdd18b328f5bcbb36",
