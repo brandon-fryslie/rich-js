@@ -239,11 +239,7 @@ export class Oklch {
    * Return the nearest byte colours on either side of that luminance. */
   static bracketLuminance(color: ColorRgba, luminance: number, hueShift = 0): readonly [ColorRgba, ColorRgba] {
     if (!Number.isFinite(luminance) || !Number.isFinite(hueShift)) throw new RangeError("luminance and hue shift must be finite");
-    // The bracket consumes coordinates by value. An opaque sample with the
-    // same bytes can use them without registering another transient object.
-    const from = color.alpha === 1
-      ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => coordinates.get(color, Oklch.convert))
-      : Oklch.fromRgba(color);
+    const from = Oklch.fromRgba(color);
     const [cos, sin] = labOf(1, from.h + hueShift);
     const raw = linearRgb(from.l, from.c, cos, sin);
     const y = clamp01(luminance);
