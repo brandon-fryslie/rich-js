@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-626",
+      "ref": "refs/pull/626/merge",
+      "sha": "7f8f7670f708d15a30efc8506865c86e9999f161",
+      "timestamp": "2026-12-08T02:49:34.492Z",
+      "commits": [
+        {
+          "sha": "7f8f7670f708d15a30efc8506865c86e9999f161",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:47:31-07:00",
+          "message": "Merge b93263191b62da849948132e75a382c08bc6981d into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "b93263191b62da849948132e75a382c08bc6981d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:47:08-07:00",
+          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-625",
       "ref": "refs/pull/625/merge",
       "sha": "a590d900a92ae6674092a334df7db4a4fde1e4d5",
