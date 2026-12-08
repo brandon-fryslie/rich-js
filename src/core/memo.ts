@@ -41,8 +41,9 @@ export class Memo<V extends NonNullable<unknown>, K extends string | number = st
 
 /**
  * `Memo`'s contract for a key that is an object rather than a string: a
- * value computed once per key, for as long as the key lives. Held weakly, so
- * it needs no bound — a key a host stops holding takes its entry with it.
+ * value held for as long as the key lives. When supplied, `answers` checks
+ * the other inputs of the current call and a miss replaces the prior value.
+ * A key a host stops holding takes its entry with it.
  */
 export class WeakMemo<V extends NonNullable<unknown>, K extends object> {
   private readonly entries = new WeakMap<K, V>();

@@ -5,10 +5,9 @@
  * `-- <name>` to run one selection, and run it under `node --cpu-prof` for the
  * profile a change to effect cost is judged by (rich-effect-cost-3fx7).
  *
- * [LAW:verifiable-goals] One in-process draw after another, never a loaded
- * machine or repeated runs: what is read is the ratio of each selection to
- * the no-effect draw, which a busy machine scales alike. It is not a test and
- * gates nothing, since a timing on a shared runner is a stress test.
+ * [LAW:verifiable-goals] Run on a quiet machine. Each timed selection draws
+ * the same subject as its no-effect baseline, including the box whose edges
+ * the marching ants follow. Timings are evidence for the PR.
  *
  * It imports the built package by a computed path, so `npm run lint`, which
  * type-checks this file, needs no build to have run.
