@@ -504,6 +504,7 @@ function crossing(a: number, b: number, c: number, d: number): number {
   return clamp01(slope === 0 ? x : x - (((a * x + b) * x + c) * x + d) / slope);
 }
 
+const byteOf = (v: number): number => Math.round(255 * linearToSrgb(clamp01(v)));
 const RGB_EDGES: readonly number[] = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
 // The representable lightness and chroma fractions of the original 24-bit conversions.
 const RESOLUTION = 2 ** 24;
@@ -590,7 +591,7 @@ class HueLine {
     return { values, slopes };
   }
 
-  bracket(target: number, initial: number): readonly [ColorRgba, ColorRgba] {
+  private estimate(target: number, initial: number): number {
     // Invert continuous luminance using the tangent on the active gamut face.
     // This locates the relevant sRGB rounding cells, including on a clipped hue.
     let l = initial;
@@ -607,23 +608,87 @@ class HueLine {
       l = clamp01(l + (target - luminance) / slope);
     }
 
+    return l;
+  }
+
+  /** Every colour that can cross target has its lightness inside this range. */
+  private window(target: number): readonly [number, number] {
+    // Linear sRGB rounding changes one channel by at most half a byte at
+    // white (the steepest point of the transfer function), plus gamut slack.
+    const error = 1 - RGB_EDGES[254]! + GAMUT_EPS;
+    let below = -error, above = error;
+    for (const [power, name] of ["a", "b", "d"].entries()) {
+      const coefficient = this.channels.reduce((sum, channel, j) => sum + LUMINANCE_WEIGHTS[j]! * channel[name as "a" | "b" | "d"], 0);
+      const term = coefficient * this.c ** (power + 1);
+      below += Math.min(0, term);
+      above += Math.max(0, term);
+    }
+    return [Math.cbrt(clamp01(target - above)), Math.cbrt(clamp01(target - below))];
+  }
+
+  /** A full-chroma interval on which all three channels increase. */
+  private increasing(lo: number, hi: number): boolean {
+    return this.channels.every((channel) => {
+      // The derivative in L is a convex quadratic, with its minimum here.
+      const minimum = Math.max(lo, Math.min(hi, -channel.a * this.c / 3));
+      return channel.dl(minimum, this.c) >= 0 &&
+        channel.at(lo, this.c) >= -GAMUT_EPS && channel.at(hi, this.c) <= 1 + GAMUT_EPS;
+    });
+  }
+
+  bracket(target: number, initial: number): readonly [ColorRgba, ColorRgba] {
+    const estimate = Math.round(this.estimate(target, initial) * RESOLUTION);
+    const [start, end] = this.window(target);
+    const monotone = this.increasing(start, end);
+    let left = 0, right = RESOLUTION;
+    for (;;) {
+      const crossing = this.byteCrossing(target, estimate, left, right, monotone);
+      if (monotone || left + 1 === right) return crossing.pair;
+
+      // A clipping face can slope down in one channel. Its rounded luminance
+      // can cross the target several times (saturated yellow is one example).
+      // A candidate crossing is reachable exactly when its dyadic ancestors
+      // are dim on the left and bright on the right. Their positions follow
+      // directly from the candidate's bits; only a contradictory witness
+      // requires another inverse, in the subtree that witness selects.
+      const lastDim = crossing.tick - 1;
+      let corrected = false;
+      for (let stride = (right - left) / 2; stride >= 1; stride /= 2) {
+        const tick = (lastDim & -(2 * stride)) + stride;
+        if (tick <= left || tick >= right || tick === lastDim || tick === crossing.tick) continue;
+        const l = tick / RESOLUTION;
+        if (l < start || l > end) continue;
+        const { c } = this.gamut(l);
+        const rgb = this.channels.map((channel) => byteOf(channel.at(l, c)));
+        const dim = relativeLuminance(new ColorRgba(rgb[0]!, rgb[1]!, rgb[2]!)) < target;
+        if (dim === (tick <= lastDim)) continue;
+        left = dim ? tick : tick - stride;
+        right = dim ? tick + stride : tick;
+        corrected = true;
+        break;
+      }
+      if (!corrected) return crossing.pair;
+    }
+  }
+
+  private byteCrossing(target: number, estimate: number, left: number, right: number, monotone: boolean) {
     // In 8-bit RGB the crossing is a channel's half-byte boundary. Advance
     // to the next such boundary along the tangent. Once opposite sides
     // differ by one byte there is no intermediate colour to consider.
-    let low = -1;
-    let high = RESOLUTION + 1;
+    let low = left - 1;
+    let high = right + 1;
     let dim: ColorRgba | undefined;
     let bright: ColorRgba | undefined;
-    let tick = Math.round(l * RESOLUTION);
+    let tick = Math.max(left, Math.min(right, estimate));
     for (let probe = 0; probe < 12; probe++) {
       const { values, slopes } = this.sample(tick / RESOLUTION);
-      const bytes = values.map((v) => Math.round(255 * linearToSrgb(clamp01(v))));
+      const bytes = values.map(byteOf);
       const color = new ColorRgba(bytes[0]!, bytes[1]!, bytes[2]!, this.alpha);
-      const up = relativeLuminance(color) < target;
+      const up = tick === 0 || (tick < RESOLUTION && relativeLuminance(color) < target);
       if (up) { low = tick; dim = color; }
       else { high = tick; bright = color; }
-      if (high - low <= 1 || (dim && bright && Math.abs(dim.red - bright.red) + Math.abs(dim.green - bright.green) + Math.abs(dim.blue - bright.blue) === 1)) {
-        return [dim ?? color, bright ?? color];
+      if (high - low <= 1 || (monotone && dim && bright && Math.abs(dim.red - bright.red) + Math.abs(dim.green - bright.green) + Math.abs(dim.blue - bright.blue) === 1)) {
+        return { tick: high, pair: [dim ?? color, bright ?? color] as const };
       }
       let distance = Infinity;
       for (let j = 0; j < 3; j++) {
@@ -635,16 +700,17 @@ class HueLine {
       const ticks = Math.max(1, Math.ceil(distance * RESOLUTION));
       tick = up ? Math.min(high - 1, tick + ticks) : Math.max(low + 1, tick - ticks);
     }
-    // A tangent can graze a rounding boundary. Keep the work bounded at
-    // these singular points with the original dyadic luminance bracket.
+    // A grazing tangent can advance a single lightness tick at a time.
+    // Finish inside the witnessed interval in at most 24 more probes.
     const at = lineOf(this.c, this.h, this.alpha);
-    let darker = 0;
-    let lighter = 1;
-    for (let i = 0; i < 24; i++) {
-      const mid = (darker + lighter) / 2;
-      if (relativeLuminance(at(mid)) < target) darker = mid;
-      else lighter = mid;
+    low = left;
+    high = right;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (relativeLuminance(at(mid / RESOLUTION)) < target) low = mid;
+      else high = mid;
     }
-    return [at(darker), at(lighter)];
+    return { tick: high, pair: [at(low / RESOLUTION), at(high / RESOLUTION)] as const };
+
   }
 }
