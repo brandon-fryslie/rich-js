@@ -1,5 +1,5 @@
 /**
- * memo — a string-keyed memo with a size bound: the one cache shape for a
+ * memo — a memo keyed by strings or numbers, with a size bound: the one cache shape for a
  * pure computation whose keys a long-running host derives without end. A
  * statusline daemon redrawing a time-varying color parses a new hex string,
  * matches a new RGB triple, measures a new cell, on every frame; a memo that
@@ -17,8 +17,12 @@ export const MEMO_MAX = 4096;
  * be a pure function of `key`, so a value recomputed after a clear is the one
  * that was dropped.
  */
-export class Memo<V extends NonNullable<unknown>, K extends string = string> {
+export class Memo<V extends NonNullable<unknown>, K extends string | number = string> {
   private readonly entries = new Map<K, V>();
+
+  constructor(private readonly capacity = MEMO_MAX) {
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MEMO_MAX) throw new RangeError(`memo capacity must be 1..${MEMO_MAX}, got ${capacity}`);
+  }
 
   get size(): number {
     return this.entries.size;
@@ -29,7 +33,7 @@ export class Memo<V extends NonNullable<unknown>, K extends string = string> {
     if (remembered !== undefined) return remembered;
     // Computed before the clear, so a compute that throws costs no entries.
     const value = compute(key);
-    if (this.entries.size >= MEMO_MAX) this.entries.clear();
+    if (this.entries.size >= this.capacity) this.entries.clear();
     this.entries.set(key, value);
     return value;
   }
@@ -37,15 +41,16 @@ export class Memo<V extends NonNullable<unknown>, K extends string = string> {
 
 /**
  * `Memo`'s contract for a key that is an object rather than a string: a
- * value computed once per key, for as long as the key lives. Held weakly, so
- * it needs no bound — a key a host stops holding takes its entry with it.
+ * value held for as long as the key lives. When supplied, `answers` checks
+ * the other inputs of the current call and a miss replaces the prior value.
+ * A key a host stops holding takes its entry with it.
  */
 export class WeakMemo<V extends NonNullable<unknown>, K extends object> {
   private readonly entries = new WeakMap<K, V>();
 
-  get(key: K, compute: (key: K) => V): V {
+  get(key: K, compute: (key: K) => V, answers?: (value: V) => boolean): V {
     const remembered = this.entries.get(key);
-    if (remembered !== undefined) return remembered;
+    if (remembered !== undefined && (answers === undefined || answers(remembered))) return remembered;
     const value = compute(key);
     this.entries.set(key, value);
     return value;

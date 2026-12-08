@@ -8,26 +8,44 @@
  * FNV-1a over the same text gets the same digits.
  */
 
-const utf8 = new TextEncoder();
+/**
+ * Where a hash stands after some text: FNV-1a reads its input byte by byte,
+ * so the state after a string's first part, carried on through the rest, is
+ * the hash of the whole. A caller hashing many strings that share a prefix —
+ * every cell of one element is `[key,row,col]` — hashes the prefix once.
+ */
+export type Fnv1aState = number & { readonly __fnv1aState: unique symbol };
 
-/** FNV-1a of `text`, as the unsigned 32-bit integer. */
-function hashOf(text: string): number {
-  let hash = 0x811c9dc5;
-  for (const byte of utf8.encode(text)) {
-    hash = Math.imul(hash ^ byte, 0x01000193);
+/** The state before any text: FNV-1a's 32-bit offset basis. */
+export const FNV1A_START = 0x811c9dc5 as Fnv1aState;
+
+const utf8 = new TextEncoder();
+const withByte = (hash: number, byte: number): number => Math.imul(hash ^ byte, 0x01000193);
+
+/** ASCII cell coordinates are already UTF-8 bytes. Encode the remaining text at the first non-ASCII character. */
+export function fnv1aAfter(text: string, from: Fnv1aState = FNV1A_START): Fnv1aState {
+  let hash: number = from;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code > 0x7f) {
+      for (const byte of utf8.encode(text.slice(i))) hash = withByte(hash, byte);
+      break;
+    }
+    hash = withByte(hash, code);
   }
-  return hash >>> 0;
+  return hash as Fnv1aState;
 }
 
 export function fnv1a(text: string): string {
-  return hashOf(text).toString(16).padStart(8, "0");
+  return (fnv1aAfter(text) >>> 0).toString(16).padStart(8, "0");
 }
 
 /**
  * FNV-1a of `text` scaled into [0, 1): a number picked by what it names — an
  * effect's seed, a separator's glyph — the same in every engine. Scaled rather
  * than taken modulo, so the pick reads the high bits, which FNV-1a mixes best.
+ * `from` is the state after a prefix the text continues (`fnv1aAfter`).
  */
-export function fnv1aUnit(text: string): number {
-  return hashOf(text) / 0x1_0000_0000;
+export function fnv1aUnit(text: string, from: Fnv1aState = FNV1A_START): number {
+  return (fnv1aAfter(text, from) >>> 0) / 0x1_0000_0000;
 }

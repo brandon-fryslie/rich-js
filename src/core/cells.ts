@@ -17,6 +17,8 @@ const VS16 = 0xfe0f;
 export const EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
 const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 const PRINTABLE_ASCII = pattern(/^[ -~]*$/);
+/** Each byte is a printable ASCII character occupying one independent cell. */
+export const isPrintableAscii = (text: string): boolean => PRINTABLE_ASCII.test(text);
 // Segmented afresh on every call: a cursor's step costs a few microseconds
 // even in 10k code units, and a cache of segmentations would hold native
 // memory for every string it kept.
@@ -107,7 +109,7 @@ function clusterContaining(segments: Intl.Segments, at: number): Cluster | undef
  * line — so a Prepend that ends `text` there is ended too.
  */
 export function endedPrepends(text: string, after: string | undefined): string {
-  if (PRINTABLE_ASCII.test(text)) return text;
+  if (isPrintableAscii(text)) return text;
   let any = false;
   for (const character of text) if ((any = isPrepend(character))) break;
   if (!any) return text;
@@ -240,7 +242,7 @@ function richCells(text: string): number {
 // as one cell and two clusters count as two. Without either, every code point
 // counts alone and no segmentation is needed.
 function measure(text: string): number {
-  if (PRINTABLE_ASCII.test(text)) return text.length;
+  if (isPrintableAscii(text)) return text.length;
   const drawn = wireText(text);
   if (!SEPARATOR_STYLES.test(drawn)) return richCells(drawn);
   let cells = 0;
@@ -486,7 +488,7 @@ export function splitAtCells(line: string, cuts: readonly CellCol[]): string[] {
 export function graphemes(text: string): string[] {
   // Printable ASCII joins nothing, so each character is a cluster of its own
   // and no segmentation is needed — the same reach `measure` makes.
-  if (PRINTABLE_ASCII.test(text)) return text.split("");
+  if (isPrintableAscii(text)) return text.split("");
   return Array.from(clustersFrom(text, asCodePoint(0)));
 }
 
@@ -495,6 +497,14 @@ export function graphemes(text: string): string[] {
  * stops early pays only for the clusters it reads.
  */
 export function* clustersFrom(text: string, start: CodePoint): Generator<string> {
+  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text)) {
+    for (let i: number = start; i < text.length; i++) yield text[i]!;
+    return;
+  }
+  if (start === 0) {
+    for (const cluster of clustersOf(text)) yield cluster.segment;
+    return;
+  }
   const segments = SEGMENTER.segment(text);
   for (let at = start, s = clusterContaining(segments, at); s; s = clusterContaining(segments, at)) {
     const end = s.index + s.segment.length;
@@ -505,6 +515,10 @@ export function* clustersFrom(text: string, start: CodePoint): Generator<string>
 
 /** `clustersFrom` backwards: the clusters of `text` before code unit `end`, nearest first. */
 export function* clustersBefore(text: string, end: CodePoint): Generator<string> {
+  if (Number.isInteger(end) && end <= text.length && isPrintableAscii(text)) {
+    for (let i: number = end; i > 0; i--) yield text[i - 1]!;
+    return;
+  }
   const segments = SEGMENTER.segment(text);
   for (let at = end; at > 0; ) {
     const { index } = clusterContaining(segments, at - 1)!;
@@ -602,7 +616,7 @@ export function clusterStart(s: string, cu: CodeUnit): CodePoint {
 /** `graphemeBoundary` over one text for many offsets, segmenting it once. */
 export function graphemeBoundaries(s: string): (cu: CodeUnit) => CodePoint {
   // Printable ASCII is one cluster per character, so every whole offset is a boundary.
-  const ascii = PRINTABLE_ASCII.test(s);
+  const ascii = isPrintableAscii(s);
   const clusters = SEGMENTER.segment(s);
   return (cu) => {
     if (ascii && Number.isInteger(cu)) return asCodePoint(Math.min(cu, s.length));

@@ -70,12 +70,14 @@
  * what the child drew, so a sweep crosses the element, not the screen.
  */
 
+import { DrawingMemo } from "./drawing-memo.js";
 import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
 import { ColorDepth, ColorSpec, resolveTerminal, SURFACE_BLACK, type ColorRgba, type TerminalColors } from "../core/color.js";
-import { fnv1aUnit } from "../core/fnv1a.js";
+import { fnv1aAfter, fnv1aUnit, type Fnv1aState } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
+import { Memo, WeakMemo } from "../core/memo.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
@@ -264,6 +266,15 @@ export function validityOver(anyCell: boolean, shown: Shown<unknown>, t: number)
   return anyCell ? validityOf(shown, t) : NEVER_CHANGES;
 }
 
+interface ColorDrawing {
+  readonly walked: readonly Walked[];
+  readonly handedCells: readonly (readonly (EffectCell | undefined)[])[];
+  readonly neighbours: Neighbours;
+  readonly drawn: Drawn;
+  readonly anyCell: boolean;
+}
+const colorDrawings = new WeakMemo<DrawingMemo<ColorDrawing>, TerminalColors>();
+
 /**
  * An `Effected` at `t`, or an element through an effect at a time an
  * animation's `at` was handed — a lifecycle's time since it entered: `renderable`
@@ -301,25 +312,32 @@ export class Recolored implements Renderable, Measurable {
     // [LAW:one-source-of-truth] The frame is measured before any cell is
     // handed to the effect, off the same looks its cells are drawn from, and
     // the one measure is what the effect's animation is made from.
-    const looked = looks(segments, depth, terminal);
-    const walked = walk(looked);
-    const neighbours = neighboursOf(walked, depth, terminal);
-    const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
-    const shown = shownAt(this.effect(drawn), this._t, options);
-    options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined)), shown, this._t));
-    return this._recolored(walked, neighbours, shown.value, drawn);
+    const current = [...segments];
+    const prepared = colorDrawings.get(terminal, () => new DrawingMemo()).get(this.renderable, this.effect, current, [depth, this.key], () => {
+      const looked = looks(current, depth, terminal);
+      const walked = walk(looked);
+      const neighbours = neighboursOf(walked, depth, terminal);
+      const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
+      const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined));
+      const handedCells = walked.map(({ glyphs, look }) => glyphs.map(({ cell, width }) =>
+        cell && look ? handed(listedCell(cell, width, look.pair, look.seam), this.key) : undefined));
+      return { walked, neighbours, drawn, anyCell, handedCells };
+    });
+    const shown = shownAt(this.effect(prepared.drawn), this._t, options);
+    options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
+    return this._recolored(current, prepared, shown.value);
   }
 
-  private *_recolored(walked: readonly Walked[], neighbours: Neighbours, frame: EffectFrame, drawn: Drawn): Iterable<Segment> {
+  private *_recolored(current: readonly Segment[], { walked, neighbours, drawn, handedCells }: ColorDrawing, frame: EffectFrame): Iterable<Segment> {
     // [LAW:one-source-of-truth] Every cell but a join cell that follows its
     // neighbours is painted first, so that cell is resolved from the cells
     // beside it as the effect left them, wherever in the frame they fall.
-    const drawings = walked.map(({ look, glyphs }): Drawing | undefined => {
+    const drawings = walked.map(({ look }, i): Drawing | undefined => {
       if (look === undefined) return undefined;
       const joined = joinedCell(look.style.anchor);
       if (joined?.follows === true) return { joined };
       const from: CellLook = { fg: look.pair.fg, bg: look.pair.bg, attributes: look.attributes };
-      return { painted: glyphs.map(({ cell, width }) => (cell === undefined ? from : returned(frame(from, handed(listedCell(cell, width, look.pair, look.seam), this.key))))) };
+      return { painted: handedCells[i]!.map((cell) => cell === undefined ? from : returned(frame(from, cell))) };
     });
     // A neighbour the frame shows, as the effect left it.
     const painted = ({ look, segment, glyph }: SeenNeighbour): CellColors => {
@@ -328,7 +346,8 @@ export class Recolored implements Renderable, Measurable {
       if (drawing === undefined || !("painted" in drawing)) throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
       return onScreen(drawing.painted[glyph]!, look.pair.reverse);
     };
-    for (const [i, { segment, look, glyphs }] of walked.entries()) {
+    for (const [i, { look, glyphs }] of walked.entries()) {
+      const segment = current[i]!;
       const drawing = drawings[i];
       const sides = neighbours.get(i);
       if (look === undefined || drawing === undefined) yield segment;
@@ -346,7 +365,7 @@ export class Recolored implements Renderable, Measurable {
     // stay one run. A cell the effect gave its neighbour's look is drawn as
     // that neighbour was.
     const runs: { text: string; cells: number; colors: CellColors; attributes: CellAttributes; drawn: DrawnColors }[] = [];
-    for (const [k, { glyph }] of glyphs.entries()) {
+    for (const [k, { glyph, width }] of glyphs.entries()) {
       const now = moved[k]!;
       // Back from the screen to the style's slots: the same swap undoes itself.
       const colors = onScreen(now, pair.reverse);
@@ -354,10 +373,10 @@ export class Recolored implements Renderable, Measurable {
       const writes = last !== undefined && sameColors(last.colors, colors) ? last.drawn : this.respec(wire, slots, colors, drawn);
       if (last !== undefined && writesAlike(last.drawn, writes) && sameAttributes(last.attributes, now.attributes)) {
         last.text += glyph;
-        last.cells += cellLen(glyph);
+        last.cells += width;
         last.colors = colors;
       } else {
-        runs.push({ text: glyph, cells: cellLen(glyph), colors, attributes: now.attributes, drawn: writes });
+        runs.push({ text: glyph, cells: width, colors, attributes: now.attributes, drawn: writes });
       }
     }
     if (runs.every((run) => writesAlike(run.drawn, wire) && sameAttributes(run.attributes, attributes))) {
@@ -517,6 +536,8 @@ export class Effected implements Animation<Renderable> {
    * moved slot is written with.
    */
   static shows(pair: Pair, to: CellColors, depth: ColorDepth, terminal: TerminalColors): CellColors {
+    // Truecolor writes opaque RGB exactly in both slots, including under reverse.
+    if (depth === ColorDepth.TRUECOLOR && to.fg.alpha === 1 && to.bg.alpha === 1 && pair.fg.alpha === 1 && pair.bg.alpha === 1) return to;
     const from = onScreen(pair, pair.reverse);
     const moved = movedSpecs(from, onScreen(to, pair.reverse), depth, terminal);
     return onScreen({ fg: moved.fg?.getTruecolor(terminal, true) ?? from.fg, bg: moved.bg?.getTruecolor(terminal, false) ?? from.bg }, pair.reverse);
@@ -542,8 +563,15 @@ export function cellSeed(key: string, row: number, col: number): number {
  * another key's.
  */
 function seedOf(key: string, place: readonly [row: number, col: number] | readonly [name: string]): number {
-  return fnv1aUnit(JSON.stringify([key, ...place]));
+  // The JSON of `[key, ...place]` is the key's prefix, then the place's
+  // spelling; the prefix is hashed once a key (`fnv1aAfter`), and each place
+  // carries it on, which hashes the whole.
+  const rest = place.length === 2 ? `${Number.isFinite(place[0]) ? place[0] : "null"},${Number.isFinite(place[1]) ? place[1] : "null"}]` : `${JSON.stringify(place[0])}]`;
+  return fnv1aUnit(rest, keyPrefixes.get(key, (named) => fnv1aAfter(`[${JSON.stringify(named)},`)));
 }
+
+/** The hash state after each key's `[key,` prefix (`seedOf`). */
+const keyPrefixes = new Memo<Fnv1aState>();
 
 /** `cell` as `Drawn.all` lists it, `width` columns wide, drawn in `pair`, `seam` if a separator drew it. */
 function listedCell(cell: Placed, width: number, pair: Pair, seam: boolean): ListedCell {
@@ -633,7 +661,7 @@ export function walkGlyphs(segments: readonly Segment[]): (readonly WalkedGlyph[
     const boxFrame = segment.style?.boxFrame;
     // Cells into the segment, as `base.shiftedBy` counts them in the render.
     let into = 0;
-    return [...graphemes(segment.text)].map((glyph) => {
+    return graphemes(segment.text).map((glyph) => {
       const cell = glyph === "\n" ? undefined : { row, col, anchor: anchor && shiftAnchor(anchor, into), boxFrame };
       const width = cellLen(glyph);
       [row, col] = glyph === "\n" ? [row + 1, 0] : [row, col + width];
@@ -727,10 +755,11 @@ function neighboursOf(walked: readonly Walked[], depth: ColorDepth, terminal: Te
   const neighbours = new Map<number, Sides>();
   walked.forEach(({ look, glyphs }, segment) => {
     const joined = look === undefined ? undefined : joinedCell(look.style.anchor);
-    const placed = glyphs.flatMap(({ cell, width }) => (cell === undefined ? [] : [{ cell, width }]));
-    const [first] = placed;
+    if (look === undefined || joined?.follows !== true) return;
+    const placed = glyphs.flatMap(({ cell, width }) => cell === undefined ? [] : [{ cell, width }]);
+    const first = placed[0];
     // A join cell that draws no cell shows nothing an effect could move.
-    if (look === undefined || joined?.follows !== true || first === undefined) return;
+    if (first === undefined) return;
     const cells = placed.map(({ cell }) => cell);
     const read = (side: JoinSideName): Neighbour | null => {
       const reads = joined.reads[side];
@@ -898,7 +927,13 @@ function writesAlike(a: DrawnColors, b: DrawnColors): boolean {
 }
 
 function slotWritesAlike(a: ColorSpec | undefined, b: ColorSpec | undefined, foreground: boolean): boolean {
-  return a === b || written(a, foreground) === written(b, foreground);
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  if (a.type === ColorDepth.TRUECOLOR && b.type === ColorDepth.TRUECOLOR) {
+    const x = a.value!, y = b.value!;
+    return x.red === y.red && x.green === y.green && x.blue === y.blue;
+  }
+  return written(a, foreground) === written(b, foreground);
 }
 
 function written(spec: ColorSpec | undefined, foreground: boolean): string {

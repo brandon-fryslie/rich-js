@@ -63,7 +63,10 @@ import { ensureContrast } from "../themes/colorMath.js";
 import type { ColorRamp } from "../themes/ramp.js";
 import { Effected, type CellAttributes, type CellColors, type Drawn, type Effect, type EffectCell, type EffectFrame, type ListedCell, type Pair, type Placed } from "./effect.js";
 
-/** What a loop does to one color at strength `w` in [0, 1]: at 0, nothing. */
+/**
+ * What a loop does to one color at strength `w` in [0, 1]: at 0, nothing. A
+ * built-in light remembers its colours at the strengths already used.
+ */
 export type ColorModifier = (color: ColorRgba, w: number) => ColorRgba;
 
 /**
@@ -109,7 +112,8 @@ export const strengthOf = (field: number): number => Math.round(clamp01(field) *
  * renderer draws through and a test measures through.
  */
 export function drawnColor(touch: ColorModifier, color: ColorRgba, field: number, share: number): ColorRgba {
-  return touchedAt(touch, color, share * strengthOf(field));
+  const weight = share * strengthOf(field);
+  return weight === 0 ? color : touch(color, weight);
 }
 
 /** What 8-bit rounding of an OKLCH round trip can cost a contrast ratio. */
@@ -210,7 +214,7 @@ export function onColors(loop: Loop, colors?: ReadonlySet<string>): Effect {
   const settle = (drawn: Drawn): ReadonlyMap<string, number> => {
     const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled.get(drawn.terminal, () => new Memo(1)).get(key, () => shares(drawn, lit, loop.touch));
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle));
 }
@@ -228,9 +232,12 @@ function drawnKey({ depth, pairs }: Drawn): string {
  * (header), and a name this file imports from `./effect.js` is one the
  * package exports.
  */
-function pairKey({ fg, bg, terminal, reverse }: Pair): string {
-  return `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse}`;
+function pairKey(pair: Pair): string {
+  return pairKeys.get(pair, ({ fg, bg, terminal, reverse }) => `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse}`);
 }
+
+/** Each pair's key, spelled once: every cell of a segment is handed the segment's one pair. */
+const pairKeys = new WeakMemo<string, Pair>();
 
 /**
  * A ramp laid across the element: each lit cell's ink is the color `ramp`
@@ -299,6 +306,7 @@ export function atShares(loop: Loop, share: (drawn: Drawn) => ReadonlyMap<string
       const field = loop.field(t, drawn);
       return (look, cell) => {
         const value = field(cell);
+        if (value === 0) return look;
         // [LAW:one-source-of-truth] A share belongs to the color the element drew; the touch falls on what is there now.
         const moved = (side: Side): ColorRgba => drawnColor(loop.touch, look[side], value, cell.pair.terminal[side] ? 0 : (shared.get(cell.pair[side].hex) ?? 0));
         return { ...look, fg: moved("fg"), bg: moved("bg") };
@@ -343,12 +351,11 @@ function onlySlots(depth: ColorDepth): boolean {
 }
 
 /**
- * `color` under `touch` at strength `w`, and at strength 0 the color itself,
- * exactly: an OKLCH round trip can land a step off, and at 16 colors a step
- * off is another slot.
+ * A color exactly, as a key: an opaque one's channels as one number, a
+ * translucent one's spelled out with its alpha, so no two colors share one.
  */
-function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba {
-  return w === 0 ? color : touch(color, w);
+function colorKey({ red, green, blue, alpha }: ColorRgba): string | number {
+  return alpha === 1 ? (red << 16) | (green << 8) | blue : `${red},${green},${blue},${alpha}`;
 }
 
 /**
@@ -454,10 +461,11 @@ function blend(from: Oklch, to: Oklch, w: number): Oklch {
  */
 export function light(glow: ColorRgba): ColorModifier {
   const to = Oklch.fromRgba(glow);
-  return (color, w) => {
+  const colors = new WeakMemo<Memo<ColorRgba, number>, ColorRgba>();
+  return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
     const from = Oklch.fromRgba(color);
     return blend(from, new Oklch(Math.max(from.l, to.l), to.c, to.h, to.alpha), w).toRgba();
-  };
+  });
 }
 
 /**
@@ -481,27 +489,39 @@ const lasts = (shape: SwellShape, k: number): number => k * shape[shape.length -
  */
 function swell(shape: SwellShape, s: number, k: number): number {
   const p = s / k;
-  const to = shape.findIndex(([turn]) => p < turn);
-  if (!(p > 0) || to < 0) return 0;
+  if (!(p > 0 && p < shape[shape.length - 1]![0])) return 0;
+  let to = 0;
+  while (p >= shape[to]![0]) to++;
   const [t0, l0] = to === 0 ? [0, 0] : shape[to - 1]!;
   const [t1, l1] = shape[to]!;
   return k * (l0 + ((l1 - l0) * (1 - Math.cos((Math.PI * (p - t0)) / (t1 - t0)))) / 2);
 }
 
-/**
- * How much of a swell's light has been given by `s`, in [0, 1]: `swell`'s own
- * running integral over its whole, by the midpoint rule, so the two cannot
- * disagree. Paced by it, a motion is quickest at the swell's height and still
- * at both its ends. `k` is above 0.
- */
-function given(shape: SwellShape, s: number, k: number): number {
-  const whole = lasts(shape, k);
-  const area = (to: number): number => {
-    let sum = 0;
-    for (let i = 0; i < 24; i++) sum += swell(shape, ((i + 0.5) / 24) * to, k);
-    return sum * to;
+/** Normalized integral of the piecewise raised cosine used by swell.
+ * Dividing time by strength cancels both amplitude and duration. */
+function integratedSwell(shape: SwellShape): (phase: number) => number {
+  let total = 0;
+  let start = 0;
+  let level = 0;
+  const pieces = shape.map(([end, next]) => {
+    const width = end - start;
+    const mean = (level + next) / 2;
+    const scale = ((next - level) / 2) * width / Math.PI;
+    const piece = { start, end, mean, scale, frequency: Math.PI / width, area: total };
+    total += mean * width;
+    start = end;
+    level = next;
+    return piece;
+  });
+  return (phase) => {
+    if (phase <= 0) return 0;
+    for (const piece of pieces) {
+      if (phase >= piece.end) continue;
+      const x = phase - piece.start;
+      return (piece.area + piece.mean * x - piece.scale * Math.sin(piece.frequency * x)) / total;
+    }
+    return 1;
   };
-  return area(Math.min(Math.max(s, 0), whole)) / area(whole);
 }
 
 /**
@@ -531,12 +551,22 @@ function lightLoop(what: string, curve: Curve, glow: ColorRgba, z: number, level
  * light from `left` and `top`, so the light rides with an element whose
  * first column moves, as centred words that change length do.
  */
-function bounds(drawn: Drawn): { left: number; top: number; width: number; height: number } {
-  const cells = drawn.cells();
-  const [left, right] = extent(cells.map((cell) => cell.col));
-  const [top, bottom] = extent(cells.map((cell) => cell.row));
-  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+function bounds(drawn: Drawn): Extents {
+  return extents.get(drawn, (drawing) => {
+    const cells = drawing.cells();
+    const [left, right] = extent(cells.map((cell) => cell.col));
+    const [top, bottom] = extent(cells.map((cell) => cell.row));
+    return { left, top, width: right - left + 1, height: bottom - top + 1 };
+  });
 }
+
+interface Extents {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+const extents = new WeakMemo<Extents, Drawn>();
 
 /**
  * The events out at `t` of a loop that sets one off a slot, slots `slot`
@@ -700,6 +730,7 @@ export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number)
         // Where two passes overlap the brighter wins, so light never doubles up.
         let lit = 0;
         for (const { strength, centre } of passes) lit = Math.max(lit, strength * bump((col - centre) / width));
+        if (lit === 0) return 0;
         const row = cell.row - top + z;
         const current = 0.8 * noise(col * 0.05, row * 0.3 + 1.3, t * 0.02);
         const caustic = (ripple(col * 0.21 + current, row * 0.9, t * 0.022) * ripple(col * 0.33 + 9.1 - current, row * 0.7, t * 0.018 + 4.2)) ** 2;
@@ -743,6 +774,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     const HOP = 5;
     const GLIDE = 4;
     const TURN = curve.seconds;
+    const glide = integratedSwell(FLASH);
     // How far from its slot's middle a firefly's light can reach a cell: its
     // home's jitter, a hop, a glide, its wander, and its halo; across rows,
     // its wander and its halo, which counts a row as two columns.
@@ -753,19 +785,21 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     // event: whether it comes, how bright, when in its turn and where are its
     // own. Between flashes the firefly is dark, so where it moves to is never
     // seen moving.
-    const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } => {
+    const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } | undefined => {
       const id = i * 4.9 + k * 31.7 + 0.3 + z;
-      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       // Out of step with every other firefly from the first moment.
       const u = t + hash(i + k * 1013, 0.7 + z) * TURN;
       const n = Math.floor(u / TURN);
       const draw = draws(n, id);
       // A dark turn is a flash with no light: it keeps its length, so
       // every flash is timed alike.
-      const lit = draw(0) < 0.15 ? 0 : 1;
+      if (draw(0) < 0.15) return undefined;
       const strength = 0.5 + 0.5 * draw(1);
       const at = draw(2) * (1 - lasts(FLASH, strength));
       const s = u / TURN - n - at;
+      const glow = swell(FLASH, s, strength);
+      if (glow === 0) return undefined;
+      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       // While it glows it drifts a few cells one way or the other, as
       // fast as it is bright: quickest at its height, slowing as it
       // fades — the lit stroke a firefly draws on the dusk. A brighter
@@ -775,10 +809,10 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
           left +
           home * PER +
           HOP * (2 * draw(3) - 1) +
-          GLIDE * strength * (2 * draw(4) - 1) * given(FLASH, s, strength) +
+          GLIDE * strength * (2 * draw(4) - 1) * glide(s / strength) +
           1.5 * noise(id, 0.1, t * 0.035),
         y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
-        glow: lit * swell(FLASH, s, strength),
+        glow,
       };
     };
     return (t, drawn) => {
@@ -799,7 +833,8 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
         const [ka, kb] = [Math.max(k0, Math.ceil(band(cell.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell.row + REACH_ROWS)))];
         for (let k = ka; k <= kb; k++)
           for (let i = ia; i <= ib; i++) {
-            const fly = flies[k - k0]![i - i0]!;
+            const fly = flies[k - k0]![i - i0];
+            if (fly === undefined) continue;
             shine = Math.max(shine, fly.glow * bump(Math.hypot(cell.col - fly.x, 2 * (cell.row - fly.y)) / HALO));
           }
         return shine;
@@ -1287,11 +1322,14 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
     before.set(hex, nth + 1);
     seeds.set(root, drawn.seed(`${hex}:${nth}`));
   });
-  return (cell, hex) => {
-    const seat = seats.get(cell.seam ? `${at(cell.row, cell.col)} ${hex}` : at(cell.row, cell.col));
+  const located = new WeakMemo<number, EffectCell>();
+  const seedFor = (seat: number | undefined, cell: EffectCell, hex: string): number => {
     if (seat === undefined) throw new Error(`wheel: the cell at row ${cell.row}, column ${cell.col} was handed in ${hex}, but Drawn.all lists no such cell`);
     return seeds.get(find(seat))!;
   };
+  return (cell, hex) => cell.seam
+    ? seedFor(seats.get(`${at(cell.row, cell.col)} ${hex}`), cell, hex)
+    : located.get(cell, () => seedFor(seats.get(at(cell.row, cell.col)), cell, hex));
 }
 
 /**
@@ -1307,7 +1345,7 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
  * segment rather than where it sits, so its pace goes with it wherever a
  * layout moves it. Only the stray reads the seed: a seed in the shared turn
  * would step a renamed segment by `360·t·Δ/P`, without bound in `t`.
- * A color keeps its luminance as it turns (`hueTurned`), so every pair of
+ * A color keeps its luminance as it turns (`Oklch.bracketLuminance`), so every pair of
  * words reads at the contrast it rested at; at 256 colors a turned color
  * lands on a color the depth writes, one that keeps every pair of words it
  * is drawn in at its floor (`floorOf`) — its resting contrast or WCAG AA,
@@ -1335,8 +1373,12 @@ export function wheel(curve: Curve, z: number): Effect {
   // Measured from where it stood at the start, as pulse's wander is, so the
   // first frame turns nothing and the second has turned only a frame's worth.
   const turned = (seed: number, t: number): number => (360 * t) / P + curve.swing * STRAY * ((stray(seed, t) - stray(seed, 0)) / 1.5);
-  // A turned color's bounds rest on what a frame draws, never on `t`: settled once for each.
+  // A repeated turn of the same colour and bounds can share its result.
   const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
+  const regions = new WeakMemo<ReturnType<typeof segmentsOf>, Drawn>();
+  // Neighbouring one-degree samples interpolate continuously, including
+  // from 359 degrees through zero. Only RGB output rounds to a byte.
+  const palette = new Memo<readonly [ColorRgba, ColorRgba], number>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     // Whether a slot shows one of the element's colors.
@@ -1345,72 +1387,99 @@ export function wheel(curve: Curve, z: number): Effect {
     // kept: itself if a fill or beside no own color, else the ground beside
     // it. Where it turns is `segmentsOf`'s, not this.
     const boundWith = (color: ColorRgba, other: ColorRgba, theirs: boolean): string => (fills.has(color.hex) || !theirs ? color.hex : other.hex);
-    // The bounds a color turns within, by the color it is bounded with: one bound for every place a frame writes it at.
-    const keyOf = (color: ColorRgba, bound: string): string => `${color.hex} ${bound}`;
-    const bounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () =>
-      turnedBounds(drawn.pairs, depth, (pair, side) => {
-        const other = side === "fg" ? "bg" : "fg";
-        return own(pair, side) ? keyOf(pair[side], boundWith(pair[side], pair[other], own(pair, other))) : undefined;
-      }),
-    );
+    // The bounds a color turns within, by the color it is bounded with: one
+    // bound for every place a frame writes it at; none for a side that does
+    // not turn.
+    const boundsKey = (pair: Pair, side: Side): string | undefined => {
+      const other = side === "fg" ? "bg" : "fg";
+      return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : undefined;
+    };
+    const bounds = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
+    // Each pair's bounds key on each side, worked out once a pair: every cell of a segment is handed its one pair.
+    const keys = new WeakMemo<Readonly<Record<Side, string | undefined>>, Pair>();
     // 256 colors writes a turned color as one it has an index for; truecolor
     // as one of the two either side of its luminance.
     const indexed = measuredIndexed(depth, terminal);
     // Where each cell's colors turn, read off the frame's listing once.
-    const seedAt = segmentsOf(drawn);
+    const seedAt = regions.get(drawn, segmentsOf);
+    // The bounds are measured from the color the element drew; a layer
+    // beneath may have lit it, so they travel with it, and a lit color
+    // turns round its own luminance rather than snapping back unturned.
+    const choose = (color: ColorRgba, rested: ColorRgba, key: string, degrees: number): ColorRgba => {
+      const bound = bounds.get(key) ?? UNBOUNDED;
+      if (bound === STILL || degrees % 360 === 0) return color;
+      const angle = ((degrees % 360) + 360) % 360;
+      const bin = Math.floor(angle);
+      const fraction = angle - bin;
+      const rgb = colorKey(color);
+      const sample = (index: number): readonly [ColorRgba, ColorRgba] => {
+        const compute = (): readonly [ColorRgba, ColorRgba] => index === 0
+          ? [color, color]
+          : Oklch.bracketLuminance(color, relativeLuminance(color), index);
+        return typeof rgb === "number" ? palette.get(index * 0x1000000 + rgb, compute) : compute();
+      };
+      const [d0, b0] = sample(bin);
+      const [d1, b1] = fraction === 0 ? [d0, b0] : sample((bin + 1) % 360);
+      const between = (a: ColorRgba, b: ColorRgba): ColorRgba => {
+        const r = Math.round(a.red + fraction * (b.red - a.red));
+        const g = Math.round(a.green + fraction * (b.green - a.green));
+        const blue = Math.round(a.blue + fraction * (b.blue - a.blue));
+        if (r === a.red && g === a.green && blue === a.blue) return a;
+        if (r === b.red && g === b.green && blue === b.blue) return b;
+        return new ColorRgba(r, g, blue, a.alpha);
+      };
+      const bright = between(b0, b1);
+      const lit = stop(color) - stop(rested);
+      const lo = bound.lo + lit;
+      const hi = bound.hi + lit;
+      if (depth === ColorDepth.TRUECOLOR) {
+        // The bright candidate is the target: if admissible its distance is zero.
+        const light = stop(bright);
+        if (light >= lo && light <= hi) return bright;
+        const dim = between(d0, d1);
+        const dark = stop(dim);
+        if (dark >= lo && dark <= hi) return dim;
+        // Rounding the interpolated channels can move both candidates
+        // across a tight contrast bound. Re-bracket this angle before
+        // returning the resting colour, which can be a distant hue.
+        const exact = Oklch.bracketLuminance(color, relativeLuminance(color), angle);
+        for (const candidate of [exact[1], exact[0]]) {
+          const at = stop(candidate);
+          if (at >= lo && at <= hi) return candidate;
+        }
+        return color;
+      }
+      return nearestWithin(bright, color, indexed, { lo, hi });
+    };
     return Animation.continuous((t): EffectFrame => {
-      // [LAW:one-source-of-truth] A color turned at a seed within a
-      // segment's bounds is written once a frame, wherever it falls: the
-      // key is the bounds' key with the seed, so one entry never serves
-      // two bounds.
-      const written = new Map<string, ColorRgba>();
-      // The bounds are measured from the color the element drew; a layer
-      // beneath may have lit it, so they travel with it, and a lit color
-      // turns round its own luminance rather than snapping back unturned.
-      const choose = (color: ColorRgba, rested: ColorRgba, bound: string, seed: number): ColorRgba => {
-        const turn = hueTurned(color, turned(seed, t));
-        const { lo, hi } = bounds.get(keyOf(rested, bound)) ?? UNBOUNDED;
-        const lit = stop(color) - stop(rested);
-        return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured) : indexed, { lo: lo + lit, hi: hi + lit });
-      };
-      const write = (color: ColorRgba, rested: ColorRgba, bound: string, seed: number): ColorRgba => {
-        const key = `${color.hex} ${keyOf(rested, bound)} ${seed}`;
-        const found = written.get(key) ?? choose(color, rested, bound, seed);
-        written.set(key, found);
-        return found;
-      };
+      // Every cell in a segment turns through the same angle this frame.
+      const regionsAtTime = new Map<number, { degrees: number; turns: Map<string, Map<string | number, ColorRgba>> }>();
       return (shown, cell) => {
         const { pair } = cell;
-        const mine = { fg: own(pair, "fg"), bg: own(pair, "bg") };
-        const turn = (side: Side, other: Side): ColorRgba =>
-          mine[side] ? write(shown[side], pair[side], boundWith(pair[side], pair[other], mine[other]), seedAt(cell, pair[side].hex)) : shown[side];
-        return { ...shown, fg: turn("fg", "bg"), bg: turn("bg", "fg") };
+        const key = keys.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
+        // [LAW:one-source-of-truth] A color is turned once for its bounds, the color it was handed and its angle, wherever it falls.
+        const turn = (side: Side): ColorRgba => {
+          const bound = key[side];
+          if (bound === undefined) return shown[side];
+          const seed = seedAt(cell, pair[side].hex);
+          let region = regionsAtTime.get(seed);
+          if (!region) {
+            region = { degrees: turned(seed, t), turns: new Map() };
+            regionsAtTime.set(seed, region);
+          }
+          let turns = region.turns.get(bound);
+          if (!turns) region.turns.set(bound, turns = new Map());
+          const rgb = colorKey(shown[side]);
+          const found = turns.get(rgb);
+          if (found) return found;
+          const result = choose(shown[side], pair[side], bound, region.degrees);
+          turns.set(rgb, result);
+          return result;
+        };
+        return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
     });
   });
-}
-
-/** A color turned round the hue circle at its luminance (`hueTurned`). */
-interface Turned {
-  /** The turned color, the nearest written stands in for. */
-  readonly looks: ColorRgba;
-  /** The 8-bit colors of the turned hue either side of the luminance, darker first. */
-  readonly either: readonly ColorRgba[];
-}
-
-/**
- * `color` turned `degrees` round the hue circle at its own relative
- * luminance, and at its own chroma where the gamut has it. WCAG contrast is
- * a ratio of luminances, so a pair of colors each turned this way reads at
- * the contrast it did; one turned at its OKLCH lightness instead does not,
- * since equal lightness is not equal luminance across hues. The lightness
- * is found by bisection, as `ensureContrastToward` finds one, and 8-bit
- * rounding lands the luminance between two colors, so both are kept. At 0
- * degrees the color itself, exactly: an OKLCH round trip can land a step
- * off (`touchedAt`).
- */
-function hueTurned(color: ColorRgba, degrees: number): Turned {
-  return degrees === 0 ? { looks: color, either: [color] } : atLuminance(color, degrees, relativeLuminance(color));
 }
 
 /** `color` with its chroma taken out. */
@@ -1419,24 +1488,12 @@ function greyOf(color: ColorRgba): ColorRgba {
   return new Oklch(l, 0, h, alpha).toRgba();
 }
 
-/** `color` turned `degrees` round the hue circle and brought to `luminance`: the two 8-bit colors either side of it. */
-function atLuminance(color: ColorRgba, degrees: number, luminance: number): Turned {
-  const from = Oklch.fromRgba(color);
-  const at = (l: number): ColorRgba => new Oklch(l, from.c, from.h + degrees, from.alpha).toRgba();
-  let [dim, bright] = [0, 1];
-  for (let i = 0; i < 24; i++) {
-    const mid = (dim + bright) / 2;
-    [dim, bright] = relativeLuminance(at(mid)) < luminance ? [mid, bright] : [dim, mid];
-  }
-  return { looks: at(bright), either: [at(dim), at(bright)] };
-}
-
 /**
  * Where a color sits on WCAG's contrast scale: the log of its contrast with
  * black. Two colors' contrast ratio is `exp` of the gap between their
  * stops, so a contrast to keep is a distance a color may move.
  */
-const stop = (color: ColorRgba): number => Math.log(contrastRatio(color, new ColorRgba(0, 0, 0)));
+const stop = (color: ColorRgba): number => Math.log((relativeLuminance(color) + 0.05) / 0.05);
 
 /** Where a color's luminance may land, as `stop`: none is bounded until a pair bounds it. */
 interface Bounds {
@@ -1448,7 +1505,7 @@ const UNBOUNDED: Bounds = { lo: -Infinity, hi: Infinity };
 const STILL: Bounds = { lo: Infinity, hi: -Infinity };
 
 /**
- * The widest 8-bit rounding parts `hueTurned`'s two colors, in stops. They
+ * The widest 8-bit rounding parts the two colors at a luminance, in stops. They
  * are one point of the hue rounded two ways, so they differ by at most a
  * step in each channel, and a channel of a color that dark or light can
  * take a step only so large: worst near a luminance of 0.05, at 3.03% of
@@ -1585,11 +1642,21 @@ function groundBounds(pairs: readonly Pair[], depth: ColorDepth, terminal: Termi
  * one, as a lifecycle places it.
  */
 export function layered(...effects: readonly Effect[]): Effect {
-  const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
+  // What a frame's pairs settle — where each ground may land, and where each
+  // pair a layer moved to some colors lands — kept for every frame drawing
+  // those pairs, so a pair moved to colors an earlier frame moved it to lands
+  // by lookup. [LAW:one-source-of-truth] A landing is a function of the pair,
+  // the colors and what the frame draws, never of the frame.
+  const settled = new WeakMemo<Memo<{ readonly grounds: ReadonlyMap<string, Bounds>; readonly landed: Memo<CellColors> }>, TerminalColors>();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const grounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
+    const { grounds, landed } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words = new Set(drawn.pairs.map(pairKey));
+    const limits = new WeakMemo<{ readonly ground: Bounds; readonly floor: number }, Pair>();
+    const limitsOf = (pair: Pair) => limits.get(pair, () => ({
+      ground: grounds.get(pair.bg.hex) ?? UNBOUNDED,
+      floor: words.has(pairKey(pair)) ? floorOf(pair, depth) : 0,
+    }));
     const offered = depth === ColorDepth.TRUECOLOR ? undefined : measuredIndexed(depth, terminal);
     // `color` as itself if it is within the first of `bounds`, else the nearest
     // color the depth writes there, else the same of the next; as itself where
@@ -1604,7 +1671,7 @@ export function layered(...effects: readonly Effect[]): Effect {
         const inside = (stop: number): boolean => stop >= lo - MEASURE && stop <= hi + MEASURE;
         if (inside(at)) return color;
         const aim = 0.05 * Math.exp(Math.min(hi, Math.max(lo, at))) - 0.05;
-        const found = nearestOf(color, [measured(rested), ...(offered ?? [color, greyOf(color)].flatMap((from) => atLuminance(from, 0, aim).either.map(measured)))].filter(({ stop }) => inside(stop)));
+        const found = nearestOf(color, [measured(rested), ...(offered ?? [color, greyOf(color)].flatMap((from) => Oklch.bracketLuminance(from, aim).map(measured)))].filter(({ stop }) => inside(stop)));
         if (found !== undefined) return found.color;
       }
       return color;
@@ -1613,10 +1680,11 @@ export function layered(...effects: readonly Effect[]): Effect {
       // [LAW:single-enforcer] Every measure below reads the colors as `Effected`
       // writes them: rounded to the depth, and a translucent one laid on what is
       // beneath it, so a color that passes here cannot draw as one that fails.
-      const ground = landing(Effected.shows(pair, moved, depth, terminal).bg, pair.bg, grounds.get(pair.bg.hex) ?? UNBOUNDED);
+      const limit = limitsOf(pair);
+      const ground = landing(Effected.shows(pair, moved, depth, terminal).bg, pair.bg, limit.ground);
       const { fg } = Effected.shows(pair, { fg: moved.fg, bg: ground }, depth, terminal);
-      const floor = floorOf(pair, depth);
-      if (!words.has(pairKey(pair)) || contrastRatio(fg, ground) >= floor) return { fg, bg: ground };
+      const floor = limit.floor;
+      if (contrastRatio(fg, ground) >= floor) return { fg, bg: ground };
       const gap = Math.log(floor);
       const [above, below]: readonly Bounds[] = [{ lo: stop(ground) + gap, hi: Infinity }, { lo: -Infinity, hi: stop(ground) - gap }];
       // The side it stands on, not the one it rested on: a painter's ink may
@@ -1625,16 +1693,16 @@ export function layered(...effects: readonly Effect[]): Effect {
       const [near, far] = stop(fg) >= stop(ground) ? [above, below] : [below, above];
       return { fg: landing(fg, pair.fg, near!, far!), bg: ground };
     };
-    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => {
-      // A color pair lands once a frame, wherever it falls. [LAW:one-source-of-truth]
-      const landed = new Map<string, CellColors>();
-      return (look, cell) => {
-        const moved = frames.reduce((under, frame) => frame(under, cell), look);
-        const key = `${pairKey(cell.pair)} ${moved.fg.hex} ${moved.bg.hex}`;
-        const colors = landed.get(key) ?? floored(cell.pair, moved);
-        landed.set(key, colors);
-        return { ...moved, ...colors };
-      };
+    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => (look, cell) => {
+      const moved = frames.reduce((under, frame) => frame(under, cell), look);
+      if (depth === ColorDepth.TRUECOLOR && moved.fg.alpha === 1 && moved.bg.alpha === 1 && cell.pair.fg.alpha === 1 && cell.pair.bg.alpha === 1) {
+        const { ground, floor } = limitsOf(cell.pair);
+        const at = stop(moved.bg);
+        if (at >= ground.lo - MEASURE && at <= ground.hi + MEASURE && contrastRatio(moved.fg, moved.bg) >= floor) return moved;
+      }
+      const key = `${pairKey(cell.pair)}:${colorKey(moved.fg)}:${colorKey(moved.bg)}`;
+      const colors = landed.get(key, () => floored(cell.pair, moved));
+      return { ...moved, ...colors };
     });
   };
 }

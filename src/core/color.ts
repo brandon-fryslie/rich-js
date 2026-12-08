@@ -11,9 +11,14 @@ import type { Palette } from "../themes/palette.js";
 
 // --- ColorRgba ---
 
-function hex2(byte: number): string {
-  return byte.toString(16).padStart(2, "0");
-}
+const HEX_BYTES: readonly string[] = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+const hex2 = (byte: number): string => HEX_BYTES[byte]!;
+const hexOf = new WeakMemo<string, ColorRgba>();
+
+/** A terminal keeps a match only while the two immutable colours that produced it are in use. */
+type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
+const truecolorMoves = new Memo<ColorSpec, number>();
+const movesMemo = new WeakMemo<Memo<MoveMatches, number>, TerminalColors>();
 
 // [LAW:one-source-of-truth] The one statement of a color byte's range: the
 // constructor asserts it and the string parser reports it, from this predicate.
@@ -56,8 +61,10 @@ export class ColorRgba {
 
   /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
   get hex(): string {
-    const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
-    return this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
+    return hexOf.get(this, ({ red, green, blue, alpha }) => {
+      const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+      return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+    });
   }
 
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
@@ -109,12 +116,23 @@ export const SURFACE_BLACK = new ColorRgba(0, 0, 0);
  * [LAW:one-source-of-truth]
  */
 export function relativeLuminance(c: ColorRgba): number {
-  const ch = (v: number): number => {
-    const x = v / 255;
-    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue);
+  return linearLuminance(CHANNEL_LUMINANCE[c.red]!, CHANNEL_LUMINANCE[c.green]!, CHANNEL_LUMINANCE[c.blue]!);
 }
+
+export function linearLuminance(r: number, g: number, b: number): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * WCAG's linearized channel for each byte a channel can hold (the
+ * constructor holds it to one), worked out once: a contrast is measured for
+ * every candidate a color search tries, and the channel function is the same
+ * expression whichever byte it is handed.
+ */
+export const CHANNEL_LUMINANCE: readonly number[] = Object.freeze(Array.from({ length: 256 }, (_, v) => {
+  const x = v / 255;
+  return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+}));
 
 /**
  * WCAG 2.x contrast ratio between two colors, in [1, 21]. Symmetric — the
@@ -850,8 +868,21 @@ export class ColorSpec {
    * the cube — keeps the spec it was written in.
    */
   static matchMove(was: ColorRgba, now: ColorRgba, depth: ColorDepth, theme: TerminalColors, foreground: boolean): ColorSpec | undefined {
-    const match = ColorSpec.matchOn(now, depth, theme, foreground);
-    return roundingDistance(was, now) <= roundingDistance(match.getTruecolor(theme, foreground), now) ? undefined : match;
+    // A pure function of its five arguments, asked again for every cell a
+    // frame moves to a color an earlier cell or frame moved it to: remembered
+    // per terminal, then per depth and slot, then per pair of colors.
+    if (was === now && now.alpha === 1) return undefined;
+    if (depth === ColorDepth.TRUECOLOR && now.alpha === 1) {
+      if (was.red === now.red && was.green === now.green && was.blue === now.blue) return undefined;
+      const rgb = (now.red << 16) | (now.green << 8) | now.blue;
+      return truecolorMoves.get(rgb, () => ColorSpec.fromRgba(now));
+    }
+    const bySlot = movesMemo.get(theme, () => new Memo());
+    const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
+    return byWas.get(was, () => new WeakMemo()).get(now, () => {
+      const match = ColorSpec.matchOn(now, depth, theme, foreground);
+      return { spec: roundingDistance(was, now) <= roundingDistance(match.getTruecolor(theme, foreground), now) ? undefined : match };
+    }).spec;
   }
 
   /**

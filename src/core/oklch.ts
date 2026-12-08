@@ -21,7 +21,8 @@
  * this file.
  */
 
-import { ColorRgba } from "./color.js";
+import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
+import { WeakMemo } from "./memo.js";
 
 // ---------------------------------------------------------------------------
 // ColorAdjustment — the "key signature" applied during adjustment.
@@ -186,12 +187,15 @@ export class Oklch {
     this.#lab = labOf(c, h);
   }
 
-  /** sRGB → linear → OKLab → polar. Pure; no I/O, no allocation beyond the result. */
+  /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
   static fromRgba(color: ColorRgba): Oklch {
-    const [r, g, b, a] = color.normalized;
-    const lr = srgbToLinear(r);
-    const lg = srgbToLinear(g);
-    const lb = srgbToLinear(b);
+    return coordinates.get(color, Oklch.convert);
+  }
+
+  private static convert(color: ColorRgba): Oklch {
+    const lr = CHANNEL_LUMINANCE[color.red]!;
+    const lg = CHANNEL_LUMINANCE[color.green]!;
+    const lb = CHANNEL_LUMINANCE[color.blue]!;
 
     const lLong = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb;
     const mLong = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb;
@@ -208,7 +212,7 @@ export class Oklch {
     const C = Math.sqrt(aLab * aLab + bLab * bLab);
     const H = wrapHue(Math.atan2(bLab, aLab) * (180 / Math.PI));
 
-    return new Oklch(L, C, hueOf(C, H), a);
+    return new Oklch(L, C, hueOf(C, H), color.alpha);
   }
 
   /**
@@ -219,19 +223,40 @@ export class Oklch {
    * `ColorRgba` or a thrown error.
    */
   toRgba(): ColorRgba {
-    // The normalization boundary the constructor promises: clamp L into [0,1]
-    // and C to non-negative here, so out-of-range intermediates (e.g. c = -0.1
-    // from a mid-pipeline transform) canonicalize to a valid color rather than
-    // flipping hue through a negative chroma. H needs no wrap — the cos/sin in
-    // the conversion are periodic. [LAW:single-enforcer]
-    const l = clamp01(this.l);
-    const c = Math.max(0, this.c);
-    const cInGamut = this.findInGamutChroma(l, c, this.h);
-    const { r, g, b } = this.toLinearRgb(l, cInGamut, this.h);
-    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
-    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
-    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
-    return new ColorRgba(sR, sG, sB, this.alpha);
+    return lineOf(this.c, this.h, this.alpha)(this.l);
+  }
+
+  /** Rotate hue at the source lightness, project onto the requested luminance
+   * plane and contract towards grey where a channel falls outside sRGB.
+   * Return the nearest byte colours on either side of that luminance. */
+  static bracketLuminance(color: ColorRgba, luminance: number, hueShift = 0): readonly [ColorRgba, ColorRgba] {
+    if (!Number.isFinite(luminance) || !Number.isFinite(hueShift)) throw new RangeError("luminance and hue shift must be finite");
+    const from = Oklch.fromRgba(color);
+    const [cos, sin] = labOf(1, from.h + hueShift);
+    const raw = linearRgb(from.l, from.c, cos, sin);
+    const y = clamp01(luminance);
+    const rawY = linearLuminance(raw.r, raw.g, raw.b);
+    // Uniform linear-RGB scaling preserves OKLab hue (its coordinates all
+    // scale by the cube root). Near a cube face, contract towards neutral.
+    const gain = rawY > 0 ? y / rawY : 0;
+    const r = (raw.r - rawY) * gain, g = (raw.g - rawY) * gain, b = (raw.b - rawY) * gain;
+    const low = Math.min(r, g, b), high = Math.max(r, g, b);
+    const scale = Math.min(1, low < -y ? -y / low : 1, high > 1 - y ? (1 - y) / high : 1);
+    const red = byteOf(y + scale * r), green = byteOf(y + scale * g), blue = byteOf(y + scale * b);
+    // The enclosing byte cube has eight corners. Rank their measured
+    // luminances before allocating the two colours the caller can use.
+    const neighbour = (byte: number, linear: number): number =>
+      linear >= CHANNEL_LUMINANCE[byte]! ? Math.min(255, byte + 1) : Math.max(0, byte - 1);
+    const rr = neighbour(red, y + scale * r), gg = neighbour(green, y + scale * g), bb = neighbour(blue, y + scale * b);
+    let dim = 0, bright = 0;
+    let lower = -Infinity, upper = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const light = linearLuminance(CHANNEL_LUMINANCE[i & 1 ? rr : red]!, CHANNEL_LUMINANCE[i & 2 ? gg : green]!, CHANNEL_LUMINANCE[i & 4 ? bb : blue]!);
+      if (light <= y && light > lower) { lower = light; dim = i; }
+      if (light >= y && light < upper) { upper = light; bright = i; }
+    }
+    const corner = (i: number) => new ColorRgba(i & 1 ? rr : red, i & 2 ? gg : green, i & 4 ? bb : blue, color.alpha);
+    return [corner(dim), corner(bright)];
   }
 
   /**
@@ -361,43 +386,95 @@ export class Oklch {
    * rather than once a comparison.
    */
   readonly #lab: readonly [number, number];
+}
 
-  /** Linear-sRGB coordinates for an explicit (l, C, h). Pure; `toRgba` passes
-   * already-normalized values so this never sees out-of-range inputs. */
-  private toLinearRgb(l: number, C: number, h: number): { r: number; g: number; b: number } {
-    const [aLab, bLab] = labOf(C, h);
+const coordinates = new WeakMemo<Oklch, ColorRgba>();
 
-    const lCube = l + 0.3963377774 * aLab + 0.2158037573 * bLab;
-    const mCube = l - 0.1055613458 * aLab - 0.0638541728 * bLab;
-    const sCube = l - 0.0894841775 * aLab - 1.2914855480 * bLab;
+const LAB_TO_LMS = [
+  [0.3963377774, 0.2158037573],
+  [-0.1055613458, -0.0638541728],
+  [-0.0894841775, -1.2914855480],
+] as const;
 
-    const lLong = lCube * lCube * lCube;
-    const mLong = mCube * mCube * mCube;
-    const sLong = sCube * sCube * sCube;
+const LMS_TO_RGB = [
+  [4.0767416621, -3.3077115913, 0.2309699292],
+  [-1.2684380046, 2.6097574011, -0.3413193965],
+  [-0.0041960863, -0.7034186147, 1.7076147010],
+] as const;
 
-    return {
-      r: +4.0767416621 * lLong - 3.3077115913 * mLong + 0.2309699292 * sLong,
-      g: -1.2684380046 * lLong + 2.6097574011 * mLong - 0.3413193965 * sLong,
-      b: -0.0041960863 * lLong - 0.7034186147 * mLong + 1.7076147010 * sLong,
-    };
+/**
+ * Linear-sRGB coordinates for an explicit (l, C) on the hue whose cosine and
+ * sine are `cos` and `sin`; `C * cos` and `C * sin` are OKLab's a and b as
+ * `labOf` spells them. The caller supplies the normalized hue.
+ */
+function linearRgb(l: number, C: number, cos: number, sin: number): { r: number; g: number; b: number } {
+  const aLab = C * cos;
+  const bLab = C * sin;
+
+  const lCube = l + LAB_TO_LMS[0][0] * aLab + LAB_TO_LMS[0][1] * bLab;
+  const mCube = l + LAB_TO_LMS[1][0] * aLab + LAB_TO_LMS[1][1] * bLab;
+  const sCube = l + LAB_TO_LMS[2][0] * aLab + LAB_TO_LMS[2][1] * bLab;
+
+  const lLong = lCube * lCube * lCube;
+  const mLong = mCube * mCube * mCube;
+  const sLong = sCube * sCube * sCube;
+
+  return {
+    r: LMS_TO_RGB[0][0] * lLong + LMS_TO_RGB[0][1] * mLong + LMS_TO_RGB[0][2] * sLong,
+    g: LMS_TO_RGB[1][0] * lLong + LMS_TO_RGB[1][1] * mLong + LMS_TO_RGB[1][2] * sLong,
+    b: LMS_TO_RGB[2][0] * lLong + LMS_TO_RGB[2][1] * mLong + LMS_TO_RGB[2][2] * sLong,
+  };
+}
+
+/**
+ * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
+ * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
+ * precision, more than enough since the next step quantizes to 1/255.
+ */
+function inGamutChroma(l: number, c: number, cos: number, sin: number): number {
+  const direct = linearRgb(l, c, cos, sin);
+  if (inGamut(direct.r, direct.g, direct.b)) return c;
+  let lo = 0;
+  let hi = c;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const probe = linearRgb(l, mid, cos, sin);
+    if (inGamut(probe.r, probe.g, probe.b)) lo = mid;
+    else hi = mid;
   }
+  return lo;
+}
 
-  /**
-   * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
-   * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
-   * precision, more than enough since the next step quantizes to 1/255.
-   */
-  private findInGamutChroma(l: number, c: number, h: number): number {
-    const direct = this.toLinearRgb(l, c, h);
-    if (inGamut(direct.r, direct.g, direct.b)) return c;
-    let lo = 0;
-    let hi = c;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      const probe = this.toLinearRgb(l, mid, h);
-      if (inGamut(probe.r, probe.g, probe.b)) lo = mid;
-      else hi = mid;
-    }
-    return lo;
-  }
+/** Conversion along one hue at the requested lightness. */
+function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
+  const hRad = h * (Math.PI / 180);
+  const cos = Math.cos(hRad);
+  const sin = Math.sin(hRad);
+  return (lightness) => {
+    // The normalization boundary the constructor promises: clamp L into [0,1]
+    // and C to non-negative here, so out-of-range intermediates (e.g. c = -0.1
+    // from a mid-pipeline transform) canonicalize to a valid color rather than
+    // flipping hue through a negative chroma. H needs no wrap — the cos/sin in
+    // the conversion are periodic. [LAW:single-enforcer]
+    const l = clamp01(lightness);
+    const { r, g, b } = linearRgb(l, inGamutChroma(l, Math.max(0, c), cos, sin), cos, sin);
+    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
+    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
+    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
+    return new ColorRgba(sR, sG, sB, alpha);
+  };
+}
+
+const RGB_EDGES: readonly number[] = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
+// One table bin is narrower than the darkest sRGB byte. The bin's lower
+// endpoint gives the answer or its predecessor; one exact edge decides.
+const BYTE_BINS = 4096;
+const BYTE_AT_BIN = Object.freeze(Array.from({ length: BYTE_BINS + 1 }, (_, i) => Math.round(255 * linearToSrgb(i / BYTE_BINS))));
+function byteOf(linear: number): number {
+  const v = clamp01(linear);
+  const byte = BYTE_AT_BIN[Math.floor(v * BYTE_BINS)]!;
+  const edge = RGB_EDGES[byte];
+  if (edge === undefined) return byte;
+  if (Math.abs(v - edge) < 1e-14) return Math.round(255 * linearToSrgb(v));
+  return v < edge ? byte : byte + 1;
 }

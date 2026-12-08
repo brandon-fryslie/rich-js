@@ -52,8 +52,10 @@
  * what the child drew.
  */
 
+import { DrawingMemo } from "./drawing-memo.js";
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
-import { cellLen, graphemes } from "../core/cells.js";
+import { cellLen, graphemes, isPrintableAscii } from "../core/cells.js";
+import { Memo, WeakMemo } from "../core/memo.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
@@ -125,10 +127,11 @@ export class Reglyphed implements Renderable, Measurable {
 
   render(options: RenderOptions): Iterable<Segment> {
     const segments = [...render(this.renderable, options)];
-    const { placed, cells } = placeGlyphs(segments, this.key);
-    const animation = this.effect({ cells, asciiOnly: options.asciiOnly === true });
+    const asciiOnly = options.asciiOnly === true;
+    const { placed, cells } = glyphDrawings.get(this.renderable, this.effect, segments, [this.key], () => placeGlyphs(segments, this.key));
+    const animation = this.effect({ cells, asciiOnly });
     const frame = shownAt(animation, this._t, options);
-    const shown = showGlyphs(placed, frame.value);
+    const shown = showGlyphs(placed, frame.value, this.effect);
     options.onReads?.(this._t, this.key, validityOver(cells.length > 0, frame, this._t));
     return segments.map((segment, i) => (shown[i]!.every((text, j) => text === placed[i]![j]!.glyph) ? segment : new Segment(shown[i]!.join(""), segment.style)));
   }
@@ -185,6 +188,11 @@ export class GlyphEffected implements Animation<Renderable> {
   }
 }
 
+const glyphDrawings = new DrawingMemo<{
+  readonly placed: readonly (readonly PlacedGlyph[])[];
+  readonly cells: readonly GlyphCell[];
+}>();
+
 /** A glyph of what was drawn, and its cell as an effect is handed it; a line break has none. */
 type PlacedGlyph = { readonly glyph: string; readonly cell: GlyphCell | undefined };
 
@@ -202,9 +210,9 @@ function placeGlyphs(segments: readonly Segment[], key: string): { placed: Place
 }
 
 /** What `frame` shows for each placed glyph, held to the contract (`shows`, `standsApart`). */
-function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFrame): string[][] {
+function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFrame, effect: GlyphEffect): string[][] {
   const shown = placed.map((glyphs) => glyphs.map(({ glyph, cell }) => (cell === undefined ? glyph : shows(frame, cell))));
-  standsApart(placed.flat(), shown.flat());
+  standsApart(placed.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
 
@@ -224,7 +232,7 @@ function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFra
  */
 export function reglyphText(text: RichText, effect: GlyphEffect, options: { readonly key: string; readonly asciiOnly: boolean }): Animation<RichText> {
   const { placed, cells } = placeGlyphs([new Segment(text.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame) => rewritten(text, placed[0]!, showGlyphs(placed, frame)[0]!));
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame) => rewritten(text, placed[0]!, showGlyphs(placed, frame, effect)[0]!));
 }
 
 /**
@@ -263,7 +271,10 @@ const BREAKS = pattern(/[\n\t]/);
 function shows(frame: GlyphFrame, cell: GlyphCell): string {
   const text = frame(cell);
   if (text === cell.glyph) return text;
-  if (cellLen(text) !== cellLen(cell.glyph) || BREAKS.test(text) || sanitized(text) !== text) {
+  const valid = isPrintableAscii(text)
+    ? text.length === cellLen(cell.glyph)
+    : cellLen(text) === cellLen(cell.glyph) && !BREAKS.test(text) && sanitized(text) === text;
+  if (!valid) {
     throw new RangeError(
       `a glyph effect turned ${JSON.stringify(cell.glyph)} at row ${cell.row}, column ${cell.col} into ${JSON.stringify(text)}: ` +
         `it must be ${cellLen(cell.glyph)} cell(s) wide, with no line break or control character`,
@@ -271,6 +282,9 @@ function shows(frame: GlyphFrame, cell: GlyphCell): string {
   }
   return text;
 }
+
+// A looping glyph effect repeatedly draws the same short strings at its seams.
+const seamCounts = new WeakMemo<Memo<number>, GlyphEffect>();
 
 /**
  * Every text `frame` changed, in `shown`, stands apart from the texts beside
@@ -283,13 +297,15 @@ function shows(frame: GlyphFrame, cell: GlyphCell): string {
  * by seam, so a child that splits a cluster across its own segments is drawn
  * as it drew it, whatever becomes of the glyph its mark sits on.
  */
-function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[]): void {
-  const fuse = (left: string, right: string): boolean => graphemes(left + right).length < graphemes(left).length + graphemes(right).length;
+function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[], counts: Memo<number>): void {
+  const count = (text: string): number => counts.get(text, (value) => graphemes(value).length);
+  const fuse = (left: string, right: string): boolean => count(left + right) < count(left) + count(right);
   // Whether the text at `i` fuses across its left seam and across its right.
   const seams = (texts: (j: number) => string, i: number): readonly boolean[] => {
     // A line break is no cell, and nothing joins across it.
     const beside = (j: number): string => (placed[j]?.cell === undefined ? "" : texts(j));
     const [before, text, after] = [beside(i - 1), texts(i), beside(i + 1)];
+    if (isPrintableAscii(before) && isPrintableAscii(text) && isPrintableAscii(after)) return [false, false];
     return [fuse(before, text + after), fuse(before + text, after)];
   };
   shown.forEach((text, i) => {
