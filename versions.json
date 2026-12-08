@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "8ac8dce10c920e86e2abf40c186fa64cd3250f48",
+      "timestamp": "2026-12-08T03:29:52.247Z",
+      "commits": [
+        {
+          "sha": "8ac8dce10c920e86e2abf40c186fa64cd3250f48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:27:06-07:00",
+          "message": "0.33.0: a palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq) (#627)"
+        }
+      ]
+    },
+    {
       "version": "pr-626",
       "ref": "refs/pull/626/merge",
       "sha": "c1fd4db3883b206bc6418f7b3b3c96b669f12e7a",
@@ -34,43 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T19:47:08-07:00",
           "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-627",
-      "ref": "refs/pull/627/merge",
-      "sha": "b92c4e111c9c673715ab42d4ff9b8bb27ceb7a8a",
-      "timestamp": "2026-12-08T03:16:07.700Z",
-      "commits": [
-        {
-          "sha": "b92c4e111c9c673715ab42d4ff9b8bb27ceb7a8a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:13:20-07:00",
-          "message": "Merge 4a882ca76a930aa9a8f3627e3a11b8dd1b7d115e into 874ba40c661f46381784744d0b15dd4f64975336\n"
-        },
-        {
-          "sha": "4a882ca76a930aa9a8f3627e3a11b8dd1b7d115e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:12:59-07:00",
-          "message": "0.33.0: a palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq)\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "874ba40c661f46381784744d0b15dd4f64975336",
-      "timestamp": "2026-12-08T03:15:30.358Z",
-      "commits": [
-        {
-          "sha": "874ba40c661f46381784744d0b15dd4f64975336",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:12:43-07:00",
-          "message": "A palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq) (#625)\n\n* A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n\n* Harmony names: one grammar from NAMED, named hues typed total, fans of k>1 span (0,360), hint on a harmony-shaped miss (review pass 1)\n\n* Harmony names: one parser reporting why a name misses; one family type; color spelling (review pass 2)"
         }
       ]
     },
