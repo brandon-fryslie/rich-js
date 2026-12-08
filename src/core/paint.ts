@@ -195,10 +195,41 @@ export interface Renderer {
 }
 
 /**
- * What a painter's output is: a terminal, with the write a lasting change is
- * made through, or not a terminal, where nothing a commit decides is sent.
+ * What a painter's output does with what a commit decides: a terminal sends
+ * each decision as made, through the write a lasting change is made by; an
+ * output that is not a terminal sends none of them.
  */
-type PaintedOutput = { readonly kind: "terminal"; readonly write: (bytes: string) => void } | { readonly kind: "not a terminal" };
+interface PaintedOutput {
+  readonly decide: (decided: TerminalSend) => TerminalSend;
+  readonly write: (bytes: string) => void;
+}
+
+const terminalOutput = (write: (bytes: string) => void): PaintedOutput => ({ decide: (decided) => decided, write });
+
+// [LAW:single-enforcer] What a decision is on an output that is not a
+// terminal: a decision not to send it. Every decision a painter makes passes
+// `decide`, so nothing reaches `write` here.
+const NOT_A_TERMINAL: PaintedOutput = {
+  decide: (decided) => notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`),
+  write: (bytes) => {
+    throw new Error(`a painter whose output is not a terminal sends nothing, and was handed ${JSON.stringify(bytes)} to write`);
+  },
+};
+
+/**
+ * Whether the terminal's title is saved on its title stack: not saved;
+ * saved, with the record that gives it back; or settled for as long as the
+ * painter paints, `because` no push saved it or its pop was withheld.
+ * Settled is a fact about the terminal, not a take: the program's title has
+ * gone over the terminal's unsaved, so a later push would save the program's
+ * own title and its pop would put that back.
+ */
+type TitleSave =
+  | { readonly kind: "unsaved" }
+  | { readonly kind: "saved"; readonly record: Undo }
+  | { readonly kind: "settled"; readonly because: string };
+
+const UNSAVED: TitleSave = { kind: "unsaved" };
 
 /**
  * The one owner of what the terminal is believed to hold between frames:
@@ -212,13 +243,8 @@ class DeclaredState {
   // [LAW:one-source-of-truth] Whoever makes a lasting change holds its
   // record: the painter makes the title push in its commits, its hand-back's
   // included, so it holds the record of saving the terminal's title, and no
-  // host's hand-back order can come between them. Not saved; saved, with the
-  // record that gives it back; or settled for as long as this painter paints
-  // — the push refused, or its pop withheld. Settled is a fact about the
-  // terminal, not a take: once the program's title is taken away it stays
-  // shown, so a later push would save the program's own title and its pop
-  // would put that back.
-  private titleSaved: Undo | "refused" | undefined;
+  // host's hand-back order can come between them.
+  private title: TitleSave = UNSAVED;
 
   constructor(
     // [LAW:one-source-of-truth] Read from whoever holds them at each commit,
@@ -260,23 +286,27 @@ class DeclaredState {
   // goes over it, its push and pop decided together under one read of the
   // features. Once settled it is never saved again.
   private saveTitle(features: TerminalFeatures): void {
-    const push = pick(TITLE_STACK, "push", features);
-    if (this.output.kind === "not a terminal") {
-      features.onSend?.(this.forOutput(push));
-      this.titleSaved = "refused";
-      return;
+    const title = this.title;
+    const push = this.output.decide(pick(TITLE_STACK, "push", features));
+    switch (title.kind) {
+      case "unsaved": {
+        const record = makeLasting(
+          { write: this.output.write, log: (decided) => features.onSend?.(decided) },
+          { made: push, undo: { send: this.output.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } },
+          (held) => (this.title = { kind: "saved", record: held }),
+        );
+        if (record === undefined) this.title = { kind: "settled", because: `no push saved it (${push.reason})` };
+        return;
+      }
+      // [LAW:nothing-unseen] A push not made is a decision too. Saved while
+      // its title is not shown only when the write of its push or pop threw.
+      case "saved":
+        features.onSend?.(notSent(TITLE_STACK.name, `not sent: the write that saved or gave back the terminal's title did not finish, so a push now might save the program's own (would be ${push.reason})`));
+        return;
+      case "settled":
+        features.onSend?.(notSent(TITLE_STACK.name, `not sent: the terminal's title is not saved, ${title.because}, so a push now would save the program's own (would be ${push.reason})`));
+        return;
     }
-    if (this.titleSaved !== undefined) {
-      // [LAW:nothing-unseen] The push not made is a decision too.
-      features.onSend?.(notSent(TITLE_STACK.name, `not sent: the program's title went over the terminal's unsaved, or was not given back, earlier in this run, so a push would save the program's own (would be ${push.reason})`));
-      return;
-    }
-    const record = makeLasting(
-      { write: this.output.write, log: (decided) => features.onSend?.(decided) },
-      { made: push, undo: { send: pick(TITLE_STACK, "pop", features), idempotent: false } },
-      (held) => (this.titleSaved = held),
-    );
-    if (record === undefined) this.titleSaved = "refused";
   }
 
   // The terminal's title given back by its record whenever a commit leaves no
@@ -284,20 +314,18 @@ class DeclaredState {
   // the title's last transition, so a push whose write threw is still undone,
   // or withheld, at the hand-back.
   private giveBackTitle(was: string | undefined, features: TerminalFeatures): void {
-    const saved = this.titleSaved;
-    if (typeof saved === "object") {
-      saved.undo();
-      if (saved.state === "undone") this.titleSaved = undefined;
-    } else if (saved === "refused" && was !== undefined) {
-      // [LAW:nothing-unseen] The pop not sent is a decision too.
-      features.onSend?.(notSent(TITLE_STACK.name, "not sent: the push that would have saved the terminal's title was refused, so the program's title stays shown"));
+    const title = this.title;
+    switch (title.kind) {
+      case "unsaved":
+        return;
+      case "saved":
+        this.title = title.record.undo() === "undone" ? UNSAVED : { kind: "settled", because: "its pop was withheld" };
+        return;
+      case "settled":
+        // [LAW:nothing-unseen] The pop not sent is a decision too.
+        if (was !== undefined) features.onSend?.(notSent(TITLE_STACK.name, `not sent: the terminal's title is not saved, ${title.because}`));
+        return;
     }
-  }
-
-  // [LAW:single-enforcer] What a decision is on this output: itself on a
-  // terminal, and otherwise a decision not to send it.
-  private forOutput(decided: TerminalSend): TerminalSend {
-    return this.output.kind === "terminal" ? decided : notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`);
   }
 
   /** What only a passthrough carried, sent again (`resendWrapped`): a reattached tmux client's terminal has forgotten it. */
@@ -310,7 +338,7 @@ class DeclaredState {
     this.committed = next;
     let bytes = "";
     for (const decided of sends) {
-      const sent = this.forOutput(decided);
+      const sent = this.output.decide(decided);
       bytes += sent.bytes ?? "";
       features.onSend?.(sent);
     }
@@ -366,7 +394,7 @@ export class SurfaceRenderer implements Renderer {
     terminal = true,
   ) {
     this.geometry = GEOMETRY[surface];
-    this.state = new DeclaredState(features, terminal ? { kind: "terminal", write: (bytes) => this.write(bytes) } : { kind: "not a terminal" });
+    this.state = new DeclaredState(features, terminal ? terminalOutput((bytes) => this.write(bytes)) : NOT_A_TERMINAL);
     this.declare = this.state.declare;
   }
 
@@ -532,7 +560,7 @@ export class FinalFrameRenderer implements Renderer {
     private readonly print: (frame: Segment[][]) => void,
     features: () => TerminalFeatures,
   ) {
-    this.state = new DeclaredState(features, { kind: "not a terminal" });
+    this.state = new DeclaredState(features, NOT_A_TERMINAL);
     this.declare = this.state.declare;
   }
 

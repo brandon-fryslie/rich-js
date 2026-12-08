@@ -17,6 +17,7 @@ import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
 import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import type { Undo } from "../../src/core/exit-stack.js";
+import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
 import { replayHost } from "./replay-host.js";
@@ -42,6 +43,8 @@ const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, 
 // that can stop the app from inside a frame.
 class TestApp extends App {
   stopInView = false;
+  // A change's record whose undo the view asks for while it is drawn.
+  undoInView: Undo | undefined;
 
   lastingChange(): Undo | undefined {
     return this.change(() => ({ made: sent(`${ESC}[T+`), undo: { send: sent(`${ESC}[T-`), idempotent: false } }));
@@ -52,6 +55,7 @@ function start(host: ScriptedHost, options: Partial<AppOptions> = {}): { app: Te
   const view: Renderable = {
     render(renderOptions) {
       if (app.stopInView) app.stop();
+      app.undoInView?.undo();
       return new RichText("hi").render(renderOptions);
     },
   };
@@ -278,8 +282,38 @@ describe("the title saved under the app's", () => {
     expect(written).not.toContain(TITLE_POP);
     expect(decided).toHaveLength(3);
     expect(decided[0]).toBe("push?");
-    expect(decided[1]).toContain("was not given back");
+    expect(decided[1]).toContain("a push now might save the program's own");
     expect(decided[2]).toContain("did not finish");
+  });
+});
+
+describe("a lasting change undone early", () => {
+  it("is refused while a frame is drawn, and still undone once at exit", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host);
+    const record = app.lastingChange()!;
+    app.undoInView = record;
+    app.refresh();
+    await expect(done).rejects.toBeInstanceOf(RenderWriteError);
+    expect(record.state).toBe("undone");
+    expect(count(host.output(), `${ESC}[T-`)).toBe(1);
+  });
+});
+
+describe("the title on an output that is not a terminal", () => {
+  it("is neither saved nor given back, and the send log says not a terminal each time", async () => {
+    const decided: TerminalSend[] = [];
+    const onSend = (send: TerminalSend): void => void (send.feature === "title stack" && decided.push(send));
+    const { app, done } = start({ ...scriptedHost({ cols: 20, rows: 4 }), writesToTerminal: false }, { terminalFeatures: { ...kitty, onSend } });
+    app.chrome = { title: "build" };
+    await tick();
+    app.chrome = {};
+    await tick();
+    app.stop();
+    await done;
+    expect(decided).toHaveLength(2);
+    expect(decided.every((send) => send.bytes === undefined && send.reason.includes("not a terminal"))).toBe(true);
+    expect(decided.some((send) => send.reason.includes("stays shown"))).toBe(false);
   });
 });
 

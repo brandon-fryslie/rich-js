@@ -133,6 +133,37 @@ export interface TerminalSend {
 /** A decision to write nothing, and why. */
 export const notSent = (feature: string, reason: string): TerminalSend => ({ feature, bytes: undefined, reason, wrapped: false });
 
+/** Where a decision goes when it is sent: its bytes to the output, then the decision to the send log. */
+export interface SendOutput {
+  write(bytes: string): void;
+  log(decided: TerminalSend): void;
+}
+
+/**
+ * [LAW:single-enforcer] Sends a decision: its bytes written, `written` run as
+ * the write returns, then the decision logged. Every decision sent through
+ * here reaches the log, one whose write threw included, with its arrival
+ * `unknown`: a console's requests and every lasting change. A painter's
+ * commit is logged before its bytes are written, not through here.
+ *
+ * [LAW:no-silent-failure] A log that throws as it records a write that threw
+ * does not hide the write's error: both are raised.
+ */
+export function send(output: SendOutput, decided: TerminalSend, written: () => void = () => {}): void {
+  try {
+    if (decided.bytes !== undefined) output.write(decided.bytes);
+  } catch (error) {
+    try {
+      output.log({ ...decided, arrival: "unknown" });
+    } catch (logged) {
+      throw new AggregateError([error, logged], `${decided.feature}: the write threw, and so did the send log recording it`);
+    }
+    throw error;
+  }
+  written();
+  output.log(decided);
+}
+
 /**
  * One way to write a feature: a sequence, and what is known of who reads it —
  * the terminals known to, or `any`, for a sequence sent whatever the terminal

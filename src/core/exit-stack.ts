@@ -21,36 +21,7 @@
  * entry off a stack, so that undo is `withheld`, and the send log says so.
  */
 
-import { notSent, type TerminalSend } from "./terminal-capabilities.js";
-
-/** Where a decision goes when it is sent: its bytes to the output, then the decision to the send log. */
-export interface SendOutput {
-  write(bytes: string): void;
-  log(decided: TerminalSend): void;
-}
-
-/**
- * [LAW:single-enforcer] Sends a decision: its bytes written, `written` run as
- * the write returns, then the decision logged. Every decision reaches the
- * log, one whose write threw included, with its arrival `unknown`.
- *
- * [LAW:no-silent-failure] A log that throws as it records a write that threw
- * does not hide the write's error: both are raised.
- */
-export function send(output: SendOutput, decided: TerminalSend, written: () => void = () => {}): void {
-  try {
-    if (decided.bytes !== undefined) output.write(decided.bytes);
-  } catch (error) {
-    try {
-      output.log({ ...decided, arrival: "unknown" });
-    } catch (logged) {
-      throw new AggregateError([error, logged], `${decided.feature}: the write threw, and so did the send log recording it`);
-    }
-    throw error;
-  }
-  written();
-  output.log(decided);
-}
+import { notSent, send, type SendOutput, type TerminalSend } from "./terminal-capabilities.js";
 
 /** The send that undoes a lasting change, and whether sending it again, or for a change that never arrived, does no more than sending it once. */
 export interface UndoSend {
@@ -67,11 +38,14 @@ export interface Lasting {
 /** Where one lasting change stands: owed its undo, a write under way or thrown, undone, or left standing because its undo is not safe to send. */
 export type UndoState = "held" | "attempted" | "undone" | "withheld";
 
+/** Where an undo that returned leaves its change: undone, or left standing. A write that throws leaves it `attempted`. */
+export type Undone = Extract<UndoState, "undone" | "withheld">;
+
 /** One lasting change's record, and the handle that undoes it. */
 export interface Undo {
   readonly state: UndoState;
-  /** Writes the undo while it is owed, withholds it once where it is not safe to send, and otherwise does nothing. */
-  undo(): void;
+  /** Writes the undo while it is owed, withholds it once where it is not safe to send, and otherwise does nothing; returns where that leaves the change. */
+  undo(): Undone;
 }
 
 class Change implements Undo {
@@ -82,15 +56,18 @@ class Change implements Undo {
     private readonly undoing: UndoSend,
   ) {}
 
-  undo(): void {
-    if (this.state === "undone" || this.state === "withheld") return;
+  undo(): Undone {
+    if (this.state === "undone" || this.state === "withheld") return this.state;
     if (this.state === "attempted" && !this.undoing.idempotent) {
       this.state = "withheld";
       this.output.log(notSent(this.undoing.send.feature, `not sent: the write that made or undid this change did not finish, and a second ${this.undoing.send.feature} may take what it did not put there (would be ${this.undoing.send.reason})`));
-      return;
+      return this.state;
     }
     this.state = "attempted";
+    // Undone as the write returns, before the log hears it: a hand-back the
+    // log starts finds nothing owed.
     send(this.output, this.undoing.send, () => (this.state = "undone"));
+    return "undone";
   }
 }
 

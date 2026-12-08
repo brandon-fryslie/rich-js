@@ -88,8 +88,11 @@ what the environment infers or what the program declares — a program that runs
 ## The send log
 
 Every decision is reported to `onSend`, including the ones that write nothing,
-each with its reason. A decision whose write threw is reported with `arrival:
-"unknown"`: its bytes may or may not have reached the terminal.
+each with its reason. A console's request, or a lasting change an app makes or
+undoes, whose write threw is reported with `arrival: "unknown"`: its bytes may
+or may not have reached the terminal. What a live display or an app declares
+for a frame (its title, pointer, progress and chrome) is reported as it is
+decided, before the frame is written.
 
 ```ts
 import { Console, Progress, declareCapabilities, type TerminalSend } from "@promptctl/rich-js";

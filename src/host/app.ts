@@ -59,7 +59,7 @@ import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import type { TerminalFeatures, TerminalSend } from "../core/terminal-capabilities.js";
+import { notSent, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -172,10 +172,14 @@ const FOCUS_REPORTS = { on: "\x1b[?1004h", off: "\x1b[?1004l" } as const;
 // so Alt+Shift+1 is `meta+!` as legacy names it, and the base-layout key, so a
 // shortcut is named the same on every layout. A terminal that does not answer
 // keeps legacy keys: the push, and its pop with it, are decided by the
-// terminal's own answer, never by what the features infer.
+// terminal's own answer, never by what the features infer. `unpushed` is why
+// it is not pushed, or `undefined` where the terminal answered.
 const KITTY_KEYBOARD_QUERY = "\x1b[?u";
-const kittyKeyboard = (bytes: string): TerminalSend => ({ feature: "kitty keyboard", bytes, reason: "the terminal answered the kitty keyboard query", wrapped: false });
-const KITTY_KEYBOARD: Lasting = { made: kittyKeyboard("\x1b[>5u"), undo: { send: kittyKeyboard("\x1b[<u"), idempotent: false } };
+const KITTY_KEYBOARD_POP: TerminalSend = { feature: "kitty keyboard", bytes: "\x1b[<u", reason: "undoes the kitty keyboard push", wrapped: false };
+const kittyKeyboard = (unpushed: string | undefined): Lasting => ({
+  made: unpushed === undefined ? { feature: "kitty keyboard", bytes: "\x1b[>5u", reason: "the terminal answered the kitty keyboard query", wrapped: false } : notSent("kitty keyboard", `not sent: ${unpushed}`),
+  undo: { send: KITTY_KEYBOARD_POP, idempotent: false },
+});
 const isKittyKeyboardReply = (reply: TerminalReply): boolean => reply.kind === "csi" && /^\?\d+u$/.test(reply.body);
 
 /**
@@ -678,12 +682,29 @@ export class App implements FrameHost {
    * hand-back to write, on a stop, a failure or a suspend alike. `decide` is
    * handed the features once and returns the change and its undo, so the two
    * are decided together. Returns the record, whose `undo` undoes it early, or
-   * `undefined` where the change sends nothing. Only while the app runs.
+   * `undefined` where the change sends nothing. Only while the app runs, and
+   * never while a frame is drawn: the change and its undo are refused there.
    */
+  // [LAW:single-enforcer] The one door a lasting change reaches the take by,
+  // so the render-pass refusal is here, for the change and for the early undo
+  // it hands out alike. Refused before the record moves: a refusal inside the
+  // write would read as a write that threw, and its pop would be withheld for
+  // good. The unwind runs between passes.
   protected change(decide: (features: TerminalFeatures) => Lasting): Undo | undefined {
     refuseRenderWrite(undefined);
     if (this._phase !== "running") throw new Error(`App.change: an app changes the terminal while it runs, and this one is ${this._phase}`);
-    return this.take.make(decide(this.console.terminalFeatures));
+    const record = this.take.make(decide(this.console.terminalFeatures));
+    return record === undefined
+      ? undefined
+      : {
+          get state() {
+            return record.state;
+          },
+          undo: () => {
+            refuseRenderWrite(undefined);
+            return record.undo();
+          },
+        };
   }
 
   /**
@@ -794,9 +815,15 @@ export class App implements FrameHost {
     if (this.keyboard !== "kitty") return;
     this.ask([KITTY_KEYBOARD_QUERY])
       .then(({ ended, replies }) => {
-        // Pushed only onto the take that asked, while the app still holds it.
-        if (this.take !== take || ended !== "answered" || !replies.some(isKittyKeyboardReply)) return;
-        take.make(KITTY_KEYBOARD);
+        // [LAW:dataflow-not-control-flow] Pushed only onto the take that asked,
+        // while the app still holds it; every other ending is the decision
+        // not to push, logged on the same road.
+        const unpushed =
+          this.take !== take ? "the take that asked has been handed back"
+          : ended !== "answered" ? `the kitty keyboard query ended ${ended}`
+          : !replies.some(isKittyKeyboardReply) ? "the terminal gave no kitty keyboard answer"
+          : undefined;
+        take.make(kittyKeyboard(unpushed));
       })
       .catch((error: unknown) => this.fail(error));
   }
