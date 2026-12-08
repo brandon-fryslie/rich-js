@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-631",
+      "ref": "refs/pull/631/merge",
+      "sha": "664bd44056f92cbda1b6e235cecbb7f726462bf4",
+      "timestamp": "2026-12-08T07:04:37.316Z",
+      "commits": [
+        {
+          "sha": "664bd44056f92cbda1b6e235cecbb7f726462bf4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:01:47Z",
+          "message": "Merge aa3b0fb4ead97a6ed1ee28d4e9f71a7cb622062f into be874b577b7a3f2c00a1c52e468d384723b12123\n"
+        },
+        {
+          "sha": "aa3b0fb4ead97a6ed1ee28d4e9f71a7cb622062f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:01:27-07:00",
+          "message": "A kept change is requests the app decides through its console's gate; a pop that puts back the cursor color makes the painter send it again; terminalColors refuses while the palette is held (rich-control-codes-xh4n.6ch.4jp review pass 2)\n"
+        },
+        {
+          "sha": "630f3dc01cc80375fd22c7d2b3b45f7036aa51ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:22:59-07:00",
+          "message": "The palette is a change kept through App.keep and decided through the console's request gate; frames draw against app.palette, derived at draw time (rich-control-codes-xh4n.6ch.4jp review pass 1)\n"
+        },
+        {
+          "sha": "efafd614d378f66c4864656d3c1f82add973cee4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:59:21-07:00",
+          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "be874b577b7a3f2c00a1c52e468d384723b12123",
@@ -35,35 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T23:42:10-07:00",
           "message": "0.34.0: tide, ember and dapple in the effects catalogue (rich-unfiled-791c.c3qx)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-631",
-      "ref": "refs/pull/631/merge",
-      "sha": "ecc432b3c5469b56f843c8350eaf3ecf4cc12212",
-      "timestamp": "2026-12-08T06:25:33.264Z",
-      "commits": [
-        {
-          "sha": "ecc432b3c5469b56f843c8350eaf3ecf4cc12212",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:23:22Z",
-          "message": "Merge 630f3dc01cc80375fd22c7d2b3b45f7036aa51ec into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
-        },
-        {
-          "sha": "630f3dc01cc80375fd22c7d2b3b45f7036aa51ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:22:59-07:00",
-          "message": "The palette is a change kept through App.keep and decided through the console's request gate; frames draw against app.palette, derived at draw time (rich-control-codes-xh4n.6ch.4jp review pass 1)\n"
-        },
-        {
-          "sha": "efafd614d378f66c4864656d3c1f82add973cee4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:59:21-07:00",
-          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n"
         }
       ]
     },
