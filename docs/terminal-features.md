@@ -158,9 +158,14 @@ app.chrome = { title: "deploy", tabColor: amber, status: { indicator: amber, tex
 
 The title is pushed onto the terminal's title stack before the app's first
 title and popped when the app gives it back, so the window shows the title it
-had before. A terminal without a title stack ignores both, and the app's title
-then stays shown after it exits. tmux keeps a title per pane and has no stack
-to push onto, so under tmux the title is sent natively and is not given back.
+had before. The pop is decided with the push, under the same features, so it
+follows the push's route whatever the app learns about the terminal later. A
+terminal without a title stack ignores both, and the app's title then stays
+shown after it exits. tmux keeps a title per pane and has no stack to push
+onto, so under tmux the title is sent natively and is not given back. A push
+refused that way is not sent later in the same run of the app, even after
+`askTerminalIdentity` finds no tmux, because by then the stack would save the
+app's own title.
 The iTerm2 fields need iTerm2 to be identified or declared under `strict`.
 Behind tmux they go through its passthrough.
 
@@ -196,8 +201,9 @@ names. A click on the notification or one of its buttons comes back to the app
 as `onNotificationClick`, with that id and the 1-based button or none. kitty
 types a click report at whatever reads the terminal next once no app hears it,
 so the app withdraws each notification it asked to hear as it leaves the
-terminal, by stopping or suspending, and a `Console` refuses the click options
-outright. An urgency kitty does not know, a button with no label, or a report
+terminal, by stopping or suspending. The close is decided when the notification
+is raised, so it is sent exactly when that raise owed one, whatever features
+the app is given in between. A `Console` refuses the click options outright. An urgency kitty does not know, a button with no label, or a report
 flag that is not a boolean is a `TypeError` on every terminal, so a bad call
 fails the same way wherever it runs.
 

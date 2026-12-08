@@ -37,13 +37,20 @@ const GUESS = { terminalFeatures: { policy: "bestGuess" } } as const;
 
 // The console an app draws on: the one that raises a notification with a click
 // report, through the same protected road `App.notify` takes.
+// Raises and withdraws as an app does: the notification written at once, and
+// the close decided with it written when it is withdrawn.
 class HeardConsole extends Console {
+  private readonly closes = new Map<string, TerminalSend>();
+
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): string {
-    return this.raise(title, body, options);
+    const { id, raised, close } = this.raise(title, body, options);
+    this.carry(raised);
+    this.closes.set(id, close);
+    return id;
   }
 
   withdrawHeard(id: string): void {
-    this.withdraw(id);
+    this.carry(this.closes.get(id)!);
   }
 }
 

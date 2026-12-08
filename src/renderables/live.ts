@@ -29,6 +29,7 @@ import { frameRate, systemClock, type Clock, type FrameRate } from "../core/cloc
 import { Console } from "../core/console.js";
 import { Segment } from "../core/segment.js";
 import { FinalFrameRenderer, SurfaceRenderer, type FrameSource, type Renderer, type Screen } from "../core/paint.js";
+import { UndoStack } from "../core/undo-stack.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
@@ -152,7 +153,9 @@ export class Live implements FrameHost {
     // on refuses this one with the terminal untouched.
     const held = this._console.claimLiveRegion({ around: (text) => this._stepAround(text) });
     this._held.set(held);
-    this._painter.take();
+    // The painter's lasting changes — the title saved under one a frame
+    // declares — are its own to undo at its hand-back.
+    this._painter.take(new UndoStack({ write: (bytes) => void this._console.file.write(bytes), log: (decided) => this._console.terminalFeatures.onSend?.(decided) }));
     // Nothing is drawn yet, so nothing has said when it changes: the first
     // auto-refresh frame comes at the rate, from now.
     this._wake(held, undrawn(this._clock.now()));

@@ -20,9 +20,10 @@ import type { Height } from "./protocol.js";
 import { segmentsToString, shownOn } from "./render.js";
 import { Segment } from "./segment.js";
 import type { CaretShape } from "./style.js";
-import { notSent, type TerminalFeatures } from "./terminal-capabilities.js";
-import type { TerminalDeclaration } from "./terminal-requests.js";
+import { notSent, pick, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
 import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
+import type { Undo, UndoStack } from "./undo-stack.js";
 
 /**
  * Where a frame is painted. `alternate` is the whole terminal, in the
@@ -171,8 +172,11 @@ export interface Renderer {
    * `RenderOptions.caret`.
    */
   caret(destination: OutputTarget): boolean;
-  /** Take the output. */
-  take(): void;
+  /**
+   * Take the output. `undos` is the take's record of the lasting changes made
+   * to it, the title saved on the terminal's title stack among them.
+   */
+  take(undos: UndoStack): void;
   /**
    * Paint `frame` over the last frame. `frame` is already shaped to its
    * height by whoever set its budget. An empty frame erases the last one.
@@ -202,6 +206,12 @@ export interface Renderer {
 class DeclaredState {
   private pending: TerminalDeclaration[] = [];
   private committed: Committed = NOTHING_COMMITTED;
+  // The take's lasting changes, and what became of saving the terminal's
+  // title under the program's: nothing yet, a push those features refused, or
+  // the push's record, held from the commit that first shows a title to the
+  // one that takes it away.
+  private undos: UndoStack | null = null;
+  private titleSaved: Undo | "refused" | undefined;
 
   constructor(
     // [LAW:one-source-of-truth] Read from whoever holds them at each commit,
@@ -213,6 +223,12 @@ class DeclaredState {
   readonly declare = (declaration: TerminalDeclaration): void => {
     this.pending.push(declaration);
   };
+
+  take(undos: UndoStack): void {
+    this.pending = [];
+    this.undos = undos;
+    this.titleSaved = undefined;
+  }
 
   /**
    * A paint is over, whether or not it reached its commit: what its frame
@@ -226,7 +242,32 @@ class DeclaredState {
   /** The frame's declarations committed, or `wanted`: `handBack` commits the empty state, so what a frame set is taken away. */
   commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): string {
     const features = this.featuresOf();
-    return this.written(commitTerminalState(this.committed, wanted, features), features);
+    const committed = commitTerminalState(this.committed, wanted, features);
+    this.saveTitle(this.committed.sent.title, committed.next.sent.title, features);
+    return this.written(committed, features);
+  }
+
+  // [LAW:one-source-of-truth] The terminal's title is saved as the program's
+  // first goes over it, and given back as the program's is taken away — the
+  // push written now, ahead of the commit's bytes, and its pop decided with it
+  // under the same features. A push those features refuse stands for the
+  // take: taking the title away sends nothing, so the program's stays shown,
+  // and a later push would save it.
+  private saveTitle(was: string | undefined, now: string | undefined, features: TerminalFeatures): void {
+    if ((was === undefined) === (now === undefined) || this.titleSaved === "refused") return;
+    if (now === undefined) {
+      this.titleSaved?.undo();
+      this.titleSaved = undefined;
+      return;
+    }
+    if (this.undos === null) throw new Error("DeclaredState: a title was committed to an output not taken");
+    const pop = { send: this.decided(TITLE_STACK, "pop", features), idempotent: false };
+    this.titleSaved = this.undos.make(this.decided(TITLE_STACK, "push", features), pop) ?? "refused";
+  }
+
+  private decided<A>(feature: TerminalFeature<A>, value: A, features: TerminalFeatures): TerminalSend {
+    const send = pick(feature, value, features);
+    return this.terminal ? send : notSent(send.feature, `not sent: not a terminal (would be ${send.reason})`);
   }
 
   /** What only a passthrough carried, sent again (`resendWrapped`): a reattached tmux client's terminal has forgotten it. */
@@ -257,6 +298,7 @@ class DeclaredState {
   forget(): void {
     this.pending = [];
     this.committed = NOTHING_COMMITTED;
+    this.titleSaved = undefined;
   }
 }
 
@@ -325,8 +367,8 @@ export class SurfaceRenderer implements Renderer {
    * declared yet: what a frame declared after the last take was handed back —
    * a view that suspended its app mid-frame — belongs to no frame of this one.
    */
-  take(): void {
-    this.state.drop();
+  take(undos: UndoStack): void {
+    this.state.take(undos);
     this.write(this.geometry.enter + HIDE_CURSOR);
   }
 
@@ -452,7 +494,9 @@ export class FinalFrameRenderer implements Renderer {
     return false;
   }
 
-  take(): void {}
+  take(undos: UndoStack): void {
+    this.state.take(undos);
+  }
 
   paint(frame: FrameSource): void {
     this.last = frame;

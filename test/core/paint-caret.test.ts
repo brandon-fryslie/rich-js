@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import { ALL_UNDERLINES } from "../../src/core/color.js";
 
 import { SurfaceRenderer } from "../../src/core/paint.js";
+import { UndoStack } from "../../src/core/undo-stack.js";
 import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
 import { Segment, ControlType } from "../../src/core/segment.js";
 import { Style, caretMark, caretMarkOn } from "../../src/core/style.js";
@@ -28,7 +29,7 @@ const field = (before: Segment[] = []): Segment[][] => [[...before, new Segment(
 function painter(): { renderer: SurfaceRenderer; out: () => string } {
   let bytes = "";
   const renderer = new SurfaceRenderer("inline", (written) => (bytes += written), () => ({ capabilities: declareCapabilities([], "other"), policy: "strict", layers: [], onSend: undefined }));
-  renderer.take();
+  renderer.take(new UndoStack({ write: (written) => (bytes += written), log: () => {} }));
   return { renderer, out: () => bytes };
 }
 
