@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const FRAMES = 300;
 const WARM = 30;
 const WIDTH = 200;
+const host = {};
 
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "index.js");
 /** @type {any} */
@@ -68,7 +69,7 @@ if (only !== undefined && !(only in SELECTIONS)) throw new Error(`no selection n
 
 /** ms per frame of `view` drawn from `from`, one frame after another. @param {any} view @param {number} from @param {number} frames */
 function perFrame(view, from, frames) {
-  const draw = (/** @type {number} */ t) => renderToString(view.at === undefined ? view : view.at(t), { width: WIDTH, colorSystem: "truecolor" });
+  const draw = (/** @type {number} */ t) => renderToString(view, { width: WIDTH, colorSystem: "truecolor", frame: { time: t, host } });
   const start = performance.now();
   for (let i = 0; i < frames; i++) draw(from + i / 30);
   return (performance.now() - start) / frames;
