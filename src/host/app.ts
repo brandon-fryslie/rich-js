@@ -57,7 +57,7 @@ import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.
 import { attemptEach } from "../core/attempt.js";
 import { raised } from "../core/attempt-all.js";
 import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
-import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
+import { ExitStack, SAVES_NOTHING, type Lasting, type Made } from "../core/exit-stack.js";
 import { PALETTE, PALETTE_POP, notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState, type TerminalState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
@@ -181,7 +181,7 @@ const KITTY_KEYBOARD_QUERY = "\x1b[?u";
 const KITTY_KEYBOARD_POP: TerminalSend = { feature: "kitty keyboard", bytes: "\x1b[<u", reason: "undoes the kitty keyboard push", wrapped: false };
 const kittyKeyboard = (unpushed: string | undefined): Lasting => ({
   made: unpushed === undefined ? { feature: "kitty keyboard", bytes: "\x1b[>5u", reason: "the terminal answered the kitty keyboard query", wrapped: false } : notSent("kitty keyboard", `not sent: ${unpushed}`),
-  undo: { send: KITTY_KEYBOARD_POP, idempotent: false },
+  undo: { send: KITTY_KEYBOARD_POP, idempotent: false, save: SAVES_NOTHING },
 });
 const isKittyKeyboardReply = (reply: TerminalReply): boolean => reply.kind === "csi" && /^\?\d+u$/.test(reply.body);
 
@@ -256,7 +256,7 @@ class DrawingConsole extends Console {
   // [LAW:single-enforcer] A lasting change the app keeps, and its undo,
   // decided through the one gate every request takes: nothing is changed
   // where no one is at a terminal, or where the output is captured.
-  lasting(decide: (request: DecideRequest) => Lasting): Lasting {
+  lasting(decide: (request: DecideRequest) => Decided): Decided {
     return decide((feature, value) => this.decideRequest(feature, value));
   }
 
@@ -726,7 +726,7 @@ export class App implements FrameHost {
     // OSC 99): until it is closed, a click is typed at whatever reads the
     // terminal. Its close was decided with its raise, and it lasts for this
     // take alone. Elsewhere nothing reports a click, so nothing is left open.
-    if (options.reportClicks === true && close.bytes !== undefined) this.take.exits.make({ made: notification, undo: { send: close, idempotent: true } });
+    if (options.reportClicks === true && close.bytes !== undefined) this.take.exits.make({ made: notification, undo: { send: close, idempotent: true, save: SAVES_NOTHING } });
     else this.console.send(() => decisionWrite(notification));
     return id;
   }
@@ -787,13 +787,8 @@ export class App implements FrameHost {
     const letGo = (): void => {
       refuseRenderWrite(undefined);
       this.kept.delete(kept);
-      // Only while its undo is owed: a second let-go finds it undone and
-      // puts nothing back.
       const made = this.take.made.get(kept);
-      if (made?.kind === "made" && owed(made)) {
-        this.take.exits.undo(made.record);
-        this.restoreUndone([made]);
-      }
+      if (made?.kind === "made") this.take.exits.undo(made.record);
       this.refresh();
     };
     this.kept.add(kept);
@@ -815,19 +810,13 @@ export class App implements FrameHost {
   // terminal holds may be what it is drawn against.
   private make(kept: Kept): void {
     const take = this.take;
-    take.exits.make(this.console.lasting(kept.decide), (made) => {
-      // What the change will put back, saved as its write lands.
-      take.made.set(kept, made.kind === "made" ? { kind: "made", record: made.record, saved: this.painter.saved(kept.restores) } : made);
+    const { made, undo } = this.console.lasting(kept.decide);
+    // What its undo puts back of what the painter commits is saved as the
+    // change lands, and is back as the undo's bytes are written.
+    take.exits.make({ made, undo: { send: undo, idempotent: kept.idempotent, save: () => this.painter.save(kept.restores) } }, (outcome) => {
+      take.made.set(kept, outcome);
       this.refresh();
     });
-  }
-
-  // What the undos that landed put back stands as the painter had it when
-  // each change was made, the last made put back first as the stack unwinds,
-  // so its next commit sends only what differs. `made` is what was owed an
-  // undo just before it was sent; one withheld put nothing back.
-  private restoreUndone(made: readonly MadeKept[]): void {
-    [...made].reverse().filter(({ record }) => record.state === "undone").forEach(({ saved }) => this.painter.restored(saved));
   }
 
   /**
@@ -961,8 +950,6 @@ export class App implements FrameHost {
   private release(): (() => void)[] {
     const take = this.take;
     this.take = this.newTake();
-    // The kept changes this hand-back undoes: those not undone already.
-    const undoing = [...take.made.values()].filter((made): made is MadeKept => made.kind === "made" && owed(made));
     // Whatever answers the terminal sends from here reach whoever holds it next.
     this.owedDa1 = 0;
     const asking = this.asking;
@@ -975,7 +962,6 @@ export class App implements FrameHost {
       // undone here as it was decided, whatever its kind: inside the
       // alternate screen, whose kitty keyboard stack is its own.
       ...take.exits.unwind(),
-      () => this.restoreUndone(undoing),
       () => this.host.write(FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
       // The hand-back commits the empty state: the pointer's default included.
       () => this.painter.handBack(),
@@ -1151,7 +1137,8 @@ export interface LastingRequest<M, U> {
  * the colors the terminal draws in while it holds it, where it sets them.
  */
 interface Kept {
-  readonly decide: (request: DecideRequest) => Lasting;
+  readonly decide: (request: DecideRequest) => Decided;
+  readonly idempotent: boolean;
   readonly stack: TerminalStack | undefined;
   readonly restores: readonly (keyof TerminalState)[];
   readonly colors: TerminalColors | undefined;
@@ -1161,27 +1148,24 @@ interface Kept {
 // requests through the gate the app's console hands it.
 function kept<M, U>({ made, undo, idempotent, restores }: LastingRequest<M, U>, colors: TerminalColors | undefined): Kept {
   return {
-    decide: (request) => ({ made: request(made.feature, made.value), undo: { send: request(undo.feature, undo.value), idempotent } }),
+    decide: (request) => ({ made: request(made.feature, made.value), undo: request(undo.feature, undo.value) }),
+    idempotent,
     stack: made.feature.pushes,
     restores,
     colors,
   };
 }
 
-/** A kept change made on a take: its record, and what the terminal showed of what its undo puts back as it was made. */
-interface MadeKept {
-  readonly kind: "made";
-  readonly record: Undo;
-  readonly saved: Partial<TerminalState>;
+/** A kept change's two requests, decided on one take. */
+interface Decided {
+  readonly made: TerminalSend;
+  readonly undo: TerminalSend;
 }
-
-// Whether a kept change's undo is still to be sent: held, or its outcome unknown.
-const owed = (made: MadeKept): boolean => made.record.state === "held" || made.record.state === "attempted";
 
 /** One take of the terminal: its lasting changes, and what each kept change's make came to on it. */
 interface Take {
   readonly exits: ExitStack;
-  readonly made: Map<Kept, MadeKept | { readonly kind: "refused" }>;
+  readonly made: Map<Kept, Made>;
 }
 
 // What ended, as an ending that threw more than once names it.

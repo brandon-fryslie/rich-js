@@ -47,6 +47,13 @@ const ANY_CHANGE: TerminalFeature<string> = {
   encodings: [{ name: "T", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[T${sign}` }],
 };
 
+// A push any terminal takes, onto its own stack, whose pop puts back the cursor color.
+const CURSOR_SAVING: TerminalFeature<string> = {
+  name: "cursor-saving change",
+  pushes: { name: "the cursor test stack" },
+  encodings: [{ name: "C", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[C${sign}` }],
+};
+
 // A change only kitty takes, and only with nothing between.
 const KITTY_ONLY: TerminalFeature<string> = {
   name: "kitty change",
@@ -63,6 +70,10 @@ class TestApp extends App {
 
   lastingChange(): () => void {
     return this.change({ made: { feature: ANY_CHANGE, value: "+" }, undo: { feature: ANY_CHANGE, value: "-" }, idempotent: false, restores: [] });
+  }
+
+  cursorSavingChange(): () => void {
+    return this.change({ made: { feature: CURSOR_SAVING, value: "+" }, undo: { feature: CURSOR_SAVING, value: "-" }, idempotent: false, restores: ["cursorColor"] });
   }
 
   kittyChange(): () => void {
@@ -196,6 +207,38 @@ describe("every lasting change an app makes", () => {
     await done;
     expect(count(host.output(), `${ESC}[T+`)).toBe(2);
     expect(count(host.output(), `${ESC}[T-`)).toBe(2);
+  });
+
+  it("puts back what each undo restores in the order the undos are sent, a change decided again after another included", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    let cursor: ColorRgba | undefined;
+    const view: Renderable = {
+      render(options) {
+        if (cursor !== undefined) options.declare?.({ kind: "cursor", color: cursor });
+        return new RichText("hi").render(options);
+      },
+    };
+    const app = new TestApp({ host, surface: "alternate", clock: fakeClock(0), view, terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
+    const done = app.run();
+    // Refused on iTerm2, so decided again below, after the change made next.
+    app.setPalette(PALETTE_COLORS);
+    cursor = new ColorRgba(255, 136, 0);
+    app.refresh();
+    await tick();
+    // Saves orange, which its pop puts back.
+    app.cursorSavingChange();
+    cursor = undefined;
+    app.refresh();
+    await tick();
+    // The palette, made now, saves no cursor color.
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    await tick();
+    app.stop();
+    await done;
+    // The unwind pops the palette, then the change, which puts orange back: the hand-back resets it.
+    const output = host.output();
+    expect(output.indexOf(`${ESC}]30101${ST}`)).toBeLessThan(output.indexOf(`${ESC}[C-`));
+    expect(output.slice(output.indexOf(`${ESC}[C-`))).toContain(`${ESC}]112${ST}`);
   });
 
   it("makes a kept change the features refused once features that take it are learned, and undoes it once", async () => {

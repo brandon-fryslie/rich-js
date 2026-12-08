@@ -31,10 +31,22 @@
 
 import { decisionWrite, notSent, plainWrite, type Arrival, type SendOutput, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 
-/** The send that undoes a lasting change, and whether sending it again, or for a change that never arrived, does no more than sending it once. */
+/**
+ * What an undo puts back that someone else holds a record of: called as the
+ * change's write is completed, it saves that, and returns what says it is
+ * back, called once the undo's bytes are written. kitty's color stack, say,
+ * saves the cursor color with a palette and its pop puts it back.
+ */
+export type Save = () => () => void;
+
+/** An undo that puts back nothing anyone else holds a record of. */
+export const SAVES_NOTHING: Save = () => () => {};
+
+/** The send that undoes a lasting change, whether sending it again, or for a change that never arrived, does no more than sending it once, and what it puts back. */
 export interface UndoSend {
   readonly send: TerminalSend;
   readonly idempotent: boolean;
+  readonly save: Save;
 }
 
 /** A lasting change and its undo, decided together under one set of features. */
@@ -78,6 +90,8 @@ class Change implements Undo {
   constructor(
     private readonly undoing: Undoing,
     public state: UndoState,
+    // Says what the undo puts back is back: once, when its bytes are written.
+    private readonly restore: () => void,
   ) {}
 
   undo(): TerminalWrite {
@@ -97,10 +111,14 @@ class Change implements Undo {
   }
 
   // Undone as the write is completed, before the log hears it: a hand-back
-  // the log starts finds nothing owed.
+  // the log starts finds nothing owed. What it puts back is back only where
+  // its bytes were written, and this runs once: an undone record owes nothing.
   private undoWrite(): TerminalWrite {
     const { send } = this.undoing;
-    return decisionWrite(send, (arrival) => (this.state = landed(arrival, "undone")));
+    return decisionWrite(send, (arrival) => {
+      this.state = landed(arrival, "undone");
+      if (arrival === "written") this.restore();
+    });
   }
 }
 
@@ -117,7 +135,7 @@ export function makeLasting({ made, undo }: Lasting, hold: (made: Made) => void)
     return decisionWrite(refused, () => hold({ kind: "refused", refused }));
   }
   const undoing: Undoing = { send: { ...undo.send, bytes: undoBytes }, idempotent: undo.idempotent };
-  return decisionWrite(made, (arrival) => hold({ kind: "made", record: new Change(undoing, landed(arrival, "held")) }));
+  return decisionWrite(made, (arrival) => hold({ kind: "made", record: new Change(undoing, landed(arrival, "held"), undo.save()) }));
 }
 
 /** A run's lasting changes, sent through one output and unwound last made first at exit. */
