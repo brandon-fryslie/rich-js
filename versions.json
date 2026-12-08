@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-634",
+      "ref": "refs/pull/634/merge",
+      "sha": "566f217de222a53aa2fd9ae704c39ffa3079fe3f",
+      "timestamp": "2026-12-08T08:14:44.618Z",
+      "commits": [
+        {
+          "sha": "566f217de222a53aa2fd9ae704c39ffa3079fe3f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:11:37Z",
+          "message": "Merge e3642d4de0a10d387467095599a9ac880c300672 into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
+        },
+        {
+          "sha": "e3642d4de0a10d387467095599a9ac880c300672",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:04:10-07:00",
+          "message": "A color animated inside a frame or a glyph effect stays a paint change, and the docs say which marks the frame hears (rich-animation-27tq.pgm, review pass 1)\n"
+        },
+        {
+          "sha": "56ad535dc932c0e6bd07031709a40eb85a8eb2b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:51:05-07:00",
+          "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-635",
       "ref": "refs/pull/635/merge",
       "sha": "1cdef75a4c79ad88698500e9fbd79292db573064",
@@ -49,28 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T00:48:04-07:00",
           "message": "A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-634",
-      "ref": "refs/pull/634/merge",
-      "sha": "b3b6364398c1b601c32a8e6783da686306de1262",
-      "timestamp": "2026-12-08T07:54:07.339Z",
-      "commits": [
-        {
-          "sha": "b3b6364398c1b601c32a8e6783da686306de1262",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:51:18-07:00",
-          "message": "Merge 538f63be9e5192761a2359752e5bef968167b1a3 into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
-        },
-        {
-          "sha": "538f63be9e5192761a2359752e5bef968167b1a3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:51:05-07:00",
-          "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
         }
       ]
     },
