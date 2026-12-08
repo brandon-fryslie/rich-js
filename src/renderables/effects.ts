@@ -892,7 +892,8 @@ export function ember(curve: Curve, glow: ColorRgba, z: number): Loop {
       const centre = (width - 1) * clamp01(0.5 + 0.8 * noise(t / (2 * P), 4.1, 0.5 + z));
       return (cell) => {
         const col = cell.col - left;
-        const coals = LOW * (0.55 + 0.45 * noise(col * 0.15, (cell.row - top) * 0.6 + 7.3, t / P + z));
+        // `z` on an axis time does not run along, so no element replays another's coals later on.
+        const coals = LOW * (0.55 + 0.45 * noise(col * 0.15, (cell.row - top) * 0.6 + 7.3 + z, t / P));
         const hot = HOT * bump((col + 0.5 - centre) / reach);
         return kindled * clamp01(coals + hot);
       };
