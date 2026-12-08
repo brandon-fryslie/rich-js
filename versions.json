@@ -4,15 +4,22 @@
     {
       "version": "pr-624",
       "ref": "refs/pull/624/merge",
-      "sha": "3cdb17da8870dd03cf634995abe162804371ea8f",
-      "timestamp": "2026-12-08T01:59:35.534Z",
+      "sha": "8f557349dcbc74456e81c066089b5f3547481e51",
+      "timestamp": "2026-12-08T02:23:13.969Z",
       "commits": [
         {
-          "sha": "3cdb17da8870dd03cf634995abe162804371ea8f",
+          "sha": "8f557349dcbc74456e81c066089b5f3547481e51",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:57:44Z",
-          "message": "Merge 5daa6d8f6b9f0decae180162ff273bd2d3629b2f into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+          "timestamp": "2026-12-08T02:20:46Z",
+          "message": "Merge 257b25f5d633f558407d94129d196d9855fdc9b3 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "257b25f5d633f558407d94129d196d9855fdc9b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:20:33-07:00",
+          "message": "Review pass 2 on 3vr: the painter's take ends at the hand-back, a refused title push stays refused across takes, Live hands back whole (rich-app-exit-nieh.3vr, rich-unfiled-791c.a50w)\n\n- DeclaredState holds the take from take() to the end of handBack/forget; a title committed between takes fails loudly.\n- A refused or unfinished title push is settled for the painter's life: a suspend no longer reopens vdg case B. A pop not sent as such a title is taken away is logged.\n- One attempt-each runner (core/attempt.ts) for App and Live: Live's hand-back attempts every step and raises what each threw beside the final frame's error, the frame's first.\n- UndoStack refuses a change once released, and logs a decision whose write threw as of unknown arrival.\n"
         },
         {
           "sha": "5daa6d8f6b9f0decae180162ff273bd2d3629b2f",
