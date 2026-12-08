@@ -60,6 +60,15 @@ describe("a lasting change's record", () => {
     expect(out.logged).toEqual(["not sent push"]);
   });
 
+  it("is not made where its undo sends nothing, since it would stand after the program ends, and the send log says why", () => {
+    const out = output();
+    let held: Undo | undefined;
+    expect(makeLasting(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } }, (record) => (held = record))).toBeUndefined();
+    expect(held).toBeUndefined();
+    expect(out.written).toEqual([]);
+    expect(out.logged).toEqual(["not sent push"]);
+  });
+
   it("is handed to whoever holds it before the write, so a write that throws leaves it held by them, attempted", () => {
     const out = output(new Set(["P"]));
     let held: Undo | undefined;

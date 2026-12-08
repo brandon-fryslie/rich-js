@@ -19,6 +19,12 @@
  * undone is the undo's to say (`idempotent`). A close by id does nothing to a
  * notification that never arrived, while a second pop takes someone else's
  * entry off a stack, so that undo is `withheld`, and the send log says so.
+ *
+ * [LAW:parse-dont-validate] A change is made only with an undo that sends
+ * bytes: `makeLasting` is the one door, and a record's undo is typed to hold
+ * them, so `undone` always means an undo was written. A change whose undo the
+ * features refuse would stand after exit, so it is not made, and the send log
+ * says why.
  */
 
 import { notSent, send, type SendOutput, type TerminalSend } from "./terminal-capabilities.js";
@@ -48,12 +54,18 @@ export interface Undo {
   undo(): Undone;
 }
 
+// An undo that writes: what `makeLasting` makes a record with.
+interface Undoing {
+  readonly send: TerminalSend & { readonly bytes: string };
+  readonly idempotent: boolean;
+}
+
 class Change implements Undo {
   state: UndoState = "attempted";
 
   constructor(
     private readonly output: SendOutput,
-    private readonly undoing: UndoSend,
+    private readonly undoing: Undoing,
   ) {}
 
   undo(): Undone {
@@ -74,15 +86,16 @@ class Change implements Undo {
 /**
  * Makes `lasting`: its record handed to `hold` before the write, so whoever
  * made the change holds it whatever the write does, then the change written.
- * Returns the record, or `undefined` where the decision sends nothing, which
- * is logged all the same and holds no record.
+ * Returns the record, or `undefined` where the change or its undo sends
+ * nothing: the change is then logged as not sent and holds no record.
  */
 export function makeLasting(output: SendOutput, { made, undo }: Lasting, hold: (record: Undo) => void): Undo | undefined {
-  if (made.bytes === undefined) {
-    output.log(made);
+  const undoBytes = undo.send.bytes;
+  if (made.bytes === undefined || undoBytes === undefined) {
+    output.log(made.bytes === undefined ? made : notSent(made.feature, `not sent: its undo would not be (${undo.send.reason}), so it would stand after the program ends (would be ${made.reason})`));
     return undefined;
   }
-  const change = new Change(output, undo);
+  const change = new Change(output, { send: { ...undo.send, bytes: undoBytes }, idempotent: undo.idempotent });
   hold(change);
   send(output, made, () => (change.state = "held"));
   return change;

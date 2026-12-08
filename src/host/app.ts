@@ -10,9 +10,9 @@
  * — is made by `enter`, `notify`, `change` and the painter, and undone by the
  * steps `release` lists, the painter's hand-back among them. A lasting change
  * the app makes (the kitty keyboard, a notification's click report, one a
- * subclass makes through `change`) is held on the take's `ExitStack` with the
- * undo decided with it, so the hand-back unwinds every one in one step and
- * names none of their kinds. The painter holds its own (the title saved).
+ * subclass keeps through `change`, made again on every take) is held on the
+ * take's `ExitStack` with the undo decided with it, so the hand-back unwinds
+ * every one in one step and names none of their kinds. The painter holds its own (the title saved).
  * Stopping, suspending, an error in a frame, a take that fails and the program
  * ending by a signal or a crash all hand the terminal back through that one
  * list, so no exit path can hold a shorter one.
@@ -287,6 +287,8 @@ export class App implements FrameHost {
   // An ask's answer acts only on the take that asked, since a hand-back can
   // run between the answer and its handler.
   private take: ExitStack = this.newTake();
+  // What `change` keeps, made on every take until it is let go.
+  private readonly kept = new Set<Kept>();
   // The pointer's shape the app wants shown, declared on every frame: what the
   // terminal was actually sent is the painter's commit's to remember.
   private pointer: ParsedPointerShape = pointerShape("default");
@@ -668,43 +670,49 @@ export class App implements FrameHost {
    * reads the terminal next. Returns the id a click names. Only while running.
    */
   notify(title: string, body?: string, options: AppNotifyOptions = {}): string {
+    refuseRenderWrite(undefined);
     if (this._phase !== "running") throw new Error(`App.notify: an app notifies while it runs, and this one is ${this._phase}`);
     const { id, notification, close } = this.console.notifyHeard(title, body, options);
-    // A click report is a lasting change: until it is closed, a click is typed
-    // at whatever reads the terminal. Its close was decided with its raise.
-    if (options.reportClicks === true) this.change(() => ({ made: notification, undo: { send: close, idempotent: true } }));
+    // A click report is a lasting change where its close can be sent (kitty's
+    // OSC 99): until it is closed, a click is typed at whatever reads the
+    // terminal. Its close was decided with its raise, and it lasts for this
+    // take alone. Elsewhere nothing reports a click, so nothing is left open.
+    if (options.reportClicks === true && close.bytes !== undefined) this.take.make({ made: notification, undo: { send: close, idempotent: true } });
     else this.console.send(notification);
     return id;
   }
 
   /**
-   * Makes a lasting change to the terminal and holds its undo for this take's
-   * hand-back to write, on a stop, a failure or a suspend alike. `decide` is
-   * handed the features once and returns the change and its undo, so the two
-   * are decided together. Returns the record, whose `undo` undoes it early, or
-   * `undefined` where the change sends nothing. Only while the app runs, and
-   * never while a frame is drawn: the change and its undo are refused there.
+   * Keeps a lasting change on the terminal for as long as the app holds it:
+   * made on every take — now if the app runs, at `run`, and again on each
+   * resume after `suspend` — and undone by every hand-back, on a stop, a
+   * failure or a suspend alike. `decide` is handed each take's features and
+   * returns the change and its undo, so the two are decided together. Returns
+   * the function that undoes it now and makes it no more. Not once the app has
+   * stopped, and never while a frame is drawn: the change and its undo are
+   * refused there.
    */
-  // [LAW:single-enforcer] The one door a lasting change reaches the take by,
-  // so the render-pass refusal is here, for the change and for the early undo
-  // it hands out alike. Refused before the record moves: a refusal inside the
-  // write would read as a write that threw, and its pop would be withheld for
-  // good. The unwind runs between passes.
-  protected change(decide: (features: TerminalFeatures) => Lasting): Undo | undefined {
+  // [LAW:no-ambient-temporal-coupling] What the app keeps is state it holds,
+  // and each take makes it, as each frame declares the title: a resume is a
+  // take like the first. Refused before the record moves: a refusal inside
+  // the write would read as a write that threw, and its pop would be withheld
+  // for good. The unwind runs between passes.
+  protected change(decide: (features: TerminalFeatures) => Lasting): () => void {
     refuseRenderWrite(undefined);
-    if (this._phase !== "running") throw new Error(`App.change: an app changes the terminal while it runs, and this one is ${this._phase}`);
-    const record = this.take.make(decide(this.console.terminalFeatures));
-    return record === undefined
-      ? undefined
-      : {
-          get state() {
-            return record.state;
-          },
-          undo: () => {
-            refuseRenderWrite(undefined);
-            return record.undo();
-          },
-        };
+    if (this._phase === "stopped") throw new Error("App.change: a stopped app has handed its terminal back for good");
+    const kept: Kept = { decide, record: undefined };
+    this.kept.add(kept);
+    if (this._phase === "running") this.make(kept);
+    return () => {
+      refuseRenderWrite(undefined);
+      this.kept.delete(kept);
+      kept.record?.undo();
+    };
+  }
+
+  // A kept change made on this take, under the features the app holds now.
+  private make(kept: Kept): void {
+    kept.record = this.take.make(kept.decide(this.console.terminalFeatures));
   }
 
   /**
@@ -812,6 +820,7 @@ export class App implements FrameHost {
     this.host.setRawMode(true);
     this.painter.take();
     this.host.write(POINTER[this.surface].on + BRACKETED_PASTE.on + FOCUS_REPORTS.on);
+    this.kept.forEach((kept) => this.make(kept));
     if (this.keyboard !== "kitty") return;
     this.ask([KITTY_KEYBOARD_QUERY])
       .then(({ ended, replies }) => {
@@ -993,6 +1002,12 @@ export class App implements FrameHost {
     this.tick();
     this.hear(this.paintHandlers, frame);
   }
+}
+
+/** A change `App.change` keeps: how each take decides it, and the record of this take's. */
+interface Kept {
+  readonly decide: (features: TerminalFeatures) => Lasting;
+  record: Undo | undefined;
 }
 
 // What ended, as an ending that threw more than once names it.

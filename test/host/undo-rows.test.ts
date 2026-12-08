@@ -16,7 +16,6 @@ import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
 import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
-import type { Undo } from "../../src/core/exit-stack.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
@@ -43,10 +42,10 @@ const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, 
 // that can stop the app from inside a frame.
 class TestApp extends App {
   stopInView = false;
-  // A change's record whose undo the view asks for while it is drawn.
-  undoInView: Undo | undefined;
+  // A kept change's undo, which the view asks for while it is drawn.
+  undoInView: (() => void) | undefined;
 
-  lastingChange(): Undo | undefined {
+  lastingChange(): () => void {
     return this.change(() => ({ made: sent(`${ESC}[T+`), undo: { send: sent(`${ESC}[T-`), idempotent: false } }));
   }
 }
@@ -55,7 +54,7 @@ function start(host: ScriptedHost, options: Partial<AppOptions> = {}): { app: Te
   const view: Renderable = {
     render(renderOptions) {
       if (app.stopInView) app.stop();
-      app.undoInView?.undo();
+      app.undoInView?.();
       return new RichText("hi").render(renderOptions);
     },
   };
@@ -136,11 +135,19 @@ describe("every lasting change an app makes", () => {
     expect(count(host.output().slice(before.length), undone)).toBe(1);
   });
 
-  it("is refused a change while the app does not run", () => {
+  it("keeps a change asked for before the app runs for its first take, and refuses one once it has stopped", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const app = new TestApp({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
-    expect(() => app.lastingChange()).toThrow("App.change: an app changes the terminal while it runs, and this one is idle");
+    app.lastingChange();
     expect(host.output()).toBe("");
+    const done = app.run();
+    expect(count(host.output(), `${ESC}[T+`)).toBe(1);
+    app.stop();
+    await done;
+    expect(count(host.output(), `${ESC}[T-`)).toBe(1);
+    const before = host.output();
+    expect(() => app.lastingChange()).toThrow("App.change: a stopped app has handed its terminal back for good");
+    expect(host.output()).toBe(before);
   });
 });
 
@@ -287,16 +294,46 @@ describe("the title saved under the app's", () => {
   });
 });
 
-describe("a lasting change undone early", () => {
-  it("is refused while a frame is drawn, and still undone once at exit", async () => {
+describe("a change the app keeps", () => {
+  const MADE = `${ESC}[T+`;
+  const UNDONE = `${ESC}[T-`;
+
+  it("is made again when the app resumes after a suspend, and undone at each hand-back", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const { app, done } = start(host);
-    const record = app.lastingChange()!;
-    app.undoInView = record;
+    app.lastingChange();
+    const suspended = app.suspend();
+    expect([count(host.output(), MADE), count(host.output(), UNDONE)]).toEqual([1, 1]);
+    host.resume();
+    await suspended;
+    expect([count(host.output(), MADE), count(host.output(), UNDONE)]).toEqual([2, 1]);
+    app.stop();
+    await done;
+    expect(count(host.output(), UNDONE)).toBe(2);
+    expect(host.output().lastIndexOf(UNDONE)).toBeGreaterThan(host.output().lastIndexOf(MADE));
+  });
+
+  it("let go, is undone then and not made again on a resume", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host);
+    const letGo = app.lastingChange();
+    letGo();
+    expect(count(host.output(), UNDONE)).toBe(1);
+    const suspended = app.suspend();
+    host.resume();
+    await suspended;
+    app.stop();
+    await done;
+    expect([count(host.output(), MADE), count(host.output(), UNDONE)]).toEqual([1, 1]);
+  });
+
+  it("is refused its undo while a frame is drawn, and still undone once at exit", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host);
+    app.undoInView = app.lastingChange();
     app.refresh();
     await expect(done).rejects.toBeInstanceOf(RenderWriteError);
-    expect(record.state).toBe("undone");
-    expect(count(host.output(), `${ESC}[T-`)).toBe(1);
+    expect(count(host.output(), UNDONE)).toBe(1);
   });
 });
 
@@ -342,6 +379,7 @@ describe("a notification's click report", () => {
     app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
     app.stop();
     await done;
+    expect(host.output()).toContain("Done");
     expect(host.output()).not.toContain("p=close");
   });
 

@@ -189,9 +189,9 @@ Any of these exits can be asked from inside a frame: a view that calls `stop()`,
 
 ## Lasting changes
 
-Some changes outlast the bytes that make them: the terminal keeps a pushed kitty keyboard mode, a title saved on its title stack, or a notification whose clicks it reports, until something undoes them. The app records each one with its undo, decided together under the same features, and every way it hands the terminal back undoes each once, the last made first. If a write fails part-way, a pop that would take someone else's entry off a stack is not sent, while a close by id still is. The send log records both decisions.
+Some changes outlast the bytes that make them: the terminal keeps a pushed kitty keyboard mode, a title saved on its title stack, or a notification whose clicks it reports, until something undoes them. The app records each one with its undo, decided together under the same features, and every way it hands the terminal back undoes each once, the last made first. A change whose undo would not be sent is not made, since nothing could take it back. If a write fails part-way, a pop that would take someone else's entry off a stack is not sent, while a close by id still is. The send log records each of these decisions.
 
-A subclass makes a change of its own through the protected `change`. It is handed the features once and returns the change and its undo as a `Lasting`; the hand-back undoes it with the app's own, and the record `change` returns undoes it earlier. Like the setters above, `change` and the early undo throw while a frame is drawn.
+A subclass keeps a change of its own through the protected `change`, which is handed each take's features and returns the change and its undo as a `Lasting`. The app makes it on every take it holds: now if it runs, otherwise when `run()` starts, and again on each resume after `suspend()`. Every hand-back undoes it with the app's own changes. The function `change` returns undoes it at once and stops it being made again. `change` throws once the app has stopped, and, like the setters above, `change` and the function it returns throw while a frame is drawn.
 
 ```ts silent
 import type { TerminalSend } from "@promptctl/rich-js";
@@ -206,9 +206,8 @@ const ALTERNATE_SCROLL: Lasting = {
 };
 
 class ScrollingApp extends App {
-  scrollWithTheWheel(): void {
-    this.change(() => ALTERNATE_SCROLL);
-  }
+  // Calling this undoes the mode and stops it being made again.
+  readonly stopScrollingWithTheWheel = this.change(() => ALTERNATE_SCROLL);
 }
 ```
 
