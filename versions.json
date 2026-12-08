@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-631",
+      "ref": "refs/pull/631/merge",
+      "sha": "ecc432b3c5469b56f843c8350eaf3ecf4cc12212",
+      "timestamp": "2026-12-08T06:25:33.264Z",
+      "commits": [
+        {
+          "sha": "ecc432b3c5469b56f843c8350eaf3ecf4cc12212",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:23:22Z",
+          "message": "Merge 630f3dc01cc80375fd22c7d2b3b45f7036aa51ec into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
+        },
+        {
+          "sha": "630f3dc01cc80375fd22c7d2b3b45f7036aa51ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:22:59-07:00",
+          "message": "The palette is a change kept through App.keep and decided through the console's request gate; frames draw against app.palette, derived at draw time (rich-control-codes-xh4n.6ch.4jp review pass 1)\n"
+        },
+        {
+          "sha": "efafd614d378f66c4864656d3c1f82add973cee4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:59:21-07:00",
+          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-630",
       "ref": "refs/pull/630/merge",
       "sha": "8d8ccb47ed881e0da1715cf3cd008e77243fb322",
@@ -77,28 +106,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T14:50:25-07:00",
           "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-631",
-      "ref": "refs/pull/631/merge",
-      "sha": "09b05e74a205658c0451cec7884434fcdab2db2f",
-      "timestamp": "2026-12-08T06:01:48.161Z",
-      "commits": [
-        {
-          "sha": "09b05e74a205658c0451cec7884434fcdab2db2f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:59:45-07:00",
-          "message": "Merge efafd614d378f66c4864656d3c1f82add973cee4 into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
-        },
-        {
-          "sha": "efafd614d378f66c4864656d3c1f82add973cee4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:59:21-07:00",
-          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n"
         }
       ]
     },
