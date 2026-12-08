@@ -288,14 +288,17 @@ const shimmer: Effect = () =>
     };
   });
 
+const labelView = new Effected(new RichText(label), shimmer, { key: "thinking" });
 for (const t of [0, 0.5, 1]) {
-  console.print(new Effected(new RichText(label), shimmer, { key: "thinking" }).at(t));
+  console.print(labelView.at(t));
 }
 ```
 
 ## Time is an argument
 
 Nothing in an effect reads a clock. Whoever draws frames builds the view for each frame's `t`, so the same `t` always draws the same output, at 30 frames a second or one every two seconds. How far along an effect is comes from the [easing and phase vocabulary](/easing): `ease(phase(t))`.
+
+Keep the child and its effect across frames when only time changes. When the child produces the same text, styles and controls, rich-js can reuse the cell positions and the animation prepared for that drawing. An effect factory should therefore derive its animation from the supplied drawing and read time in the animation’s `at(t)`.
 
 ## What a cell knows
 
