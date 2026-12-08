@@ -417,6 +417,25 @@ describe("an exit outside the hand-back's list", () => {
     expect(host.raw()).toBe(false);
   });
 
+  it("a first frame that fails the app and then throws rejects run with both, the failure first", async () => {
+    const host = scriptedHost();
+    const first = new Error("failed");
+    const late = new Error("then thrown");
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      view: () => {
+        app.fail(first);
+        throw late;
+      },
+    });
+    const error = await app.run().then(() => undefined, (thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors).toEqual([first, late]);
+    expect(host.raw()).toBe(false);
+  });
+
   it("a reattach whose resend throws ends the app with that error", async () => {
     const base = scriptedHost();
     const failed = new Error("EPIPE");

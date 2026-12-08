@@ -525,7 +525,18 @@ export class App implements FrameHost {
       this.end("stopped", [error]);
       return ran;
     }
-    this.show();
+    try {
+      this.show();
+    } catch (late) {
+      // [LAW:one-source-of-truth] `run`'s outcome is one promise. An error the
+      // first frame raised after the app ended — `fail` then a throw — joins
+      // what the ending already settled, rather than replacing it and leaving
+      // that rejection unheard.
+      return ran.then(
+        () => Promise.reject(late),
+        (first: unknown) => Promise.reject(raised([first, late])),
+      );
+    }
     return ran;
   }
 
