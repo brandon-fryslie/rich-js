@@ -178,8 +178,10 @@ describe("layered", () => {
       const both = bytes(drawn(subject, layered(turning, shimmering), t, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR).join();
       return [both !== bytes(drawn(subject, turning, t, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR).join(), both !== bytes(drawn(subject, shimmering, t, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR).join()];
     });
+    // Each layer shows at some moment: the wheel's turn comes back round to
+    // within a rounding of rest now and then, so it need not show at every one.
     expect(moved.some(([a]) => a)).toBe(true);
-    expect(moved.every(([, b]) => b)).toBe(true);
+    expect(moved.some(([, b]) => b)).toBe(true);
   });
 
   it("a color one layer turned onto another of the element's is not taken for it", () => {

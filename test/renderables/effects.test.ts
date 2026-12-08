@@ -282,7 +282,7 @@ describe("the wheel", () => {
     expect(hueAt(apart, 0, 1)).not.toBe(hueAt(apart, 2, 1));
   });
 
-  it("paces a segment by where it sits: three runs of one fill at three places stray apart, within the swing", () => {
+  it("gives each segment a pace of its own: three runs of one fill stray apart, within the swing", () => {
     const [a, b] = [fills[0]!, fills[1]!];
     const swing = 0.25;
     const listed = [...run(a, 0, 8), ...run(b, 8, 12), ...run(a, 20, 8), ...run(a, 60, 8)];
@@ -292,13 +292,19 @@ describe("the wheel", () => {
     expect(Math.max(...strays.map(Math.abs))).toBeGreaterThan(3);
   });
 
-  it("a run that grows by a column late in a session moves its hue a little, never a turn", () => {
-    const a = fills[0]!;
-    const [was, grown] = [run(a, 0, 10), run(a, 0, 11)];
-    for (const t of [1e5, 1e5 + 1]) {
-      const moved = Math.abs(strayOf(was, was[3]!, t, 1) - strayOf(grown, grown[3]!, t, 1));
-      expect(moved).toBeLessThan(12);
-    }
+  it("a segment's pace goes with it: a run before it growing, or a segment of another fill appearing, leaves its hue as it was", () => {
+    const [a, b, c] = fills as [ColorRgba, ColorRgba, ColorRgba];
+    // Two runs of `a` with one of `b` between; the later `a` and the `b` are watched.
+    const row = (lead: number, extra: readonly (EffectCell & ListedCell)[]): (EffectCell & ListedCell)[] => {
+      const from = extra.length;
+      return [...extra, ...run(a, from, lead), ...run(b, from + lead, 12), ...run(a, from + lead + 12, 8)];
+    };
+    const watched = (listed: readonly (EffectCell & ListedCell)[]): string[] =>
+      [listed[listed.length - 4]!, listed[listed.length - 14]!].flatMap((cell) => [...[2400, 1e5, 1e5 + 1].map((t) => lookAt(listed, cell, t).bg.hex)]);
+    const was = watched(row(8, []));
+    expect(watched(row(9, []))).toEqual(was);
+    expect(watched(row(21, []))).toEqual(was);
+    expect(watched(row(8, run(c, 0, 5)))).toEqual(was);
   });
 
   it("a gap of the terminal's ground or a separator's seam splits a run; one run turns as one", () => {
@@ -519,15 +525,20 @@ describe("the loops move", () => {
     const onTerminal = { fg: false, bg: true };
     const loop = pulse(curve(3, 0.2), sun, 0);
     const turn = curve(907, 0.25);
+    // The cells on the terminal's ground, as the frame lists them and hands them alike.
+    const onGround = cells.map((cell) => ({ ...cell, pair: { ...colors, terminal: onTerminal, reverse: false } }));
     const effects: [On, On][] = [
       [on(atShares(loop, () => new Map([[ink.hex, 1], [ground.hex, 1]])), NOTHING), on(onInk(loop), NOTHING)],
-      [on(wheel(turn, 0), frame(new Set([ink.hex, ground.hex]), new Set([ground.hex]))), on(wheel(turn, 0), frame(new Set([ink.hex])))],
+      [
+        on(wheel(turn, 0), { ...frame(new Set([ink.hex, ground.hex]), new Set([ground.hex])), all: () => onGround, cells: () => onGround }),
+        on(wheel(turn, 0), frame(new Set([ink.hex]))),
+      ],
     ];
     for (const [effect, withoutGround] of effects) {
       const moments = Array.from({ length: 30 }, (_, i) => 100 + i / 10);
       const moved = moments.flatMap((t) => {
         const shown = effect(t);
-        return cells.map((cell) => shown(colors, { ...cell, pair: { ...colors, terminal: onTerminal, reverse: false } }));
+        return onGround.map((cell) => shown(colors, cell));
       });
       expect(moved).toEqual(moments.flatMap((t) => {
         const shown = withoutGround(t);
@@ -1038,6 +1049,25 @@ describe("a loop lit on what Effected draws", () => {
       expect(seams).toHaveLength(keys.length);
       for (const i of seams) expect(now[i]!.fg.hex).toBe(now[i - 1]!.bg.hex);
       expect(now.some((cell, i) => !sameColor(cell.bg, rest[i]!.bg))).toBe(true);
+    }
+  });
+
+  it("the wheel keeps every item's colors when the one before it grows or another fill's item appears, late in a session", () => {
+    const round = wheel(EFFECT_CURVES.wheel, 0);
+    /** `text` on `fill`, lettered as the strip's items are. */
+    const item = (text: string, fill: ColorRgba): RichText =>
+      new RichText(text, { style: Style.fromColor(ColorSpec.fromRgba(textOn(theme.palette, "text", fill)), ColorSpec.fromRgba(fill)), end: "", noWrap: true });
+    // The first item gains thirteen columns, as a counter gaining digits; an item in a fill no other has appears in front.
+    const grown = new Strip([item(` ${keys[0]}${"0".repeat(13)} `, theme.palette.get(keys[0]!)!), ...items.slice(1)], SEPARATOR_STYLES.powerline);
+    const gated = new Strip([item(" new ", new ColorRgba(200, 110, 60)), ...items], SEPARATOR_STYLES.powerline);
+    // Every cell past the first item, and past the strip's leading cap, which caps whichever item is first.
+    const after = rest.length - ` ${keys[0]} `.length;
+    const past = rest.length - 1;
+    for (const t of [120, 600, 1200, 2400, 1e5]) {
+      const hexes = (strip: Strip, last: number): string[] => cellsOf(new Effected(strip, round, { key: "strip" }).at(t)).slice(-last).map(({ fg, bg }) => `${fg.hex}/${bg.hex}`);
+      const was = hexes(strip, past);
+      expect(hexes(grown, after)).toEqual(was.slice(-after));
+      expect(hexes(gated, past)).toEqual(was);
     }
   });
 
