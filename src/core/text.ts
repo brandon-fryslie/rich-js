@@ -216,10 +216,9 @@ interface TextFormat {
 abstract class TextContent {
   protected readonly _text: State<string>;
   protected readonly _spans = new ListState<Span>();
-  // What `append` has added to `text` since it last closed it, so closing reads
-  // no more than that. Any other write leaves `text` naming an older string, and
-  // the whole is read instead.
-  private readonly _closure = new State<{ readonly text: string; readonly tail: string }>({ text: "", tail: "" });
+  // Only the suffix appended since the last closed fragment can need bidi
+  // controls. Undefined means the whole current text. No previous text is held.
+  private readonly _tail = new State<string | undefined>(undefined);
   protected readonly _format: State<TextFormat>;
   protected readonly _tabSize: TabSize;
 
@@ -240,9 +239,12 @@ abstract class TextContent {
 
   /** The part of the text whose direction state nothing has closed. */
   private _unclosed(): string {
-    const text = this._text.get();
-    const closure = this._closure.get();
-    return closure.text === text ? closure.tail : text;
+    return this._tail.get() ?? this.plain;
+  }
+
+  private _replaceText(text: string, tail?: string): void {
+    this._text.set(text);
+    this._tail.set(tail);
   }
 
   /** The paragraph level this text states, if it states one. */
@@ -264,7 +266,7 @@ abstract class TextContent {
   protected _setPlain(value: string) {
     const clean = sanitized(value);
     const previousLength = this.length;
-    this._text.set(clean);
+    this._replaceText(clean);
     if (clean.length >= previousLength) return;
     // Trim spans that extend beyond new length
     const len = clean.length;
@@ -385,8 +387,7 @@ abstract class TextContent {
       const offset = own.length;
       // Read before anything is appended, so a text appended to itself takes its spans as they were.
       const moved = content._spans.get().map((span) => span.move(offset));
-      this._text.set(own + closed(content._text.get()));
-      this._closure.set({ text: this._text.get(), tail: "" });
+      this._replaceText(own + closed(content._text.get()), "");
       // Its base style becomes a span under its own spans, as the reference's
       // `append` does, so appended text looks as it did alone.
       this._addSpan(offset, this._text.get().length, content._format.get().style);
@@ -396,9 +397,8 @@ abstract class TextContent {
 
     const clean = sanitized(content);
     const start = this._text.get().length;
-    const tail = this._unclosed() + clean;
-    this._text.set(this._text.get() + clean);
-    this._closure.set({ text: this._text.get(), tail });
+    const tail = this._tail.get();
+    this._replaceText(this.plain + clean, tail === undefined ? undefined : tail + clean);
     this._addSpan(start, this._text.get().length, style ?? "");
     return this;
   }
@@ -533,8 +533,7 @@ abstract class TextContent {
 
   /** A new owner of these spans. The spans themselves are immutable. */
   protected _copyInto<T extends TextContent>(result: T): T {
-    result._text.set(this._text.get());
-    result._closure.set(this._closure.get());
+    result._replaceText(this.plain, this._tail.get());
     result._format.set(this._format.get());
     result._spans.shareFrom(this._spans);
     return result;
@@ -600,7 +599,7 @@ abstract class TextContent {
     const padding = sanitized(char ?? " ").repeat(count);
     // Shift all spans right by what the left side gained.
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
-    this._text.set(padding + this._text.get() + padding);
+    this._replaceText(padding + this._text.get() + padding);
     return this;
   }
 
@@ -614,25 +613,25 @@ abstract class TextContent {
     this._spans.set(this._spans.get().map(
       (s) => new Span(expanded.offsetOf(s.start), expanded.offsetOf(s.end), s.style),
     ));
-    this._text.set(expanded.text);
+    this._replaceText(expanded.text);
     return this;
   }
 
   protected _padLeft(count: number, char?: string): this {
     const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
-    this._text.set(padding + this._text.get());
+    this._replaceText(padding + this._text.get());
     return this;
   }
 
   protected _padRight(count: number, char?: string): this {
-    this._text.set(this._text.get() + sanitized(char ?? " ").repeat(count));
+    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count));
     return this;
   }
 
   protected _setLength(length: number): this {
     if (this._text.get().length < length) {
-      this._text.set(this._text.get() + " ".repeat(length - this._text.get().length));
+      this._replaceText(this._text.get() + " ".repeat(length - this._text.get().length));
     } else if (this._text.get().length > length) {
       this._setPlain(this._text.get().slice(0, length));
     }
@@ -641,7 +640,7 @@ abstract class TextContent {
 
   protected _extendStyle(count: number): this {
     const oldLen = this._text.get().length;
-    this._text.set(this._text.get() + " ".repeat(count));
+    this._replaceText(this._text.get() + " ".repeat(count));
     // Extend existing spans to cover new spaces
     this._spans.set(this._spans.get().map((s) =>
       s.end === oldLen ? s.extend(count) : s,
@@ -701,7 +700,7 @@ abstract class TextContent {
 
     if (mode === "right") {
       this._cropRightTo(budget);
-      if (marker) this._text.set(this._text.get() + marker);
+      if (marker) this._replaceText(this._text.get() + marker);
       return this;
     }
 
@@ -709,7 +708,7 @@ abstract class TextContent {
       this._cropLeftTo(budget);
       if (marker) {
         this._spans.set(this._spans.get().map((s) => s.move(marker.length)));
-        this._text.set(marker + this._text.get());
+        this._replaceText(marker + this._text.get());
       }
       return this;
     }
@@ -743,7 +742,7 @@ abstract class TextContent {
         }
       }
     }
-    this._text.set(leftText + marker + rightText);
+    this._replaceText(leftText + marker + rightText);
     this._spans.set(newSpans);
     return this;
   }
@@ -764,7 +763,7 @@ abstract class TextContent {
         return new Span(newStart, newEnd, s.style);
       })
       .filter((s): s is Span => s !== undefined));
-    this._text.set(this._text.get().slice(charIdx));
+    this._replaceText(this._text.get().slice(charIdx));
   }
 
   // --- Alignment ---
@@ -1071,7 +1070,12 @@ export class RichText extends TextContent implements Renderable, Measurable {
 
   withFormat(format: Partial<TextFormat>): RichText {
     const result = this.copy();
-    result._reformat(format.style === undefined ? format : { ...format, style: admitStyle(format.style) });
+    result._reformat({
+      ...format,
+      ...("style" in format && { style: admitStyle(format.style ?? NULL_STYLE) }),
+      ...("end" in format && { end: format.end ?? "\n" }),
+      ...("noWrap" in format && { noWrap: format.noWrap ?? false }),
+    });
     return result;
   }
 
