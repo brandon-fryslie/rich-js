@@ -473,7 +473,7 @@ class HueChannel {
   constructor(r: number, g: number, b: number, u: number, v: number, w: number) {
     this.a = 3 * (r * u + g * v + b * w);
     this.b = 3 * (r * u * u + g * v * v + b * w * w);
-    this.d = r * u ** 3 + g * v ** 3 + b * w ** 3;
+    this.d = r * (u * u * u) + g * (v * v * v) + b * (w * w * w);
     // Stationary points as C/L ratios, so they apply at every lightness.
     const disc = this.b ** 2 - 3 * this.a * this.d;
     const q = -this.b - Math.sign(this.b || 1) * Math.sqrt(disc);
@@ -481,7 +481,7 @@ class HueChannel {
   }
 
   at(l: number, c: number): number {
-    return l ** 3 + c * (this.a * l * l + c * (this.b * l + c * this.d));
+    return l * l * l + c * (this.a * l * l + c * (this.b * l + c * this.d));
   }
 
   dl(l: number, c: number): number {
@@ -702,14 +702,42 @@ class HueLine {
     return new ColorRgba(rgb[0]!, rgb[1]!, rgb[2]!, this.alpha);
   }
 
+  /** Within an increasing, unclipped interval each channel is one cubic in L.
+   * Bisect the rounded bytes directly. Consecutive RGB values prove that
+   * further lightness bits cannot change either colour of the bracket. */
+  private fullChromaBracket(target: number, low: number, high: number): readonly [ColorRgba, ColorRgba] {
+    const [r, g, b] = this.channels;
+    const colorAt = (tick: number): ColorRgba => {
+      const l = tick / RESOLUTION;
+      return new ColorRgba(byteOf(r!.at(l, this.c)), byteOf(g!.at(l, this.c)), byteOf(b!.at(l, this.c)), this.alpha);
+    };
+    let dim = colorAt(low);
+    let bright = colorAt(high);
+    if (relativeLuminance(dim) >= target) return low === 0 ? [dim, this.colorAt(1)] : [this.colorAt(low - 1), dim];
+    if (relativeLuminance(bright) < target) return high === RESOLUTION ? [this.colorAt(high - 1), bright] : [bright, this.colorAt(high + 1)];
+    while (high - low > 1 && bright.red - dim.red + bright.green - dim.green + bright.blue - dim.blue > 1) {
+      const tick = (low + high) >>> 1;
+      const color = colorAt(tick);
+      if (relativeLuminance(color) < target) {
+        low = tick;
+        dim = color;
+      } else {
+        high = tick;
+        bright = color;
+      }
+    }
+    return [dim, bright];
+  }
+
   bracket(target: number): readonly [ColorRgba, ColorRgba] {
-    const estimate = Math.round(this.estimate(target) * RESOLUTION);
     const [start, end] = this.window(target);
-    const monotone = this.increasing(Math.floor(start * RESOLUTION) / RESOLUTION, Math.ceil(end * RESOLUTION) / RESOLUTION);
+    const low = Math.floor(start * RESOLUTION), high = Math.ceil(end * RESOLUTION);
+    if (this.increasing(low / RESOLUTION, high / RESOLUTION)) return this.fullChromaBracket(target, low, high);
+    const estimate = Math.round(this.estimate(target) * RESOLUTION);
     let left = 0, right = RESOLUTION;
     for (;;) {
-      const crossing = this.byteCrossing(target, estimate, left, right, monotone ? start * RESOLUTION : Infinity, end * RESOLUTION);
-      if ((monotone && crossing.brackets) || left + 1 === right) return crossing.pair;
+      const crossing = this.byteCrossing(target, estimate, left, right);
+      if (left + 1 === right) return crossing.pair;
 
       // A clipping face can slope down in one channel. Its rounded luminance
       // can cross the target several times (saturated yellow is one example).
@@ -735,10 +763,9 @@ class HueLine {
     }
   }
 
-  private byteCrossing(target: number, estimate: number, left: number, right: number, increasingFrom: number, increasingTo: number) {
+  private byteCrossing(target: number, estimate: number, left: number, right: number) {
     // In 8-bit RGB the crossing is a channel's half-byte boundary. Advance
-    // to the next such boundary along the tangent. Once opposite sides
-    // differ by one byte there is no intermediate colour to consider.
+    // to the next such boundary along the tangent until the ticks are adjacent.
     let low = left;
     let high = right;
     let dim: ColorRgba | undefined;
@@ -751,8 +778,7 @@ class HueLine {
       const up = tick === 0 || (tick < RESOLUTION && relativeLuminance(color) < target);
       if (up) { low = tick; dim = color; }
       else { high = tick; bright = color; }
-      const adjacent = dim && bright && Math.abs(dim.red - bright.red) + Math.abs(dim.green - bright.green) + Math.abs(dim.blue - bright.blue) === 1;
-      if (high - low <= 1 || (adjacent && low >= increasingFrom && high <= increasingTo)) {
+      if (high - low <= 1) {
         return { tick: high, brackets: true, pair: [dim ?? this.colorAt(low), bright ?? this.colorAt(high)] as const };
       }
       let distance = Infinity;

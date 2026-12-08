@@ -952,6 +952,14 @@ describe("a curve is checked when its effect is made", () => {
     }
   });
 
+  it("reads the current colour of a caller-supplied touch on every draw", () => {
+    let accent = new ColorRgba(255, 220, 220);
+    const effect = onInk({ touch: () => accent, field: () => () => 1 })(NOTHING);
+    expect(effect.at(1)(colors, cells[0]!).fg).toBe(accent);
+    accent = new ColorRgba(220, 255, 220);
+    expect(effect.at(1)(colors, cells[0]!).fg).toBe(accent);
+  });
+
   it("a loop's field past 1, from an ease that overshoots, is drawn at full strength and no further", () => {
     const loop: Loop = { touch: light(sun), field: () => () => 1.3 };
     const full: Loop = { touch: light(sun), field: () => () => 1 };

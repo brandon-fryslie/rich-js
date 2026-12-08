@@ -497,6 +497,14 @@ export function graphemes(text: string): string[] {
  * stops early pays only for the clusters it reads.
  */
 export function* clustersFrom(text: string, start: CodePoint): Generator<string> {
+  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text)) {
+    for (let i: number = start; i < text.length; i++) yield text[i]!;
+    return;
+  }
+  if (start === 0) {
+    for (const cluster of clustersOf(text)) yield cluster.segment;
+    return;
+  }
   const segments = SEGMENTER.segment(text);
   for (let at = start, s = clusterContaining(segments, at); s; s = clusterContaining(segments, at)) {
     const end = s.index + s.segment.length;
@@ -507,6 +515,10 @@ export function* clustersFrom(text: string, start: CodePoint): Generator<string>
 
 /** `clustersFrom` backwards: the clusters of `text` before code unit `end`, nearest first. */
 export function* clustersBefore(text: string, end: CodePoint): Generator<string> {
+  if (Number.isInteger(end) && end <= text.length && isPrintableAscii(text)) {
+    for (let i: number = end; i > 0; i--) yield text[i - 1]!;
+    return;
+  }
   const segments = SEGMENTER.segment(text);
   for (let at = end; at > 0; ) {
     const { index } = clusterContaining(segments, at - 1)!;

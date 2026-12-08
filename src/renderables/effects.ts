@@ -65,8 +65,7 @@ import { Effected, type CellAttributes, type CellColors, type Drawn, type Effect
 
 /**
  * What a loop does to one color at strength `w` in [0, 1]: at 0, nothing. A
- * pure function of the two: what it answers is remembered (`touchedAt`), so
- * it is asked once for each color and strength.
+ * built-in light remembers its colours at the strengths already used.
  */
 export type ColorModifier = (color: ColorRgba, w: number) => ColorRgba;
 
@@ -113,7 +112,8 @@ export const strengthOf = (field: number): number => Math.round(clamp01(field) *
  * renderer draws through and a test measures through.
  */
 export function drawnColor(touch: ColorModifier, color: ColorRgba, field: number, share: number): ColorRgba {
-  return touchedAt(touch, color, share * strengthOf(field));
+  const weight = share * strengthOf(field);
+  return weight === 0 ? color : touch(color, weight);
 }
 
 /** What 8-bit rounding of an OKLCH round trip can cost a contrast ratio. */
@@ -351,33 +351,6 @@ function onlySlots(depth: ColorDepth): boolean {
 }
 
 /**
- * `color` under `touch` at strength `w`, and at strength 0 the color itself,
- * exactly: an OKLCH round trip can land a step off, and at 16 colors a step
- * off is another slot.
- */
-function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba {
-  if (w === 0) return color;
-  const rgb = colorKey(color);
-  // Pack common discrete strengths and RGB bytes without converting the
-  // strength to decimal. The round trip keeps every other weight distinct.
-  const denominator = LEVELS * 1024;
-  const numerator = Math.round(w * denominator);
-  const key = typeof rgb === "number" && numerator >= 0 && numerator <= denominator && numerator / denominator === w
-    ? numerator * 0x1000000 + rgb
-    : `${rgb}:${w}`;
-  return touches.get(touch, () => new Memo()).get(key, () => touch(color, w));
-}
-
-/**
- * What each touch has done to each color at each strength, kept as long as
- * the touch is. A strength is a share of one of `LEVELS`, so a frame asks a
- * touch what an earlier one asked, and the answer is looked up: a touch's
- * search for a color in gamut is run once a color and strength, not once a
- * cell, layer and frame.
- */
-const touches = new WeakMemo<Memo<ColorRgba, number | string>, ColorModifier>();
-
-/**
  * A color exactly, as a key: an opaque one's channels as one number, a
  * translucent one's spelled out with its alpha, so no two colors share one.
  */
@@ -488,10 +461,11 @@ function blend(from: Oklch, to: Oklch, w: number): Oklch {
  */
 export function light(glow: ColorRgba): ColorModifier {
   const to = Oklch.fromRgba(glow);
-  return (color, w) => {
+  const colors = new WeakMemo<Memo<ColorRgba, number>, ColorRgba>();
+  return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
     const from = Oklch.fromRgba(color);
     return blend(from, new Oklch(Math.max(from.l, to.l), to.c, to.h, to.alpha), w).toRgba();
-  };
+  });
 }
 
 /**
@@ -515,8 +489,9 @@ const lasts = (shape: SwellShape, k: number): number => k * shape[shape.length -
  */
 function swell(shape: SwellShape, s: number, k: number): number {
   const p = s / k;
-  const to = shape.findIndex(([turn]) => p < turn);
-  if (!(p > 0) || to < 0) return 0;
+  if (!(p > 0 && p < shape[shape.length - 1]![0])) return 0;
+  let to = 0;
+  while (p >= shape[to]![0]) to++;
   const [t0, l0] = to === 0 ? [0, 0] : shape[to - 1]!;
   const [t1, l1] = shape[to]!;
   return k * (l0 + ((l1 - l0) * (1 - Math.cos((Math.PI * (p - t0)) / (t1 - t0)))) / 2);
@@ -528,14 +503,15 @@ function swell(shape: SwellShape, s: number, k: number): number {
  * disagree. Paced by it, a motion is quickest at the swell's height and still
  * at both its ends. `k` is above 0.
  */
-function given(shape: SwellShape, s: number, k: number): number {
+function given(shape: SwellShape, k: number): (s: number) => number {
   const whole = lasts(shape, k);
   const area = (to: number): number => {
     let sum = 0;
     for (let i = 0; i < 24; i++) sum += swell(shape, ((i + 0.5) / 24) * to, k);
     return sum * to;
   };
-  return area(Math.min(Math.max(s, 0), whole)) / area(whole);
+  const total = area(whole);
+  return (s) => area(Math.min(Math.max(s, 0), whole)) / total;
 }
 
 /**
@@ -788,6 +764,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     const HOP = 5;
     const GLIDE = 4;
     const TURN = curve.seconds;
+    const glides = new Memo<(s: number) => number, number>();
     // How far from its slot's middle a firefly's light can reach a cell: its
     // home's jitter, a hop, a glide, its wander, and its halo; across rows,
     // its wander and its halo, which counts a row as two columns.
@@ -822,7 +799,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
           left +
           home * PER +
           HOP * (2 * draw(3) - 1) +
-          GLIDE * strength * (2 * draw(4) - 1) * given(FLASH, s, strength) +
+          GLIDE * strength * (2 * draw(4) - 1) * glides.get(strength, (k) => given(FLASH, k))(s) +
           1.5 * noise(id, 0.1, t * 0.035),
         y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
         glow,
@@ -1335,11 +1312,14 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
     before.set(hex, nth + 1);
     seeds.set(root, drawn.seed(`${hex}:${nth}`));
   });
-  return (cell, hex) => {
-    const seat = seats.get(cell.seam ? `${at(cell.row, cell.col)} ${hex}` : at(cell.row, cell.col));
+  const located = new WeakMemo<number, EffectCell>();
+  const seedFor = (seat: number | undefined, cell: EffectCell, hex: string): number => {
     if (seat === undefined) throw new Error(`wheel: the cell at row ${cell.row}, column ${cell.col} was handed in ${hex}, but Drawn.all lists no such cell`);
     return seeds.get(find(seat))!;
   };
+  return (cell, hex) => cell.seam
+    ? seedFor(seats.get(`${at(cell.row, cell.col)} ${hex}`), cell, hex)
+    : located.get(cell, () => seedFor(seats.get(at(cell.row, cell.col)), cell, hex));
 }
 
 /**
@@ -1471,8 +1451,7 @@ function greyOf(color: ColorRgba): ColorRgba {
  * black. Two colors' contrast ratio is `exp` of the gap between their
  * stops, so a contrast to keep is a distance a color may move.
  */
-const stops = new WeakMemo<number, ColorRgba>();
-const stop = (color: ColorRgba): number => stops.get(color, (value) => Math.log((relativeLuminance(value) + 0.05) / 0.05));
+const stop = (color: ColorRgba): number => Math.log((relativeLuminance(color) + 0.05) / 0.05);
 
 /** Where a color's luminance may land, as `stop`: none is bounded until a pair bounds it. */
 interface Bounds {
@@ -1631,6 +1610,11 @@ export function layered(...effects: readonly Effect[]): Effect {
     const { depth, terminal } = drawn;
     const { grounds, landed } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words = new Set(drawn.pairs.map(pairKey));
+    const limits = new WeakMemo<{ readonly ground: Bounds; readonly floor: number }, Pair>();
+    const limitsOf = (pair: Pair) => limits.get(pair, () => ({
+      ground: grounds.get(pair.bg.hex) ?? UNBOUNDED,
+      floor: words.has(pairKey(pair)) ? floorOf(pair, depth) : 0,
+    }));
     const offered = depth === ColorDepth.TRUECOLOR ? undefined : measuredIndexed(depth, terminal);
     // `color` as itself if it is within the first of `bounds`, else the nearest
     // color the depth writes there, else the same of the next; as itself where
@@ -1654,10 +1638,11 @@ export function layered(...effects: readonly Effect[]): Effect {
       // [LAW:single-enforcer] Every measure below reads the colors as `Effected`
       // writes them: rounded to the depth, and a translucent one laid on what is
       // beneath it, so a color that passes here cannot draw as one that fails.
-      const ground = landing(Effected.shows(pair, moved, depth, terminal).bg, pair.bg, grounds.get(pair.bg.hex) ?? UNBOUNDED);
+      const limit = limitsOf(pair);
+      const ground = landing(Effected.shows(pair, moved, depth, terminal).bg, pair.bg, limit.ground);
       const { fg } = Effected.shows(pair, { fg: moved.fg, bg: ground }, depth, terminal);
-      const floor = floorOf(pair, depth);
-      if (!words.has(pairKey(pair)) || contrastRatio(fg, ground) >= floor) return { fg, bg: ground };
+      const floor = limit.floor;
+      if (contrastRatio(fg, ground) >= floor) return { fg, bg: ground };
       const gap = Math.log(floor);
       const [above, below]: readonly Bounds[] = [{ lo: stop(ground) + gap, hi: Infinity }, { lo: -Infinity, hi: stop(ground) - gap }];
       // The side it stands on, not the one it rested on: a painter's ink may
@@ -1668,6 +1653,11 @@ export function layered(...effects: readonly Effect[]): Effect {
     };
     return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => (look, cell) => {
       const moved = frames.reduce((under, frame) => frame(under, cell), look);
+      if (depth === ColorDepth.TRUECOLOR && moved.fg.alpha === 1 && moved.bg.alpha === 1 && cell.pair.fg.alpha === 1 && cell.pair.bg.alpha === 1) {
+        const { ground, floor } = limitsOf(cell.pair);
+        const at = stop(moved.bg);
+        if (at >= ground.lo - MEASURE && at <= ground.hi + MEASURE && contrastRatio(moved.fg, moved.bg) >= floor) return moved;
+      }
       const key = `${pairKey(cell.pair)}:${colorKey(moved.fg)}:${colorKey(moved.bg)}`;
       const colors = landed.get(key, () => floored(cell.pair, moved));
       return { ...moved, ...colors };

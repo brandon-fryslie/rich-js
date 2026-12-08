@@ -17,6 +17,7 @@ const hexOf = new WeakMemo<string, ColorRgba>();
 
 /** A terminal keeps a match only while the two immutable colours that produced it are in use. */
 type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
+const truecolorMoves = new Memo<ColorSpec, number>();
 const movesMemo = new WeakMemo<Memo<MoveMatches, number>, TerminalColors>();
 
 // [LAW:one-source-of-truth] The one statement of a color byte's range: the
@@ -867,6 +868,11 @@ export class ColorSpec {
     // frame moves to a color an earlier cell or frame moved it to: remembered
     // per terminal, then per depth and slot, then per pair of colors.
     if (was === now && now.alpha === 1) return undefined;
+    if (depth === ColorDepth.TRUECOLOR && now.alpha === 1) {
+      if (was.red === now.red && was.green === now.green && was.blue === now.blue) return undefined;
+      const rgb = (now.red << 16) | (now.green << 8) | now.blue;
+      return truecolorMoves.get(rgb, () => ColorSpec.fromRgba(now));
+    }
     const bySlot = movesMemo.get(theme, () => new Memo());
     const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
     return byWas.get(was, () => new WeakMemo()).get(now, () => {
