@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-628",
+      "ref": "refs/pull/628/merge",
+      "sha": "169cd6b5573e80043f9f9d4dcb212f0db7f5ae5e",
+      "timestamp": "2026-12-08T04:17:05.958Z",
+      "commits": [
+        {
+          "sha": "169cd6b5573e80043f9f9d4dcb212f0db7f5ae5e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:14:50-07:00",
+          "message": "Merge 06d9269b0419d4865375f7717df299cd316b0e0e into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+        },
+        {
+          "sha": "06d9269b0419d4865375f7717df299cd316b0e0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:14:28-07:00",
+          "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "b8bb0a48d0141d006954b00ee63cd24855085f87",
