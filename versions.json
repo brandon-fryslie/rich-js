@@ -4,15 +4,15 @@
     {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "45ad45688416edee1fdc3f7e26e67b07b3a0b234",
-      "timestamp": "2026-12-08T07:19:51.828Z",
+      "sha": "6a4c48451835712b1a1d85dcdd18b328f5bcbb36",
+      "timestamp": "2026-12-08T07:47:08.426Z",
       "commits": [
         {
-          "sha": "45ad45688416edee1fdc3f7e26e67b07b3a0b234",
+          "sha": "6a4c48451835712b1a1d85dcdd18b328f5bcbb36",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:17:00-07:00",
-          "message": "0.34.0: tide, ember and dapple in the effects catalogue (rich-unfiled-791c.c3qx) (#632)"
+          "timestamp": "2026-12-08T00:44:34-07:00",
+          "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp) (#631)\n\n* An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n\n* The palette is a change kept through App.keep and decided through the console's request gate; frames draw against app.palette, derived at draw time (rich-control-codes-xh4n.6ch.4jp review pass 1)\n\n* A kept change is requests the app decides through its console's gate; a pop that puts back the cursor color makes the painter send it again; terminalColors refuses while the palette is held (rich-control-codes-xh4n.6ch.4jp review pass 2)\n\n* A pop puts back what its push saved, and the app takes it as shown; a feature names the stack it pushes onto; terminal is the program's word (rich-control-codes-xh4n.6ch.4jp review pass 3)\n\n* A let-go puts back only what an undo it sent restored, so a second let-go leaves the cursor color as committed (rich-control-codes-xh4n.6ch.4jp review pass 4)\n\n* What an undo puts back is restored by the undo's own write, once and in unwind order (rich-control-codes-xh4n.6ch.4jp review pass 5)\n\n* The palette page says what a suspend does to the palette: it is popped (rich-control-codes-xh4n.6ch.4jp review pass 6)"
         }
       ]
     },
