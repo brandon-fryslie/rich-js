@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-619",
+      "ref": "refs/pull/619/merge",
+      "sha": "bf24e04315b18eb7b13492472e5893aba7338577",
+      "timestamp": "2026-12-08T06:21:53.526Z",
+      "commits": [
+        {
+          "sha": "bf24e04315b18eb7b13492472e5893aba7338577",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:19:11Z",
+          "message": "Merge b9dbd21634bbee1348a7b86734dedbc5ae40dbaa into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
+        },
+        {
+          "sha": "b9dbd21634bbee1348a7b86734dedbc5ae40dbaa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:12:49-07:00",
+          "message": "Review pass 2: hash keeps streams apart, shimmer caps a gap once per five slots, tide's ramp fits a narrow element (rich-unfiled-791c.c3qx)\n\n- hash hashes its stream on its own before it meets n, so streams a fixed\n  step apart in z no longer replay each other along n; test/core/noise.test.ts\n  checks every lag to 64 at whole-z and replay steps (the old hash fails it).\n- capGaps holds every longest+1th slot of a gap and no other, so shimmer's\n  cloud stays as empty as it drew between forced passes; tested on its own.\n- Tide's edge ramps over min(16, half the reach), and a wave whose ramp is\n  narrowed lives longer by as much, so it lights a narrow element fully and\n  its edge crosses a cell no quicker. eventsOut's window comes from the same\n  life (and shimmer's from its crossing).\n- Sparkle's glide is 4, not 5: under uncorrelated draws its strongest, widest\n  glide reached 0.0412 against the 0.04 step bar; 4 measures 0.0366.\n- Pairs in different lights must differ by a just-noticeable step (0.02),\n  the demo's pair by three; one measurement per pair.\n- The demo's orders are the stacks, their labels derived; docs point at\n  LOOP_LIGHTS instead of restating it.\n"
+        },
+        {
+          "sha": "ed0edb783e1fa32da6051ea900df4b74bb71ef19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:51:08-07:00",
+          "message": "Review pass 1: the light each loop casts is LOOP_LIGHTS, one builder makes every lit loop, and each event draws on its own axis (rich-unfiled-791c.c3qx)\n\n- LOOP_LIGHTS names the light each lit loop casts (LightLoopName). The\n  catalogue, the demo, the playground and the tests read it, and the\n  pair-order test derives which pairs commute from it rather than a list.\n- lightLoop owns the checks, the ease and the swing for pulse, shimmer,\n  sparkle, tide, ember and dapple; bounds is where an element is; eventsOut\n  is the one window of slot events shimmer and tide share.\n- draws(n, z) puts an event's draws beside it on hash's first axis, so\n  elements a whole z apart no longer share streams.\n- Every loop lays its light from the element's first column and top row.\n- Shimmer caps a run of empty slots at DRIEST, so the \"never long enough\n  to read as the light gone out\" the comment promised holds by construction;\n  the test checks it at five z.\n- Pulsing-bar tests ask for the first moment a pass shows (firstChange)\n  instead of naming moments only the old draws made true.\n- effects-feel fits 40 rows again and waits on every loop's measure; docs\n  and README drop the hand-kept catalogue counts.\n"
+        },
+        {
+          "sha": "6c3f82922db8ceb571069f5d48ea224bbf8b344b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T14:50:25-07:00",
+          "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-630",
       "ref": "refs/pull/630/merge",
       "sha": "9b477d4ae518f8f9aaf838b6108da16e5b77e8f1",
@@ -56,35 +92,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T22:59:21-07:00",
           "message": "An App on kitty pushes its theme onto the terminal's own palette, and pops it on every way out (rich-control-codes-xh4n.6ch.4jp)\n\nApp.setPalette(colors) keeps the palette through the kept-change seam\nrich-app-exit-nieh built (App.change): kitty's color stack pushed with the\nsixteen ANSI slots, foreground and background (PALETTE), and its pop\n(PALETTE_POP) decided with it on every take, unwound with every other lasting\nchange. The exit path gains no step: the palette is one more row of\ntest/host/undo-rows.test.ts, run through stop, a stop from the view, failure\nand suspend.\n\n- The pair is decided through the console's one request gate (now the\n  protected Console.decideRequest), so nothing is pushed where no one is at a\n  terminal.\n- Failure gains \"kept\": a terminal with OSC 4 and no color stack keeps the\n  colors with nothing to undo them, so the environment's word alone is never\n  enough. A palette refused that way is decided again when the features\n  change (askTerminalIdentity), as any kept change this take refused now is.\n- No layer carries it (NO_LAYER): a push through tmux lands on whichever\n  client is attached, which can detach before the pop.\n- app.terminal, and every frame, follow the palette exactly while this take's\n  record says the terminal holds it.\n- examples/terminal-palette cycles bundled themes onto the terminal; the\n  terminal-features page documents it.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-619",
-      "ref": "refs/pull/619/merge",
-      "sha": "ffc8d402e159199d4bb75425687655bfc7979b01",
-      "timestamp": "2026-12-08T05:53:25.481Z",
-      "commits": [
-        {
-          "sha": "ffc8d402e159199d4bb75425687655bfc7979b01",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:51:23Z",
-          "message": "Merge 50327f6928d98124be2c154a4f3bb7731b752407 into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
-        },
-        {
-          "sha": "50327f6928d98124be2c154a4f3bb7731b752407",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:51:08-07:00",
-          "message": "Review pass 1: the light each loop casts is LOOP_LIGHTS, one builder makes every lit loop, and each event draws on its own axis (rich-unfiled-791c.c3qx)\n\n- LOOP_LIGHTS names the light each lit loop casts (LightLoopName). The\n  catalogue, the demo, the playground and the tests read it, and the\n  pair-order test derives which pairs commute from it rather than a list.\n- lightLoop owns the checks, the ease and the swing for pulse, shimmer,\n  sparkle, tide, ember and dapple; bounds is where an element is; eventsOut\n  is the one window of slot events shimmer and tide share.\n- draws(n, z) puts an event's draws beside it on hash's first axis, so\n  elements a whole z apart no longer share streams.\n- Every loop lays its light from the element's first column and top row.\n- Shimmer caps a run of empty slots at DRIEST, so the \"never long enough\n  to read as the light gone out\" the comment promised holds by construction;\n  the test checks it at five z.\n- Pulsing-bar tests ask for the first moment a pass shows (firstChange)\n  instead of naming moments only the old draws made true.\n- effects-feel fits 40 rows again and waits on every loop's measure; docs\n  and README drop the hand-kept catalogue counts.\n"
-        },
-        {
-          "sha": "f20cb0500c1e56f7b28dc92ae681bdc18a1ccdb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T14:50:25-07:00",
-          "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
         }
       ]
     },
