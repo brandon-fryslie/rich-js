@@ -70,13 +70,14 @@
  * what the child drew, so a sweep crosses the element, not the screen.
  */
 
+import { DrawingMemo } from "./drawing-memo.js";
 import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
 import { ColorDepth, ColorSpec, resolveTerminal, SURFACE_BLACK, type ColorRgba, type TerminalColors } from "../core/color.js";
 import { fnv1aAfter, fnv1aUnit, type Fnv1aState } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
-import { Memo } from "../core/memo.js";
+import { Memo, WeakMemo } from "../core/memo.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
@@ -265,6 +266,15 @@ export function validityOver(anyCell: boolean, shown: Shown<unknown>, t: number)
   return anyCell ? validityOf(shown, t) : NEVER_CHANGES;
 }
 
+interface ColorDrawing {
+  readonly walked: readonly Walked[];
+  readonly neighbours: Neighbours;
+  readonly drawn: Drawn;
+  readonly anyCell: boolean;
+  readonly animation: Animation<EffectFrame>;
+}
+const colorDrawings = new WeakMemo<DrawingMemo<ColorDrawing>, TerminalColors>();
+
 /**
  * An `Effected` at `t`, or an element through an effect at a time an
  * animation's `at` was handed — a lifecycle's time since it entered: `renderable`
@@ -302,16 +312,21 @@ export class Recolored implements Renderable, Measurable {
     // [LAW:one-source-of-truth] The frame is measured before any cell is
     // handed to the effect, off the same looks its cells are drawn from, and
     // the one measure is what the effect's animation is made from.
-    const looked = looks(segments, depth, terminal);
-    const walked = walk(looked);
-    const neighbours = neighboursOf(walked, depth, terminal);
-    const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
-    const shown = shownAt(this.effect(drawn), this._t, options);
-    options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined)), shown, this._t));
-    return this._recolored(walked, neighbours, shown.value, drawn);
+    const current = [...segments];
+    const prepared = colorDrawings.get(terminal, () => new DrawingMemo()).get(this.renderable, this.effect, current, [depth, this.key], () => {
+      const looked = looks(current, depth, terminal);
+      const walked = walk(looked);
+      const neighbours = neighboursOf(walked, depth, terminal);
+      const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
+      const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined));
+      return { walked, neighbours, drawn, anyCell, animation: this.effect(drawn) };
+    });
+    const shown = shownAt(prepared.animation, this._t, options);
+    options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
+    return this._recolored(current, prepared.walked, prepared.neighbours, shown.value, prepared.drawn);
   }
 
-  private *_recolored(walked: readonly Walked[], neighbours: Neighbours, frame: EffectFrame, drawn: Drawn): Iterable<Segment> {
+  private *_recolored(current: readonly Segment[], walked: readonly Walked[], neighbours: Neighbours, frame: EffectFrame, drawn: Drawn): Iterable<Segment> {
     // [LAW:one-source-of-truth] Every cell but a join cell that follows its
     // neighbours is painted first, so that cell is resolved from the cells
     // beside it as the effect left them, wherever in the frame they fall.
@@ -329,7 +344,8 @@ export class Recolored implements Renderable, Measurable {
       if (drawing === undefined || !("painted" in drawing)) throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
       return onScreen(drawing.painted[glyph]!, look.pair.reverse);
     };
-    for (const [i, { segment, look, glyphs }] of walked.entries()) {
+    for (const [i, { look, glyphs }] of walked.entries()) {
+      const segment = current[i]!;
       const drawing = drawings[i];
       const sides = neighbours.get(i);
       if (look === undefined || drawing === undefined) yield segment;

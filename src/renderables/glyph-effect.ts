@@ -52,6 +52,7 @@
  * what the child drew.
  */
 
+import { DrawingMemo } from "./drawing-memo.js";
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
 import { cellLen, graphemes, isPrintableAscii } from "../core/cells.js";
 import { Memo, WeakMemo } from "../core/memo.js";
@@ -126,8 +127,11 @@ export class Reglyphed implements Renderable, Measurable {
 
   render(options: RenderOptions): Iterable<Segment> {
     const segments = [...render(this.renderable, options)];
-    const { placed, cells } = placeGlyphs(segments, this.key);
-    const animation = this.effect({ cells, asciiOnly: options.asciiOnly === true });
+    const asciiOnly = options.asciiOnly === true;
+    const { placed, cells, animation } = glyphDrawings.get(this.renderable, this.effect, segments, [this.key, asciiOnly], () => {
+      const layout = placeGlyphs(segments, this.key);
+      return { ...layout, animation: this.effect({ cells: layout.cells, asciiOnly }) };
+    });
     const frame = shownAt(animation, this._t, options);
     const shown = showGlyphs(placed, frame.value, this.effect);
     options.onReads?.(this._t, this.key, validityOver(cells.length > 0, frame, this._t));
@@ -185,6 +189,12 @@ export class GlyphEffected implements Animation<Renderable> {
     return Measurement.get(options, this.renderable);
   }
 }
+
+const glyphDrawings = new DrawingMemo<{
+  readonly placed: readonly (readonly PlacedGlyph[])[];
+  readonly cells: readonly GlyphCell[];
+  readonly animation: Animation<GlyphFrame>;
+}>();
 
 /** A glyph of what was drawn, and its cell as an effect is handed it; a line break has none. */
 type PlacedGlyph = { readonly glyph: string; readonly cell: GlyphCell | undefined };

@@ -47,9 +47,9 @@ export class Memo<V extends NonNullable<unknown>, K extends string | number = st
 export class WeakMemo<V extends NonNullable<unknown>, K extends object> {
   private readonly entries = new WeakMap<K, V>();
 
-  get(key: K, compute: (key: K) => V): V {
+  get(key: K, compute: (key: K) => V, answers?: (value: V) => boolean): V {
     const remembered = this.entries.get(key);
-    if (remembered !== undefined) return remembered;
+    if (remembered !== undefined && (answers === undefined || answers(remembered))) return remembered;
     const value = compute(key);
     this.entries.set(key, value);
     return value;
