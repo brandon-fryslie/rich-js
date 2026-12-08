@@ -4,15 +4,22 @@
     {
       "version": "pr-641",
       "ref": "refs/pull/641/merge",
-      "sha": "f51bea6b05d657a69b2dab85f5fb7a2c1d497b1d",
-      "timestamp": "2026-12-08T21:48:21.498Z",
+      "sha": "c59ebebda724a994514ddc0541cf5f7afe29055e",
+      "timestamp": "2026-12-08T21:58:55.098Z",
       "commits": [
         {
-          "sha": "f51bea6b05d657a69b2dab85f5fb7a2c1d497b1d",
+          "sha": "c59ebebda724a994514ddc0541cf5f7afe29055e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T14:46:14-07:00",
-          "message": "Merge 263096cefebe289bc0d4aaf5ef98d0499403c913 into d27565340ebfb3d27ae348ddaf614c97abbb88e7\n"
+          "timestamp": "2026-12-08T21:56:30Z",
+          "message": "Merge db91f4cb1b71c568eeeab4fcac7c4c5af99996cc into d27565340ebfb3d27ae348ddaf614c97abbb88e7\n"
+        },
+        {
+          "sha": "db91f4cb1b71c568eeeab4fcac7c4c5af99996cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T14:56:17-07:00",
+          "message": "Retain coordinate reuse for live colors and avoid spelling indexed swatches\n"
         },
         {
           "sha": "263096cefebe289bc0d4aaf5ef98d0499403c913",
