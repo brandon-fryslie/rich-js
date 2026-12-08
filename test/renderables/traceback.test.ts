@@ -275,7 +275,7 @@ describe("Traceback", () => {
     { value: undefined, shown: "NonError: undefined" },
     { value: { code: 42 }, shown: "NonError: { code: 42 }" },
   ])("renders a thrown $value as the value it is", ({ value, shown }) => {
-    expect(collectText(new Traceback(value), { maxWidth: 80 })).toBe(`${shown}\n\n`);
+    expect(collectText(new Traceback(value), { maxWidth: 80 })).toBe(`${shown}\n`);
   });
 
   it("reports a thrower shaped like an error as the error it presents", () => {
@@ -302,13 +302,13 @@ describe("Traceback", () => {
     { label: "a Proxy whose trap throws", value: new Proxy({}, { get() { throw new Error("trap"); } }), shown: "NonError: [Threw: trap]" },
     { label: "an object whose name getter throws", value: { get name(): string { throw new Error("getter"); } }, shown: "NonError: { name: [Threw: getter] }" },
   ])("reports $label instead of throwing, with the read that threw", ({ value, shown }) => {
-    expect(collectText(new Traceback(value), { maxWidth: 80 })).toBe(`${shown}\n\n`);
+    expect(collectText(new Traceback(value), { maxWidth: 80 })).toBe(`${shown}\n`);
   });
 
   it("lays a NonError value out in the width left after its name", () => {
     const value = { alpha: "a".repeat(15), beta: "b".repeat(15) };
     expect(collectText(new Traceback(value), { maxWidth: 60 })).toBe(
-      `NonError: {\n    alpha: "${"a".repeat(15)}",\n    beta: "${"b".repeat(15)}"\n}\n\n`,
+      `NonError: {\n    alpha: "${"a".repeat(15)}",\n    beta: "${"b".repeat(15)}"\n}\n`,
     );
   });
 
@@ -316,14 +316,14 @@ describe("Traceback", () => {
     const error = new Error("x");
     error.message = "y";
     error.stack = "Error: x";
-    expect(collectText(new Traceback(error), { maxWidth: 80 })).toBe("Error: y\n\n");
+    expect(collectText(new Traceback(error), { maxWidth: 80 })).toBe("Error: y\n");
   });
 
   it("shows no frame for a stale header when the name changed and V8 recorded none", () => {
     const error = new Error("a");
     error.stack = "Error: a";
     error.name = "Custom";
-    expect(collectText(new Traceback(error), { maxWidth: 80 })).toBe("Custom: a\n\n");
+    expect(collectText(new Traceback(error), { maxWidth: 80 })).toBe("Custom: a\n");
   });
 
   it("takes node's coded header off whole, so no line of its message reads as a frame", () => {
@@ -353,5 +353,128 @@ describe("Traceback", () => {
     const tb = new Traceback(error, { maxFrames: 0 });
     const text = collectText(tb, { maxWidth: 80 });
     expect(text).toContain("Error");
+  });
+
+  // --- AggregateError members ---
+
+  /** An error with no frames, so a report of it is its header alone. */
+  function bare<E extends Error>(error: E): E {
+    error.stack = `${error.name}: ${error.message}`;
+    return error;
+  }
+
+  const lines = (tb: Traceback): string[] => collectText(tb, { maxWidth: 80 }).split("\n");
+
+  it("reports each member of an AggregateError in order, set in under its index", () => {
+    const group = bare(new AggregateError([bare(new Error("first")), bare(new TypeError("second"))], "two failed"));
+
+    expect(lines(new Traceback(group))).toEqual([
+      "AggregateError: two failed",
+      "",
+      "  errors[0]:",
+      "    Error: first",
+      "",
+      "  errors[1]:",
+      "    TypeError: second",
+      "",
+    ]);
+  });
+
+  it("reports a member's own frames and members, nested under it", () => {
+    const deep = new RangeError("deep");
+    const group = bare(new AggregateError([bare(new AggregateError([deep], "inner"))], "outer"));
+    const text = collectText(new Traceback(group), { maxWidth: 200 });
+
+    expect(text).toContain("\n    AggregateError: inner\n");
+    expect(text).toContain("\n      errors[0]:\n        RangeError: deep\n");
+    expect(text).toMatch(/\n {10}\S.*traceback\.test\.ts:\d+\n/);
+  });
+
+  it("reports a member that is not an error as the value it is", () => {
+    const group = bare(new AggregateError(["a string", 42], "values"));
+    const text = collectText(new Traceback(group), { maxWidth: 80 });
+
+    expect(text).toContain('  errors[0]:\n    NonError: "a string"\n');
+    expect(text).toContain("  errors[1]:\n    NonError: 42\n");
+  });
+
+  it("marks a member that is the group itself, or a group above it, as circular", () => {
+    const inner = bare(new AggregateError([], "inner"));
+    const outer = bare(new AggregateError([inner], "outer"));
+    inner.errors.push(outer, inner);
+    const text = collectText(new Traceback(outer), { maxWidth: 80 });
+
+    expect(text).toContain("      errors[0]: [Circular]\n");
+    expect(text).toContain("      errors[1]: [Circular]\n");
+  });
+
+  it("shows the first hundred members and counts the rest", () => {
+    const members = Array.from({ length: 250 }, (_, i) => bare(new Error(`member ${i}`)));
+    const text = collectText(new Traceback(bare(new AggregateError(members, "many"))), { maxWidth: 80 });
+
+    expect(text).toContain("Error: member 99\n");
+    expect(text).not.toContain("member 100");
+    expect(text).toContain("  ... 150 more errors\n");
+  });
+
+  it("stops showing members sixteen groups deep, and says the nesting is what cut them", () => {
+    let group = bare(new AggregateError([bare(new Error("bottom"))], "level 0"));
+    for (let level = 1; level < 20; level++) group = bare(new AggregateError([group], `level ${level}`));
+    const text = collectText(new Traceback(group), { maxWidth: 400 });
+
+    expect(text).toContain("AggregateError: level 4\n");
+    expect(text).not.toContain("level 3");
+    expect(text).toContain("... 1 errors nested too deep to show\n");
+  });
+
+  // A bound per group multiplies down the nesting: a group holding one member
+  // a hundred times, nested, is a handful of objects and an exponential report.
+  it("shows a hundred members in the whole report, however the groups share them", () => {
+    let group: Error = bare(new Error("leaf"));
+    for (let level = 0; level < 16; level++) group = bare(new AggregateError(Array(100).fill(group), `level ${level}`));
+    const text = collectText(new Traceback(group), { maxWidth: 400 });
+
+    expect(text.match(/errors\[\d+\]:/g)).toHaveLength(100);
+    expect(text).toContain("... 99 more errors\n");
+  });
+
+  it("stops stepping members in where the width would leave them no room, and loses none", () => {
+    let group = bare(new AggregateError([bare(new Error("bottom"))], "level 0"));
+    for (let level = 1; level < 12; level++) group = bare(new AggregateError([group], `level ${level}`));
+    const text = collectText(new Traceback(group), { maxWidth: 40 });
+
+    for (let level = 0; level < 12; level++) expect(text).toContain(`level ${level}\n`);
+    expect(text).toContain("Error: bottom\n");
+  });
+
+  it("reads the members of any error carrying an errors array, as it reads any error's name and message", () => {
+    const error = bare(new Error("invalid"));
+    Object.assign(error, { errors: ["name required"] });
+
+    expect(collectText(new Traceback(error), { maxWidth: 80 })).toContain('  errors[0]:\n    NonError: "name required"\n');
+  });
+
+  // A failed read of `errors` costs the report the members, never the error.
+  it("reports an error whose errors cannot be read as that error, saying what the read threw", () => {
+    const error = bare(new Error("boom"));
+    Object.defineProperty(error, "errors", { get() { throw new Error("no errors here"); } });
+    const strict = new Proxy(bare(new Error("strict")), {
+      get(target, key) {
+        if (!(key in target)) throw new Error(`no ${String(key)}`);
+        return Reflect.get(target, key);
+      },
+    });
+
+    const getter = collectText(new Traceback(error), { maxWidth: 80 });
+    expect(getter.startsWith("Error: boom\n")).toBe(true);
+    expect(getter).toContain('errors: reading them threw Error: no errors here');
+    expect(collectText(new Traceback(strict), { maxWidth: 80 }).startsWith("Error: strict\n")).toBe(true);
+  });
+
+  it("reads no members off an error whose errors is not an array", () => {
+    const error = bare(new Error("plain"));
+    Object.assign(error, { errors: "not a list" });
+
+    expect(collectText(new Traceback(error), { maxWidth: 80 })).not.toContain("errors[");
   });
 });

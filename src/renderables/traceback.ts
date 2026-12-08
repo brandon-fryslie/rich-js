@@ -24,8 +24,8 @@ import { paddedContentWidth } from "./padding.js";
 import { pattern, type Pattern } from "../core/pattern.js";
 
 export interface TracebackOptions {
-  suppress?: readonly string[];
-  maxFrames?: number;
+  readonly suppress?: readonly string[];
+  readonly maxFrames?: number;
 }
 
 /**
@@ -56,6 +56,45 @@ interface Caught {
    */
   readonly message: (options: RenderOptions) => RichText;
   readonly frames: readonly StackFrame[];
+  /**
+   * The errors it gathers: the `errors` array an `AggregateError` carries, read
+   * off any error carrying one, as `name` and `message` are read off any error
+   * presenting them. None for any other value.
+   */
+  readonly members: Members;
+}
+
+/**
+ * An error's `errors`, read for at most `max` members, the most the report
+ * still has room for: those, and how many there are. The rest are counted,
+ * never read, so a group of a million members costs the report what a group
+ * of `max` does. A read that throws — a getter, a `Proxy` trap — is what the
+ * report shows in their place.
+ */
+type Members = (max: number) => MembersRead;
+
+type MembersRead =
+  | { readonly kind: "read"; readonly shown: readonly unknown[]; readonly total: number }
+  | { readonly kind: "threw"; readonly error: unknown };
+
+const NO_MEMBERS: Members = () => ({ kind: "read", shown: [], total: 0 });
+
+/**
+ * [LAW:single-enforcer] The one read of `errors`, apart from the reads that
+ * decide whether a value is an error at all: a throw here costs the report the
+ * members, never the error's own name, message and frames.
+ */
+function membersOf(record: object): Members {
+  return (max) => {
+    try {
+      const errors = (record as { readonly errors?: unknown }).errors;
+      return Array.isArray(errors)
+        ? { kind: "read", shown: errors.slice(0, max), total: errors.length }
+        : { kind: "read", shown: [], total: 0 };
+    } catch (error) {
+      return { kind: "threw", error };
+    }
+  };
 }
 
 /**
@@ -81,9 +120,16 @@ function readCaught(value: unknown): Caught {
         ? prettyMessage(message)
         : () => new RichText(text, { style: "traceback.text", end: "" }),
       frames: parseStack(fields.stack, name, text),
+      members: fields.members,
     };
   }
-  return { name: "NonError", message: prettyMessage(value), frames: parseStack(fields?.stack ?? "", undefined, undefined) };
+  return {
+    name: "NonError",
+    message: prettyMessage(value),
+    frames: parseStack(fields?.stack ?? "", undefined, undefined),
+    // `Pretty` shows the whole value, `errors` included.
+    members: NO_MEMBERS,
+  };
 }
 
 interface Fields {
@@ -91,6 +137,7 @@ interface Fields {
   hasMessage: boolean;
   message: unknown;
   stack: string;
+  members: Members;
 }
 
 /**
@@ -110,6 +157,7 @@ function readFields(value: unknown): Fields | undefined {
       hasMessage: "message" in record,
       message: record.message,
       stack: typeof stack === "string" ? stack : "",
+      members: membersOf(record),
     };
   } catch {
     return undefined;
@@ -248,70 +296,207 @@ export class Traceback implements Renderable {
   readonly error: unknown;
   readonly maxFrames: number;
   readonly suppress: readonly string[];
-  private readonly caught: Caught;
+  private readonly reported: Reported;
 
   constructor(error: unknown, options?: TracebackOptions) {
     this.error = error;
-    this.caught = readCaught(error);
+    this.reported = reportedAs(error, [error], { left: UNSEEN_DATA_BOUNDS.maxLength });
     this.maxFrames = options?.maxFrames ?? 100;
     this.suppress = options?.suppress ?? [];
   }
 
-  // [LAW:single-enforcer] The report is `RichText`, so fitting it to the width
-  // is the one fitting every text in the library gets: a line wider than the
-  // report wraps, and a location wider than the report folds across lines
-  // whole, as Rich's does. Written as bare segments, each line was cropped at
-  // the edge instead, and a frame lost its file and line to a long path.
-  *render(options: RenderOptions): Iterable<Segment> {
-    const header = new RichText("", { end: "" });
-    const { name, message } = this.caught;
-    header.append(name, "traceback.exc_type");
-    header.append(": ");
+  render(options: RenderOptions): Iterable<Segment> {
+    return report(this.reported, this, options);
+  }
+}
+
+/** A caught value as the report shows it: the value read, and its group. */
+interface Reported {
+  readonly caught: Caught;
+  readonly group: Group;
+}
+
+/**
+ * The members the report shows, and how many it counts instead, cut for one
+ * of two reasons — `length`, the report's budget of members ran out, or
+ * `depth`, the value sits too many groups deep for its members to be shown —
+ * or the throw that reading them ended in.
+ */
+type Group =
+  | {
+      readonly kind: "read";
+      readonly members: readonly Member[];
+      readonly unshown: { readonly count: number; readonly cut: "length" | "depth" };
+    }
+  | { readonly kind: "threw"; readonly error: unknown };
+
+/** A member shown under its index in `errors`: its own report, or `[Circular]` when it is a group it sits inside. */
+type Member =
+  | { readonly kind: "circular"; readonly index: number }
+  | { readonly kind: "shown"; readonly index: number; readonly reported: Reported };
+
+/**
+ * `value` read for the report, and every member it shows, depth first.
+ *
+ * [LAW:single-enforcer] `budget` is the one bound on members, held for the
+ * whole report: `UNSEEN_DATA_BOUNDS.maxLength` of them in all, however they are
+ * spread among groups. A bound per group alone multiplies down the nesting — a
+ * group holding one member a hundred times, nested sixteen deep, is seventeen
+ * objects and 100^16 reports. `lineage` is the value and every group above it,
+ * outermost first: a member in it is a cycle, and its length is the depth.
+ */
+function reportedAs(value: unknown, lineage: readonly unknown[], budget: { left: number }): Reported {
+  const caught = readCaught(value);
+  const cut = lineage.length < UNSEEN_DATA_BOUNDS.maxDepth ? "length" : "depth";
+  const read = caught.members(cut === "length" ? budget.left : 0);
+  if (read.kind === "threw") return { caught, group: read };
+  const members: Member[] = [];
+  for (const [index, member] of read.shown.entries()) {
+    if (budget.left === 0) break;
+    budget.left -= 1;
+    members.push(
+      lineage.includes(member)
+        ? { kind: "circular", index }
+        : { kind: "shown", index, reported: reportedAs(member, [...lineage, member], budget) },
+    );
+  }
+  return { caught, group: { kind: "read", members, unshown: { count: read.total - members.length, cut } } };
+}
+
+/** The options that hold for an error and every member it gathers. */
+type Settings = Pick<Traceback, "maxFrames" | "suppress">;
+
+/** A part of the report, drawn at the width it is offered. */
+type Block = (options: RenderOptions) => Iterable<Segment>;
+
+/**
+ * The narrowest width a member's report is set in at. A member and its label
+ * step in from the group they belong to while that leaves this much; past it,
+ * deeper members stop stepping in rather than narrow until their text has no
+ * room, and the labels still say which group each belongs to.
+ */
+const MEMBER_MIN_WIDTH = 20;
+
+// [LAW:single-enforcer] The report is `RichText`, so fitting it to the width
+// is the one fitting every text in the library gets: a line wider than the
+// report wraps, and a location wider than the report folds across lines
+// whole, as Rich's does. Written as bare segments, each line was cropped at
+// the edge instead, and a frame lost its file and line to a long path.
+//
+// The report is its blocks — the header, the frames, each member, the count of
+// members not shown — with a blank line between each two, so the spacing is
+// the same whichever of them a report has.
+function* report(reported: Reported, settings: Settings, options: RenderOptions): Iterable<Segment> {
+  const { caught, group } = reported;
+  const header: Block = function* (options) {
+    const text = new RichText("", { end: "" });
+    text.append(caught.name, "traceback.exc_type");
+    text.append(": ");
     // The message starts after the name, so a value `Pretty` lays out fits the
     // width that is left on that line rather than overrunning it.
-    header.append(message({ ...options, maxWidth: Math.max(1, options.maxWidth - header.cellLength) }));
-    header.append("\n\n");
+    text.append(caught.message({ ...options, maxWidth: Math.max(1, options.maxWidth - text.cellLength) }));
+    text.append("\n");
     // The report sets its own lines: a right-to-left message line stays after the name it follows (`Segment.settled`).
-    yield* Segment.settled(render(header, options));
+    yield* Segment.settled(render(text, options));
+  };
 
-    // A suppressed frame keeps its place and shows its file and line only: it
-    // is the same frame with no function name to show.
-    const frames = this.caught.frames.map((frame) =>
-      this.suppress.some((s) => frame.location.includes(s)) ? { ...frame, function: undefined } : frame,
-    );
+  // A suppressed frame keeps its place and shows its file and line only: it
+  // is the same frame with no function name to show.
+  const frames = caught.frames.map((frame) =>
+    settings.suppress.some((s) => frame.location.includes(s)) ? { ...frame, function: undefined } : frame,
+  );
 
-    // One entry per row of the frame block, so a report with no frames has no
-    // rows: empty text is one line, as in Rich, and a block built as one text
-    // drew a blank indented row under every frameless report.
-    let entries: RichText[];
-    if (this.maxFrames > 0 && frames.length > this.maxFrames) {
-      // Spend the budget exactly: the tail takes `maxFrames - head` rather than
-      // a second `head`, so an odd budget shows every frame it counts, and it
-      // slices from an index because `slice(-0)` is the whole array.
-      const head = Math.floor(this.maxFrames / 2);
-      const omitted = frames.length - this.maxFrames;
-      entries = [
-        ...frames.slice(0, head).map(frameEntry),
-        new RichText(`... ${omitted} frames omitted ...`, { style: "traceback.text", end: "" }),
-        ...frames.slice(frames.length - (this.maxFrames - head)).map(frameEntry),
-      ];
-    } else {
-      entries = frames.map(frameEntry);
+  let entries: RichText[];
+  const { maxFrames } = settings;
+  if (maxFrames > 0 && frames.length > maxFrames) {
+    // Spend the budget exactly: the tail takes `maxFrames - head` rather than
+    // a second `head`, so an odd budget shows every frame it counts, and it
+    // slices from an index because `slice(-0)` is the whole array.
+    const head = Math.floor(maxFrames / 2);
+    const omitted = frames.length - maxFrames;
+    entries = [
+      ...frames.slice(0, head).map(frameEntry),
+      new RichText(`... ${omitted} frames omitted ...`, { style: "traceback.text", end: "" }),
+      ...frames.slice(frames.length - (maxFrames - head)).map(frameEntry),
+    ];
+  } else {
+    entries = frames.map(frameEntry);
+  }
+  // One row per entry, so a report with no frames has no frame block: empty
+  // text is one line, as in Rich, and a block built as one text drew a blank
+  // indented row under every frameless report.
+  const frameBlocks: Block[] = entries.length > 0
+    ? [(options) => indented(entries.map((entry) => (inner) => render(entry, inner)), 2, options)]
+    : [];
+
+  // An `AggregateError`'s members follow its frames, each a report of its own
+  // set in under a label naming it as JavaScript does, `errors[i]` — Rich's
+  // sub-exceptions of an exception group.
+  const groupBlocks = group.kind === "read" ? readGroupBlocks(group, settings) : [unreadGroupBlock(group.error)];
+
+  for (const [i, block] of [header, ...frameBlocks, ...groupBlocks].entries()) {
+    if (i > 0) yield Segment.line();
+    yield* block(options);
+  }
+}
+
+/** Each member shown, then the count of those that are not. */
+function readGroupBlocks(group: Extract<Group, { kind: "read" }>, settings: Settings): Block[] {
+  const memberBlocks = group.members.map((member): Block => function* (options) {
+    const room = Math.max(0, options.maxWidth - MEMBER_MIN_WIDTH);
+    yield* indented([(inner) => render(memberLabel(member), inner)], Math.min(2, room), options);
+    if (member.kind === "shown") {
+      yield* indented([(inner) => report(member.reported, settings, inner)], Math.min(4, room), options);
     }
+  });
 
-    // The frames are one block set in from the report's edge, so a frame that
-    // wraps continues under itself instead of at the edge, where it read as a
-    // frame of its own. The width is divided as `Padding` divides it; the rows
-    // are not padded out on the right, as `Padding`'s are, because trailing
-    // blanks on every line of a crash report are bytes nobody asked for.
-    const frameOptions = { ...options, maxWidth: paddedContentWidth(options.maxWidth, 2, 0) };
-    const indent = new Segment("  ");
-    for (const entry of entries) {
-      for (const line of Segment.splitLines(render(entry, frameOptions))) {
-        yield indent;
-        yield* line;
-        yield Segment.line();
-      }
+  const { count, cut } = group.unshown;
+  const countBlocks: Block[] = count > 0
+    ? [(options) => indented([(inner) => render(new RichText(
+        cut === "length" ? `... ${count} more errors` : `... ${count} errors nested too deep to show`,
+        { style: "traceback.text", end: "" },
+      ), inner)], 2, options)]
+    : [];
+  return [...memberBlocks, ...countBlocks];
+}
+
+/** Where the members would be, what reading `errors` threw, laid out by `Pretty`. */
+function unreadGroupBlock(error: unknown): Block {
+  const thrown = prettyMessage(error);
+  return (options) => indented([(inner) => {
+    const label = new RichText("errors:", { style: "traceback.title", end: "" });
+    label.append(" reading them threw ", "traceback.text");
+    label.append(thrown({ ...inner, maxWidth: Math.max(1, inner.maxWidth - label.cellLength) }));
+    return render(label, inner);
+  }], 2, options);
+}
+
+function memberLabel(member: Member): RichText {
+  const label = new RichText(`errors[${member.index}]:`, { style: "traceback.title", end: "" });
+  if (member.kind === "circular") label.append(" [Circular]", "traceback.text");
+  return label;
+}
+
+/**
+ * Blocks set in `by` columns from the report's edge, so a line that wraps
+ * continues under itself instead of at the edge, where it read as a line of
+ * its own. The width is divided as `Padding` divides it; the rows are not
+ * padded out on the right, as `Padding`'s are, because trailing blanks on
+ * every line of a crash report are bytes nobody asked for.
+ */
+function* indented(
+  blocks: readonly Block[],
+  by: number,
+  options: RenderOptions,
+): Iterable<Segment> {
+  const inner = { ...options, maxWidth: paddedContentWidth(options.maxWidth, by, 0) };
+  const indent = new Segment(" ".repeat(by));
+  for (const block of blocks) {
+    for (const line of Segment.splitLines(block(inner))) {
+      // A blank line stays empty rather than becoming the indent alone.
+      if (line.length > 0) yield indent;
+      yield* line;
+      yield Segment.line();
     }
   }
 }

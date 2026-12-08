@@ -181,6 +181,8 @@ While it runs, the app hides the cursor — but on the cell a frame asks for it,
 
 In that last case the program still ends the way it would have without the app. A signal still terminates the process, `process.exit` keeps its exit code, and a crash is still reported — after the terminal is handed back, so the report lands on the normal screen instead of vanishing with the alternate one. That holds for [`installTraceback`](/traceback) whichever you set up first.
 
+A handler registered with the host's `onExit` runs once, synchronously, as the program ends. If it throws, the ending is still the one above: the node host writes the error to stderr as a [traceback](/traceback), under a line saying an exit handler threw, and the process ends only once stderr has taken it. A promise the handler returns is not awaited.
+
 ## Suspending
 
 In raw mode Ctrl+Z reaches the program as a key (`ctrl+z`), not as the signal that suspends it, so the app decides what it means: bind it to `suspend()`, as the first example does. `suspend()` hands the terminal back and stops the process the way the shell's job control does — the whole job, so a launcher such as `npm run` stops with it and the shell gets its prompt back. When the user runs `fg`, the app takes the terminal again and repaints; the promise `suspend()` returned resolves then.
