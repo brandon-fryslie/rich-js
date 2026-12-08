@@ -64,6 +64,7 @@
     "prepublishOnly": "node scripts/verify-release-tag.mjs && node scripts/verify-entry-points.mjs",
     "build": "npm run clean && tsc",
     "test": "vitest run",
+    "bench:effects": "npm run build && node scripts/bench-effects.mjs",
     "test:watch": "vitest",
     "prelint": "node scripts/stage-repo-files.ts",
     "lint": "tsc --noEmit && tsc -p tsconfig.scripts.json && tsc -p tsconfig.test.json",
