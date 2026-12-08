@@ -313,6 +313,20 @@ describe("a change the app keeps", () => {
     expect(host.output().lastIndexOf(UNDONE)).toBeGreaterThan(host.output().lastIndexOf(MADE));
   });
 
+  it("is not kept when its write throws, and its pop is withheld at exit rather than sent", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    let failing = true;
+    const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data) === MADE ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
+    const { app, done } = start(failingHost);
+    expect(() => app.lastingChange()).toThrow("EPIPE");
+    const suspended = app.suspend();
+    host.resume();
+    await suspended;
+    app.stop();
+    await done;
+    expect([count(host.output(), MADE), count(host.output(), UNDONE)]).toEqual([0, 0]);
+  });
+
   it("let go, is undone then and not made again on a resume", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const { app, done } = start(host);

@@ -107,9 +107,15 @@ export class ExitStack {
 
   constructor(private readonly output: SendOutput) {}
 
-  /** Makes `lasting` and holds its record for the unwind. */
-  make(lasting: Lasting): Undo | undefined {
-    return makeLasting(this.output, lasting, (record) => this.records.push(record));
+  /**
+   * Makes `lasting` and holds its record for the unwind, handing it to `hold`
+   * too, before the write, for a caller that undoes it early.
+   */
+  make(lasting: Lasting, hold: (record: Undo) => void = () => {}): Undo | undefined {
+    return makeLasting(this.output, lasting, (record) => {
+      this.records.push(record);
+      hold(record);
+    });
   }
 
   /**

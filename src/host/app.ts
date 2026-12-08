@@ -702,7 +702,14 @@ export class App implements FrameHost {
     if (this._phase === "stopped") throw new Error("App.change: a stopped app has handed its terminal back for good");
     const kept: Kept = { decide, record: undefined };
     this.kept.add(kept);
-    if (this._phase === "running") this.make(kept);
+    try {
+      if (this._phase === "running") this.make(kept);
+    } catch (error) {
+      // The caller gets no function to let go of a change whose write threw,
+      // so it is not kept: the take's own record still undoes it at exit.
+      this.kept.delete(kept);
+      throw error;
+    }
     return () => {
       refuseRenderWrite(undefined);
       this.kept.delete(kept);
@@ -711,8 +718,10 @@ export class App implements FrameHost {
   }
 
   // A kept change made on this take, under the features the app holds now.
+  // Its record is held as the take holds it, before the write, so a let-go
+  // reaches this take's whatever the write does.
   private make(kept: Kept): void {
-    kept.record = this.take.make(kept.decide(this.console.terminalFeatures));
+    this.take.make(kept.decide(this.console.terminalFeatures), (record) => (kept.record = record));
   }
 
   /**
