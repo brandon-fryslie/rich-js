@@ -36,7 +36,7 @@ function terminal(columns: number): TestTerminal {
     rows: 24,
     isTTY: true,
     env: { TERM: "xterm-256color", COLORTERM: "truecolor" },
-    write: (chunk) => output.push(String(chunk)),
+    write: (chunk) => output.push(typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk)),
     onInput: (to) => {
       deliver = to;
     },
@@ -225,6 +225,46 @@ describe("runInTerminal", () => {
     );
     term.type("q");
     expect(term.output).toEqual(["got q at 75x24"]);
+  });
+
+  it("hands back the terminal before propagating a crash from the body, stdin, or a timer", async () => {
+    const host = JSON.stringify(resolve(REPO_ROOT, "src/node/terminal-host.ts"));
+    const program = `
+      import { NodeTerminalHost } from ${host};
+      const host = new NodeTerminalHost();
+      host.onExit(() => host.write("handed back"));
+    `;
+    const body = terminal(75);
+    await expect(runInTerminal(await bundleExample(program + 'throw new Error("body");'), body)).rejects.toThrow("body");
+    expect(body.output).toEqual(["handed back"]);
+
+    const input = terminal(75);
+    await runInTerminal(await bundleExample(program + 'host.onData(() => { throw new Error("input"); });'), input);
+    expect(() => input.type("x")).toThrow("input");
+    expect(input.output).toEqual(["handed back"]);
+
+    const timer = terminal(75);
+    const delayed = await bundleExample(program + 'setTimeout(() => { throw new Error("timer"); }, 5);');
+    vi.useFakeTimers();
+    try {
+      await runInTerminal(delayed, timer);
+      expect(() => vi.advanceTimersByTime(5)).toThrow("timer");
+      expect(timer.output).toEqual(["handed back"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("writes a NodeTerminalHost exit handler report to the simulated terminal", async () => {
+    const term = terminal(75);
+    const host = JSON.stringify(resolve(REPO_ROOT, "src/node/terminal-host.ts"));
+    await runInTerminal(await bundleExample(`
+      import { NodeTerminalHost } from ${host};
+      new NodeTerminalHost().onExit(() => { throw new Error("exit failure"); });
+      process.exit(7);
+    `), term);
+    expect(term.output.join("")).toContain("exit failure");
+    expect(term.exits).toEqual([7]);
   });
 
   it("tells a NodeTerminalHost program its stdin delivers whole keys", async () => {

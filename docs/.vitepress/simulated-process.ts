@@ -89,7 +89,10 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
 /** The names a program's body binds to the stand-ins, in the order `startInTerminal` passes them. */
 const PARAMETERS = ["process", "console", HOT_BINDING, "setTimeout", "setInterval", "clearTimeout", "clearInterval"];
 
-type Listener = (...args: never[]) => void;
+type EventArguments = readonly unknown[];
+type Listener<Args extends EventArguments> = (...args: Args) => void;
+type Signals = `SIG${Uppercase<string>}`;
+type ProcessEvents = { exit: [code: number]; uncaughtExceptionMonitor: [error: unknown] } & Record<Signals, []>;
 
 /**
  * The part of a Node stream's event interface a terminal program uses:
@@ -97,30 +100,31 @@ type Listener = (...args: never[]) => void;
  * (`resize` on a fixed-size terminal, `end` on one that never closes) can be
  * subscribed to, and never fires.
  */
-class Events {
-  private readonly listeners = new Map<string, Set<Listener>>();
+class Events<EventsByName extends Record<keyof EventsByName, EventArguments>> {
+  private readonly listeners = new Map<keyof EventsByName, Set<unknown>>();
 
-  on(event: string, listener: Listener): this {
+  on<Event extends keyof EventsByName>(event: Event, listener: Listener<EventsByName[Event]>): this {
     this.listeners.set(event, (this.listeners.get(event) ?? new Set()).add(listener));
     return this;
   }
 
-  prependListener(event: string, listener: Listener): this {
+  prependListener<Event extends keyof EventsByName>(event: Event, listener: Listener<EventsByName[Event]>): this {
     this.listeners.set(event, new Set([listener, ...(this.listeners.get(event) ?? [])]));
     return this;
   }
 
-  listenerCount(event: string): number {
+  listenerCount(event: keyof EventsByName): number {
     return this.listeners.get(event)?.size ?? 0;
   }
 
-  off(event: string, listener: Listener): this {
+  off = <Event extends keyof EventsByName>(event: Event, listener: Listener<EventsByName[Event]>): this => {
     this.listeners.get(event)?.delete(listener);
     return this;
-  }
+  };
 
-  emit(event: string, ...args: unknown[]): void {
-    for (const listener of [...(this.listeners.get(event) ?? [])]) (listener as (...a: unknown[]) => void)(...args);
+  emit<Event extends keyof EventsByName>(event: Event, ...args: EventsByName[Event]): void {
+    // The map erases the link between a key and its listener arguments.
+    for (const listener of [...(this.listeners.get(event) ?? [])]) (listener as Listener<EventsByName[Event]>)(...args);
   }
 
   removeAllListeners(): this {
@@ -130,7 +134,7 @@ class Events {
 }
 
 /** The terminal's output side, as a program's `process.stdout`. */
-class Output extends Events implements ConsoleStream {
+class Output extends Events<{ resize: [] }> implements ConsoleStream {
   readonly columns: number;
   readonly rows: number;
   readonly isTTY: boolean;
@@ -159,7 +163,7 @@ class Output extends Events implements ConsoleStream {
  * and resume answer and change nothing: the terminal delivers every key as it
  * is typed, which is what raw mode asks for.
  */
-class Input extends Events {
+class Input extends Events<{ data: [chunk: string | Uint8Array] }> {
   // Each `data` is one event from the page's xterm.js, which never splits a
   // key across two; `NodeTerminalHost` reads this off its stdin.
   readonly inputChunks: InputChunks = "whole-keys";
@@ -172,12 +176,12 @@ class Input extends Events {
     super();
   }
 
-  override on(event: string, listener: Listener): this {
+  override on(event: "data", listener: Listener<[string | Uint8Array]>): this {
     if (event === "data") this.listening();
     return super.on(event, listener);
   }
 
-  override prependListener(event: string, listener: Listener): this {
+  override prependListener(event: "data", listener: Listener<[string | Uint8Array]>): this {
     if (event === "data") this.listening();
     return super.prependListener(event, listener);
   }
@@ -200,7 +204,7 @@ class Input extends Events {
  * a real terminal shows stderr where it shows stdout — its keyboard on stdin,
  * a copy of its environment, the events it ends on, and `exit`.
  */
-class SimulatedProcess extends Events implements ConsoleEnvironment {
+export class SimulatedProcess extends Events<ProcessEvents> implements ConsoleEnvironment {
   readonly pid = 1;
   readonly stdout: Output;
   readonly stderr: Output;
@@ -220,7 +224,7 @@ class SimulatedProcess extends Events implements ConsoleEnvironment {
     this.terminal.exit(code);
   }
 
-  kill(_pid: number, _signal: string): boolean {
+  kill(_pid: number, _signal: Signals): boolean {
     return true;
   }
 }
@@ -294,7 +298,7 @@ const nodeDelay = (ms: number | undefined): number => {
  * So any longer timer that fires once the body has returned has run on, and
  * is counted as it fires rather than by whether it is still set.
  */
-function programTimers() {
+function programTimers(run: (callback: () => void) => void) {
   type Id = Parameters<typeof globalThis.clearTimeout>[0];
   const set = new Set<Id>();
   let bodyReturned = false;
@@ -313,7 +317,7 @@ function programTimers() {
       const id = globalThis.setTimeout(() => {
         set.delete(id);
         fired(delay);
-        handler(...args);
+        run(() => handler(...args));
       }, delay);
       set.add(id);
       return id;
@@ -322,7 +326,7 @@ function programTimers() {
       const delay = nodeDelay(ms);
       const id = globalThis.setInterval(() => {
         fired(delay);
-        handler(...args);
+        run(() => handler(...args));
       }, delay);
       set.add(id);
       return id;
@@ -364,16 +368,28 @@ export function startInTerminal(program: string, terminal: SimulatedTerminal): S
   // host's. The body is a block so that a program declaring its own
   // `console` — every docs example's `const console = new Console()` — shadows
   // the parameter instead of redeclaring it, which is a SyntaxError.
-  const timers = programTimers();
+  const timers = programTimers(run);
   let listened = false;
   const stdin: Input = new Input(terminal.isTTY, () => {
     if (listened) return;
     listened = true;
-    terminal.onInput((chunk) => stdin.emit("data", chunk));
+    terminal.onInput((chunk) => run(() => stdin.emit("data", chunk)));
   });
   // [LAW:one-source-of-truth] The env is copied per run: a program that sets
   // `process.env.X` changes its own run and not the terminal it was handed.
   const process = new SimulatedProcess(terminal, { ...terminal.env }, stdin);
+  const crash = (error: unknown): never => {
+    timers.clearAll();
+    process.emit("uncaughtExceptionMonitor", error);
+    throw error;
+  };
+  function run(callback: () => void): void {
+    try {
+      callback();
+    } catch (error) {
+      crash(error);
+    }
+  }
   const hot = new HotRuntime(() => {
     timers.clearAll();
     for (const events of [process, process.stdin, process.stdout]) events.removeAllListeners();
@@ -382,7 +398,7 @@ export function startInTerminal(program: string, terminal: SimulatedTerminal): S
     const body = new AsyncFunction(...PARAMETERS, `"use strict"; {\n${program}\n}`);
     await body(process, programConsole(process), hot, timers.setTimeout, timers.setInterval, timers.clearTimeout, timers.clearInterval);
     return timers.returned();
-  })();
+  })().catch(crash);
   return { hot, returned };
 }
 

@@ -16,7 +16,7 @@
  * - It imports the library by its published names, `@promptctl/rich-js` and
  *   its subpaths, never `../../src/…`, and its own files by relative `./x.js`.
  *   In the card a published name is the live library's
- *   (`LIVE_LIBRARY_PACKAGES` in example-runner.ts) and a relative one is
+ *   (see example-runner.ts) and a relative one is
  *   another of the card's files (`fileOf`); in Node, scripts/build-demos.ts
  *   compiles both onto `src/`. The coverage gate (test/coverage/) resolves the
  *   published names to `src/` too, so they demonstrate what they import.
@@ -39,7 +39,7 @@ import path from "node:path";
 import { MAIN_BARREL, REPO_ROOT, isPathInside } from "../../scripts/repo-facts.js";
 import { DEMO_ENTRY } from "./demo-entry.js";
 import { CONTRASTS, NO_SETUP, PLAIN_CARD, RUNNING, type CardData, type CardFile, type CardOptions, type CardProgram } from "./example-card.js";
-import { liveLibraryOnce, playgroundHref, refuseUnrunnable } from "./example-runner.js";
+import { liveLibraryOnce, playgroundHref, refuseUnrunnable, type LiveLibrary } from "./example-runner.js";
 import { encodeProgram } from "./playground-hash.js";
 import { terminalSize } from "./terminal-size.js";
 import { fileOf } from "./theme/playground-program.js";
@@ -67,7 +67,7 @@ function relativeImports(name: string, source: string): string[] {
  * The entry is handed in, so it need not be a file on disk: an effect's card
  * opens on a program made from the library's own source (effect-cards.ts).
  */
-export function cardProgram(directory: string, entry: { readonly name: string; readonly code: string }, screen: Screen, library: string): CardProgram {
+export function cardProgram(directory: string, entry: { readonly name: string; readonly code: string }, screen: Screen, library: LiveLibrary): CardProgram {
   const files: CardFile[] = [];
   const at = (name: string): string => path.relative(REPO_ROOT, path.join(directory, name));
   const reach = (name: string, code: string): void => {
@@ -89,7 +89,7 @@ export function cardProgram(directory: string, entry: { readonly name: string; r
 }
 
 /** The program of the demo in `directory`: its entry, `main.ts`, and what it reaches, in `screen`'s terminal (its `cardJson`'s). */
-export function demoProgram(directory: string, screen: Screen, library: string): CardProgram {
+export function demoProgram(directory: string, screen: Screen, library: LiveLibrary): CardProgram {
   const entry = { name: DEMO_ENTRY, code: readFileSync(path.join(directory, DEMO_ENTRY), "utf-8") };
   return cardProgram(directory, entry, screen, library);
 }
@@ -139,7 +139,7 @@ export const cardLibrary = liveLibraryOnce();
 export async function demoCard(demo: string): Promise<DemoCard> {
   const directory = path.join(REPO_ROOT, "examples", demo);
   const { screen, options } = cardJson(directory);
-  const program = demoProgram(directory, screen, (await cardLibrary()).script);
+  const program = demoProgram(directory, screen, await cardLibrary());
   return {
     run: "browser",
     program,

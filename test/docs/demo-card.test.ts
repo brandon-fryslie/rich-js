@@ -33,7 +33,7 @@ function demo(files: Readonly<Record<string, string>>): string {
 }
 
 /** `demo`'s program, held to running on the live library. */
-const programOf = async (directory: string) => demoProgram(directory, cardJson(directory).screen, (await library()).script);
+const programOf = async (directory: string) => demoProgram(directory, cardJson(directory).screen, await library());
 
 describe("a demo's program", { timeout: 60_000 }, () => {
   it("is its entry, then every file it reaches by a relative import, once each, a file beside its directory included", async () => {
