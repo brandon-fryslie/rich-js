@@ -14,10 +14,16 @@ const [ending, reporter, undo = "none"] = process.argv.slice(2);
 if (reporter === "traceback") installTraceback();
 
 const host = new NodeTerminalHost();
+let frames = 0;
 const app = new App({
   host,
   surface: "alternate",
-  view: () => new RichText("FRAME", { end: "" }),
+  view: () => {
+    frames += 1;
+    // `exit-in-view`: the program ends from inside its second frame's render.
+    if (ending === "exit-in-view" && frames === 2) process.exit(3);
+    return new RichText("FRAME", { end: "" });
+  },
 });
 void app.run();
 
@@ -62,6 +68,7 @@ const endings: Record<string, () => void> = {
     setInterval(() => {}, 1000);
   },
   exit: () => process.exit(3),
+  "exit-in-view": () => app.refresh(),
   stop: () => app.stop(),
   suspend: () => {
     void app.suspend().then(() => app.stop());

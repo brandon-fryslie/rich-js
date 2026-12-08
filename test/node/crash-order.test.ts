@@ -94,6 +94,16 @@ describe("App in a real node process", () => {
     expectFrameThenRestore(output);
   });
 
+  // The program ends while a render pass is in progress: the hand-back runs
+  // there and then, between passes, before node's exit completes.
+  it("process.exit from inside a view hands the terminal back and keeps its code", async () => {
+    const { code, output } = await launch(["exit-in-view"]).ended;
+
+    expect(code).toBe(3);
+    expectFrameThenRestore(output);
+    expect(count(output, "FRAME")).toBe(1);
+  });
+
   it("stopping hands the terminal back and lets the program end", async () => {
     const { code, output } = await launch(["stop"]).ended;
 

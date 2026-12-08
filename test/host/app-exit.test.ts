@@ -1,0 +1,352 @@
+/**
+ * Contract of an app's exit: whatever a step of the hand-back throws, every
+ * other step still runs, the terminal is released, and what was thrown
+ * reaches `run`'s caller (or, as the program ends, the host's exit handler)
+ * after the release, not in place of it. An exit asked from inside a frame —
+ * a view, an `onPaint` handler — hands the terminal back, and the frame that
+ * asked is not painted after it.
+ *
+ * [LAW:behavior-not-structure] Driven through an `App` on a scripted host,
+ * with a host method made to throw where a real terminal's could (a write to
+ * a stdout whose reader has gone): what is asserted is the terminal's state
+ * and what `run` settles with.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { App } from "../../src/host/app.js";
+import { RichText } from "../../src/core/text.js";
+import { RenderWriteError } from "../../src/core/state.js";
+import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
+import { frameRate } from "../../src/core/clock.js";
+import { fakeClock } from "../core/fake-clock.js";
+import { scriptedHost, type ScriptedHost } from "./scripted-host.js";
+
+const ESC = "\x1b";
+const ST = `${ESC}\\`;
+const ALT_OFF = `${ESC}[?1049l`;
+// The first byte of the mode-off write the hand-back makes: focus reports off.
+const MODE_OFF = `${ESC}[?1004l`;
+const KITTY = { terminalFeatures: { capabilities: declareCapabilities([], "kitty") } } as const;
+
+// A later task: what `refresh` paints in.
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+
+// The host with one of its methods replaced.
+const with_ = (host: ScriptedHost, overrides: Partial<ScriptedHost>): ScriptedHost => ({ ...host, ...overrides });
+
+// A host whose write of the hand-back's mode-offs throws `error`.
+const modeOffThrows = (host: ScriptedHost, error: Error): ScriptedHost =>
+  with_(host, {
+    write(data) {
+      if (typeof data === "string" && data.includes(MODE_OFF)) throw error;
+      host.write(data);
+    },
+  });
+
+// A view that draws `FRAME <n>`, calling `on(n)` as it draws frame n.
+function counted(on: (n: number) => void): () => RichText {
+  let n = 0;
+  return () => {
+    n += 1;
+    on(n);
+    return new RichText(`FRAME ${n}`, { end: "" });
+  };
+}
+
+describe("an exit undo that throws", () => {
+  it("still releases raw mode, stops the host and rejects run with what it threw", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPIPE");
+    const host = modeOffThrows(base, failed);
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.stop();
+    await expect(done).rejects.toBe(failed);
+    expect(base.output()).toContain(ALT_OFF);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+
+  it("reaches run's caller after the release, not in place of it", async () => {
+    const base = scriptedHost();
+    const host = modeOffThrows(base, new Error("EPIPE"));
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.stop();
+    const atRejection = await done.then(
+      () => "resolved",
+      () => ({ raw: base.raw(), started: base.started() }),
+    );
+    expect(atRejection).toEqual({ raw: false, started: false });
+  });
+
+  it("from the host's stop still releases raw mode, and run rejects with it", async () => {
+    const base = scriptedHost();
+    const failed = new Error("stop failed");
+    const host = with_(base, {
+      stop() {
+        throw failed;
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.stop();
+    await expect(done).rejects.toBe(failed);
+    expect(base.raw()).toBe(false);
+  });
+
+  it("from one unsubscribe still releases the others", async () => {
+    const base = scriptedHost();
+    const failed = new Error("unsubscribe failed");
+    let resizeReleased = false;
+    const host = with_(base, {
+      onData(handler) {
+        base.onData(handler);
+        return () => {
+          throw failed;
+        };
+      },
+      onResize(handler) {
+        const unsubscribe = base.onResize(handler);
+        return () => {
+          resizeReleased = true;
+          unsubscribe();
+        };
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.stop();
+    await expect(done).rejects.toBe(failed);
+    expect(resizeReleased).toBe(true);
+    expect(base.raw()).toBe(false);
+  });
+
+  it("with another, rejects run with an AggregateError holding both in the order thrown", async () => {
+    const base = scriptedHost();
+    const modeOff = new Error("EPIPE");
+    const stop = new Error("stop failed");
+    const host = with_(modeOffThrows(base, modeOff), {
+      stop() {
+        throw stop;
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.stop();
+    const error: unknown = await done.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors).toEqual([modeOff, stop]);
+  });
+
+  it("as the program ends reaches the host's exit handler after the release, and run does not settle", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPIPE");
+    const host = modeOffThrows(base, failed);
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    let settled = false;
+    void app.run().then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    host.exit();
+    await nextTask();
+    expect(host.exitFailures()).toEqual([failed]);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+    expect(settled).toBe(false);
+  });
+});
+
+describe("an exit asked from inside a frame", () => {
+  it("a stop from a view with an outstanding click report hands the terminal back, and run resolves", async () => {
+    const host = scriptedHost();
+    let stopOn = 0;
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), ...KITTY, view: counted((n) => n === stopOn && app.stop()) });
+    const done = app.run();
+    const id = app.notify("Done", undefined, { reportClicks: true });
+    stopOn = 2;
+    app.refresh();
+    await done;
+    expect(host.output()).toContain(`${ESC}]99;i=${id}:p=close;${ST}`);
+    expect(host.raw()).toBe(false);
+    expect(host.started()).toBe(false);
+    expect(host.output()).toContain("FRAME 1");
+    expect(host.output()).not.toContain("FRAME 2");
+  });
+
+  it("a stop from a view paints nothing after the hand-back", async () => {
+    const host = scriptedHost();
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && app.stop()) });
+    const done = app.run();
+    app.refresh();
+    await done;
+    expect(host.output()).toContain(ALT_OFF);
+    expect(host.output()).not.toContain("FRAME 2");
+  });
+
+  it("a failure from a view rejects run with it, and its frame is not painted", async () => {
+    const host = scriptedHost();
+    const failed = new Error("from the view");
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && app.fail(failed)) });
+    const done = app.run();
+    app.refresh();
+    await expect(done).rejects.toBe(failed);
+    expect(host.raw()).toBe(false);
+    expect(host.output()).not.toContain("FRAME 2");
+  });
+
+  it("a suspend from a view hands the terminal back, its click reports withdrawn, and the resume repaints", async () => {
+    const host = scriptedHost();
+    let suspended: Promise<void> | undefined;
+    let suspendOn = 0;
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), ...KITTY, view: counted((n) => n === suspendOn && (suspended = app.suspend())) });
+    const done = app.run();
+    const id = app.notify("Done", undefined, { reportClicks: true });
+    suspendOn = 2;
+    app.refresh();
+    await nextTask();
+    expect(host.suspends()).toBe(1);
+    expect(host.raw()).toBe(false);
+    expect(host.output()).toContain(`${ESC}]99;i=${id}:p=close;${ST}`);
+    expect(host.output()).not.toContain("FRAME 2");
+    host.resume();
+    await suspended;
+    expect(host.output()).toContain("FRAME 3");
+    app.stop();
+    await done;
+  });
+
+  it("the program ending from a view hands the terminal back and paints nothing after it", async () => {
+    const host = scriptedHost();
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && host.exit()) });
+    void app.run();
+    app.refresh();
+    await nextTask();
+    expect(app.phase).toBe("stopped");
+    expect(host.raw()).toBe(false);
+    expect(host.output()).toContain(ALT_OFF);
+    expect(host.output()).not.toContain("FRAME 2");
+  });
+
+  it("a stop from an onPaint handler is the last handler called", async () => {
+    const host = scriptedHost();
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    let later = 0;
+    app.onPaint(() => app.stop());
+    app.onPaint(() => void (later += 1));
+    await app.run();
+    expect(later).toBe(0);
+  });
+
+  it.each<[string, (app: App) => void]>([
+    ["terminal", (app) => (app.terminal = app.terminal)],
+    ["terminalFeatures", (app) => (app.terminalFeatures = app.terminalFeatures)],
+    ["timeline", (app) => (app.timeline = app.timeline)],
+    ["rate", (app) => (app.rate = frameRate(10))],
+    ["pointerShape", (app) => (app.pointerShape = "pointer")],
+    ["chrome", (app) => (app.chrome = { title: "x" })],
+    // A guard: the console already refused this one.
+    ["notify", (app) => void app.notify("x")],
+  ])("%s, set from a view, is refused as a write in a render pass", async (_, write) => {
+    const host = scriptedHost();
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && write(app)) });
+    const done = app.run();
+    app.refresh();
+    await expect(done).rejects.toBeInstanceOf(RenderWriteError);
+    expect(host.raw()).toBe(false);
+  });
+});
+
+describe("a take that fails", () => {
+  it("at the host's start ends the app with that error and stops the host", async () => {
+    const base = scriptedHost();
+    const failed = new Error("start failed");
+    let stops = 0;
+    const host = with_(base, {
+      start() {
+        throw failed;
+      },
+      stop() {
+        stops += 1;
+        base.stop();
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    await expect(app.run()).rejects.toBe(failed);
+    expect(stops).toBe(1);
+    expect(app.phase).toBe("stopped");
+  });
+
+  it("at a subscription releases the subscriptions made before it", async () => {
+    const base = scriptedHost();
+    const failed = new Error("onResize failed");
+    let dataReleased = false;
+    const host = with_(base, {
+      onData(handler) {
+        const unsubscribe = base.onData(handler);
+        return () => {
+          dataReleased = true;
+          unsubscribe();
+        };
+      },
+      onResize() {
+        throw failed;
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    await expect(app.run()).rejects.toBe(failed);
+    expect(dataReleased).toBe(true);
+    expect(base.started()).toBe(false);
+  });
+
+  it("on resume ends the app with that error and stops the host", async () => {
+    const base = scriptedHost();
+    const failed = new Error("raw mode failed");
+    let resumed = false;
+    const host = with_(base, {
+      setRawMode(next) {
+        if (next && resumed) throw failed;
+        base.setRawMode(next);
+      },
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    const suspended = app.suspend();
+    resumed = true;
+    host.resume();
+    await suspended;
+    await expect(done).rejects.toBe(failed);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+});
+
+describe("a suspend that fails", () => {
+  it("in its hand-back ends the app with the error and never suspends", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPIPE");
+    const host = modeOffThrows(base, failed);
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    await app.suspend();
+    await expect(done).rejects.toBe(failed);
+    expect(base.suspends()).toBe(0);
+    expect(base.raw()).toBe(false);
+    expect(base.started()).toBe(false);
+  });
+
+  it("in the host's suspend ends the app with that error", async () => {
+    const base = scriptedHost();
+    const failed = new Error("SIGTSTP failed");
+    const host = with_(base, {
+      suspend: () => Promise.reject(failed),
+    });
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    await app.suspend();
+    await expect(done).rejects.toBe(failed);
+    expect(base.started()).toBe(false);
+  });
+});
