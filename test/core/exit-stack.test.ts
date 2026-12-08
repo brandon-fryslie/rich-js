@@ -12,11 +12,11 @@
 import { describe, expect, it } from "vitest";
 
 import { declareCapabilities, decisionWrite, joined, notSent, sendLog, sender, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../../src/core/terminal-capabilities.js";
-import { ExitStack, makeLasting, type Lasting, type Made, type Undo } from "../../src/core/exit-stack.js";
+import { ExitStack, SAVES_NOTHING, makeLasting, type Lasting, type Made, type Save, type Undo } from "../../src/core/exit-stack.js";
 
 const sent = (feature: string, bytes: string): TerminalSend => ({ feature, bytes, reason: "test", wrapped: false });
-const pushed = (made: string, undo: string): Lasting => ({ made: sent("push", made), undo: { send: sent("pop", undo), idempotent: false } });
-const raised = (made: string, undo: string): Lasting => ({ made: sent("raise", made), undo: { send: sent("close", undo), idempotent: true } });
+const pushed = (made: string, undo: string): Lasting => ({ made: sent("push", made), undo: { send: sent("pop", undo), idempotent: false, save: SAVES_NOTHING } });
+const raised = (made: string, undo: string): Lasting => ({ made: sent("raise", made), undo: { send: sent("close", undo), idempotent: true, save: SAVES_NOTHING } });
 
 // A send log that hands each decision to `onSend`.
 const logTo = (onSend: (decided: TerminalSend) => void) => sendLog((): TerminalFeatures => ({ capabilities: declareCapabilities([], "other"), policy: "strict", layers: [], onSend }));
@@ -81,14 +81,14 @@ describe("a lasting change's record", () => {
 
   it("is not made where its decision sends nothing, and the decision is logged", () => {
     const out = output();
-    expect(made(out, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false } })).toEqual({ kind: "refused", refused: notSent("push", "refused") });
+    expect(made(out, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false, save: SAVES_NOTHING } })).toEqual({ kind: "refused", refused: notSent("push", "refused") });
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
 
   it("is not made where its undo sends nothing, since it would stand after the program ends, and the send log says why", () => {
     const out = output();
-    expect(made(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } })).toMatchObject({ kind: "refused", refused: { feature: "push", bytes: undefined, reason: expect.stringContaining("its undo would not be (refused)") } });
+    expect(made(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false, save: SAVES_NOTHING } })).toMatchObject({ kind: "refused", refused: { feature: "push", bytes: undefined, reason: expect.stringContaining("its undo would not be (refused)") } });
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
@@ -223,6 +223,42 @@ describe("the send log", () => {
     expect(() => send(() => joined([decisionWrite(sent("a", "a")), decisionWrite(sent("b", "b"))]))).toThrow(thrown);
     expect(nested).toBe("returned");
     expect(heard).toEqual(["a", "b", "x"]);
+  });
+});
+
+describe("what an undo puts back", () => {
+  // A save that records, in `events`, when it saved and when it said what it saved is back.
+  const saving = (events: string[], name: string): Save => () => {
+    events.push(`save ${name}`);
+    return () => void events.push(`back ${name}`);
+  };
+  const saved = (made: string, undo: string, events: string[]): Lasting => ({ made: sent("push", made), undo: { send: sent("pop", undo), idempotent: false, save: saving(events, made) } });
+
+  it("is saved as the change is written, and back once as its undo is written, the last made first, however often it is undone", () => {
+    const events: string[] = [];
+    const out = output();
+    const stack = new ExitStack(out.send);
+    stack.make(saved("A", "a", events));
+    let b: Undo | undefined;
+    stack.make(saved("B", "b", events), (outcome) => (b = recordOf(outcome)));
+    expect(events).toEqual(["save A", "save B"]);
+    unwound(stack);
+    stack.undo(b!);
+    unwound(stack);
+    expect(events).toEqual(["save A", "save B", "back B", "back A"]);
+  });
+
+  it("is not back where the undo is withheld, or where its write threw", () => {
+    const events: string[] = [];
+    const withheld = output(new Set(["P"]));
+    let record: Undo | undefined;
+    expect(() => withheld.send(() => makeLasting(saved("P", "p", events), (outcome) => (record = recordOf(outcome))))).toThrow("write P");
+    withheld.send(() => record!.undo());
+    const throwing = output(new Set(["q"]));
+    let other: Undo | undefined;
+    throwing.send(() => makeLasting(saved("Q", "q", events), (outcome) => (other = recordOf(outcome))));
+    expect(() => throwing.send(() => other!.undo())).toThrow("write q");
+    expect(events).toEqual(["save P", "save Q"]);
   });
 });
 

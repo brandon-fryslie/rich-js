@@ -41,8 +41,11 @@ function parseColorReply(reply: TerminalReply, slot: 10 | 11): ColorRgba | undef
  * the terminal `app` draws on with them in place — its sixteen ANSI colors
  * kept, since nothing asks for those. `undefined` when the terminal did not
  * answer both, so the caller keeps what it had. Set it as `app.terminal`.
+ * Refused while the terminal holds the app's palette (`App.setPalette`): it
+ * would answer with the palette's colors, not its own.
  */
 export async function terminalColors(app: App): Promise<TerminalColors | undefined> {
+  if (app.palette !== undefined) throw new Error("terminalColors: the terminal holds the app's palette and would answer with its colors; ask before setting it or once it is let go");
   const { replies } = await app.ask(QUERIES);
   const foreground = replies.map((reply) => parseColorReply(reply, 10)).find((color) => color !== undefined);
   const background = replies.map((reply) => parseColorReply(reply, 11)).find((color) => color !== undefined);

@@ -35,9 +35,12 @@ export type Evidence = "declared" | "confirmed" | "identified" | "inferred" | "u
  * What a terminal that lacks an encoding does on receiving it: `ignored`, as
  * any terminal does an OSC it does not know; `garbage`, drawn as text; or
  * `misread`, taken for a different request — bare OSC 9 is a notification, so
- * a terminal without OSC 9;4 progress raises one reading "4;1;50".
+ * a terminal without OSC 9;4 progress raises one reading "4;1;50"; or `kept`,
+ * taken in part and kept with nothing to undo it — a terminal with OSC 4 and
+ * no color stack sets the colors and ignores the push that would give its own
+ * back.
  */
-export type Failure = "ignored" | "garbage" | "misread";
+export type Failure = "ignored" | "garbage" | "misread" | "kept";
 
 /**
  * Which evidence a program acts on. `strict`, the default, acts on what the
@@ -299,10 +302,17 @@ interface EncodingShape<A> {
   encode(value: A): string;
 }
 
+/** A stack a terminal keeps, which a push adds to and a pop takes the top of — kitty's color stack, say. Compared by identity. */
+export interface TerminalStack {
+  readonly name: string;
+}
+
 /** A thing a program asks of a terminal, and the encodings that ask it, best first. */
 export interface TerminalFeature<A> {
   readonly name: string;
   readonly encodings: readonly Encoding<A>[];
+  /** The stack a send of this feature pushes onto, where it pushes one: its pop takes the top entry, whoever pushed it. */
+  readonly pushes?: TerminalStack;
 }
 
 /**
@@ -463,3 +473,10 @@ export function pick<A>(feature: TerminalFeature<A>, value: A, features: Pick<Te
   }
   return notSent(feature.name, `fallback: ${refusals.join("; ")}`);
 }
+
+/**
+ * A request decided as whoever sends it decides: `pick` under its features,
+ * behind its own gate — a console sends nothing where no one is at a
+ * terminal, or where its output is captured.
+ */
+export type DecideRequest = <A>(feature: TerminalFeature<A>, value: A) => TerminalSend;

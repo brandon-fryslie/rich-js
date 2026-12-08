@@ -15,7 +15,8 @@ import { describe, expect, it } from "vitest";
 import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
-import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
+import { declareCapabilities, type TerminalFeature, type TerminalSend, type TerminalStack } from "../../src/core/terminal-capabilities.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
@@ -35,7 +36,29 @@ const kitty = { capabilities: declareCapabilities([], "kitty") };
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
-const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, reason: "test", wrapped: false });
+const PALETTE_COLORS = new TerminalColors(new ColorRgba(0, 0, 0), new ColorRgba(255, 255, 255), STANDARD_TABLE);
+
+const TEST_STACK: TerminalStack = { name: "the test stack" };
+
+// A push any terminal takes, through any layer.
+const ANY_CHANGE: TerminalFeature<string> = {
+  name: "test change",
+  pushes: TEST_STACK,
+  encodings: [{ name: "T", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[T${sign}` }],
+};
+
+// A push any terminal takes, onto its own stack, whose pop puts back the cursor color.
+const CURSOR_SAVING: TerminalFeature<string> = {
+  name: "cursor-saving change",
+  pushes: { name: "the cursor test stack" },
+  encodings: [{ name: "C", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[C${sign}` }],
+};
+
+// A change only kitty takes, and only with nothing between.
+const KITTY_ONLY: TerminalFeature<string> = {
+  name: "kitty change",
+  encodings: [{ name: "K", terminals: ["kitty"], failure: "ignored", routes: { tmux: "impossible", screen: "impossible", zellij: "impossible", editor: "impossible" }, encode: (sign) => `${ESC}[K${sign}` }],
+};
 
 // An app with one more kind of lasting change than the library makes: the
 // fourth row, made through the one door a new kind goes through, and a view
@@ -46,7 +69,15 @@ class TestApp extends App {
   undoInView: (() => void) | undefined;
 
   lastingChange(): () => void {
-    return this.change(() => ({ made: sent(`${ESC}[T+`), undo: { send: sent(`${ESC}[T-`), idempotent: false } }));
+    return this.change({ made: { feature: ANY_CHANGE, value: "+" }, undo: { feature: ANY_CHANGE, value: "-" }, idempotent: false, restores: [] });
+  }
+
+  cursorSavingChange(): () => void {
+    return this.change({ made: { feature: CURSOR_SAVING, value: "+" }, undo: { feature: CURSOR_SAVING, value: "-" }, idempotent: false, restores: ["cursorColor"] });
+  }
+
+  kittyChange(): () => void {
+    return this.change({ made: { feature: KITTY_ONLY, value: "+" }, undo: { feature: KITTY_ONLY, value: "-" }, idempotent: false, restores: [] });
   }
 }
 
@@ -90,6 +121,12 @@ const ROWS: Record<string, Row> = {
     async make(app) {
       const id = app.notify("Done", undefined, { reportClicks: true });
       return { made: `${ESC}]99;i=${id}:a=focus,report;Done${ST}`, undone: `${ESC}]99;i=${id}:p=close;${ST}` };
+    },
+  },
+  "the palette pushed onto the terminal's": {
+    async make(app) {
+      app.setPalette(PALETTE_COLORS);
+      return { made: `${ESC}]30001${ST}`, undone: `${ESC}]30101${ST}` };
     },
   },
   "a change the library does not make": {
@@ -148,6 +185,75 @@ describe("every lasting change an app makes", () => {
     const before = host.output();
     expect(() => app.lastingChange()).toThrow("App.change: a stopped app has handed its terminal back for good");
     expect(host.output()).toBe(before);
+  });
+
+  it("decides a kept change through the app's console, which sends nothing where no one is at a terminal", async () => {
+    const host = { ...scriptedHost({ cols: 20, rows: 4 }), writesToTerminal: false } as ScriptedHost;
+    const { app, done } = start(host);
+    app.kittyChange();
+    app.stop();
+    await done;
+    expect(host.output()).not.toContain(`${ESC}[K`);
+  });
+
+  it("refuses a second push onto the stack a kept change pushes onto, until the first is let go", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host);
+    const letGo = app.lastingChange();
+    expect(() => app.lastingChange()).toThrow("App.change: the test stack already holds a push the app keeps; let it go first");
+    letGo();
+    app.lastingChange();
+    app.stop();
+    await done;
+    expect(count(host.output(), `${ESC}[T+`)).toBe(2);
+    expect(count(host.output(), `${ESC}[T-`)).toBe(2);
+  });
+
+  it("puts back what each undo restores in the order the undos are sent, a change decided again after another included", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    let cursor: ColorRgba | undefined;
+    const view: Renderable = {
+      render(options) {
+        if (cursor !== undefined) options.declare?.({ kind: "cursor", color: cursor });
+        return new RichText("hi").render(options);
+      },
+    };
+    const app = new TestApp({ host, surface: "alternate", clock: fakeClock(0), view, terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
+    const done = app.run();
+    // Refused on iTerm2, so decided again below, after the change made next.
+    app.setPalette(PALETTE_COLORS);
+    cursor = new ColorRgba(255, 136, 0);
+    app.refresh();
+    await tick();
+    // Saves orange, which its pop puts back.
+    app.cursorSavingChange();
+    cursor = undefined;
+    app.refresh();
+    await tick();
+    // The palette, made now, saves no cursor color.
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    await tick();
+    app.stop();
+    await done;
+    // The unwind pops the palette, then the change, which puts orange back: the hand-back resets it.
+    const output = host.output();
+    expect(output.indexOf(`${ESC}]30101${ST}`)).toBeLessThan(output.indexOf(`${ESC}[C-`));
+    expect(output.slice(output.indexOf(`${ESC}[C-`))).toContain(`${ESC}]112${ST}`);
+  });
+
+  it("makes a kept change the features refused once features that take it are learned, and undoes it once", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host, { terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
+    app.kittyChange();
+    expect(host.output()).not.toContain(`${ESC}[K+`);
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    expect(count(host.output(), `${ESC}[K+`)).toBe(1);
+    // Learned again, the change already made stands: it is not made twice.
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    expect(count(host.output(), `${ESC}[K+`)).toBe(1);
+    app.stop();
+    await done;
+    expect(count(host.output(), `${ESC}[K-`)).toBe(1);
   });
 });
 

@@ -875,8 +875,8 @@ export class Console {
     const id = Math.random().toString(36).slice(2, 12);
     return {
       id,
-      notification: this._decide(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks })),
-      close: this._decide(NOTIFICATION_CLOSE, id),
+      notification: this.decideRequest(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks })),
+      close: this.decideRequest(NOTIFICATION_CLOSE, id),
     };
   }
 
@@ -892,7 +892,9 @@ export class Console {
 
   // [LAW:single-enforcer] Every request this console makes of the terminal is
   // decided here: it reaches whoever is at the terminal and no one else.
-  private _decide<A>(feature: TerminalFeature<A>, value: A): TerminalSend {
+  // Protected, so the console an app draws on decides every lasting change
+  // the app keeps here too.
+  protected decideRequest<A>(feature: TerminalFeature<A>, value: A): TerminalSend {
     return !this._attended
       ? notSent(feature.name, "not sent: no one is at a terminal")
       : this._capture.get() !== null
@@ -926,7 +928,7 @@ export class Console {
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    this.send(() => decisionWrite(this._decide(feature, value)));
+    this.send(() => decisionWrite(this.decideRequest(feature, value)));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of

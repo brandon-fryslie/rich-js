@@ -147,7 +147,7 @@ export interface Refusal<V> {
 
 /**
  * What a commit remembers: what the terminal was actually sent; for each
- * part, the last change refused; and the parts whose bytes crossed a layer
+ * part, the last change refused; the parts whose bytes crossed a layer
  * inside its passthrough envelope. A refusal writes nothing, so `sent` stays
  * what the terminal holds, and the next commit under other features decides
  * that change again on its own.

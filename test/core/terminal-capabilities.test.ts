@@ -135,7 +135,8 @@ describe("commitTerminalState", () => {
 
 const ESC = "\x1b";
 const EVIDENCE: readonly Evidence[] = ["declared", "confirmed", "identified", "inferred", "unknown"];
-const FAILURES: readonly Failure[] = ["ignored", "garbage", "misread"];
+// Keyed by every member, so a new kind of failure does not compile until the policy table is run over it.
+const FAILURES = Object.keys({ ignored: true, garbage: true, misread: true, kept: true } satisfies Record<Failure, true>) as readonly Failure[];
 const POLICIES: readonly TerminalPolicy[] = ["strict", "bestGuess"];
 const ROUTES: readonly Route[] = ["native", "passthrough", "impossible"];
 

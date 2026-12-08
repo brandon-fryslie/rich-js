@@ -22,7 +22,7 @@ import { Segment } from "./segment.js";
 import type { CaretShape } from "./style.js";
 import { attemptEach } from "./attempt.js";
 import { raised } from "./attempt-all.js";
-import { makeLasting, type Undo } from "./exit-stack.js";
+import { SAVES_NOTHING, makeLasting, type Undo } from "./exit-stack.js";
 import { decisionWrite, joined, notSent, pick, plainWrite, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
 import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
@@ -317,7 +317,7 @@ class DeclaredState {
     const refused = (why: string): TerminalWrite => decisionWrite(notSent(TITLE_STACK.name, `not sent: ${why} (would be ${push.reason})`));
     switch (title.kind) {
       case "unsaved":
-        return makeLasting({ made: push, undo: { send: this.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } }, (made) => {
+        return makeLasting({ made: push, undo: { send: this.decide(pick(TITLE_STACK, "pop", features)), idempotent: false, save: SAVES_NOTHING } }, (made) => {
           this.title = made.kind === "made" ? { kind: "saved", record: made.record } : { kind: "settled", because: `no push saved it (${made.refused.reason})` };
         });
       // [LAW:nothing-unseen] A push not made is a decision too. Saved while
@@ -371,6 +371,12 @@ class DeclaredState {
    */
   handBack(): readonly (() => TerminalWrite)[] {
     return [() => this.giveBackTitle(this.committed.sent.title), () => this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, this.featuresOf()))];
+  }
+
+  /** What is committed of `parts` now, saved; the function returned says the terminal shows it again. */
+  save(parts: readonly (keyof TerminalState)[]): () => void {
+    const saved: Partial<TerminalState> = Object.fromEntries(parts.map((part) => [part, this.committed.sent[part]]));
+    return () => (this.committed = { ...this.committed, sent: { ...this.committed.sent, ...saved } });
   }
 
   /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
@@ -452,6 +458,17 @@ export class SurfaceRenderer implements Renderer {
    */
   resend(): void {
     this.send(() => this.state.resend());
+  }
+
+  /**
+   * What the terminal is believed to show of `parts` now, saved by a lasting
+   * change whose undo puts them back (kitty's color stack saves the cursor
+   * color with a palette). The function returned says the terminal shows them
+   * again, so the next commit, a frame's or the hand-back's, sends only what
+   * differs.
+   */
+  save(parts: readonly (keyof TerminalState)[]): () => void {
+    return this.state.save(parts);
   }
 
   /**

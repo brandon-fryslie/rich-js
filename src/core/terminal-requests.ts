@@ -6,9 +6,9 @@
  * terminal. Encoding only: no I/O; which encoding, if any, is `pick`'s.
  */
 
-import type { ColorRgba } from "./color.js";
+import type { ColorRgba, TerminalColors } from "./color.js";
 import { stripOscControls } from "./osc8.js";
-import { ESC, ST, utf8, type TerminalFeature } from "./terminal-capabilities.js";
+import { ESC, ST, utf8, type TerminalFeature, type TerminalStack } from "./terminal-capabilities.js";
 
 const OSC = `${ESC}]`;
 
@@ -44,8 +44,11 @@ export const TITLE: TerminalFeature<string> = {
   encodings: [{ name: "OSC 2", terminals: "any", failure: "ignored", routes: NATIVE, encode: (title) => `${OSC}2;${stripOscControls(title)}${ST}` }],
 };
 
-// A multiplexer keeps a title per pane and has no stack of the outer
-// terminal's to push onto, so the push cannot cross one.
+// A stack push cannot cross a layer. A multiplexer keeps a title per pane
+// and has no stack of the outer terminal's to push onto; and one wrapped
+// through tmux's passthrough lands on whichever client is attached then, which
+// can detach before the pop and keep the push for good, while a pop after a
+// reattach takes an entry from a terminal that never got the push.
 const NO_LAYER = { tmux: "impossible", screen: "impossible", zellij: "impossible", editor: "impossible" } as const;
 
 /**
@@ -61,6 +64,41 @@ export const TITLE_STACK: TerminalFeature<"push" | "pop"> = {
 
 /** A color as these sequences carry it, `#rrggbb` with no alpha: two colors that write the same are the same to the terminal. */
 export const wireHex = (color: ColorRgba): string => color.hex.slice(0, 7);
+
+/** kitty's stack of saved colors (OSC 30001 pushes, OSC 30101 pops). */
+export const KITTY_COLOR_STACK: TerminalStack = { name: "kitty's color stack" };
+
+/**
+ * kitty's color stack (OSC 30001), then the colors a program draws in set on
+ * it: the sixteen ANSI slots (OSC 4), the foreground (OSC 10) and the
+ * background (OSC 11). `PALETTE_POP` gives back what the push saved. A
+ * terminal that reads OSC 4, 10 and 11 but keeps no color stack takes the
+ * colors and ignores the push, so nothing would ever give its own back: the
+ * failure is `kept`, and the environment's word that this is kitty is never
+ * enough.
+ */
+export const PALETTE: TerminalFeature<TerminalColors> = {
+  name: "palette",
+  pushes: KITTY_COLOR_STACK,
+  encodings: [
+    {
+      name: "OSC 30001 palette",
+      terminals: ["kitty"],
+      failure: "kept",
+      routes: NO_LAYER,
+      encode: (colors) => {
+        const slots = Array.from({ length: 16 }, (_, slot) => `${OSC}4;${slot};${wireHex(colors.ansiColors.get(slot))}${ST}`).join("");
+        return `${OSC}30001${ST}${slots}${OSC}10;${wireHex(colors.foregroundColor)}${ST}${OSC}11;${wireHex(colors.backgroundColor)}${ST}`;
+      },
+    },
+  ],
+};
+
+/** kitty's OSC 30101: the colors the last `PALETTE` push saved, given back. */
+export const PALETTE_POP: TerminalFeature<void> = {
+  name: "palette pop",
+  encodings: [{ name: "OSC 30101", terminals: ["kitty"], failure: "ignored", routes: NO_LAYER, encode: () => `${OSC}30101${ST}` }],
+};
 
 /** iTerm2's OSC 6: the tab's color, `undefined` the tab's own. */
 export const TAB_COLOR: TerminalFeature<ColorRgba | undefined> = {

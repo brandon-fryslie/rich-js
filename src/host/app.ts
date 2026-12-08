@@ -7,10 +7,11 @@
  * the alternate screen, pointer reporting, the hidden cursor, raw mode, its
  * lasting changes, and what the painter commits: each frame's declarations,
  * the pointer and chrome settled between frames, a reattached client's resend
- * — is made by `enter`, `notify`, `change` and the painter, and undone by the
- * steps `release` lists, the painter's hand-back among them. A lasting change
- * the app makes (the kitty keyboard, a notification's click report, one a
- * subclass keeps through `change`, made again on every take) is held on the
+ * — is made by `enter`, `notify`, `change`, `setPalette` and the painter, and
+ * undone by the steps `release` lists, the painter's hand-back among them. A
+ * lasting change the app makes (the kitty keyboard, a notification's click
+ * report, the palette, one a subclass keeps through `change`, the last two
+ * made again on every take) is held on the
  * take's `ExitStack` with the undo decided with it, so the hand-back unwinds
  * every one in one step and names none of their kinds. The painter holds its own (the title saved).
  * Stopping, suspending, an error in a frame, a take that fails and the program
@@ -56,11 +57,11 @@ import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.
 import { attemptEach } from "../core/attempt.js";
 import { raised } from "../core/attempt-all.js";
 import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
-import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
-import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
-import { chromeState } from "../core/terminal-state.js";
+import { ExitStack, SAVES_NOTHING, type Lasting, type Made } from "../core/exit-stack.js";
+import { PALETTE, PALETTE_POP, notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
+import { chromeState, type TerminalState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import { decisionWrite, notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../core/terminal-capabilities.js";
+import { decisionWrite, notSent, sender, sendLog, type DecideRequest, type SendOutput, type TerminalFeature, type TerminalFeatures, type TerminalStack, type TerminalSend, type TerminalWrite } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -79,8 +80,9 @@ import type { TerminalHost } from "./terminal-host.js";
  */
 export type AppPhase = "idle" | "running" | "suspended" | "stopped";
 
-// [LAW:one-source-of-truth] How a frame draws — its glyphs, the terminal its
-// colors resolve on, the style names it knows, what happens to a style it
+// [LAW:one-source-of-truth] How a frame draws — its glyphs, the colors the
+// program says its terminal has (which the palette stands in for while the
+// terminal holds one: `App.draw`), the style names it knows, what happens to a style it
 // cannot resolve, markup and highlighting — is the console's to say, so App takes those options as the
 // console declares them. This list is both the type and what is copied: the
 // host alone decides the console's size, colors and sink, so no other
@@ -179,7 +181,7 @@ const KITTY_KEYBOARD_QUERY = "\x1b[?u";
 const KITTY_KEYBOARD_POP: TerminalSend = { feature: "kitty keyboard", bytes: "\x1b[<u", reason: "undoes the kitty keyboard push", wrapped: false };
 const kittyKeyboard = (unpushed: string | undefined): Lasting => ({
   made: unpushed === undefined ? { feature: "kitty keyboard", bytes: "\x1b[>5u", reason: "the terminal answered the kitty keyboard query", wrapped: false } : notSent("kitty keyboard", `not sent: ${unpushed}`),
-  undo: { send: KITTY_KEYBOARD_POP, idempotent: false },
+  undo: { send: KITTY_KEYBOARD_POP, idempotent: false, save: SAVES_NOTHING },
 });
 const isKittyKeyboardReply = (reply: TerminalReply): boolean => reply.kind === "csi" && /^\?\d+u$/.test(reply.body);
 
@@ -251,6 +253,13 @@ class DrawingConsole extends Console {
     return this.raise(title, body, options);
   }
 
+  // [LAW:single-enforcer] A lasting change the app keeps, and its undo,
+  // decided through the one gate every request takes: nothing is changed
+  // where no one is at a terminal, or where the output is captured.
+  lasting(decide: (request: DecideRequest) => Decided): Decided {
+    return decide((feature, value) => this.decideRequest(feature, value));
+  }
+
   // [LAW:single-enforcer] What this console writes takes the app's road, so
   // the host has one send log whichever console draws on it now: a request
   // made from a log handler is heard after the rest of the frame it was
@@ -278,8 +287,9 @@ export class App implements FrameHost {
   // The one wait for the frame's `validUntil`, armed after each frame.
   private waking: Unsubscribe | null = null;
   // [LAW:one-source-of-truth] The host is the console's whole environment:
-  // its size, its colors, where bytes go. Every frame renders with this
-  // console's options and is encoded for its destination.
+  // its size, the colors the program says it has, where bytes go. Every frame
+  // renders with this console's options, drawn against the palette while the
+  // terminal holds one (`draw`), and is encoded for its destination.
   private console: DrawingConsole;
   private drawing: Pick<ConsoleOptions, DrawOption>;
   // [LAW:single-enforcer] One ask at a time, through the one input reader:
@@ -303,8 +313,8 @@ export class App implements FrameHost {
   // changes and its drawing console's requests alike, so a log handler that
   // writes is heard in byte order.
   private readonly send: SendOutput = sender((bytes) => this.host.write(bytes), sendLog(() => this.console.terminalFeatures));
-  private take: ExitStack = this.newTake();
-  // What `change` keeps, made on every take until it is let go.
+  private take: Take = this.newTake();
+  // What `change` and `setPalette` keep, made on every take until it is let go.
   private readonly kept = new Set<Kept>();
   // The pointer's shape the app wants shown, declared on every frame: what the
   // terminal was actually sent is the painter's commit's to remember.
@@ -356,19 +366,25 @@ export class App implements FrameHost {
   }
 
   /**
-   * The terminal the app draws on: the colors a cell that sets none is drawn
-   * in, and the sixteen an ANSI color names — as given, or as the color
-   * depth assumes (`resolveTerminal`).
+   * The colors the program says its terminal has: those a cell that sets none
+   * is drawn in, and the sixteen an ANSI color names — as given, or as the
+   * color depth assumes (`resolveTerminal`). Frames are drawn against these,
+   * and against `palette` instead while the terminal holds one.
    */
   get terminal(): TerminalColors {
     return resolveTerminal(this.console.options.terminal, this.console.colorSystem ?? ColorDepth.TRUECOLOR);
   }
 
-  /** Draw on `terminal` from the next frame on — what `terminalColors` learned, say. */
+  /**
+   * Say the terminal has `terminal`'s colors — what `terminalColors` learned,
+   * say. Frames are drawn against them from the next frame on, or, while the
+   * terminal holds the app's palette, once it is let go.
+   */
   set terminal(terminal: TerminalColors) {
     refuseRenderWrite(undefined);
-    // [LAW:one-source-of-truth] The console is the one holder of how a frame
-    // draws, so the terminal changes by a new console, not beside the old one.
+    // [LAW:one-source-of-truth] The console is the one holder of the colors
+    // the program says its terminal has, so they change by a new console, not
+    // beside the old one.
     this.drawing = { ...this.drawing, terminal };
     this.console = this.drawingConsole();
     this.refresh();
@@ -388,7 +404,23 @@ export class App implements FrameHost {
     // What the old features refused is still unsent, so the next paint's
     // commit decides it again under these: all but a refused save of the
     // terminal's title, which the program's title has already gone over.
+    // A kept change this take refused is decided again under these too, so
+    // one refused for want of evidence is made once the evidence arrives. One
+    // this take made stands: its undo was decided with it (`ExitStack`).
+    // Every one is decided whatever another's write throws.
+    const refused = this._phase === "running" ? [...this.kept].filter((kept) => this.take.made.get(kept)?.kind === "refused") : [];
+    const errors = attemptEach(refused.map((kept) => () => this.make(kept)));
+    if (errors.length > 0) throw raised(errors, "App.terminalFeatures: deciding the kept changes again");
     this.refresh();
+  }
+
+  /**
+   * The colors `setPalette` pushed, while the terminal holds them: frames are
+   * drawn against these, and against `terminal` otherwise. `undefined` while
+   * no palette is set, while it is refused, and once it is let go or popped.
+   */
+  get palette(): TerminalColors | undefined {
+    return [...this.take.made].find(([kept, made]) => kept.colors !== undefined && made.kind === "made" && made.record.state === "held")?.[0].colors;
   }
 
   /** What the environment the app's host gives says its terminal is (`identifyTerminal`). */
@@ -694,7 +726,7 @@ export class App implements FrameHost {
     // OSC 99): until it is closed, a click is typed at whatever reads the
     // terminal. Its close was decided with its raise, and it lasts for this
     // take alone. Elsewhere nothing reports a click, so nothing is left open.
-    if (options.reportClicks === true && close.bytes !== undefined) this.take.make({ made: notification, undo: { send: close, idempotent: true } });
+    if (options.reportClicks === true && close.bytes !== undefined) this.take.exits.make({ made: notification, undo: { send: close, idempotent: true, save: SAVES_NOTHING } });
     else this.console.send(() => decisionWrite(notification));
     return id;
   }
@@ -703,8 +735,9 @@ export class App implements FrameHost {
    * Keeps a lasting change on the terminal for as long as the app holds it:
    * made on every take — now if the app runs, at `run`, and again on each
    * resume after `suspend` — and undone by every hand-back, on a stop, a
-   * failure or a suspend alike. `decide` is handed each take's features and
-   * returns the change and its undo, so the two are decided together. Returns
+   * failure or a suspend alike. `change` names the request that makes it and
+   * the one that undoes it; the app decides both on each take, together, under
+   * that take's features and only where someone is at a terminal. Returns
    * the function that undoes it now and makes it no more. Not once the app has
    * stopped, and never while a frame is drawn: the change and its undo are
    * refused there.
@@ -714,32 +747,76 @@ export class App implements FrameHost {
   // take like the first. Refused before the record moves: a refusal inside
   // the write would read as a write that threw, and its pop would be withheld
   // for good. The unwind runs between passes.
-  protected change(decide: (features: TerminalFeatures) => Lasting): () => void {
+  protected change<M, U>(change: LastingRequest<M, U>): () => void {
+    return this.keep(kept(change, undefined), "App.change");
+  }
+
+  /**
+   * Pushes `colors` onto the terminal's own palette while the app holds it:
+   * the sixteen ANSI colors, the foreground and the background, on kitty's
+   * color stack, which gives the terminal's own back. Kept as `change` keeps a
+   * change — pushed on every take, popped on every way out — and refused,
+   * with the reason in the send log, where the terminal is not known to be
+   * kitty or a layer sits between. While the terminal holds it, `palette` is
+   * these colors and frames are drawn against them; `terminal` stays the
+   * colors the program says its terminal has, and `terminalColors` refuses
+   * to ask the terminal, which would answer with the palette's. kitty's pop
+   * also puts back the cursor color its push saved, which the app then takes
+   * as shown, sending its own only where it differs. Returns
+   * the function that lets it go now. One palette at a time.
+   */
+  setPalette(colors: TerminalColors): () => void {
+    // A second pop would take an entry off kitty's stack that is not the
+    // app's, so it is never sent again. kitty's push saves the cursor color
+    // with the palette, and its pop puts it back (`push_onto_color_stack_at`,
+    // kitty/colors.c).
+    const palette: LastingRequest<TerminalColors, void> = { made: { feature: PALETTE, value: colors }, undo: { feature: PALETTE_POP, value: undefined }, idempotent: false, restores: ["cursorColor"] };
+    return this.keep(kept(palette, colors), "App.setPalette");
+  }
+
+  // Keeps `kept`, making it now if the app runs: the door both `change` and
+  // `setPalette` keep a change through.
+  private keep(kept: Kept, caller: string): () => void {
     refuseRenderWrite(undefined);
-    if (this._phase === "stopped") throw new Error("App.change: a stopped app has handed its terminal back for good");
-    const kept: Kept = { decide, record: undefined };
+    if (this._phase === "stopped") throw new Error(`${caller}: a stopped app has handed its terminal back for good`);
+    // Two kept pushes onto one stack: letting the first go would pop the second.
+    const stack = kept.stack;
+    if (stack !== undefined && [...this.kept].some((other) => other.stack === stack)) {
+      throw new Error(`${caller}: ${stack.name} already holds a push the app keeps; let it go first`);
+    }
+    const letGo = (): void => {
+      refuseRenderWrite(undefined);
+      this.kept.delete(kept);
+      const made = this.take.made.get(kept);
+      if (made?.kind === "made") this.take.exits.undo(made.record);
+      this.refresh();
+    };
     this.kept.add(kept);
     try {
       if (this._phase === "running") this.make(kept);
     } catch (error) {
-      // The caller gets no function to let go of a change whose write threw,
-      // so it is not kept: the take's own record still undoes it at exit.
-      this.kept.delete(kept);
-      throw error;
+      // The caller is handed no function to let go of a change whose make
+      // threw, so it is let go now, as its record says: popped where its push
+      // was written and only its log threw, withheld where the write threw.
+      throw raised([error, ...attemptEach([letGo])], caller);
     }
-    return () => {
-      refuseRenderWrite(undefined);
-      this.kept.delete(kept);
-      if (kept.record !== undefined) this.take.undo(kept.record);
-    };
+    return letGo;
   }
 
-  // A kept change made on this take, under the features the app holds now.
-  // Its record is held as the take holds it, as the write is completed and
-  // before the log hears it, so a let-go reaches this take's whatever the
-  // write did.
+  // A kept change made on this take, through the gate of the console that
+  // draws now. What it came to is held as the take holds it, as the write is
+  // completed and before the log hears it, so a let-go reaches this take's
+  // whatever the write did; and the frame is drawn again, since what the
+  // terminal holds may be what it is drawn against.
   private make(kept: Kept): void {
-    this.take.make(kept.decide(this.console.terminalFeatures), (made) => (kept.record = made.kind === "made" ? made.record : undefined));
+    const take = this.take;
+    const { made, undo } = this.console.lasting(kept.decide);
+    // What its undo puts back of what the painter commits is saved as the
+    // change lands, and is back as the undo's bytes are written.
+    take.exits.make({ made, undo: { send: undo, idempotent: kept.idempotent, save: () => this.painter.save(kept.restores) } }, (outcome) => {
+      take.made.set(kept, outcome);
+      this.refresh();
+    });
   }
 
   /**
@@ -838,8 +915,8 @@ export class App implements FrameHost {
 
   // --- the terminal ---
 
-  private newTake(): ExitStack {
-    return new ExitStack(this.send);
+  private newTake(): Take {
+    return { exits: new ExitStack(this.send), made: new Map() };
   }
 
   private enter(): void {
@@ -859,7 +936,7 @@ export class App implements FrameHost {
           : ended !== "answered" ? `the kitty keyboard query ended ${ended}`
           : !replies.some(isKittyKeyboardReply) ? "the terminal gave no kitty keyboard answer"
           : undefined;
-        take.make(kittyKeyboard(unpushed));
+        take.exits.make(kittyKeyboard(unpushed));
       })
       .catch((error: unknown) => this.fail(error));
   }
@@ -884,7 +961,7 @@ export class App implements FrameHost {
       // [LAW:dataflow-not-control-flow] Every lasting change the take made is
       // undone here as it was decided, whatever its kind: inside the
       // alternate screen, whose kitty keyboard stack is its own.
-      ...take.unwind(),
+      ...take.exits.unwind(),
       () => this.host.write(FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
       // The hand-back commits the empty state: the pointer's default included.
       () => this.painter.handBack(),
@@ -1016,7 +1093,7 @@ export class App implements FrameHost {
     // clock. The app set the budget, so the app shapes what comes back: no
     // deeper than the terminal — a taller frame would scroll the rows the
     // painter goes back over — and, as a region, exactly that deep.
-    const drawn = drawView(this.view, this._time(), this, { ...options, height, caret: this.painter.caret(this.console.destination), declare: this.painter.declare }, (renderable, under) =>
+    const drawn = drawView(this.view, this._time(), this, { ...options, terminal: this.palette ?? options.terminal, height, caret: this.painter.caret(this.console.destination), declare: this.painter.declare }, (renderable, under) =>
       fitHeight(Segment.splitLines(render(renderable, under)).slice(0, height.rows), height),
     );
     // [LAW:single-enforcer] The phase says who holds the terminal: a view, a
@@ -1031,10 +1108,64 @@ export class App implements FrameHost {
   }
 }
 
-/** A change `App.change` keeps: how each take decides it, and the record of this take's. */
+/** A feature of the terminal and the value asked of it. */
+export interface Requested<A> {
+  readonly feature: TerminalFeature<A>;
+  readonly value: A;
+}
+
+/**
+ * A lasting change as requests the app decides, both under each take's
+ * features and only where someone is at a terminal: the one that makes it,
+ * the one that undoes it, whether sending the undo again does no more than
+ * sending it once, and the parts of the state frames declare (the cursor's
+ * color, say) the undo puts back to what they were when the change was made,
+ * which the app then takes as shown. The stack a change pushes onto is its
+ * feature's to name (`TerminalFeature.pushes`).
+ */
+export interface LastingRequest<M, U> {
+  readonly made: Requested<M>;
+  readonly undo: Requested<U>;
+  readonly idempotent: boolean;
+  readonly restores: readonly (keyof TerminalState)[];
+}
+
+/**
+ * A change `App.change` or `App.setPalette` keeps: how each take decides it,
+ * through the gate it is handed; the stack it pushes onto, which its feature
+ * names; what its undo puts back; and
+ * the colors the terminal draws in while it holds it, where it sets them.
+ */
 interface Kept {
-  readonly decide: (features: TerminalFeatures) => Lasting;
-  record: Undo | undefined;
+  readonly decide: (request: DecideRequest) => Decided;
+  readonly idempotent: boolean;
+  readonly stack: TerminalStack | undefined;
+  readonly restores: readonly (keyof TerminalState)[];
+  readonly colors: TerminalColors | undefined;
+}
+
+// [LAW:single-enforcer] The only way a kept change is decided: both its
+// requests through the gate the app's console hands it.
+function kept<M, U>({ made, undo, idempotent, restores }: LastingRequest<M, U>, colors: TerminalColors | undefined): Kept {
+  return {
+    decide: (request) => ({ made: request(made.feature, made.value), undo: request(undo.feature, undo.value) }),
+    idempotent,
+    stack: made.feature.pushes,
+    restores,
+    colors,
+  };
+}
+
+/** A kept change's two requests, decided on one take. */
+interface Decided {
+  readonly made: TerminalSend;
+  readonly undo: TerminalSend;
+}
+
+/** One take of the terminal: its lasting changes, and what each kept change's make came to on it. */
+interface Take {
+  readonly exits: ExitStack;
+  readonly made: Map<Kept, Made>;
 }
 
 // What ended, as an ending that threw more than once names it.
