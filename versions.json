@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-622",
-      "ref": "refs/pull/622/merge",
-      "sha": "7c6aa11e828b6c56de92fdf2a6d2d3661c18e8a7",
-      "timestamp": "2026-12-08T00:11:28.721Z",
-      "commits": [
-        {
-          "sha": "7c6aa11e828b6c56de92fdf2a6d2d3661c18e8a7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:08:41Z",
-          "message": "Merge 1394ce0fa0c0414f18f8322e477194d792428577 into 814ca08876b406a6b9181411f790732a0a8333a9\n"
-        },
-        {
-          "sha": "1394ce0fa0c0414f18f8322e477194d792428577",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:08:27-07:00",
-          "message": "Review pass 2 (rich-app-exit-nieh.vf0): a failed read of errors costs the members, not the error; the budget is the one member bound\n\n- errors is read in its own guarded unit (membersOf), so a strict Proxy or a\n  throwing getter no longer turns a real error into NonError; the report\n  shows what the read threw where the members would be.\n- The member budget is the only bound: membersOf reads at most what the\n  report still has room for.\n- writeAll reads an errno code without trusting the thrown value.\n- A real process on a stderr pipe shows the rich reporter's crash report\n  after all of the program's queued output (fails without the drain).\n- report.ts's header claims only what is shared.\n"
-        },
-        {
-          "sha": "66ecaa65fba9f49ff8272c551077db4836227174",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:57:33-07:00",
-          "message": "Review pass 1 (rich-app-exit-nieh.vf0): one bound on a report's members, one set of report options, a tested writer\n\n- Traceback decides what a report shows in a pre-pass under one budget of\n  UNSEEN_DATA_BOUNDS.maxLength members for the whole report. A per-group\n  bound multiplied down the nesting: 17 objects sharing one member made a\n  report that never finished.\n- Members stop stepping in where the width would leave them under 20 cells,\n  so a deep group at a narrow width no longer drops its innermost error.\n- A depth cut reads \"nested too deep to show\", apart from the count cut.\n- The report is its blocks joined by one blank line: no doubled blanks\n  around a frameless member, and no trailing blank under a frameless report.\n- installTraceback's options are the process's report options\n  (setReportOptions in src/node/report.ts), so an exit handler's throw is\n  rendered as a crash would be.\n- formatReport's fallback gives the error itself as plain text.\n- writeAll takes its write as an argument and is tested in-process for\n  partial writes, EAGAIN and a dropped reader; the subprocess test no longer\n  bets on a 300 ms delay.\n- onExit's contract says the ending waits on stderr's reader and a returned\n  promise is not awaited; docs/app.md and docs/traceback.md say where the\n  report goes and what holds it.\n"
-        },
-        {
-          "sha": "5b37fcc4336e6d0617c0dd2756f13419c3a85715",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:39:13-07:00",
-          "message": "Node host contains a throwing exit handler and reports it; Traceback shows an AggregateError's members (rich-app-exit-nieh.vf0)\n\nA throw from an exit handler changed how the program ended: a SIGTERM\nlistener that threw left the signal unraised, a throwing\nuncaughtExceptionMonitor replaced the crash (exit 7), and a throwing exit\nlistener skipped the listeners after it. NodeTerminalHost.onExit now\ncontains the throw, reports it on stderr, and the ending carries on as it\nwould have without the handler. The onExit contract says so, and the\nscripted host keeps the same contract (run once, contain, record in\nexitFailures()).\n\nOne reporter, src/node/report.ts, formats and writes both the undo report\nand installTraceback's crash report: Traceback for the format, and a\nsynchronous write to fd 2 that waits for its reader (EAGAIN retried, any\nother error drops the rest, never throws). A report through process.stderr\nto a pipe lost everything past 64 KiB at the re-raise. installTraceback\ndrains process.stderr before writing, so the program's own output still\ncomes first.\n\nTraceback renders an AggregateError's members after its frames, each\nunder errors[i], bounded by UNSEEN_DATA_BOUNDS (100 members, 16 groups\ndeep) with cycles marked [Circular], as Rich renders an exception group.\n\nReal-process cases in test/node/exit-failure.test.ts; launch moved to\ntest/node/launch.ts and shared with crash-order.\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "814ca08876b406a6b9181411f790732a0a8333a9",
-      "timestamp": "2026-12-07T23:23:26.101Z",
+      "sha": "cdeb75f1534672d4b5175eda2e4bd204f325f4da",
+      "timestamp": "2026-12-08T00:23:19.785Z",
       "commits": [
         {
-          "sha": "814ca08876b406a6b9181411f790732a0a8333a9",
+          "sha": "cdeb75f1534672d4b5175eda2e4bd204f325f4da",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T16:20:35-07:00",
-          "message": "Docs: a CommonJS TypeScript file under tsc --init imports rich-js with import = require() (rich-unfiled-791c.qw5m) (#621)\n\n* Docs: under tsc --init, a CommonJS file imports rich-js with import = require() (rich-unfiled-791c.qw5m)\n\nFound re-running the ticket repro against npm 0.32.0: tsc --init writes\nverbatimModuleSyntax, which refuses import ... from in any CommonJS file\n(TS1295). import rich = require() type-checks and runs. The two rows join\ntest/seam/commonjs-types.test.ts, which now writes each row's import form.\n\n* Review pass 1: the tsc --init setting is the compiler's own tsc --init, every setting answers for both import forms (rich-unfiled-791c.qw5m)\n\n* Review pass 2: the page names exactly the diagnostics the settings produce, and shows only compiled forms (rich-unfiled-791c.qw5m)"
+          "timestamp": "2026-12-07T17:20:54-07:00",
+          "message": "Node host contains a throwing exit handler; Traceback shows AggregateError members (vf0) (#622)\n\n* Node host contains a throwing exit handler and reports it; Traceback shows an AggregateError's members (rich-app-exit-nieh.vf0)\n\nA throw from an exit handler changed how the program ended: a SIGTERM\nlistener that threw left the signal unraised, a throwing\nuncaughtExceptionMonitor replaced the crash (exit 7), and a throwing exit\nlistener skipped the listeners after it. NodeTerminalHost.onExit now\ncontains the throw, reports it on stderr, and the ending carries on as it\nwould have without the handler. The onExit contract says so, and the\nscripted host keeps the same contract (run once, contain, record in\nexitFailures()).\n\nOne reporter, src/node/report.ts, formats and writes both the undo report\nand installTraceback's crash report: Traceback for the format, and a\nsynchronous write to fd 2 that waits for its reader (EAGAIN retried, any\nother error drops the rest, never throws). A report through process.stderr\nto a pipe lost everything past 64 KiB at the re-raise. installTraceback\ndrains process.stderr before writing, so the program's own output still\ncomes first.\n\nTraceback renders an AggregateError's members after its frames, each\nunder errors[i], bounded by UNSEEN_DATA_BOUNDS (100 members, 16 groups\ndeep) with cycles marked [Circular], as Rich renders an exception group.\n\nReal-process cases in test/node/exit-failure.test.ts; launch moved to\ntest/node/launch.ts and shared with crash-order.\n\n* Review pass 1 (rich-app-exit-nieh.vf0): one bound on a report's members, one set of report options, a tested writer\n\n- Traceback decides what a report shows in a pre-pass under one budget of\n  UNSEEN_DATA_BOUNDS.maxLength members for the whole report. A per-group\n  bound multiplied down the nesting: 17 objects sharing one member made a\n  report that never finished.\n- Members stop stepping in where the width would leave them under 20 cells,\n  so a deep group at a narrow width no longer drops its innermost error.\n- A depth cut reads \"nested too deep to show\", apart from the count cut.\n- The report is its blocks joined by one blank line: no doubled blanks\n  around a frameless member, and no trailing blank under a frameless report.\n- installTraceback's options are the process's report options\n  (setReportOptions in src/node/report.ts), so an exit handler's throw is\n  rendered as a crash would be.\n- formatReport's fallback gives the error itself as plain text.\n- writeAll takes its write as an argument and is tested in-process for\n  partial writes, EAGAIN and a dropped reader; the subprocess test no longer\n  bets on a 300 ms delay.\n- onExit's contract says the ending waits on stderr's reader and a returned\n  promise is not awaited; docs/app.md and docs/traceback.md say where the\n  report goes and what holds it.\n\n* Review pass 2 (rich-app-exit-nieh.vf0): a failed read of errors costs the members, not the error; the budget is the one member bound\n\n- errors is read in its own guarded unit (membersOf), so a strict Proxy or a\n  throwing getter no longer turns a real error into NonError; the report\n  shows what the read threw where the members would be.\n- The member budget is the only bound: membersOf reads at most what the\n  report still has room for.\n- writeAll reads an errno code without trusting the thrown value.\n- A real process on a stderr pipe shows the rich reporter's crash report\n  after all of the program's queued output (fails without the drain).\n- report.ts's header claims only what is shared."
         }
       ]
     },
