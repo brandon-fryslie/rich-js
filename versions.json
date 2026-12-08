@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "874ba40c661f46381784744d0b15dd4f64975336",
+      "timestamp": "2026-12-08T03:15:30.358Z",
+      "commits": [
+        {
+          "sha": "874ba40c661f46381784744d0b15dd4f64975336",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:12:43-07:00",
+          "message": "A palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq) (#625)\n\n* A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n\n* Harmony names: one grammar from NAMED, named hues typed total, fans of k>1 span (0,360), hint on a harmony-shaped miss (review pass 1)\n\n* Harmony names: one parser reporting why a name misses; one family type; color spelling (review pass 2)"
+        }
+      ]
+    },
+    {
       "version": "pr-626",
       "ref": "refs/pull/626/merge",
       "sha": "d5d2d5c6de04cdb9789c17ccf5f9a8bbb1bfe5a3",
@@ -27,57 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T19:47:08-07:00",
           "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-625",
-      "ref": "refs/pull/625/merge",
-      "sha": "99be095cf3d447e8737eb02ad334647a54d5bd4e",
-      "timestamp": "2026-12-08T02:58:50.058Z",
-      "commits": [
-        {
-          "sha": "99be095cf3d447e8737eb02ad334647a54d5bd4e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:56:27Z",
-          "message": "Merge aa7b986a9652b12d426dbf366e10fef48885c881 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
-        },
-        {
-          "sha": "aa7b986a9652b12d426dbf366e10fef48885c881",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:56:14-07:00",
-          "message": "Harmony names: one parser reporting why a name misses; one family type; color spelling (review pass 2)\n"
-        },
-        {
-          "sha": "8bec0608c57f1ce6bfec3a8eeda7e91dd87ecb56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:40:48-07:00",
-          "message": "Harmony names: one grammar from NAMED, named hues typed total, fans of k>1 span (0,360), hint on a harmony-shaped miss (review pass 1)\n"
-        },
-        {
-          "sha": "110b8fff056f69c429a6bf28c814049e52708882",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:26:49-07:00",
-          "message": "A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "a1b552cbb2e4f72b23a98f23345efb332f50b592",
-      "timestamp": "2026-12-08T01:19:33.073Z",
-      "commits": [
-        {
-          "sha": "a1b552cbb2e4f72b23a98f23345efb332f50b592",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:16:49-07:00",
-          "message": "App hands the terminal back whatever a step throws; an exit from a view still hands it back (rich-app-exit-nieh.fdj) (#623)\n\n* App hands the terminal back whatever a step throws, and an exit from a view still hands it back (fdj)\n\nThe hand-back is one list of steps run by one loop (attemptEach): every\nstep is attempted, whatever an earlier one threw. run rejects with what\nwas thrown, as an AggregateError when there are several. When the program\nis ending under the app, it is thrown to the host's exit handler, which\nreports it (vf0). The hand-back runs between passes, so stop, fail and\nsuspend from a view withdraw their click reports instead of throwing\nRenderWriteError. draw reads the phase after the view is drawn, so a frame\ndrawn for a terminal already handed back is not painted. A take that fails\n(host.start, a subscription, enter, a resume's enter) ends the app through\nthe same list. suspend() is no longer async. The six setters refuse a\nrender-pass write through refuseRenderWrite, the enforcer the console\nuses.\n\nNo field is added to App. Outcome is gone: a failure is a stop with its\nerror.\n\n* Review pass 1: run and suspend carry every error on their promise, the clock and input reset join the hand-back list, a take drops a stale frame's declarations (fdj)\n\n- run/suspend: one error channel; the first frame and a resume run inside the take's try\n- suspend: reads the phase after its hand-back, so a stop from the send log never suspends the job; a synchronous host.suspend throw ends the app\n- end/suspend: tick() and input.reset() are attempted steps\n- SurfaceRenderer.take drops pending declarations (moved from DeclaredState.handBack)\n- reattached: a resend that throws fails the app\n- stop() before run() stops the app for good; run() rejects\n- comments: stale leave references; release's re-entry claim made true\n\n* Review pass 2: run and suspend are async, show() is the one take-and-paint, release() owns quieting the clock and input; header names the painter's commits (fdj)\n\n* Review pass 3: an error the first frame raises after the app ended joins run's settled outcome instead of orphaning it (fdj)"
         }
       ]
     },
