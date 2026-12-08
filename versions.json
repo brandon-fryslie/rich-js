@@ -4,15 +4,29 @@
     {
       "version": "pr-637",
       "ref": "refs/pull/637/merge",
-      "sha": "1d3475f1516e7c74355400a41b9cbe32a4bafd92",
-      "timestamp": "2026-12-08T09:23:35.578Z",
+      "sha": "fad7aea0be12c69618417190f33d7f98cb1a5426",
+      "timestamp": "2026-12-08T09:28:13.749Z",
       "commits": [
         {
-          "sha": "1d3475f1516e7c74355400a41b9cbe32a4bafd92",
+          "sha": "fad7aea0be12c69618417190f33d7f98cb1a5426",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:21:06Z",
-          "message": "Merge 7a001f5bf425bc39eb94a5211d1120dd2ef59500 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+          "timestamp": "2026-12-08T09:25:20Z",
+          "message": "Merge b29a031c14e2cda8ce631abf5d79ef1cea9f8eeb into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "b29a031c14e2cda8ce631abf5d79ef1cea9f8eeb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:25:05-07:00",
+          "message": "Use exact numeric lighting keys and avoid redundant truecolor matching\n"
+        },
+        {
+          "sha": "ed880d883ae75298c0b851c4378a55f45bb5e78d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:22:26-07:00",
+          "message": "Reuse drawing geometry while sampling caller-provided effects afresh\n"
         },
         {
           "sha": "7a001f5bf425bc39eb94a5211d1120dd2ef59500",
