@@ -4,15 +4,22 @@
     {
       "version": "pr-626",
       "ref": "refs/pull/626/merge",
-      "sha": "e1036c22e8bfcfee6803ebd2dc0a903afdb86f53",
-      "timestamp": "2026-12-08T03:36:05.468Z",
+      "sha": "be61d4b2584db7a2b0e50ac1efa5ed6f8a085da5",
+      "timestamp": "2026-12-08T03:43:22.025Z",
       "commits": [
         {
-          "sha": "e1036c22e8bfcfee6803ebd2dc0a903afdb86f53",
+          "sha": "be61d4b2584db7a2b0e50ac1efa5ed6f8a085da5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T03:33:54Z",
-          "message": "Merge 31b9f28ac0fcafcfa32f21554910e821c643451a into 8ac8dce10c920e86e2abf40c186fa64cd3250f48\n"
+          "timestamp": "2026-12-08T03:40:37Z",
+          "message": "Merge f3f78438d9cce4fc5d9b8abe30f68c225410ee4a into 8ac8dce10c920e86e2abf40c186fa64cd3250f48\n"
+        },
+        {
+          "sha": "f3f78438d9cce4fc5d9b8abe30f68c225410ee4a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:40:22-07:00",
+          "message": "Review pass 4 on 7lr: a kept change's record is held before its write, and one whose write threw is not kept (rich-app-exit-nieh.7lr)\n\nPass 4 returned NO MAJOR FINDINGS, and named this one local bug: App.change kept a change whose make threw, with no function returned to let it go, and assigned its record only after the write returned. ExitStack.make now hands the record to the caller as it holds it, and a change whose write threw is not kept; the take's own record still withholds its pop at exit.\n"
         },
         {
           "sha": "31b9f28ac0fcafcfa32f21554910e821c643451a",
