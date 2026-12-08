@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-627",
+      "ref": "refs/pull/627/merge",
+      "sha": "b92c4e111c9c673715ab42d4ff9b8bb27ceb7a8a",
+      "timestamp": "2026-12-08T03:16:07.700Z",
+      "commits": [
+        {
+          "sha": "b92c4e111c9c673715ab42d4ff9b8bb27ceb7a8a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:13:20-07:00",
+          "message": "Merge 4a882ca76a930aa9a8f3627e3a11b8dd1b7d115e into 874ba40c661f46381784744d0b15dd4f64975336\n"
+        },
+        {
+          "sha": "4a882ca76a930aa9a8f3627e3a11b8dd1b7d115e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:12:59-07:00",
+          "message": "0.33.0: a palette answers harmony hues of any accent role (rich-unfiled-791c.zbdq)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "874ba40c661f46381784744d0b15dd4f64975336",
