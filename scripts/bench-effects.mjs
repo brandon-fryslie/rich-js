@@ -39,14 +39,14 @@ const SEGMENTS = [
 ];
 /** @param {number} shift */
 const row = (shift) => SEGMENTS.map(([ink, , text], i) => `[${ink} on ${SEGMENTS[(i + shift) % SEGMENTS.length]?.[1]}]${text}[/]`).join("");
-const bar = () => renderMarkup(`${row(0)}\n${row(3)}`);
+const bar = renderMarkup(`${row(0)}\n${row(3)}`);
 
 const target = { z: 0.37 };
 const loops = EFFECT_CATALOGUE.loops;
 const glyphs = GLYPH_EFFECT_CATALOGUE;
 // Each transition spans the measured sequence so its changed cells move through the bar.
 /** @param {keyof typeof GLYPH_DEFAULTS} name */
-const held = (name) => glyphs.transitions[name](target, { seconds: FRAMES / 30, ease: GLYPH_DEFAULTS[name].ease }).effect;
+const transition = (name) => glyphs.transitions[name](target, { seconds: FRAMES / 30, ease: GLYPH_DEFAULTS[name].ease }).effect;
 const four = () => layered(loops.shimmer(target), loops.pulse(target), loops.sparkle(target), loops.wheel(target));
 const color = (/** @type {any} */ effect) => (/** @type {any} */ element) => new Effected(element, effect(), { key: "bar" });
 const glyph = (/** @type {any} */ effect) => (/** @type {any} */ element) => new GlyphEffected(element, effect(), { key: "bar" });
@@ -56,31 +56,38 @@ const SELECTIONS = {
   ...Object.fromEntries(Object.keys(loops).map((name) => [name, color(() => loops[name](target))])),
   "four loops": color(four),
   "every loop": color(() => layered(...Object.values(loops).map((loop) => loop(target)))),
-  ...Object.fromEntries(Object.keys(glyphs.transitions).map((name) => [name, glyph(() => held(name))])),
+  ...Object.fromEntries(Object.keys(glyphs.transitions).map((name) => [name, glyph(() => transition(name))])),
   ...Object.fromEntries(Object.keys(glyphs.loops).map((name) => [name, glyph(() => glyphs.loops[name](target))])),
   "marching ants": glyph(() => marchingAnts(GLYPH_DEFAULTS.march)),
-  "scramble under four loops": (element) => color(four)(glyph(() => held("scramble"))(element)),
+  "scramble under four loops": (element) => color(four)(glyph(() => transition("scramble"))(element)),
 };
 
 const only = process.argv[2];
 if (only !== undefined && !Object.hasOwn(SELECTIONS, only)) throw new Error(`no selection named ${only}: one of ${Object.keys(SELECTIONS).join(", ")}`);
 
+/** @param {any} view @param {number} time */
+const draw = (view, time) => renderToString(view, { width: WIDTH, colorSystem: "truecolor", frame: { time, host } });
+
 /** ms per frame of `view` drawn from `from`, one frame after another. @param {any} view @param {number} from @param {number} frames */
 function perFrame(view, from, frames) {
-  const draw = (/** @type {number} */ t) => renderToString(view, { width: WIDTH, colorSystem: "truecolor", frame: { time: t, host } });
   const start = performance.now();
-  for (let i = 0; i < frames; i++) draw(from + i / 30);
+  for (let i = 0; i < frames; i++) draw(view, from + i / 30);
   return (performance.now() - start) / frames;
 }
 
-// The no-effect draw is measured beside each selection, so a machine whose
-// load moves between the two scales both alike.
+const framed = new Panel(bar);
+const baselines = new Map();
 for (const [name, make] of Object.entries(SELECTIONS)) {
   if (only !== undefined && name !== only) continue;
-  const subject = name === "marching ants" ? new Panel(bar()) : bar();
+  const subject = name === "marching ants" ? framed : bar;
   const view = make(subject);
+  if (Object.hasOwn(glyphs.transitions, name) && draw(view, 0) === draw(view, (FRAMES - 1) / 30)) throw new Error(`${name} did not move during the benchmark`);
   perFrame(view, 1000, WARM);
-  const none = perFrame(subject, 0, FRAMES);
+  if (!baselines.has(subject)) {
+    perFrame(subject, 1000, WARM);
+    baselines.set(subject, perFrame(subject, 0, FRAMES));
+  }
+  const none = baselines.get(subject);
   const ms = perFrame(view, 0, FRAMES);
   console.log(`${name.padEnd(26)} ${ms.toFixed(3).padStart(8)} ms/frame  ${(ms / none).toFixed(1).padStart(6)}× none (${none.toFixed(3)} ms)`);
 }
