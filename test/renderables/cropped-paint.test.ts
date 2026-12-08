@@ -122,6 +122,26 @@ describe("a paint change cropped out of view wakes no host", () => {
   }
 });
 
+describe("a Change settling is a paint change too", () => {
+  // Past its two seconds the change holds the new renderable, at the size every frame of it was drawn at.
+  const changes: readonly [string, () => Renderable][] = [
+    ["a Change", () => crossfade(curve).effect({ from: new RichText("an old line"), to: new RichText("new") })],
+    ["a Change on a timeline at rate 3", () => Timeline.run(Timeline.play(0, 3), crossfade({ ...curve, seconds: 6 }).effect({ from: new RichText("old"), to: new RichText("new") }))],
+  ];
+  for (const [what, made] of changes) {
+    it(`${what}: cropped, its settling wakes no host, run either way; in view, it holds once settled; its cells stay put`, () => {
+      // Run backwards from past the settle, a host reads the frame's `validFrom` as when it next changes.
+      const backwards = Timeline.play(0, -1);
+      for (const [, crop] of crops) {
+        for (const t of [1.75, 2, 2.5]) expect(drawnAt(crop(made()), t, OPTIONS).validUntil).toBe(NEVER);
+        expect(drawnAt(crop(made()), -2.5, OPTIONS, backwards).validUntil).toBe(NEVER);
+      }
+      expect(drawnAt(made(), 2.5, OPTIONS).validUntil).toBe(NEVER);
+      expect(geometry(drawnAt(made(), 2.5, OPTIONS).lines)).toEqual(geometry(drawnAt(made(), 1, OPTIONS).lines));
+    });
+  }
+});
+
 describe("a renderable of the caller's own, cropped", () => {
   // Four cells wide, as a scroll slot asks of what it windows.
   const measure = () => ({ minimum: 4, maximum: 4 });

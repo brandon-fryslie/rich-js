@@ -308,6 +308,8 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
     ...config,
     funcs: { ...config.funcs, ...funcs },
     emitted: (fragment, marks) => {
+      // [LAW:escape-local-minima] exception: every mark told as a layout change, a colour's included, until the
+      // engine says which marks reach a fragment without changing its text (rich-animation-27tq.pgm).
       told(marks);
       return stamped(emitted(fragment, marks), marks);
     },

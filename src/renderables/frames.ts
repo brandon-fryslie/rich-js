@@ -67,6 +67,8 @@ export class FrameSequence implements Animation<RichText> {
   readonly width: number;
   // Each frame as it draws: a line fragment padded to `width`, made once.
   private readonly _shown: readonly RichText[];
+  // Which frame is shown when, each turn a paint change since every frame is `width` cells: what the sequence answers from.
+  private readonly _turns: Animation<number>;
 
   constructor(frames: readonly Frame[]) {
     this.stepSequence = stepSequence(frames.map((frame) => frame.seconds));
@@ -80,6 +82,7 @@ export class FrameSequence implements Animation<RichText> {
       text.overflow = "crop";
       return text.padRight(this.width - widths[i]!);
     });
+    this._turns = Animation.paintOnly(this.stepSequence);
   }
 
   /**
@@ -89,22 +92,22 @@ export class FrameSequence implements Animation<RichText> {
    * refuses a `t` that is not finite.
    */
   at(t: number): RichText {
-    return this._shown[this.stepSequence.at(t)]!.copy();
+    return this._shown[this._turns.at(t)]!.copy();
   }
 
-  /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames', each a paint change. */
+  /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
   validUntil(t: number, moves?: Reads): number {
-    return Animation.paintOnly(this.stepSequence).validUntil(t, moves);
+    return this._turns.validUntil(t, moves);
   }
 
-  /** When the frame in progress at `t` began: the step sequence's answer, each step a paint change. */
+  /** When the frame in progress at `t` began: the step sequence's answer. */
   validFrom(t: number, moves?: Reads): number {
-    return Animation.paintOnly(this.stepSequence).validFrom(t, moves);
+    return this._turns.validFrom(t, moves);
   }
 
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced(): Animation<RichText> {
-    return Animation.map(this.stepSequence.reduced(), (i) => this._shown[i]!.copy());
+    return Animation.map(this._turns.reduced(), (i) => this._shown[i]!.copy());
   }
 
   render(options: RenderOptions): Iterable<Segment> {
