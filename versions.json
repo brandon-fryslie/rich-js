@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-635",
+      "ref": "refs/pull/635/merge",
+      "sha": "e5187d12687791499de7617e0e33e4dd740f32d7",
+      "timestamp": "2026-12-08T08:00:18.906Z",
+      "commits": [
+        {
+          "sha": "e5187d12687791499de7617e0e33e4dd740f32d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:57:58-07:00",
+          "message": "Merge 676113079eafe5e9487b0af67f6329dca6fc4a48 into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
+        },
+        {
+          "sha": "676113079eafe5e9487b0af67f6329dca6fc4a48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:57:39-07:00",
+          "message": "The live library's entry points are read off their code: an entry reaching what the docs worker lacks is kept out, and says what (rich-unfiled-791c.xbxw)\n\nNO_STAND_IN, a hand list of the two entry points left out of the live\nlibrary, is gone. docs/.vitepress/live-entries.ts walks each entry's runtime\ngraph and keeps it out when it imports a builtin with no stand-in, takes a\nname its stand-in does not export, reads a process member the simulated\nprocess lacks, or listens for an event it never raises. A live example\nimporting one is refused with that reason.\n\nDeriving it found a real defect: since #622 node/terminal-host reaches\nnode:fs through src/node/report.ts, which the browser bundle stubbed, so a\ncontained exit-handler throw in any demo wrote no report. node-fs.ts now\nstands in writeSync for fd 1/2, and report.ts encodes with TextEncoder\ninstead of Node's Buffer.\n\nThe graph walk, identifier slots and process-read scan moved from test/seam/\nto scripts/ so the docs runner can share them; HOST_ACCESS stays in the test.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-634",
       "ref": "refs/pull/634/merge",
       "sha": "b3b6364398c1b601c32a8e6783da686306de1262",
