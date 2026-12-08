@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-629",
+      "ref": "refs/pull/629/merge",
+      "sha": "ad53ffb9c6523f7f4777cc17dee5d749d19448e0",
+      "timestamp": "2026-12-08T04:43:54.901Z",
+      "commits": [
+        {
+          "sha": "ad53ffb9c6523f7f4777cc17dee5d749d19448e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:41:39Z",
+          "message": "Merge 96d916184dfd3e91bcc1270d883520814ab6cd95 into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+        },
+        {
+          "sha": "96d916184dfd3e91bcc1270d883520814ab6cd95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:41:28-07:00",
+          "message": "A paint change out of view wakes no host wherever it is composed (rich-animation-27tq.4dc review 1)\n\nSpinner forwards Reads, so one inside a combinator answers as a paint change.\nscroll and marquee declare their window's moves paint-only. Change declares its\nwhole transition, settling included. LOOK/Animation.looks are renamed to the\nrendering pipeline's word, PAINT/Animation.paintOnly, beside LAYOUT. Reads takes\na nameable ReadsKey. The argument for the two channels lives at Reads, and the\nother sites point to it. The lifecycle intersects its phase validity with its\nspan and builds a frame only when asked. Tests pin every producer cropped three\nways, that its cells stay fixed across values, a caller's own stamp vs tell,\nthe exit phase, and a remapped clock.\n"
+        },
+        {
+          "sha": "8b982c5aa6551b8c40773097dee540e4380daee3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:23:22-07:00",
+          "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-628",
       "ref": "refs/pull/628/merge",
       "sha": "9a1636349f15deffa76ea15af90f6e6ec2988809",
@@ -27,28 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T21:14:28-07:00",
           "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-629",
-      "ref": "refs/pull/629/merge",
-      "sha": "1d27b28355f27659aba7ff1c8b40815205dbda78",
-      "timestamp": "2026-12-08T04:26:01.324Z",
-      "commits": [
-        {
-          "sha": "1d27b28355f27659aba7ff1c8b40815205dbda78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:23:45-07:00",
-          "message": "Merge 8b982c5aa6551b8c40773097dee540e4380daee3 into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
-        },
-        {
-          "sha": "8b982c5aa6551b8c40773097dee540e4380daee3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:23:22-07:00",
-          "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n"
         }
       ]
     },
