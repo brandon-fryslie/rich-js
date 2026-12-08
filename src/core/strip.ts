@@ -119,6 +119,10 @@ export class Strip<T extends StyledRenderable = StyledRenderable> implements Ren
     this.separator = separator;
   }
 
+  layoutSnapshot(): (() => boolean) | undefined {
+    return this.constructor === Strip ? stripSnapshot(this.items, this.separator) : undefined;
+  }
+
   *render(options: RenderOptions): Iterable<Segment> {
     const items = this.items;
     if (items.length === 0) return;
@@ -166,6 +170,18 @@ export class Strip<T extends StyledRenderable = StyledRenderable> implements Ren
     for (const segment of render(this, options)) width += segment.cellLength;
     return { minimum: width, maximum: width };
   }
+}
+
+/** Capture exactly the item sequence, their layouts and the separator the strip will draw. */
+export function stripSnapshot<T extends StyledRenderable>(items: readonly T[], separator: Separator<T> | undefined): (() => boolean) | undefined {
+  if (separator !== undefined && separator.constructor !== CellSeparator) return undefined;
+  const deps: { item: T; current: () => boolean }[] = [];
+  for (const item of items) {
+    const current = item.layoutSnapshot?.();
+    if (!current) return undefined;
+    deps.push({ item, current });
+  }
+  return () => items.length === deps.length && deps.every(({ item, current }, i) => items[i] === item && current());
 }
 
 // --- CellSeparator ---

@@ -110,6 +110,11 @@ export class FrameSequence implements Animation<RichText> {
     return Animation.map(this._turns.reduced(), (i) => this._shown[i]!.copy());
   }
 
+  layoutSnapshot(): (() => boolean) | undefined {
+    // The prepared pictures are private, and at() always returns a copy.
+    return this.constructor === FrameSequence ? () => true : undefined;
+  }
+
   render(options: RenderOptions): Iterable<Segment> {
     return placedRender(this, options);
   }

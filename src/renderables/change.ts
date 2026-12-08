@@ -53,7 +53,7 @@ const shows = (p: number): number => Math.abs(2 * p - 1);
 function change(curve: Curve, progress: Progress): Transition<Change> {
   requireCurve(curve);
   const ran = transition(curve.seconds, ({ from, to }: Between) =>
-    Animation.sequence(
+    Animation.sequence<Renderable>(
       Animation.continuous((t) => new ChangeFrame(from, to, progress, t, curve.swing)),
       curve.seconds,
       Animation.constant(to),

@@ -70,6 +70,7 @@
  * what the child drew, so a sweep crosses the element, not the screen.
  */
 
+import { retainedLayout } from "./retained-layout.js";
 import { DrawingMemo } from "./drawing-memo.js";
 import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
@@ -79,7 +80,6 @@ import { fnv1aAfter, fnv1aUnit, type Fnv1aState } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
 import { Memo, WeakMemo } from "../core/memo.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
-import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
 import { JOIN, joinedCell, type EdgeMove, type JoinedCell } from "../core/strip.js";
 import { ATTRIBUTE_NAMES, NEVER_CHANGES, Style, type AttributeName, type Attributes, type ValidityInterval } from "../core/style.js";
@@ -297,7 +297,7 @@ export class Recolored implements Renderable, Measurable {
   }
 
   render(options: RenderOptions): Iterable<Segment> {
-    const segments = render(this.renderable, options);
+    const segments = retainedLayout(this.renderable, options);
     // With no color output nothing the effect does is written, so the child
     // is what is shown, and it changes when the child says it does.
     if (options.colorSystem === null) {
@@ -312,7 +312,7 @@ export class Recolored implements Renderable, Measurable {
     // [LAW:one-source-of-truth] The frame is measured before any cell is
     // handed to the effect, off the same looks its cells are drawn from, and
     // the one measure is what the effect's animation is made from.
-    const current = [...segments];
+    const current = segments;
     const prepared = colorDrawings.get(terminal, () => new DrawingMemo()).get(this.renderable, this.effect, current, [depth, this.key], () => {
       const looked = looks(current, depth, terminal);
       const walked = walk(looked);

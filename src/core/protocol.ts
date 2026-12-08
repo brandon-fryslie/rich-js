@@ -581,6 +581,18 @@ export function render(renderable: Renderable, options: RenderOptions): Iterable
   return opens ? withinPass(phase, drawn) : drawn;
 }
 
+/** Draw eagerly in the ordinary pass, reporting whether the drawing
+ * scheduled any work that another frame must execute again. */
+export function captureRender(element: Renderable, options: RenderOptions): { segments: readonly Segment[]; committed: boolean } {
+  const opens = active === undefined;
+  const phase = phaseHere();
+  const before = phase.effects.length;
+  const segments = runIn(phase, () => [...render(element, options)]);
+  const committed = phase.effects.length !== before;
+  if (opens) commit(phase);
+  return { segments, committed };
+}
+
 /**
  * Where a hidden renderable is drawn, and the options it is drawn under: what
  * it draws is dropped, and everything it draws is reported hidden, whatever
@@ -696,6 +708,10 @@ export function withBoundedWidth(
 }
 
 export interface Renderable {
+  /** Capture the current inputs to a repeatable layout. The predicate must
+   * become false when any input outside RenderOptions or reported validity
+   * changes. Leave this absent for a drawing with untracked dependencies. */
+  layoutSnapshot?(): (() => boolean) | undefined;
   render(options: RenderOptions): Iterable<Segment>;
 }
 

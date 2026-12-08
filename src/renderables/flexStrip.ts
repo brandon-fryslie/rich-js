@@ -23,7 +23,7 @@ import type {
   RenderOptions,
 } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
-import { drawItem, drawJoin, type Separator, type StyledRenderable } from "../core/strip.js";
+import { drawItem, drawJoin, stripSnapshot, type Separator, type StyledRenderable } from "../core/strip.js";
 
 export type FlexAlign = "left" | "center" | "right" | "justify";
 
@@ -93,6 +93,10 @@ export class FlexStrip<T extends StyledRenderable = StyledRenderable>
     this.separator = options?.separator;
     this.gap = options?.gap ?? 0;
     this.align = options?.align ?? "left";
+  }
+
+  layoutSnapshot(): (() => boolean) | undefined {
+    return this.constructor === FlexStrip ? stripSnapshot(this.items, this.separator) : undefined;
   }
 
   *render(options: RenderOptions): Iterable<Segment> {
