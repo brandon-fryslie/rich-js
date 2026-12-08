@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-641",
-      "ref": "refs/pull/641/merge",
-      "sha": "329c7d257d40582f4af45de383a1b560c19851ae",
-      "timestamp": "2026-12-08T22:17:56.124Z",
-      "commits": [
-        {
-          "sha": "329c7d257d40582f4af45de383a1b560c19851ae",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:15:12Z",
-          "message": "Merge ef68c38d6552fe01d7de85595018eeaec861a65a into d27565340ebfb3d27ae348ddaf614c97abbb88e7\n"
-        },
-        {
-          "sha": "ef68c38d6552fe01d7de85595018eeaec861a65a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:14:57-07:00",
-          "message": "Reuse a retained color’s hex spelling across animation samples\n"
-        },
-        {
-          "sha": "db91f4cb1b71c568eeeab4fcac7c4c5af99996cc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T14:56:17-07:00",
-          "message": "Retain coordinate reuse for live colors and avoid spelling indexed swatches\n"
-        },
-        {
-          "sha": "263096cefebe289bc0d4aaf5ef98d0499403c913",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T14:45:48-07:00",
-          "message": "Reuse measured seam colors across steady effect frames\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "d27565340ebfb3d27ae348ddaf614c97abbb88e7",
-      "timestamp": "2026-12-08T12:49:41.584Z",
+      "sha": "aae056961b6e26406813aaf26d3beb2af939602c",
+      "timestamp": "2026-12-08T22:35:14.062Z",
       "commits": [
         {
-          "sha": "d27565340ebfb3d27ae348ddaf614c97abbb88e7",
+          "sha": "aae056961b6e26406813aaf26d3beb2af939602c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:47:13-07:00",
-          "message": "Release 0.35.0 (#640)"
+          "timestamp": "2026-12-08T15:32:50-07:00",
+          "message": "Reduce repeated separator color searches in steady effect frames (#641)\n\n* Reuse measured seam colors across steady effect frames\n\n* Retain coordinate reuse for live colors and avoid spelling indexed swatches\n\n* Reuse a retained color’s hex spelling across animation samples"
         }
       ]
     },
