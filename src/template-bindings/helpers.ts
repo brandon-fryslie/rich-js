@@ -52,3 +52,14 @@ export function asFragment(child: unknown): RichText {
   }
   return child;
 }
+
+/**
+ * A fragment slot whose result's text is computed from the fragment's text
+ * alone, never from its style (`content`, go-template-js's `ArgRole`): what
+ * `fg` or `bold` styles, a frame `frames` shows, the text `glyphs` reglyphs.
+ * A mark on the fragment keeps the side it arrived on, so a color animated
+ * inside it is still a paint change when it reaches the output.
+ * [LAW:types-are-the-program] A body that read its fragment's style to choose
+ * its text would make that claim false, and the slot must then carry no role.
+ */
+export const FRAGMENT = { type: "liftable", role: "content" } as const;

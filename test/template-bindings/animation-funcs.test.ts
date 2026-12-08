@@ -4,8 +4,8 @@ import { renderToString } from "../../src/core/render.js";
 import { intersection, NEVER_CHANGES, Style, type ValidityInterval } from "../../src/core/style.js";
 import { RichText } from "../../src/core/text.js";
 import { FrameSequence, type Frame } from "../../src/renderables/frames.js";
-import { paletteFuncs, renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
-import { render, type Renderable } from "../../src/core/protocol.js";
+import { paletteFuncs, richTextFuncs, withAnimation } from "../../src/template-bindings/index.js";
+import { render } from "../../src/core/protocol.js";
 import { EASES, WrapMode } from "../../src/core/easing.js";
 import { Segment } from "../../src/core/segment.js";
 import { Timeline } from "../../src/core/timeline.js";
@@ -15,6 +15,7 @@ import { GRUVBOX } from "../../src/themes/terminalThemes.js";
 import { cellSeed } from "../../src/renderables/effect.js";
 import { Reglyphed, reglyphText } from "../../src/renderables/glyph-effect.js";
 import { GLYPH_EFFECT_CATALOGUE } from "../../src/renderables/glyph-effects.js";
+import { templates } from "./templated.js";
 
 // [LAW:behavior-not-structure] The binding's contract: a template evaluated
 // at a time draws the bytes a `FrameSequence` shows at that time, and the time is
@@ -378,7 +379,7 @@ describe("a validity interval reaches the frame only through what is drawn or de
     });
   });
 
-  // A colour reaching the cells only through a style function's colour slot changes how they look and never
+  // A color reaching the cells only through a style function's color slot changes how they look and never
   // which cells there are: a paint change, on the cells alone, so a crop that hides them hides it.
   describe("a stepped color painted carries its step, [0, 1), on the cells only, through whatever it passed", () => {
     it.each([
@@ -397,11 +398,23 @@ describe("a validity interval reaches the frame only through what is drawn or de
     it.each([
       [`printf, a function rich-js does not own`, `{{ $c := ${STEPPED} }}{{ printf "%s" $c }}`],
       [`an emission of the bare value`, `{{ $c := ${STEPPED} }}{{ $c }}`],
+      [`the dot of a template invocation`, `{{ define "show" }}{{ . }}{{ end }}{{ $c := ${STEPPED} }}{{ template "show" $c }}`],
       [`a comparison`, `{{ $c := ${STEPPED} }}{{ eq $c "#ff0000" }}`],
       [`a comparison painted with the color it compares`, `{{ $c := ${STEPPED} }}{{ fg $c (printf "%t" (eq $c "#ff0000")) }}`],
       [`a frame flattened by printf`, `{{ printf "%s" (frames 1 "a" 1 "b") }}`],
     ])("%s", (_, source) => {
       expect(heldAt(source, 0.25)).toEqual({ cells: { validFrom: 0, validUntil: 1 }, told: { validFrom: 0, validUntil: 1 } });
+    });
+  });
+
+  // A frame and a glyph effect each choose their text from their fragment's text alone, so a color animated
+  // inside one is still a paint change: the frame hears only the frame's or the effect's own turns.
+  describe("a stepped color painted inside a frame or a glyph effect stays on the cells, [0, 1) at t = 100.25", () => {
+    it.each([
+      [`a frame`, `{{ frames 1000 (fg (${STEPPED}) "x") 1000 "y" }}`, { validFrom: 0, validUntil: 1000 }],
+      [`a glyph effect that has finished typing`, `{{ glyphs "typewriter" 0 (fg (${STEPPED}) "x") }}`, { validFrom: 2, validUntil: Number.POSITIVE_INFINITY }],
+    ])("%s", (_, source, told) => {
+      expect(heldAt(source, 100.25)).toEqual({ cells: { validFrom: 100, validUntil: 101 }, told });
     });
   });
 
@@ -473,20 +486,34 @@ describe("a validity interval reaches the frame only through what is drawn or de
     expect(Segment.validUntil(segments)).toBe(0.5);
     expect(heard).toEqual({ emitted: ["0.25"], decided: 1 });
   });
+  it("the emitted hook a config brought hears which marks reached the fragment only as its style", () => {
+    // Each emission's marks, and how many of them the engine says reached it through a style slot alone.
+    const heard: [number, number][] = [];
+    const engine = createEngine<RichText>(
+      withAnimation(
+        {
+          fromString: (s) => new RichText(s),
+          isT: (v) => v instanceof RichText,
+          toString: (rt) => rt.plain,
+          funcs: richTextFuncs(),
+          emitted: (fragment, marks, styleOnly) => {
+            heard.push([marks.size, styleOnly.size]);
+            return fragment;
+          },
+        },
+        () => ({ time: 0.25 }),
+      ),
+    );
+    engine.compile(`{{ fg (${STEPPED}) "x" }}|{{ printf "%s" (${STEPPED}) }}`)({});
+    expect(heard).toEqual([[1, 1], [0, 0], [1, 0]]);
+  });
 });
 
 // A template evaluated inside a frame is drawn as that frame says: its time,
 // the validity intervals it tells and the reader's preference all come from the frame, so
 // a reduced-motion host never ticks for a template's loop.
 describe("a template drawn in a frame is drawn as the frame says", () => {
-  let drawnIn: TemplateFrame = { time: 0 };
-  const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
-  const templated = (source: string): Renderable => ({
-    render: (options) => {
-      drawnIn = templateFrame(options);
-      return renderTemplate(engine, source, {}, options);
-    },
-  });
+  const templated = templates();
   /** What `source` draws at `time` in a frame: its text, when its cells say they change, and the validity interval the frame was told. */
   const drawnAt = (source: string, time: number, reducedMotion: boolean): { text: string; validUntil: number; told: ValidityInterval } => {
     let told = NEVER_CHANGES;

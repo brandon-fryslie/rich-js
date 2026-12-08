@@ -13,7 +13,6 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createEngine } from "@promptctl/go-template-js";
 import { Animation } from "../../src/core/animation.js";
 import { cellLen } from "../../src/core/cells.js";
 import { ColorDepth } from "../../src/core/color.js";
@@ -36,7 +35,7 @@ import { lifecycle, throughColors } from "../../src/renderables/lifecycle.js";
 import { marquee, scroll } from "../../src/renderables/scroll.js";
 import { Spinner } from "../../src/renderables/spinner.js";
 import { Viewport } from "../../src/renderables/viewport.js";
-import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
+import { templates } from "../template-bindings/templated.js";
 import { drawnAt } from "./in-frame.js";
 
 const OPTIONS: RenderOptions = { maxWidth: 30, colorSystem: ColorDepth.TRUECOLOR };
@@ -84,7 +83,7 @@ const paints: readonly [string, () => Renderable, (t: number) => number, (t: num
   ["a running Change on a timeline at rate 3", () => Timeline.run(Timeline.play(0, 3), crossfade({ ...curve, seconds: 6 }).effect({ from: new RichText("old"), to: new RichText("new") })), (t) => t, () => NEVER],
   ["an Effected", () => new Effected(new RichText("glow"), fadeIn(curve, 0).effect, { key: "glow" }), (t) => t, () => NEVER],
   ["a GlyphEffected", () => new GlyphEffected(new RichText("word"), caseWave({ step: 0.5, width: 1 }, 0), { key: "word" }), nextStep(0.5), () => NEVER],
-  ["a tween mapped to coloured text, declared paint-only", glowing, (t) => t, () => NEVER],
+  ["a tween mapped to colored text, declared paint-only", glowing, (t) => t, () => NEVER],
   ["a scroll's window moving", () => scroll(new RichText("a long line of text"), { width: 5, height: 1, col: tween(0, 10, curve) }), (t) => t, () => NEVER],
   ["a marquee", () => marquee(new RichText("ticker"), { width: 5, step: 0.5 }), nextStep(0.5), () => NEVER],
   ["a lifecycle fading in", () => lifecycle(new RichText("line"), { enter: throughColors(fadeIn(curve, 0)), exit: throughColors(dissolveOut(curve, 0)), key: "line" }, 0), (t) => t, () => 2],
@@ -101,15 +100,7 @@ const TIMES = [0.25, 1 / 60, 1, 1.75];
 /** What a frame's rows take: each row's cells. A paint change keeps it. */
 const geometry = (lines: readonly Segment[][]): number[] => lines.map((line) => cellLen(line.map((s) => s.text).join("")));
 
-// A template, as a renderable drawn in the frame it is handed.
-let drawnIn: TemplateFrame = { time: 0 };
-const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
-const templated = (source: string): Renderable => ({
-  render: (options) => {
-    drawnIn = templateFrame(options);
-    return renderTemplate(engine, source, {}, options);
-  },
-});
+const templated = templates();
 
 describe("a paint change cropped out of view wakes no host", () => {
   for (const [what, made, inView, cropped] of paints) {
@@ -132,27 +123,27 @@ describe("a paint change cropped out of view wakes no host", () => {
   }
 });
 
-describe("a template's animated colour is a paint change; what a template prints from it is not", () => {
+describe("a template's animated color is a paint change; what a template prints from it is not", () => {
   const STEPPED = `stepped 1 "#ff0000" 1 "#0000ff"`;
   const everySecond = nextStep(1);
-  // Each template, and when a crop that hides it says the frame next changes on its account at `t`.
-  const templates: readonly [string, string, (t: number) => number][] = [
-    ["a colour sink", `{{ fg (${STEPPED}) "pulse" }}`, () => NEVER],
-    ["a colour sink inside another style function", `{{ bold (fg (${STEPPED}) "x") }}`, () => NEVER],
-    ["a style spec computed from the colour", `{{ $c := ${STEPPED} }}{{ style (printf "bold %s" $c) "x" }}`, () => NEVER],
-    // Its text changes at the step, and a change of text out of view can move what is shown.
-    ["a comparison printing true or false", `{{ eq (${STEPPED}) "#ff0000" }}`, everySecond],
-    ["the colour printed", `{{ printf "%s" (${STEPPED}) }}`, everySecond],
+  // Each template, and whether a crop that hides it still wakes the host at the step: only when its text changes,
+  // since a change of text out of view can move what is shown.
+  const cases: readonly [string, string, boolean][] = [
+    ["a color sink", `{{ fg (${STEPPED}) "pulse" }}`, false],
+    ["a color sink inside another style function", `{{ bold (fg (${STEPPED}) "x") }}`, false],
+    ["a style spec computed from the color", `{{ $c := ${STEPPED} }}{{ style (printf "bold %s" $c) "x" }}`, false],
+    ["a comparison printing true or false", `{{ eq (${STEPPED}) "#ff0000" }}`, true],
+    ["the color printed", `{{ printf "%s" (${STEPPED}) }}`, true],
   ];
   // A template measures nothing, so it is given the width it draws at.
   const drawn = (source: string): Renderable => new Constrain(templated(source), 10);
-  const colourAt = (source: string, t: number): string | undefined => drawnAt(drawn(source), t, OPTIONS).lines[0]![0]!.style?.color?.name;
+  const colorAt = (source: string, t: number): string | undefined => drawnAt(drawn(source), t, OPTIONS).lines[0]![0]!.style?.color?.name;
 
-  for (const [what, source, cropped] of templates) {
+  for (const [what, source, wakesAtStep] of cases) {
     describe(what, () => {
       for (const [by, crop] of crops) {
-        it(`cropped by ${by}, wakes the host ${cropped === everySecond ? "at the step" : "never"}`, () => {
-          for (const t of TIMES) expect(drawnAt(crop(drawn(source)), t, OPTIONS).validUntil).toBe(cropped(t));
+        it(`cropped by ${by}, wakes the host ${wakesAtStep ? "at the step" : "never"}`, () => {
+          for (const t of TIMES) expect(drawnAt(crop(drawn(source)), t, OPTIONS).validUntil).toBe(wakesAtStep ? everySecond(t) : NEVER);
         });
       }
 
@@ -162,8 +153,8 @@ describe("a template's animated colour is a paint change; what a template prints
     });
   }
 
-  it("in view, the colour it paints is the step's", () => {
-    expect([0.25, 1.25].map((t) => colourAt(`{{ fg (${STEPPED}) "pulse" }}`, t))).toEqual(["#ff0000", "#0000ff"]);
+  it("in view, the color it paints is the step's", () => {
+    expect([0.25, 1.25].map((t) => colorAt(`{{ fg (${STEPPED}) "pulse" }}`, t))).toEqual(["#ff0000", "#0000ff"]);
   });
 });
 

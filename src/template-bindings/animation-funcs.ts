@@ -7,9 +7,9 @@
  * that is. So the frame is a capability the registration takes, the way
  * `richTextFuncs(drawnAt)` takes the drawn depth: `frame()` is read once per
  * call, when the template is evaluated, and nothing here reads a clock.
- * [LAW:no-ambient-temporal-coupling] A host hands in the same `t` and gets
- * the same fragment back; a host that redraws once a second or sixty times
- * a second registers the same functions.
+ * [LAW:no-ambient-temporal-coupling] A host hands in the same frame and
+ * timeline and gets the same fragment back; a host that redraws once a second
+ * or sixty times a second registers the same functions.
  *
  * Every function draws its animation on a `Timeline` (`../core/timeline.ts`)
  * the host hands in as a getter beside the time — playing from host time 0
@@ -66,14 +66,8 @@
  * variable, dot and function the value passes through, reporting it where
  * the output depends on it. `emitted` is where a template's cells take a
  * validity: every fragment the template emits, stamped with the validity intervals of the
- * marked values its action read. The engine hands an emission those marks with the part
- * of them that reached it only through an argument declared `style` (`fg`'s colour,
- * `link`'s URL; `./style-funcs.ts` declares them): those can change how the cells look
- * and never which cells there are, so they are paint changes (`Reads`,
- * `../core/animation.ts`) and ride on the cells alone, where a crop that hides the cells
- * hides them too. Every other mark may have changed the text — a comparison of a colour
- * printing `true` or `false` — and the frame is told it as a layout change, since a
- * change of text out of view can move what is shown. `decided` is the route for a validity interval no cell
+ * marked values its action read, and the frame told those the text may have been
+ * computed from (the slot roles `./style-funcs.ts` declares say which). `decided` is the route for a validity interval no cell
  * can carry, told to the frame (`TemplateFrame.onValidity`): a mark an
  * `if`/`with`/`range` consumed, whichever arm it took, because the frame may
  * show cells for it later and must say when without a cell to say it on, as
@@ -104,7 +98,7 @@ import { reglyphText, type GlyphEffect } from "../renderables/glyph-effect.js";
 import { GLYPH_EFFECT_CATALOGUE, type GlyphLoopName, type GlyphTransitionName } from "../renderables/glyph-effects.js";
 import { FrameSequence, type Frame } from "../renderables/frames.js";
 import { asColor } from "./color-funcs.js";
-import { asFragment, styleOver } from "./helpers.js";
+import { asFragment, FRAGMENT, styleOver } from "./helpers.js";
 
 /** What the animation functions are drawn on, beside the frame each evaluation is handed. */
 export interface AnimationOptions {
@@ -158,11 +152,10 @@ const HOST_CLOCK = Timeline.play(0);
 /**
  * The `(seconds, value)` pairs a call spells, each value read through
  * `value`. The gate has typed every even slot as a float and every odd one
- * as `value`'s input; what it cannot see is the pairing, or that a step is
- * a positive number of seconds: both settled here, under the engine's
- * "error calling <function>" and nothing else, since a template author
- * knows neither `FrameSequence` nor `stepSequence`, which refuse the same
- * step in their own names. [LAW:parse-dont-validate]
+ * as `value`'s input; what it cannot see is the pairing, settled here. That
+ * each step is a positive number of seconds is `stepSequence`'s to refuse,
+ * by the step's index, which is the index the template spelled it at.
+ * [LAW:single-enforcer]
  */
 function pairs<V>(what: string, tail: readonly unknown[], value: (v: unknown) => V): { seconds: number; value: V }[] {
   if (tail.length % 2 !== 0) {
@@ -170,11 +163,7 @@ function pairs<V>(what: string, tail: readonly unknown[], value: (v: unknown) =>
   }
   const paired: { seconds: number; value: V }[] = [];
   for (let i = 0; i < tail.length; i += 2) {
-    const seconds = tail[i] as number;
-    if (!Number.isFinite(seconds) || seconds <= 0) {
-      throw new RangeError(`step ${i / 2} must be a positive number of seconds, got ${seconds}`);
-    }
-    paired.push({ seconds, value: value(tail[i + 1]) });
+    paired.push({ seconds: tail[i] as number, value: value(tail[i + 1]) });
   }
   return paired;
 }
@@ -242,7 +231,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
       const frames: Frame[] = pairs("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
       return drawn("frames", new FrameSequence(frames), frame());
     }) as TemplateFunc["fn"],
-    argTypes: ["float", "liftable"],
+    argTypes: ["float", FRAGMENT],
     arity: { kind: "alternating", minimum: 2 },
     returnType: "T",
   };
@@ -278,7 +267,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
       const reglyphed = reglyphText(fragment, make({ z: cellSeed(key, 0, 0) }), { key, asciiOnly: at.asciiOnly === true });
       return drawn("glyphs", startedAt(start, reglyphed), at);
     }) as TemplateFunc["fn"],
-    argTypes: ["string", "float", "liftable"],
+    argTypes: ["string", "float", FRAGMENT],
     arity: { kind: "exact" },
     returnType: "T",
   };
@@ -289,7 +278,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
     throw new RangeError(`withAnimation registers ${taken.join(", ")}, already in config.funcs`);
   }
 
-  const validityMarks = (marks: Iterable<unknown>): ValidityMark[] => [...marks].filter((mark): mark is ValidityMark => mark instanceof ValidityMark);
+  const validityMarks = (marks: ReadonlySet<unknown>): ValidityMark[] => [...marks].filter((mark): mark is ValidityMark => mark instanceof ValidityMark);
   // The validity intervals among `marks` layered onto the fragment's base style, which an
   // empty text still draws as its one piece of no width: `Style.add` keeps
   // the later `validFrom` and the sooner `validUntil`, so cells that read
@@ -300,8 +289,8 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   // scope holds to more than one emission.
   const stamped = (fragment: RichText, marks: ReadonlySet<unknown>): RichText =>
     validityMarks(marks).reduce((stamp, mark) => styleOver(stamp, stampValidity(mark.validity)), fragment);
-  const told = (marks: Iterable<unknown>): void => {
-    for (const mark of validityMarks(marks)) mark.frame.onValidity?.(mark.validity);
+  const told = (marks: readonly ValidityMark[]): void => {
+    for (const mark of marks) mark.frame.onValidity?.(mark.validity);
   };
   // The hooks `config` brought run first and hear everything they did; a
   // consumer that stamps or listens on its own loses nothing to this binding.
@@ -311,7 +300,11 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
     ...config,
     funcs: { ...config.funcs, ...funcs },
     emitted: (fragment, marks, styleOnly) => {
-      told([...marks].filter((mark) => !styleOnly.has(mark)));
+      // [LAW:single-enforcer] Every mark goes on the cells; only a mark the text may have been computed
+      // from is a layout change (`Reads`, ../core/animation.ts) and told to the frame, which no crop can
+      // drop. One reaching the text only through a `style` slot changes how the cells look, so a crop
+      // that hides the cells rightly hides it too.
+      told(validityMarks(marks).filter((mark) => !styleOnly.has(mark)));
       return stamped(emitted(fragment, marks, styleOnly), marks);
     },
     // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
@@ -319,7 +312,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
       try {
         decided(marks);
       } finally {
-        told(marks);
+        told(validityMarks(marks));
       }
     },
   };
