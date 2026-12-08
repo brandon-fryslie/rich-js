@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 
 import { declareCapabilities, notSent, sendLog, sender, type TerminalFeatures, type TerminalSend } from "../../src/core/terminal-capabilities.js";
-import { ExitStack, makeLasting, type Lasting, type Undo } from "../../src/core/exit-stack.js";
+import { ExitStack, makeLasting, type Lasting, type Made, type Undo } from "../../src/core/exit-stack.js";
 
 const sent = (feature: string, bytes: string): TerminalSend => ({ feature, bytes, reason: "test", wrapped: false });
 const pushed = (made: string, undo: string): Lasting => ({ made: sent("push", made), undo: { send: sent("pop", undo), idempotent: false } });
@@ -41,11 +41,17 @@ function output(throwing: Set<string> = new Set()) {
   };
 }
 
-// `lasting` made through `out`: the record it was held with, if any.
-function made(out: ReturnType<typeof output>, lasting: Lasting): Undo | undefined {
-  let held: Undo | undefined;
-  out.send(makeLasting(lasting, (record) => (held = record)));
-  return held;
+// What `lasting` made through `out` came to, if its write was completed.
+function made(out: ReturnType<typeof output>, lasting: Lasting): Made | undefined {
+  let came: Made | undefined;
+  out.send(makeLasting(lasting, (outcome) => (came = outcome)));
+  return came;
+}
+
+// The record of a change that was made.
+function recordOf(outcome: Made | undefined): Undo {
+  if (outcome?.kind !== "made") throw new Error(`no record: the change came to ${JSON.stringify(outcome)}`);
+  return outcome.record;
 }
 
 const unwound = (stack: ExitStack): void => stack.unwind().forEach((step) => step());
@@ -53,7 +59,7 @@ const unwound = (stack: ExitStack): void => stack.unwind().forEach((step) => ste
 describe("a lasting change's record", () => {
   it("is held once written, and its undo is written once and logged after its write", () => {
     const out = output();
-    const record = made(out, pushed("P", "p"))!;
+    const record = recordOf(made(out, pushed("P", "p")));
     expect(record.state).toBe("held");
     out.send(record.undo());
     out.send(record.undo());
@@ -65,7 +71,7 @@ describe("a lasting change's record", () => {
   it("does not exist until the write that makes it is sent, and an undo never sent leaves it owed", () => {
     const out = output();
     let held: Undo | undefined;
-    const write = makeLasting(pushed("P", "p"), (record) => (held = record));
+    const write = makeLasting(pushed("P", "p"), (outcome) => (held = recordOf(outcome)));
     expect(held).toBeUndefined();
     out.send(write);
     held!.undo();
@@ -75,14 +81,14 @@ describe("a lasting change's record", () => {
 
   it("is not made where its decision sends nothing, and the decision is logged", () => {
     const out = output();
-    expect(made(out, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false } })).toBeUndefined();
+    expect(made(out, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false } })).toEqual({ kind: "refused", refused: notSent("push", "refused") });
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
 
   it("is not made where its undo sends nothing, since it would stand after the program ends, and the send log says why", () => {
     const out = output();
-    expect(made(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } })).toBeUndefined();
+    expect(made(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } })).toMatchObject({ kind: "refused", refused: { feature: "push", bytes: undefined, reason: expect.stringContaining("its undo would not be (refused)") } });
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
@@ -90,7 +96,7 @@ describe("a lasting change's record", () => {
   it("is handed to whoever holds it as the write ends, so a write that throws leaves it held by them, attempted", () => {
     const out = output(new Set(["P"]));
     let held: Undo | undefined;
-    expect(() => out.send(makeLasting(pushed("P", "p"), (record) => (held = record)))).toThrow("write P");
+    expect(() => out.send(makeLasting(pushed("P", "p"), (outcome) => (held = recordOf(outcome))))).toThrow("write P");
     expect(held?.state).toBe("attempted");
     expect(out.logged).toEqual(["P?"]);
   });
@@ -106,7 +112,7 @@ describe("a lasting change's record", () => {
       // The make's write throws.
       const failingMake = output(new Set(["M"]));
       let record: Undo | undefined;
-      expect(() => failingMake.send(makeLasting(lasting("M", "u"), (held) => (record = held)))).toThrow("write M");
+      expect(() => failingMake.send(makeLasting(lasting("M", "u"), (outcome) => (record = recordOf(outcome))))).toThrow("write M");
       failingMake.send(record!.undo());
       failingMake.send(record!.undo());
       expect(record!.state).toBe(settled);
@@ -116,7 +122,7 @@ describe("a lasting change's record", () => {
       // The undo's own write throws.
       const throwing = new Set(["u"]);
       const failingUndo = output(throwing);
-      const kept = made(failingUndo, lasting("M", "u"))!;
+      const kept = recordOf(made(failingUndo, lasting("M", "u")));
       expect(() => failingUndo.send(kept.undo())).toThrow("write u");
       expect(kept.state).toBe("attempted");
       throwing.clear();
@@ -183,6 +189,29 @@ describe("the send log", () => {
     expect(written).toEqual(["ab", "X"]);
     expect(heard).toEqual(["a", "b", "x"]);
   });
+
+  it("raises what a handler throws at a write made from the log from the write being heard, since the nested write returns before it is heard", () => {
+    const heard: string[] = [];
+    const thrown = new Error("onSend at x");
+    let nested: "returned" | "threw" | undefined;
+    const send = sender(
+      () => {},
+      logTo((decided) => {
+        heard.push(decided.feature);
+        if (decided.feature === "x") throw thrown;
+        if (decided.feature !== "a") return;
+        try {
+          send({ bytes: "X", decisions: [sent("x", "X")], completed: () => {} });
+          nested = "returned";
+        } catch {
+          nested = "threw";
+        }
+      }),
+    );
+    expect(() => send({ bytes: "ab", decisions: [sent("a", "a"), sent("b", "b")], completed: () => {} })).toThrow(thrown);
+    expect(nested).toBe("returned");
+    expect(heard).toEqual(["a", "b", "x"]);
+  });
 });
 
 describe("an ExitStack", () => {
@@ -191,7 +220,7 @@ describe("an ExitStack", () => {
     const stack = new ExitStack(out.send);
     stack.make(pushed("A", "a"));
     let b: Undo | undefined;
-    stack.make(pushed("B", "b"), (record) => (b = record));
+    stack.make(pushed("B", "b"), (outcome) => (b = recordOf(outcome)));
     stack.make(pushed("C", "c"));
     stack.undo(b!);
     unwound(stack);
@@ -210,7 +239,7 @@ describe("an ExitStack", () => {
       ),
     );
     let record: Undo | undefined;
-    stack.make(pushed("P", "p"), (held) => (record = held));
+    stack.make(pushed("P", "p"), (outcome) => (record = recordOf(outcome)));
     expect(record!.state).toBe("undone");
     expect(written).toEqual(["P", "p"]);
   });

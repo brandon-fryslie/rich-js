@@ -547,6 +547,45 @@ describe("an exit asked from the send log", () => {
     }
   });
 
+  it("hears a notification raised at a frame's first send after the rest of that frame's sends, its drawing console sending through the app's one log", async () => {
+    const host = scriptedHost();
+    const heard: string[] = [];
+    let armed = false;
+    const app: App = new App({
+      host,
+      surface: "alternate",
+      clock: fakeClock(0),
+      terminalFeatures: {
+        capabilities: declareCapabilities([], "kitty"),
+        onSend: (send: TerminalSend) => {
+          if (send.bytes !== undefined) heard.push(send.bytes);
+          if (!armed) return;
+          armed = false;
+          app.notify("Done");
+          app.stop();
+        },
+      },
+      view: counted(() => {}),
+    });
+    // Two declarations, so the frame carries a send after the first.
+    app.chrome = { title: "build" };
+    app.pointerShape = "pointer";
+    armed = true;
+    await app.run();
+    const out = host.output();
+    const notification = heard.find((bytes) => bytes.includes("Done"));
+    expect(notification).toBeDefined();
+    // The frame's title is heard before the notification raised while it was heard.
+    expect(heard.indexOf(`${ESC}]2;build${ST}`)).toBeLessThan(heard.indexOf(notification!));
+    // Each send heard is found in the output after the one heard before it.
+    let from = 0;
+    for (const bytes of heard) {
+      const at = out.indexOf(bytes, from);
+      expect(at, JSON.stringify(bytes)).toBeGreaterThanOrEqual(from);
+      from = at + bytes.length;
+    }
+  });
+
   it("that throws at a frame's first send fails the app with it, the terminal handed back once with nothing of the frame after", async () => {
     const host = scriptedHost();
     const failed = new Error("from the send log");

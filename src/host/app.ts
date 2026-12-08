@@ -60,7 +60,7 @@ import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import { notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
+import { decisionWrite, notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -239,13 +239,24 @@ const isWheelTurn = (event: TerminalMouseEvent): event is WheelTurn => event.typ
 // hears it, so the app that hears the clicks is the one that asks for them, and
 // withdraws what it asked for as it leaves the terminal.
 class DrawingConsole extends Console {
+  constructor(
+    options: ConsoleOptions,
+    // The app's road to its host, which outlives every console it draws with.
+    private readonly road: SendOutput,
+  ) {
+    super(options);
+  }
+
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): RaisedNotification {
     return this.raise(title, body, options);
   }
 
-  // Public here: the app sends a raise it decided not to hold as a lasting change.
-  override send(decided: TerminalSend): void {
-    super.send(decided);
+  // [LAW:single-enforcer] What this console writes takes the app's road, so
+  // the host has one send log whichever console draws on it now: a request
+  // made from a log handler is heard after the rest of the frame it was
+  // hearing.
+  protected override transmit(write: TerminalWrite): void {
+    this.road(write);
   }
 }
 
@@ -288,8 +299,9 @@ export class App implements FrameHost {
   // An ask's answer acts only on the take that asked, since a hand-back can
   // run between the answer and its handler.
   // [LAW:single-enforcer] Every decision the app writes to its host goes out
-  // here, then to one send log: the painter's frames and the take's lasting
-  // changes alike, so a log handler that writes is heard in byte order.
+  // here, then to one send log: the painter's frames, the take's lasting
+  // changes and its drawing console's requests alike, so a log handler that
+  // writes is heard in byte order.
   private readonly send: SendOutput = sender((bytes) => this.host.write(bytes), sendLog(() => this.console.terminalFeatures));
   private take: ExitStack = this.newTake();
   // What `change` keeps, made on every take until it is let go.
@@ -407,7 +419,7 @@ export class App implements FrameHost {
 
   // The one way the app builds the console it draws with.
   private drawingConsole(): DrawingConsole {
-    return new DrawingConsole({ ...this.drawing, environment: hostEnvironment(this.host) });
+    return new DrawingConsole({ ...this.drawing, environment: hostEnvironment(this.host) }, this.send);
   }
 
   private askNow(queries: readonly string[], timeout: number): Promise<Asked> {
@@ -683,7 +695,7 @@ export class App implements FrameHost {
     // terminal. Its close was decided with its raise, and it lasts for this
     // take alone. Elsewhere nothing reports a click, so nothing is left open.
     if (options.reportClicks === true && close.bytes !== undefined) this.take.make({ made: notification, undo: { send: close, idempotent: true } });
-    else this.console.send(notification);
+    else this.console.send(decisionWrite(notification));
     return id;
   }
 
@@ -727,7 +739,7 @@ export class App implements FrameHost {
   // before the log hears it, so a let-go reaches this take's whatever the
   // write did.
   private make(kept: Kept): void {
-    this.take.make(kept.decide(this.console.terminalFeatures), (record) => (kept.record = record));
+    this.take.make(kept.decide(this.console.terminalFeatures), (made) => (kept.record = made.kind === "made" ? made.record : undefined));
   }
 
   /**

@@ -36,7 +36,7 @@ import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
 import { drawView, frameNow, hostView, undrawn, type DrawnView, type FrameSays, type HostTime, type View } from "../core/view.js";
 import { State } from "../core/state.js";
-import { sender, type TerminalWrite } from "../core/terminal-capabilities.js";
+import type { SendOutput, TerminalWrite } from "../core/terminal-capabilities.js";
 
 // Nothing: what a Live made with no view draws until `update` gives it one.
 const NOTHING: Renderable = { render: () => [] };
@@ -108,9 +108,9 @@ export class Live implements FrameHost {
     // painter Live holds; every frame then takes the same path through it.
     // The final frame is a print, as in Rich, so a recording or a capture
     // holds it with everything else the console wrote.
-    // What the painter writes reaches the console's own send log, so the log
-    // hears a frame and what the program prints around it in byte order.
-    const send = sender((bytes) => void this._console.file.write(bytes), this._console.sendLog);
+    // What the painter writes takes the console's road, so its send log hears
+    // a frame and what the program prints around it in byte order.
+    const send: SendOutput = (write) => this._console.send(write);
     this._painter = this._console.isInteractive
       ? new SurfaceRenderer(options?.altScreen ? "alternate" : "inline", send, () => this._console.terminalFeatures)
       : new FinalFrameRenderer((frame) => this._console.print(linesOf(frame)), send, () => this._console.terminalFeatures);

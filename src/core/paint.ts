@@ -204,8 +204,10 @@ type Decide = (decided: TerminalSend) => TerminalSend;
 const ON_A_TERMINAL: Decide = (decided) => decided;
 
 // [LAW:single-enforcer] What a decision is on an output that is not a
-// terminal: a decision not to send it. Every decision a painter makes passes
-// here, so none of them carries a byte.
+// terminal: a decision not to send it. Every decision a painter picks — each
+// send `commitTerminalState` decides, the title's push and its pop — passes
+// here, so none of them carries a byte. The rest it makes are built as
+// decisions not to send.
 const NOT_A_TERMINAL: Decide = (decided) => notSent(decided.feature, `not sent: not a terminal (would be ${decided.reason})`);
 
 // A commit's part that decided nothing: no bytes, no decision, nothing learned.
@@ -285,11 +287,19 @@ class DeclaredState {
   }
 
   /**
-   * The write for the frame's declarations committed, or `wanted`. Saving the
-   * terminal's title is a lasting change made through its record, and the
-   * push leads the write, ahead of the title it saves the terminal's from.
+   * The write for the frame just drawn: what it declared taken, so none of it
+   * joins a later frame's, and committed.
    */
-  commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): TerminalWrite {
+  frame(): TerminalWrite {
+    return this.commit(declaredState(this.pending.splice(0)));
+  }
+
+  /**
+   * The write for `wanted` committed. Saving the terminal's title is a
+   * lasting change made through its record, and the push leads the write,
+   * ahead of the title it saves the terminal's from.
+   */
+  commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P>): TerminalWrite {
     const features = this.featuresOf();
     const committed = commitTerminalState(this.committed, wanted, features);
     const was = this.committed.sent.title;
@@ -307,8 +317,8 @@ class DeclaredState {
     const refused = (why: string): TerminalWrite => decisionWrite(notSent(TITLE_STACK.name, `not sent: ${why} (would be ${push.reason})`));
     switch (title.kind) {
       case "unsaved":
-        return makeLasting({ made: push, undo: { send: this.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } }, (record) => {
-          this.title = record === undefined ? { kind: "settled", because: `no push saved it (${push.reason})` } : { kind: "saved", record };
+        return makeLasting({ made: push, undo: { send: this.decide(pick(TITLE_STACK, "pop", features)), idempotent: false } }, (made) => {
+          this.title = made.kind === "made" ? { kind: "saved", record: made.record } : { kind: "settled", because: `no push saved it (${made.refused.reason})` };
         });
       // [LAW:nothing-unseen] A push not made is a decision too. Saved while
       // its title is not shown only when the write of its pop threw: a push
@@ -346,10 +356,10 @@ class DeclaredState {
   // once it is completed — whatever it did, as the painter believes its rows
   // drawn: the hand-back then takes away all a write that threw may have set.
   private written({ next, sends }: ReturnType<typeof commitTerminalState>): TerminalWrite {
-    return {
-      ...joined(sends.map((decided) => decisionWrite(this.decide(decided)))),
-      completed: () => (this.committed = next),
-    };
+    return joined(
+      sends.map((decided) => decisionWrite(this.decide(decided))),
+      () => (this.committed = next),
+    );
   }
 
   /**
@@ -467,7 +477,7 @@ export class SurfaceRenderer implements Renderer {
       const { rows: fit, caret } = fitted(frame(), screen);
       const rows = fit.map((row) => row.map((segment) => shownOn(segment, destination)));
       const drawn = this.over(this.painted, rows, caret, screen, destination);
-      this.send(joined([this.paintWrite(SYNC_START + drawn.bytes + SYNC_END, drawn.painted), this.state.commit()]));
+      this.send(joined([this.paintWrite(SYNC_START + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]));
       return rows;
     } finally {
       this.state.drop();
@@ -487,7 +497,7 @@ export class SurfaceRenderer implements Renderer {
       const ended = text.endsWith("\n") ? text : `${text}\n`;
       // One synchronized block around all three, so the terminal is released
       // only once the frame is back.
-      return joined([this.paintWrite(SYNC_START + erase.bytes + ended + drawn.bytes + SYNC_END, drawn.painted), this.state.commit()]);
+      return joined([this.paintWrite(SYNC_START + erase.bytes + ended + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]);
     } finally {
       this.state.drop();
     }
@@ -495,7 +505,7 @@ export class SurfaceRenderer implements Renderer {
 
   // Bytes that leave `painted` standing on the terminal once they are written.
   private paintWrite(bytes: string, painted: Painted): TerminalWrite {
-    return { ...plainWrite(bytes), completed: () => (this.painted = painted) };
+    return plainWrite(bytes, () => (this.painted = painted));
   }
 
   // The bytes that paint `rows` over what `from` stood for, and what they
@@ -597,7 +607,7 @@ export class FinalFrameRenderer implements Renderer {
       const drawn = frame();
       // The one frame drawn, and so the one declaration made: logged as not
       // sent, whether or not the print of it got out.
-      const errors = attemptEach([() => this.print(drawn), () => this.send(this.state.commit())]);
+      const errors = attemptEach([() => this.print(drawn), () => this.send(this.state.frame())]);
       if (errors.length > 0) throw raised(errors, "FinalFrameRenderer: the hand-back");
     } finally {
       this.state.forget();

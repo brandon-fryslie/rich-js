@@ -8,7 +8,7 @@ import { Console, type AppNotifyOptions, type ConsoleOptions } from "../../src/c
 import type { Env } from "../../src/core/env.js";
 import { identifyTerminal } from "../../src/core/terminal-identity.js";
 import { notificationClick } from "../../src/core/terminal-requests.js";
-import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, decisionWrite, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { Prompt } from "../../src/renderables/prompt.js";
 
 
@@ -36,21 +36,20 @@ const ITERM: Env = { TERM: "xterm-256color", TERM_PROGRAM: "iTerm.app" };
 const GUESS = { terminalFeatures: { policy: "bestGuess" } } as const;
 
 // The console an app draws on: the one that raises a notification with a click
-// report, through the same protected road `App.notify` takes — the
-// notification sent at once, and the close decided with it sent when it is
-// withdrawn.
+// report through the protected \`raise\` \`App.notify\` takes — the notification
+// sent at once, and the close decided with it sent when it is withdrawn.
 class HeardConsole extends Console {
   private readonly closes = new Map<string, TerminalSend>();
 
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): string {
     const { id, notification, close } = this.raise(title, body, options);
-    this.send(notification);
+    this.send(decisionWrite(notification));
     this.closes.set(id, close);
     return id;
   }
 
   withdrawHeard(id: string): void {
-    this.send(this.closes.get(id)!);
+    this.send(decisionWrite(this.closes.get(id)!));
   }
 }
 

@@ -10,7 +10,7 @@ import { textOrderOf, type TextOrder } from "./text-order.js";
 import { identifyTerminal } from "./terminal-identity.js";
 import { ATTENTION, BELL, CLIPBOARD, NOTIFICATION, NOTIFICATION_CLOSE, POINTER, SEMANTIC_MARK, TITLE, parseAttention, parseMark, parseNotification, pointerShape, type Attention, type NotificationUrgency, type PointerShape, type SemanticMark } from "./terminal-requests.js";
 import { underlineSupport } from "./style-effects.js";
-import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sendLog, sender, type SendLog, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
+import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sendLog, sender, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import type { ColorSystemName, OutputTarget } from "./color.js";
 import type { Env } from "./env.js";
 import type { TerminalColors, TerminalTheme } from "./color.js";
@@ -437,10 +437,8 @@ export class Console {
   private readonly _isTerminal: boolean;
   private readonly _attended: boolean;
   private readonly _features: TerminalFeatures;
-  // Everything this console writes goes out here, then to its send log: what
-  // it prints, a live frame's repaint around it, and every request it makes.
-  private readonly _log: SendLog = sendLog(() => this._features);
-  private readonly _send: SendOutput = sender((bytes) => void this.file.write(bytes), this._log);
+  // This console's road to `file` and its one send log (`transmit`).
+  private readonly _road: SendOutput = sender((bytes) => void this.file.write(bytes), sendLog(() => this._features));
   private readonly _interactive: boolean;
   private readonly _file: ConsoleSink | undefined;
   // [LAW:one-source-of-truth] The resolved output stream, not the `stderr`
@@ -562,15 +560,6 @@ export class Console {
   /** What this console may send the terminal, for any painter that sends on its behalf (`Live`, `App`). */
   get terminalFeatures(): TerminalFeatures {
     return this._features;
-  }
-
-  /**
-   * This console's send log: what a live display writes to `file` is heard
-   * here, so the log hears the console's writes and the display's in the
-   * order they went out, a log handler's own included.
-   */
-  get sendLog(): SendLog {
-    return this._log;
   }
 
   // [LAW:one-source-of-truth] The one output target lookup, which every
@@ -867,7 +856,7 @@ export class Console {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
     const { id, notification } = this.raise(title, body, options);
-    this.send(notification);
+    this.send(decisionWrite(notification));
     return id;
   }
 
@@ -910,18 +899,30 @@ export class Console {
   }
 
   /**
-   * Sends a decision this console made: its bytes straight to the sink,
-   * because a request moves no cursor and a live region would repaint its
-   * frame, then the decision to the send log, those that write nothing
-   * included. A render pass is refused one, as it is every write.
+   * Sends `write` to this console's output: its bytes straight to the sink,
+   * then the decisions they carry to the send log, those that write nothing
+   * included. A request goes out here, since it moves no cursor and a live
+   * region would repaint its frame, and so does every frame a live display
+   * paints, so the log hears the console's writes and the display's in the
+   * order they went out. A render pass is refused one, as it is every write.
    */
-  protected send(decided: TerminalSend): void {
+  send(write: TerminalWrite): void {
     refuseRenderWrite(this._madeIn);
-    this._send(decisionWrite(decided));
+    this.transmit(write);
+  }
+
+  /**
+   * [LAW:single-enforcer] The one road out of this console, which every write
+   * it makes takes: its bytes to `file`, then its send log. A console drawing
+   * on an output someone else owns takes that owner's road, so the output
+   * keeps one log however many consoles draw on it in turn.
+   */
+  protected transmit(write: TerminalWrite): void {
+    this._road(write);
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    this.send(this._decide(feature, value));
+    this.send(decisionWrite(this._decide(feature, value)));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of
@@ -1032,6 +1033,6 @@ export class Console {
       this._capture.set(captured + text);
       return;
     }
-    this._send(this._liveRegion.get().around(text));
+    this.transmit(this._liveRegion.get().around(text));
   }
 }

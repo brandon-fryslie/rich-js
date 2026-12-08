@@ -82,7 +82,7 @@ non-interactive program needs from the terminal without any of the above
 Build order within `src/core/`. Each tier imports only from tiers above it, but for `protocol`'s type-only import of `Highlighter`, whose comment owns why:
 
 ```
-0   anchor · bidi-data · cell-widths · color · control-codes · easing · env · fnv1a · grapheme-data · memo · noise · pattern · selection · subscription · terminal-identity · text-order
+0   anchor · attempt-all · bidi-data · cell-widths · color · control-codes · easing · env · fnv1a · grapheme-data · memo · noise · pattern · selection · subscription · terminal-identity · text-order
 1   cells · clock · oklch · osc8 · style · terminal-capabilities · wrap
 2   segment · bidi · terminal-requests · style-effects · exit-stack
 3   box · protocol · seal · orient · terminal-state
@@ -138,7 +138,7 @@ A third upward edge is not a fact to append here. It is the signal to stop and r
 - **terminal-state** — what a frame declares the terminal should show (`RenderOptions.declare`, through `afterPass`) and `commitTerminalState`, the pure diff the painter that owns the terminal writes. Every decision reaches `TerminalFeatures.onSend`, the one send log.
 - **exit-stack** — a lasting change to the terminal (a pushed kitty keyboard mode, the title saved on its title stack, a notification whose clicks are reported) recorded with the undo decided with it under one set of features (`Lasting`), and `ExitStack`, a run's records unwound last made first at exit, as Python's `contextlib.ExitStack` unwinds. Whoever makes a change holds its record: the App's take holds its own, the painter holds the title's.
 - **attempt-all** — `attemptAll`, a list of steps run whole whatever one throws, and `raised`, what they threw as one error. Tier 0, so `sender` runs its write, completion and log by the same rule.
-- **attempt** — `attemptEach`, `attemptAll` run between passes: how the App's hand-back, Live's and the painter's are attempted whole.
+- **attempt** — `attemptEach`: steps run whole by `attemptAll`, between passes. How the App's hand-back, Live's and the painter's are attempted whole.
 - **memo** — `Memo`: a string-keyed memo holding at most `MEMO_MAX` entries. Every library cache keyed by strings a long-running host derives without end — `cellLen`, `ColorTable`'s matches, `ColorSpec.parse`, `Style.parse` — is one, so the bound has one definition. `WeakMemo` is the same contract for an object key (a `TerminalTheme`), held as long as the key is; these two are the only caches a render may fill (`test/seam/render-purity.ts`).
 - **fnv1a** — `fnv1a`: FNV-1a over a string's UTF-8 bytes, as hex. The one hash behind every identifier the library derives from what it names — an OSC 8 link id, an SVG export's class prefix.
 - **noise** — Perlin's improved gradient noise (`noise`, `fbm`) plus `hash` and `smoothstep`: the smooth texture the effect catalogue (`renderables/effects.ts`) is drawn from. Not exported from the package; the effects playground carries its source into each program instead (`examples/effects-playground/programs.ts`).

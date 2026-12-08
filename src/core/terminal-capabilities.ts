@@ -141,6 +141,9 @@ export const notSent = (feature: string, reason: string): TerminalSend => ({ fea
  */
 export type Arrival = "written" | "unknown";
 
+/** What whoever decided a write's contents learns as it ends: how it arrived. */
+type Completion = (arrival: Arrival) => void;
+
 /**
  * One write to the terminal: its bytes, the decisions they carry for the send
  * log, and the completion handler that tells whoever made those decisions how
@@ -152,24 +155,32 @@ export type Arrival = "written" | "unknown";
 export interface TerminalWrite {
   readonly bytes: string;
   readonly decisions: readonly TerminalSend[];
-  readonly completed: (arrival: Arrival) => void;
+  readonly completed: Completion;
 }
 
-const NOTHING_TO_LEARN = (): void => {};
+const NOTHING_TO_LEARN: Completion = () => {};
 
-/** Bytes that carry no decision: a frame's rows, or text a program prints. */
-export const plainWrite = (bytes: string): TerminalWrite => ({ bytes, decisions: [], completed: NOTHING_TO_LEARN });
+// [LAW:single-enforcer] Every write is built by one of these three with its
+// completion handed in, so none is built over another write and drops the
+// completion of the one it was built from.
 
-/** One decision on its own write, which nobody waits on. One that sends nothing writes nothing, and is only logged. */
-export const decisionWrite = (decided: TerminalSend): TerminalWrite => ({ bytes: decided.bytes ?? "", decisions: [decided], completed: NOTHING_TO_LEARN });
+/** Bytes that carry no decision — a frame's rows, or text a program prints — and who learns how their write ended. */
+export const plainWrite = (bytes: string, completed: Completion = NOTHING_TO_LEARN): TerminalWrite => ({ bytes, decisions: [], completed });
 
-/** Writes that go out as one, in order: one string, so a frame and what it declares reach the terminal together. Each part hears how it ended, whatever another part's handler throws. */
-export function joined(writes: readonly TerminalWrite[]): TerminalWrite {
+/** One decision on its own write, and who learns how it ended. One that sends nothing writes nothing, and is only logged. */
+export const decisionWrite = (decided: TerminalSend, completed: Completion = NOTHING_TO_LEARN): TerminalWrite => ({ bytes: decided.bytes ?? "", decisions: [decided], completed });
+
+/**
+ * Writes that go out as one, in order: one string, so a frame and what it
+ * declares reach the terminal together. Each part hears how it ended, and
+ * then `completed`, whatever another handler throws.
+ */
+export function joined(writes: readonly TerminalWrite[], completed: Completion = NOTHING_TO_LEARN): TerminalWrite {
   return {
     bytes: writes.map((write) => write.bytes).join(""),
     decisions: writes.flatMap((write) => write.decisions),
     completed: (arrival) => {
-      const errors = attemptAll(writes.map((write) => () => write.completed(arrival)));
+      const errors = attemptAll([...writes.map((write) => () => write.completed(arrival)), () => completed(arrival)]);
       if (errors.length > 0) throw raised(errors, "a joined write's completion");
     },
   };
@@ -190,12 +201,17 @@ export interface SendLog {
 /**
  * The send log of one output, read from `features` as each decision is heard.
  *
- * [LAW:no-ambient-temporal-coupling] The log's order has one owner: a queue.
- * A log handler may write — print, or stop the app that holds the terminal —
- * while a write's decisions are being heard, and its own write's decisions
- * join the queue behind the rest of that write's, so the log hears them in
- * the order their bytes went out. They are heard before the outer `hear`
- * returns, and what they throw is raised from it.
+ * [LAW:no-ambient-temporal-coupling] The log's order has one owner: its
+ * queue. Whoever owns an output makes its one log and the one road to it
+ * (`sender`), and every writer to the output sends through that road — a
+ * console's for its file, which a live display's frames take too, and an
+ * app's for its host, which its drawing console takes. A log handler may
+ * write — print, or stop the app that holds the terminal — while a write's
+ * decisions are being heard, and its own write's decisions join the queue
+ * behind the rest of that write's, so the log hears them in the order their
+ * bytes went out. They are heard before the outer `hear` returns, and what
+ * their handlers throw is raised from the outer write, not the nested one,
+ * which has returned by then.
  */
 export function sendLog(features: () => TerminalFeatures): SendLog {
   const queue: TerminalSend[] = [];
