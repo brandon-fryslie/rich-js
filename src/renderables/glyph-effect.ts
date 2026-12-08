@@ -53,7 +53,7 @@
  */
 
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
-import { cellLen, graphemes } from "../core/cells.js";
+import { cellLen, graphemes, isPrintableAscii } from "../core/cells.js";
 import { Memo, WeakMemo } from "../core/memo.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
@@ -255,9 +255,6 @@ function rewritten(text: RichText, glyphs: readonly PlacedGlyph[], shown: readon
 /** Line breaks and tabs, which `sanitized` leaves for a text's own lines and which no cell may hold. */
 const BREAKS = pattern(/[\n\t]/);
 
-// Printable ASCII draws one independent cell per byte.
-const nonPrintableAscii = pattern(/[^ -~]/);
-
 /**
  * What `frame` shows in `cell`, held to the contract: as many cells wide as
  * the glyph, with no line break or control character. [LAW:single-enforcer]
@@ -267,9 +264,9 @@ const nonPrintableAscii = pattern(/[^ -~]/);
 function shows(frame: GlyphFrame, cell: GlyphCell): string {
   const text = frame(cell);
   if (text === cell.glyph) return text;
-  const valid = nonPrintableAscii.test(text)
-    ? cellLen(text) === cellLen(cell.glyph) && !BREAKS.test(text) && sanitized(text) === text
-    : text.length === cellLen(cell.glyph);
+  const valid = isPrintableAscii(text)
+    ? text.length === cellLen(cell.glyph)
+    : cellLen(text) === cellLen(cell.glyph) && !BREAKS.test(text) && sanitized(text) === text;
   if (!valid) {
     throw new RangeError(
       `a glyph effect turned ${JSON.stringify(cell.glyph)} at row ${cell.row}, column ${cell.col} into ${JSON.stringify(text)}: ` +
@@ -301,7 +298,7 @@ function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[], c
     // A line break is no cell, and nothing joins across it.
     const beside = (j: number): string => (placed[j]?.cell === undefined ? "" : texts(j));
     const [before, text, after] = [beside(i - 1), texts(i), beside(i + 1)];
-    if (!nonPrintableAscii.test(before) && !nonPrintableAscii.test(text) && !nonPrintableAscii.test(after)) return [false, false];
+    if (isPrintableAscii(before) && isPrintableAscii(text) && isPrintableAscii(after)) return [false, false];
     return [fuse(before, text + after), fuse(before + text, after)];
   };
   shown.forEach((text, i) => {
