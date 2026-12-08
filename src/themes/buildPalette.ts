@@ -1,6 +1,7 @@
 import { ColorRgba, blendRgb, contrastRatio, relativeLuminance } from "../core/color.js";
+import { ACCENT_KEYS, MUTED_BLEND, accentRules, heldAccentText, heldOn, ladder, lightness, textGrounds, type At, type Rule } from "./accent-family.js";
 import { alphaBlend, contrastFor, ensureContrastToward, shiftLightness } from "./colorMath.js";
-import { Palette, drawnOn, type AccentRole, type BaseRole, type PaletteRole, type PaletteRoles, type Shade, type ShadedRole } from "./palette.js";
+import { Palette, drawnOn, type BaseRole, type PaletteRole, type PaletteRoles } from "./palette.js";
 import { disabledInk, floorOn, groundRelativeHint, neutralText, textFloor, withAlpha, type NeutralIntent } from "./text-on.js";
 
 /**
@@ -18,10 +19,7 @@ export interface BaseColors {
   foreground: ColorRgba;
 }
 
-const MUTED_BLEND = 0.7;
-const TEXT_ALPHA = 0.66;
 const SURFACE_LIFT = 0.05;
-const LADDER_STEP = 0.075;
 const SURFACE_ACTIVE_LIFT = 0.06;
 const BORDER_BLUR_DROP = 0.025;
 const PANEL_TINT = 0.1;
@@ -34,14 +32,8 @@ const SELECTION_ALPHA = 0.4;
 const SCROLLBAR_ALPHA = 0.4;
 const SCROLLBAR_HOVER_ALPHA = 0.5;
 
-const ACCENT_KEYS: readonly AccentRole[] = ["primary", "secondary", "accent", "success", "warning", "error"];
-
 /** The eight roles every palette is given, and every role it may also state. */
 export type StatedRoles = BaseColors & Partial<PaletteRoles>;
-
-/** A role's color in the palette being built, derived if it was not stated. */
-type At = (role: PaletteRole) => ColorRgba;
-type Rule = (at: At, dark: boolean) => ColorRgba;
 
 const TRANSPARENT = new ColorRgba(0, 0, 0, 0);
 const WHITE = new ColorRgba(255, 255, 255);
@@ -115,19 +107,6 @@ const componentRules = Object.fromEntries(
 const same = (role: PaletteRole): Rule => (at) => at(role);
 const none: Rule = () => TRANSPARENT;
 
-/** The six rungs around `root`, each `-darken-3`…`-lighten-3` one `LADDER_STEP` apart. */
-function ladder<R extends ShadedRole>(root: R, rung: (step: number) => Rule): Record<`${R}${Shade}`, Rule> {
-  const rungs = (["darken", "lighten"] as const).flatMap((direction) =>
-    ([1, 2, 3] as const).map((n) => {
-      return [`${root}-${direction}-${n}`, rung((direction === "darken" ? -n : n) * LADDER_STEP)];
-    }),
-  );
-  return Object.fromEntries(rungs) as Record<`${R}${Shade}`, Rule>;
-}
-
-const lightness = <R extends ShadedRole>(root: R): Record<`${R}${Shade}`, Rule> =>
-  ladder(root, (step) => (at) => shiftLightness(at(root), step));
-
 /**
  * `primary-background` at `step` from its root: on a dark palette a tint of the
  * background lifted toward white and floored at the tint, so the bottom rungs
@@ -138,14 +117,6 @@ const accentBackground = (accent: "primary" | "secondary", step: number): Rule =
   dark
     ? blendRgb(blendRgb(at("background"), at(accent), BACKGROUND_TINT), WHITE, Math.max(0, BACKGROUND_TINT_LIFT + step))
     : shiftLightness(at(accent), step);
-
-function accentRules<A extends AccentRole>(accent: A) {
-  return {
-    ...lightness(accent),
-    [`${accent}-muted`]: ((at) => blendRgb(at(accent), at("background"), MUTED_BLEND)) as Rule,
-    [`text-${accent}`]: ((at) => alphaBlend(at(accent), contrastFor(at("background")), TEXT_ALPHA)) as Rule,
-  } as Record<`${A}${Shade}` | `${A}-muted` | `text-${A}`, Rule>;
-}
 
 /**
  * How each role not given to `buildPalette` is derived, following Textual's
@@ -272,16 +243,11 @@ export function buildPalette(name: string, dark: boolean, given: StatedRoles): P
 
   // [LAW:single-enforcer] Stated and derived alike: the color is the palette's,
   // whether it reads is decided here, at the floor `textOn` holds the intent to.
-  const grounds = (["background", "surface", "panel"] as const).map((role) => at(role).compositeOver(at("background")));
-  const side = contrastFor(at("background"));
-  for (const key of ACCENT_KEYS) {
-    const muted = at(`${key}-muted`).compositeOver(at("background"));
-    known.set(`text-${key}`, heldOn(at(`text-${key}`), [...grounds, muted], () => textFloor(`text-${key}`), side));
-  }
+  for (const key of ACCENT_KEYS) known.set(`text-${key}`, heldAccentText(at, key));
   // Muted is held past the disabled text `textOn` draws on each ground —
   // foreground's tint, never the stated role — at the floor `textOn` holds it to.
   const mutedFloor = (ground: ColorRgba): number => floorOn("foreground-muted", at("foreground"), ground);
-  known.set("foreground-muted", heldOn(at("foreground-muted"), grounds, mutedFloor, side));
+  known.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
   return new Palette(name, dark, Object.fromEntries(PALETTE_ROLES.map((role) => [role, at(role)])) as PaletteRoles);
 }
 
@@ -338,20 +304,4 @@ function statedRoles(name: string, given: StatedRoles): Map<PaletteRole, ColorRg
     }
   }
   return new Map(stated);
-}
-
-/**
- * Text Textual promises legible on several grounds: `color` moved in lightness
- * toward the palette's own text side until it clears its `floor` on each, in turn.
- * The grounds of one palette sit on one side of its text, so a step that clears
- * a later ground loses none of the earlier ones. The last ground is the
- * promise: where no lightness on the text side clears it, the color that does
- * is on the other side, and the earlier grounds are the ones given up. Every
- * bundled palette clears all of them (test/themes/text-on-grounds.test.ts).
- *
- * [LAW:single-enforcer] The one rule for a palette's fixed text, for the
- * palettes derived from a tint and the authored ones alike.
- */
-function heldOn(color: ColorRgba, grounds: readonly ColorRgba[], floor: (ground: ColorRgba) => number, side: ColorRgba): ColorRgba {
-  return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor(ground), side), color);
 }
