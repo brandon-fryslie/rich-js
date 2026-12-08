@@ -58,7 +58,7 @@ describe("the terminal's cursor on a painted frame", () => {
   it("goes back over the frame from the caret's row when text is written around it", () => {
     const { renderer } = painter();
     renderer.paint(() => field(), screen, target());
-    const bytes = renderer.around("log line", () => field(), screen, target());
+    const { bytes } = renderer.around("log line", () => field(), screen, target());
     // Home from the caret's row, the first: nothing to go up over.
     expect(bytes).toMatch(/^\x1b\[\?2026h\x1b\[\?25l\r\x1b\[2K/);
     expect(bytes).toContain("log line\n");

@@ -10,7 +10,7 @@ import { textOrderOf, type TextOrder } from "./text-order.js";
 import { identifyTerminal } from "./terminal-identity.js";
 import { ATTENTION, BELL, CLIPBOARD, NOTIFICATION, NOTIFICATION_CLOSE, POINTER, SEMANTIC_MARK, TITLE, parseAttention, parseMark, parseNotification, pointerShape, type Attention, type NotificationUrgency, type PointerShape, type SemanticMark } from "./terminal-requests.js";
 import { underlineSupport } from "./style-effects.js";
-import { heldLayers, inferCapabilities, notSent, pick, send, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
+import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sender, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import type { ColorSystemName, OutputTarget } from "./color.js";
 import type { Env } from "./env.js";
 import type { TerminalColors, TerminalTheme } from "./color.js";
@@ -57,17 +57,18 @@ export interface ConsoleSink {
 
 /**
  * A frame standing on the terminal under the cursor — a running `Live` — that
- * everything the console writes has to go above. `around` returns the bytes
- * that take the frame off the terminal, write `text`, and paint the frame
- * back under it; the console writes them in one piece.
+ * everything the console writes has to go above. `around` returns the write
+ * that takes the frame off the terminal, writes `text`, and paints the frame
+ * back under it, with what the frame declares; the console sends it in one
+ * piece.
  */
 export interface LiveRegion {
-  around(text: string): string;
+  around(text: string): TerminalWrite;
 }
 
 // [LAW:dataflow-not-control-flow] With no live region claimed, stepping around
 // it is the text itself: every write takes the same path.
-const NO_LIVE_REGION: LiveRegion = { around: (text) => text };
+const NO_LIVE_REGION: LiveRegion = { around: plainWrite };
 
 // [LAW:types-are-the-program] A sink you can also interrogate: the console asks
 // its output target three questions beyond "take these bytes" — are you a
@@ -436,6 +437,9 @@ export class Console {
   private readonly _isTerminal: boolean;
   private readonly _attended: boolean;
   private readonly _features: TerminalFeatures;
+  // Everything this console writes goes out here, then to the send log: what
+  // it prints, a live frame's repaint around it, and every request it makes.
+  private readonly _send: SendOutput = sender((bytes) => void this.file.write(bytes), (logged) => this._features.onSend?.(logged));
   private readonly _interactive: boolean;
   private readonly _file: ConsoleSink | undefined;
   // [LAW:one-source-of-truth] The resolved output stream, not the `stderr`
@@ -903,7 +907,7 @@ export class Console {
    */
   protected send(decided: TerminalSend): void {
     refuseRenderWrite(this._madeIn);
-    send({ write: (bytes) => void this.file.write(bytes), log: (logged) => this._features.onSend?.(logged) }, decided);
+    this._send(decisionWrite(decided));
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
@@ -1018,7 +1022,6 @@ export class Console {
       this._capture.set(captured + text);
       return;
     }
-    const target = this._file ?? defaultSink(this._stream);
-    target.write(this._liveRegion.get().around(text));
+    this._send(this._liveRegion.get().around(text));
   }
 }

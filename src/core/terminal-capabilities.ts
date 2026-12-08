@@ -133,35 +133,67 @@ export interface TerminalSend {
 /** A decision to write nothing, and why. */
 export const notSent = (feature: string, reason: string): TerminalSend => ({ feature, bytes: undefined, reason, wrapped: false });
 
-/** Where a decision goes when it is sent: its bytes to the output, then the decision to the send log. */
-export interface SendOutput {
-  write(bytes: string): void;
-  log(decided: TerminalSend): void;
+/**
+ * One write to the terminal: its bytes, the decisions they carry for the send
+ * log, and what whoever made those decisions learns once the bytes are out —
+ * the record of a lasting change goes `held` there. A painter's frame is one:
+ * its rows, and the declarations committed with them.
+ */
+export interface TerminalWrite {
+  readonly bytes: string;
+  readonly decisions: readonly TerminalSend[];
+  readonly written: () => void;
 }
 
+const NOTHING_LEARNED = (): void => {};
+
+/** Bytes that carry no decision: a frame's rows, or text a program prints. */
+export const plainWrite = (bytes: string): TerminalWrite => ({ bytes, decisions: [], written: NOTHING_LEARNED });
+
+/** One decision on its own write, `written` run once its bytes are out. One that sends nothing writes nothing, and is only logged. */
+export const decisionWrite = (decided: TerminalSend, written: () => void = NOTHING_LEARNED): TerminalWrite => ({ bytes: decided.bytes ?? "", decisions: [decided], written });
+
+/** Writes that go out as one, in order: one string, so a frame and what it declares reach the terminal together. */
+export function joined(writes: readonly TerminalWrite[]): TerminalWrite {
+  return {
+    bytes: writes.map((write) => write.bytes).join(""),
+    decisions: writes.flatMap((write) => write.decisions),
+    written: () => writes.forEach((write) => write.written()),
+  };
+}
+
+/** Where a write goes: to the terminal, and then to the send log. */
+export type SendOutput = (write: TerminalWrite) => void;
+
 /**
- * [LAW:single-enforcer] Sends a decision: its bytes written, `written` run as
- * the write returns, then the decision logged. Every decision sent through
- * here reaches the log, one whose write threw included, with its arrival
- * `unknown`: a console's requests and every lasting change. A painter's
- * commit is logged before its bytes are written, not through here.
+ * [LAW:single-enforcer] The one road from a decision to the send log: the
+ * write's bytes out first, `written` run as the write returns, then each
+ * decision logged. So the log hears a send only once its bytes are on the
+ * terminal, and a program that ends itself from the log — handing the
+ * terminal back — ends after the write, with nothing of it left to follow
+ * the hand-back. Every decision reaches the log through here: a console's
+ * requests and what it prints, every lasting change, and every frame a
+ * painter writes.
  *
- * [LAW:no-silent-failure] A log that throws as it records a write that threw
- * does not hide the write's error: both are raised.
+ * [LAW:no-silent-failure] A write that throws logs each decision that had
+ * bytes with its arrival `unknown`, and is raised; a log that throws as it
+ * records one does not hide the write's error: both are raised.
  */
-export function send(output: SendOutput, decided: TerminalSend, written: () => void = () => {}): void {
-  try {
-    if (decided.bytes !== undefined) output.write(decided.bytes);
-  } catch (error) {
+export function sender(write: (bytes: string) => void, log: (decided: TerminalSend) => void): SendOutput {
+  return ({ bytes, decisions, written }) => {
     try {
-      output.log({ ...decided, arrival: "unknown" });
-    } catch (logged) {
-      throw new AggregateError([error, logged], `${decided.feature}: the write threw, and so did the send log recording it`);
+      if (bytes !== "") write(bytes);
+    } catch (error) {
+      try {
+        for (const decided of decisions) log(decided.bytes === undefined ? decided : { ...decided, arrival: "unknown" });
+      } catch (logged) {
+        throw new AggregateError([error, logged], `${decisions.map((decided) => decided.feature).join(", ")}: the write threw, and so did the send log recording it`);
+      }
+      throw error;
     }
-    throw error;
-  }
-  written();
-  output.log(decided);
+    written();
+    for (const decided of decisions) log(decided);
+  };
 }
 
 /**

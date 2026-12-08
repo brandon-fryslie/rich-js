@@ -59,7 +59,7 @@ import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import { notSent, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
+import { notSent, sender, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -821,7 +821,7 @@ export class App implements FrameHost {
   // --- the terminal ---
 
   private newTake(): ExitStack {
-    return new ExitStack({ write: (bytes) => this.host.write(bytes), log: (decided) => this.console.terminalFeatures.onSend?.(decided) });
+    return new ExitStack(sender((bytes) => this.host.write(bytes), (decided) => this.console.terminalFeatures.onSend?.(decided)));
   }
 
   private enter(): void {

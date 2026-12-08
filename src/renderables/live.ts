@@ -35,6 +35,7 @@ import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
 import { drawView, frameNow, hostView, undrawn, type DrawnView, type FrameSays, type HostTime, type View } from "../core/view.js";
 import { State } from "../core/state.js";
+import type { TerminalWrite } from "../core/terminal-capabilities.js";
 
 // Nothing: what a Live made with no view draws until `update` gives it one.
 const NOTHING: Renderable = { render: () => [] };
@@ -271,7 +272,7 @@ export class Live implements FrameHost {
   // What the console writes goes where the frame was, and the frame is painted
   // again under it, as Rich's render hook does — in the bytes the console
   // writes, so a render that throws writes nothing.
-  private _stepAround(text: string): string {
+  private _stepAround(text: string): TerminalWrite {
     return this._painter.around(text, () => this._frame().lines, this._screen(), this._console.destination);
   }
 

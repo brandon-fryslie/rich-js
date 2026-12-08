@@ -13,11 +13,12 @@
  */
 
 import { describe, expect, it } from "vitest";
+import xterm from "@xterm/headless";
 
 import { App } from "../../src/host/app.js";
 import { RichText } from "../../src/core/text.js";
 import { RenderWriteError } from "../../src/core/state.js";
-import { declareCapabilities } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { frameRate, type Clock } from "../../src/core/clock.js";
 import { Animation } from "../../src/core/animation.js";
 import { Segment } from "../../src/core/segment.js";
@@ -465,6 +466,150 @@ describe("an exit outside the hand-back's list", () => {
     await expect(app.run()).rejects.toThrow(/runs once, and this one is stopped/);
     expect(host.output()).toBe("");
     expect(host.raw()).toBe(false);
+  });
+});
+
+// The kitty title stack: the push an app's title makes, and its pop.
+const TITLE_PUSH = `${ESC}[22;0t`;
+const TITLE_POP = `${ESC}[23;0t`;
+const count = (text: string, part: string): number => text.split(part).length - 1;
+
+// The send log of a kitty terminal, calling `exit` on the first decision it
+// hears once armed.
+function exitOnSend(exit: () => void): { features: { capabilities: ReturnType<typeof declareCapabilities>; onSend: () => void }; arm: () => void } {
+  let armed = false;
+  return {
+    features: {
+      capabilities: declareCapabilities([], "kitty"),
+      onSend: () => {
+        if (!armed) return;
+        armed = false;
+        exit();
+      },
+    },
+    arm: () => (armed = true),
+  };
+}
+
+// What xterm's model of a `cols` by `rows` terminal shows after `bytes`, every
+// line of scrollback and screen, to the last one written.
+async function shown(bytes: string, cols: number, rows: number): Promise<string[]> {
+  const term = new xterm.Terminal({ cols, rows, allowProposedApi: true });
+  await new Promise<void>((resolve) => term.write(bytes, resolve));
+  const buffer = term.buffer.active;
+  const all = Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)!.translateToString(true));
+  while (all.length > 0 && all.at(-1) === "") all.pop();
+  return all;
+}
+
+describe("an exit asked from the send log", () => {
+  // [LAW:behavior-not-structure] The send log hears a send once its bytes are
+  // written, so an exit it asks for follows them: asserted on what the
+  // terminal holds after the leave, and how often it was left.
+  it("at a frame's first send hands the terminal back once, after the frame, with the title it saved given back", async () => {
+    const host = scriptedHost();
+    const log = exitOnSend(() => app.stop());
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), terminalFeatures: log.features, view: counted(() => {}) });
+    app.chrome = { title: "build" };
+    log.arm();
+    await app.run();
+    const out = host.output();
+    expect(count(out, ALT_OFF)).toBe(1);
+    expect(out.slice(0, out.indexOf(ALT_OFF))).toContain("FRAME 1");
+    expect(out.slice(out.indexOf(ALT_OFF))).not.toContain("FRAME");
+    expect(count(out, TITLE_PUSH)).toBe(1);
+    expect(count(out, TITLE_POP)).toBe(1);
+    expect(out.indexOf(TITLE_PUSH)).toBeLessThan(out.indexOf(TITLE_POP));
+  });
+
+  it("that throws at a frame's first send fails the app with it, the terminal handed back once with nothing of the frame after", async () => {
+    const host = scriptedHost();
+    const failed = new Error("from the send log");
+    const log = exitOnSend(() => {
+      throw failed;
+    });
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), terminalFeatures: log.features, view: counted(() => {}) });
+    app.chrome = { title: "build" };
+    log.arm();
+    await expect(app.run()).rejects.toBe(failed);
+    const out = host.output();
+    expect(count(out, ALT_OFF)).toBe(1);
+    expect(out.slice(out.indexOf(ALT_OFF))).not.toContain("FRAME");
+    expect(count(out, TITLE_POP)).toBe(1);
+  });
+
+  it.each([
+    [
+      "a pointer shape",
+      (app: App): void => {
+        app.pointerShape = "pointer";
+      },
+      `${ESC}]22;pointer${ST}`,
+    ],
+    [
+      "a title",
+      (app: App): void => {
+        app.chrome = { title: "build" };
+      },
+      `${ESC}]2;build${ST}`,
+    ],
+  ] as const)("at the settle of %s hands the terminal back after what it settled, and takes it away", async (_, settle, settled) => {
+    const host = scriptedHost();
+    const log = exitOnSend(() => app.stop());
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), terminalFeatures: log.features, view: new RichText("hi") });
+    const done = app.run();
+    log.arm();
+    settle(app);
+    await done;
+    const out = host.output();
+    expect(count(out, ALT_OFF)).toBe(1);
+    expect(out.indexOf(settled)).toBeGreaterThan(-1);
+    expect(out.indexOf(settled)).toBeLessThan(out.indexOf(ALT_OFF));
+    expect(count(out, TITLE_POP)).toBe(count(out, TITLE_PUSH));
+    expect(out.slice(out.indexOf(ALT_OFF))).toContain(settled.includes("]22;") ? `${ESC}]22;default${ST}` : TITLE_POP);
+  });
+
+  it("hears a frame whose write throws with each send it carried of unknown arrival, and the app fails with what the write threw", async () => {
+    const base = scriptedHost();
+    const failed = new Error("EPIPE");
+    const host = with_(base, {
+      write(data) {
+        if (typeof data === "string" && data.includes("FRAME 1")) throw failed;
+        base.write(data);
+      },
+    });
+    const decided: TerminalSend[] = [];
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), terminalFeatures: { capabilities: declareCapabilities([], "kitty"), onSend: (send) => void decided.push(send) }, view: counted(() => {}) });
+    app.chrome = { title: "build" };
+    await expect(app.run()).rejects.toBe(failed);
+    const title = `${ESC}]2;build${ST}`;
+    const carried = decided.filter((send) => send.bytes === TITLE_PUSH || send.bytes === title);
+    expect(carried.map((send) => [send.bytes, send.arrival])).toEqual([
+      [TITLE_PUSH, "unknown"],
+      [title, "unknown"],
+    ]);
+    // The push may not have reached the terminal, so its pop is withheld.
+    expect(base.output()).not.toContain(TITLE_POP);
+  });
+
+  it("suspending inline at a frame's first send resumes painting from the line the hand-back left the cursor on", async () => {
+    const host = scriptedHost({ cols: 20, rows: 10 });
+    let suspended: Promise<void> | undefined;
+    const log = exitOnSend(() => (suspended = app.suspend()));
+    const app: App = new App({ host, surface: "inline", clock: fakeClock(0), terminalFeatures: log.features, view: new RichText("A\nB\nC", { end: "" }) });
+    app.chrome = { title: "build" };
+    log.arm();
+    const done = app.run();
+    await nextTask();
+    expect(host.suspends()).toBe(1);
+    const handedBack = host.output();
+    host.resume();
+    await suspended;
+    app.stop();
+    await done;
+    // The shell's line, printed while the job is suspended, stays where it was.
+    const bytes = `${handedBack}$ fg\r\n${host.output().slice(handedBack.length)}`;
+    expect(await shown(bytes.replaceAll(/(?<!\r)\n/g, "\r\n"), 20, 10)).toEqual(["A", "B", "C", "$ fg", "A", "B", "C"]);
   });
 });
 

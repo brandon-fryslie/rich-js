@@ -269,10 +269,10 @@ describe("the title saved under the app's", () => {
     expect(decided.slice(handedBack)).toEqual(["title stack ?", `pointer ${pointerReset}`]);
   });
 
-  it("is not pushed again after a push whose write threw, the push not made is logged, and its pop is withheld and logged once", async () => {
+  it("is not pushed again after the write carrying its push threw, and its pop is withheld and logged once", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     let failing = true;
-    const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data) === TITLE_PUSH ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
+    const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data).includes(TITLE_PUSH) ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
     const decided: string[] = [];
     const onSend = (send: TerminalSend): void => {
       if (send.feature === "title stack") decided.push(send.bytes === undefined ? `not sent: ${send.reason}` : send.arrival === "unknown" ? "push?" : send.bytes);
@@ -287,10 +287,35 @@ describe("the title saved under the app's", () => {
     expect(written).not.toContain(TITLE_PUSH);
     expect(written).toContain(`${ESC}]2;test${ST}`);
     expect(written).not.toContain(TITLE_POP);
-    expect(decided).toHaveLength(3);
+    expect(decided).toHaveLength(2);
     expect(decided[0]).toBe("push?");
-    expect(decided[1]).toContain("a push now might save the program's own");
-    expect(decided[2]).toContain("did not finish");
+    expect(decided[1]).toContain("did not finish");
+  });
+
+  it("is not pushed again after the write carrying its pop threw, the push not made is logged, and the pop owed is withheld and logged once", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    let failing = false;
+    const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data).includes(TITLE_POP) ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
+    const decided: string[] = [];
+    const onSend = (send: TerminalSend): void => {
+      if (send.feature === "title stack") decided.push(send.bytes === undefined ? `not sent: ${send.reason}` : send.arrival === "unknown" ? `${send.bytes}?` : send.bytes);
+    };
+    const { app, done } = start(failingHost, { terminalFeatures: { ...kitty, onSend } });
+    app.chrome = { title: "build" };
+    failing = true;
+    expect(() => (app.chrome = {})).toThrow("EPIPE");
+    app.chrome = { title: "test" };
+    await tick();
+    app.stop();
+    await done;
+    const written = host.output();
+    expect(count(written, TITLE_PUSH)).toBe(1);
+    expect(written).toContain(`${ESC}]2;test${ST}`);
+    expect(written).not.toContain(TITLE_POP);
+    expect(decided).toHaveLength(4);
+    expect(decided.slice(0, 2)).toEqual([TITLE_PUSH, `${TITLE_POP}?`]);
+    expect(decided[2]).toContain("a push now might save the program's own");
+    expect(decided[3]).toContain("did not finish");
   });
 });
 
