@@ -918,7 +918,8 @@ export class Console {
    * [LAW:single-enforcer] The one road out of this console, which every write
    * it makes takes: its bytes to `file`, then its send log. A console drawing
    * on an output someone else owns takes that owner's road, so the output
-   * keeps one log however many consoles draw on it in turn.
+   * keeps one log however many consoles draw on it in turn. Two consoles
+   * each made over one stream are two owners, and keep a log each.
    */
   protected transmit(decide: () => TerminalWrite): void {
     this._road(decide);

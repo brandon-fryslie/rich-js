@@ -95,8 +95,9 @@ suspends its app from `onSend` does so after that frame is on the terminal,
 and nothing of it is written after the terminal is handed back. A handler that
 writes — prints, or stops the app — hears its own sends after the rest of the
 write it was hearing, so the log is always in the order the bytes went out. A
-decision whose write threw is reported with `arrival: "unknown"`: its bytes may
-or may not have reached the terminal.
+decision that sent bytes in a write that threw is reported with
+`arrival: "unknown"`: its bytes may or may not have reached the terminal. A
+decision not to send is reported as it was made.
 
 ```ts
 import { Console, Progress, declareCapabilities, type TerminalSend } from "@promptctl/rich-js";
