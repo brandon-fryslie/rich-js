@@ -13,7 +13,8 @@ import { Segment } from "../../src/core/segment.js";
 import { END_CAPS, CellSeparator, JOIN, SEPARATOR_STYLES, Strip, gradientSeam, joinedCell } from "../../src/core/strip.js";
 import type { Style } from "../../src/core/style.js";
 import { RichText } from "../../src/core/text.js";
-import { Effected, confined, type Effect, type EffectFrame } from "../../src/renderables/effect.js";
+import { Effected, confined, type Drawn, type Effect, type EffectCell, type EffectFrame, type ListedCell } from "../../src/renderables/effect.js";
+import { EFFECT_CURVES, wheel } from "../../src/renderables/effects.js";
 import { FlexStrip } from "../../src/renderables/flexStrip.js";
 import * as TERMINAL_THEMES from "../../src/themes/terminalThemes.js";
 import { DEFAULT_TERMINAL_THEME } from "../../src/themes/terminalThemes.js";
@@ -240,6 +241,26 @@ describe("where a seam finds the cells beside it", () => {
     const record: Effect = () => Animation.constant<EffectFrame>((look, cell) => (handed.push(cell.pair.terminal), look));
     [...effected(cut, record).render({ maxWidth: 80, colorSystem: ColorDepth.TRUECOLOR })];
     expect(handed).toContainEqual({ fg: true, bg: false });
+  });
+
+  it("lists a neighbour the frame does not draw at the seam's cell: every cell an effect is handed is a cell Drawn.all lists", () => {
+    const [a, b] = [item("a", "#e0e0e0 on #1d4ed8"), item("c", "#e0e0e0 on #b91c1c")];
+    const cut: Renderable = { render: (options: RenderOptions) => Segment.adjustLineLength(Segment.splitLines(new Strip([a, b], SEPARATOR_STYLES.powerline).render(options))[0]!, 5, undefined, false) };
+    let listed: readonly ListedCell[] = [];
+    const handed: EffectCell[] = [];
+    const record: Effect = (drawn: Drawn) => ((listed = drawn.all()), Animation.constant<EffectFrame>((look, cell) => (handed.push(cell), look)));
+    [...effected(cut, record).render({ maxWidth: 80, colorSystem: ColorDepth.TRUECOLOR })];
+    const unseen = handed.filter((cell) => cell.seam);
+    expect(unseen.map(({ pair }) => pair.bg.hex)).toEqual(["#b91c1c"]);
+    for (const { seed, ...cell } of handed) expect(listed).toContainEqual(cell);
+  });
+
+  it("the wheel turns a strip a narrower container cuts off, its seam's unseen side included", () => {
+    const [a, b] = [item("a", "#e0e0e0 on #1d4ed8"), item("c", "#e0e0e0 on #b91c1c")];
+    const cut: Renderable = { render: (options: RenderOptions) => Segment.adjustLineLength(Segment.splitLines(new Strip([a, b], SEPARATOR_STYLES.powerline).render(options))[0]!, 5, undefined, false) };
+    const at = (t: number): string => renderToString(inFrame(new Effected(cut, wheel(EFFECT_CURVES.wheel, 0), { key: "k" }), t), { colorSystem: "truecolor" });
+    expect(at(0)).toBe(renderToString(cut, { colorSystem: "truecolor" }));
+    expect(at(1e5)).not.toBe(at(0));
   });
 
   it("lifts a seam at the depth the effect writes, whatever depth its strip was drawn at", () => {
