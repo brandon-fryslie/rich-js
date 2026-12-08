@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-639",
-      "ref": "refs/pull/639/merge",
-      "sha": "c93274e61fa6b90b44b9f61e80311cfff5a5547b",
-      "timestamp": "2026-12-08T12:30:46.291Z",
-      "commits": [
-        {
-          "sha": "c93274e61fa6b90b44b9f61e80311cfff5a5547b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T12:27:35Z",
-          "message": "Merge 2cd53ed29ad90d6fdeffa855d0c4d23a8629dc93 into 9d69fe576f1901e65b61cc97a2513071dbe0eac4\n"
-        },
-        {
-          "sha": "2cd53ed29ad90d6fdeffa855d0c4d23a8629dc93",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:27:20-07:00",
-          "message": "Release obsolete text when a transform resets bidi context\n"
-        },
-        {
-          "sha": "2f2acf0cbd55cb45ece80ff17d6e804a1443f0cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:25:39-07:00",
-          "message": "Make finished RichText immutable and share span storage with builders\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "9d69fe576f1901e65b61cc97a2513071dbe0eac4",
-      "timestamp": "2026-12-08T12:12:53.069Z",
+      "sha": "df7af66f6f0cd386917cb29db70290f5df4d331a",
+      "timestamp": "2026-12-08T12:31:17.839Z",
       "commits": [
         {
-          "sha": "9d69fe576f1901e65b61cc97a2513071dbe0eac4",
+          "sha": "df7af66f6f0cd386917cb29db70290f5df4d331a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:10:41-07:00",
-          "message": "Reuse valid child layout across colour and glyph frames (#638)"
+          "timestamp": "2026-12-08T05:28:56-07:00",
+          "message": "Keep immutable RichText values across animated frames (#639)\n\n* Make finished RichText immutable and share span storage with builders\n\n* Release obsolete text when a transform resets bidi context"
         }
       ]
     },
