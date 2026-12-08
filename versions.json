@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-630",
+      "ref": "refs/pull/630/merge",
+      "sha": "8d8ccb47ed881e0da1715cf3cd008e77243fb322",
+      "timestamp": "2026-12-08T06:25:12.973Z",
+      "commits": [
+        {
+          "sha": "8d8ccb47ed881e0da1715cf3cd008e77243fb322",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:22:48Z",
+          "message": "Merge 8e6d2e16ccc12440fcf4da4fff86f57465f79c0d into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
+        },
+        {
+          "sha": "8e6d2e16ccc12440fcf4da4fff86f57465f79c0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:22:32-07:00",
+          "message": "A seam's unseen neighbour is a cell Drawn.all lists, so the wheel turns a cut-off strip (rich-unfiled-791c.yyoz)\n\nLaw-review pass 3 on #630: an effect handed a seam cell carrying a hidden\nneighbour's edge that Drawn.all listed in the seam's own colors, so the\nwheel's refusal of an unlisted cell threw on a strip a narrower container\ncut. neighboursOf decides once per frame what each side of a join reads,\na painted cell or the unseen edge's cell at the seam; the listing lists\nthose cells and the render hands the same ones. edgesBeside is gone.\n"
+        },
+        {
+          "sha": "923d3f50946468a0dba614c044195db4b59dcc32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:59:39-07:00",
+          "message": "Every wheel seed has one rule: a seam's unmatched color is a region, names never collide (rich-unfiled-791c.yyoz)\n\nLaw-review pass 2 on #630. A seam color no region beside it carries is a\nregion of its own, named by the one rule, so caps cut off from their run\nno longer turn in lockstep; a cell Drawn.all does not list is an error.\nSeeds hash (key, place) as JSON, so no name collides with a cell's or\nanother element's. drawnOf takes { key, terminal }. NOISE_PERIOD derives\nfrom the permutation; fnv1aUnit is the one hash-to-[0,1) rule, strip's\nglyph pick included. The rename rule lives in segmentsOf only.\n"
+        },
+        {
+          "sha": "7e8f4edfb6e59e6d4322e2ee6f6491d386a27a68",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:40:18-07:00",
+          "message": "A segment's seed is the element's, named by colour and order (rich-unfiled-791c.yyoz)\n\nLaw-review pass 1 on #630.\n\n- One seed rule: `Drawn.seed(name)` is FNV-1a of the element key and a\n  name, the rule `cellSeed` now derives from. The wheel names a segment\n  `hex:nth` through it instead of hashing for itself, so segment seeds read\n  the element key and two keyed elements pace apart. `drawnOf` takes the key.\n- The handed cell is the listed cell: `EffectCell` extends `ListedCell`, so\n  the wheel reads a seam's width off the cell it is handed; the lookup and\n  its one-column default are gone. A seam colour no neighbouring region\n  carries turns at its colour's own seed, wherever it falls.\n- The stray spreads its seed over a whole noise period on two axes\n  (`NOISE_PERIOD`, now exported by core/noise), so two segments pace alike\n  about one pair in sixteen thousand.\n- Docs and the segmentsOf comment claim what the naming does: a join or a\n  part of two same-colour runs, and multi-row growth past a region's first\n  row, rename.\n- Tests: the growing run's own hue, a same-colour segment appearing after,\n  and the key, each mutation-checked; the layered test asserts each layer\n  shows exactly when it moves the element alone.\n- The 1 fps wheel guard excludes colours on the gamut surface in both\n  frames, a cited exception: the base turn already outruns the step at a\n  primary's steep side, on master too, where a damped sample hid it.\n  rich-effects-ad1r.1ab owns it.\n"
+        },
+        {
+          "sha": "be673f0904ec11fd343bcf2f8f3b8f6074b9aed5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:17:57-07:00",
+          "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-619",
       "ref": "refs/pull/619/merge",
       "sha": "bf24e04315b18eb7b13492472e5893aba7338577",
@@ -34,42 +77,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T14:50:25-07:00",
           "message": "Tide, ember and dapple: three loops in lights of their own, so a layered stack shows its order (rich-unfiled-791c.c3qx)\n\n`layered` paints each layer over what the one before left, so where two\nlights fall on one cell the one painted last tints it. Every catalogue loop\ncast warm light, and two loops in one light commute: light moves a color\nstraight toward its own, and two moves toward one point land in one place.\nMeasured on the effects-feel subjects, shimmer and pulse (both sun) differ\nby 0.005 ΔE_OK stacked either way, which is rounding.\n\nThree simple loops, each in a light of its own:\n- tide, in EFFECT_LIGHTS.moon: one soft front washes in from the element's\n  first column and back, brightest by the shore, each wave its own reach,\n  strength and moment; a wave's life grows with its reach so the front\n  keeps one pace on any width.\n- ember, in EFFECT_LIGHTS.ember: a low uneven glow that breathes, and one\n  hotter patch wandering along the row; it kindles from rest.\n- dapple, in EFFECT_LIGHTS.leaf (green-gold): soft pools from noise over\n  columns and rows, drifting and reshaping; it rises in from nothing.\n  The ticket first had dapple in sun, which would have commuted with\n  pulse and shimmer; the leaf light is the decision recorded on the ticket.\n\nPeriods 307, 83 and 131 s (prime, distinct from every other loop's), set so\nan hour at 1 fps over 40-, 104- and 240-column elements at five z moves no\ncell more than 0.032 ΔE_OK, under the 0.04 bar the other loops sit under.\n\nThe pair test runs every pair of catalogue loops stacked both ways on the\ndemo's subjects: distinct lights differ beyond rounding, one light within\nit, and tide/ember by several just-noticeable steps. A strip's seams are\nleft out: their ink is a color no word sits on, which takes the whole light.\n\nThe effects-feel demo shows each new loop alone and tide and ember stacked\nboth ways; its test reads the loop lists off LOOPS instead of naming them.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-630",
-      "ref": "refs/pull/630/merge",
-      "sha": "9b477d4ae518f8f9aaf838b6108da16e5b77e8f1",
-      "timestamp": "2026-12-08T06:02:11.555Z",
-      "commits": [
-        {
-          "sha": "9b477d4ae518f8f9aaf838b6108da16e5b77e8f1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:59:52Z",
-          "message": "Merge 923d3f50946468a0dba614c044195db4b59dcc32 into 5e84740ce67c89dabd8e16ee43b4996327cc8980\n"
-        },
-        {
-          "sha": "923d3f50946468a0dba614c044195db4b59dcc32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:59:39-07:00",
-          "message": "Every wheel seed has one rule: a seam's unmatched color is a region, names never collide (rich-unfiled-791c.yyoz)\n\nLaw-review pass 2 on #630. A seam color no region beside it carries is a\nregion of its own, named by the one rule, so caps cut off from their run\nno longer turn in lockstep; a cell Drawn.all does not list is an error.\nSeeds hash (key, place) as JSON, so no name collides with a cell's or\nanother element's. drawnOf takes { key, terminal }. NOISE_PERIOD derives\nfrom the permutation; fnv1aUnit is the one hash-to-[0,1) rule, strip's\nglyph pick included. The rename rule lives in segmentsOf only.\n"
-        },
-        {
-          "sha": "7e8f4edfb6e59e6d4322e2ee6f6491d386a27a68",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:40:18-07:00",
-          "message": "A segment's seed is the element's, named by colour and order (rich-unfiled-791c.yyoz)\n\nLaw-review pass 1 on #630.\n\n- One seed rule: `Drawn.seed(name)` is FNV-1a of the element key and a\n  name, the rule `cellSeed` now derives from. The wheel names a segment\n  `hex:nth` through it instead of hashing for itself, so segment seeds read\n  the element key and two keyed elements pace apart. `drawnOf` takes the key.\n- The handed cell is the listed cell: `EffectCell` extends `ListedCell`, so\n  the wheel reads a seam's width off the cell it is handed; the lookup and\n  its one-column default are gone. A seam colour no neighbouring region\n  carries turns at its colour's own seed, wherever it falls.\n- The stray spreads its seed over a whole noise period on two axes\n  (`NOISE_PERIOD`, now exported by core/noise), so two segments pace alike\n  about one pair in sixteen thousand.\n- Docs and the segmentsOf comment claim what the naming does: a join or a\n  part of two same-colour runs, and multi-row growth past a region's first\n  row, rename.\n- Tests: the growing run's own hue, a same-colour segment appearing after,\n  and the key, each mutation-checked; the layered test asserts each layer\n  shows exactly when it moves the element alone.\n- The 1 fps wheel guard excludes colours on the gamut surface in both\n  frames, a cited exception: the base turn already outruns the step at a\n  primary's steep side, on master too, where a damped sample hid it.\n  rich-effects-ad1r.1ab owns it.\n"
-        },
-        {
-          "sha": "be673f0904ec11fd343bcf2f8f3b8f6074b9aed5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:17:57-07:00",
-          "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n"
         }
       ]
     },
