@@ -156,6 +156,16 @@ describe("a template's animated color is a paint change; what a template prints 
   it("in view, the color it paints is the step's", () => {
     expect([0.25, 1.25].map((t) => colorAt(`{{ fg (${STEPPED}) "pulse" }}`, t))).toEqual(["#ff0000", "#0000ff"]);
   });
+
+  it("wakes while a computed color is still valid when its next value can replace the text with an error", () => {
+    const subject = templated(`{{ fg (printf "color(%.0f)" (tween 2 "linear" 0 250 260)) "x" }}`);
+    const textAt = (time: number) => drawnAt(subject, time, OPTIONS).lines.flat().map((segment) => segment.text).join("");
+    expect(textAt(0.5)).toBe("x");
+    expect(textAt(1.5)).toMatch(/^\[error:/);
+    for (const [, crop] of crops) {
+      expect(drawnAt(crop(new Constrain(subject, 10)), 0.5, OPTIONS).validUntil).toBe(0.5);
+    }
+  });
 });
 
 describe("a Change settling is a paint change too", () => {
