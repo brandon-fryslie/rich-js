@@ -300,44 +300,18 @@ function opaqueInk(spec: string): ColorSpec {
  * says; a color it gives none, and one the terminal supplies, stays as it is.
  */
 export function atShares(loop: Loop, share: (drawn: Drawn) => ReadonlyMap<string, number>): Effect {
-  // Each settled set of shares, as the draw at each share: one per set, kept
-  // as long as the set is, so a frame drawing what an earlier one drew reads
-  // every touch it already made.
-  const drawsAt = new WeakMemo<ReadonlyMap<string, Draw>, ReadonlyMap<string, number>>();
   return (drawn) => {
-    const draws = drawsAt.get(share(drawn), (shared) => new Map([...shared].map(([hex, at]) => [hex, tabled(loop.touch, at)])));
+    const shared = share(drawn);
     return Animation.continuous((t): EffectFrame => {
       const field = loop.field(t, drawn);
       return (look, cell) => {
-        const level = levelOf(field(cell));
+        const value = field(cell);
         // [LAW:one-source-of-truth] A share belongs to the color the element drew; the touch falls on what is there now.
-        const moved = (side: Side): ColorRgba => (cell.pair.terminal[side] ? look[side] : (draws.get(cell.pair[side].hex) ?? UNTOUCHED)(look[side], level));
+        const moved = (side: Side): ColorRgba => drawnColor(loop.touch, look[side], value, cell.pair.terminal[side] ? 0 : (shared.get(cell.pair[side].hex) ?? 0));
         return { ...look, fg: moved("fg"), bg: moved("bg") };
       };
     });
   };
-}
-
-/** A color as a loop draws it at one share, at a strength level of `LEVELS`. */
-type Draw = (color: ColorRgba, level: number) => ColorRgba;
-
-/** The draw at share 0: every color as it is. */
-const UNTOUCHED: Draw = (color) => color;
-
-/** The level of `LEVELS` a field's value is drawn at (`strengthOf`). */
-const levelOf = (field: number): number => Math.round(clamp01(field) * LEVELS);
-
-/**
- * `drawnColor` at `share` as a lookup: what a color is drawn as at each level,
- * worked out the first time it is asked and read after. [LAW:one-source-of-truth]
- * Every entry is `drawnColor`'s, at the field the level stands for, so a color
- * drawn from the table is the one drawn without it. Keyed by the color's
- * channels and the level; at most `MEMO_MAX` entries for each alpha.
- */
-function tabled(touch: ColorModifier, share: number): Draw {
-  const byAlpha = new Memo<Memo<ColorRgba, number>, number>();
-  return (color, level) =>
-    byAlpha.get(color.alpha, () => new Memo()).get(level * 0x1000000 + color.red * 0x10000 + color.green * 0x100 + color.blue, () => drawnColor(touch, color, level / LEVELS, share));
 }
 
 /**
@@ -381,7 +355,7 @@ function onlySlots(depth: ColorDepth): boolean {
  * off is another slot.
  */
 function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba {
-  return w === 0 ? color : touches.get(touch, () => new Memo()).get(colorKey(color), () => new Memo()).get(w, () => touch(color, w));
+  return w === 0 ? color : touches.get(touch, () => new Memo()).get(`${colorKey(color)}:${w}`, () => touch(color, w));
 }
 
 /**
@@ -391,7 +365,7 @@ function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba
  * search for a color in gamut is run once a color and strength, not once a
  * cell, layer and frame.
  */
-const touches = new WeakMemo<Memo<Memo<ColorRgba, number>, string | number>, ColorModifier>();
+const touches = new WeakMemo<Memo<ColorRgba>, ColorModifier>();
 
 /**
  * A color exactly, as a key: an opaque one's channels as one number, a
@@ -1668,7 +1642,7 @@ export function layered(...effects: readonly Effect[]): Effect {
   // those pairs, so a pair moved to colors an earlier frame moved it to lands
   // by lookup. [LAW:one-source-of-truth] A landing is a function of the pair,
   // the colors and what the frame draws, never of the frame.
-  const settled = new WeakMemo<Memo<{ readonly grounds: ReadonlyMap<string, Bounds>; readonly landed: Memo<Memo<Memo<CellColors, string | number>, string | number>> }>, TerminalColors>();
+  const settled = new WeakMemo<Memo<{ readonly grounds: ReadonlyMap<string, Bounds>; readonly landed: Memo<CellColors> }>, TerminalColors>();
   return (drawn) => {
     const { depth, terminal } = drawn;
     const { grounds, landed } = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
@@ -1710,7 +1684,8 @@ export function layered(...effects: readonly Effect[]): Effect {
     };
     return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => (look, cell) => {
       const moved = frames.reduce((under, frame) => frame(under, cell), look);
-      const colors = landed.get(pairKey(cell.pair), () => new Memo()).get(colorKey(moved.fg), () => new Memo()).get(colorKey(moved.bg), () => floored(cell.pair, moved));
+      const key = `${pairKey(cell.pair)}:${colorKey(moved.fg)}:${colorKey(moved.bg)}`;
+      const colors = landed.get(key, () => floored(cell.pair, moved));
       return { ...moved, ...colors };
     });
   };

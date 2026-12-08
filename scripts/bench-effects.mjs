@@ -25,7 +25,7 @@ const host = {};
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "index.js");
 /** @type {any} */
 const rich = await import(pathToFileURL(dist).href);
-const { renderMarkup, renderToString, Effected, GlyphEffected, EFFECT_CATALOGUE, GLYPH_EFFECT_CATALOGUE, GLYPH_DEFAULTS, layered, marchingAnts } = rich;
+const { renderMarkup, renderToString, Effected, GlyphEffected, Panel, EFFECT_CATALOGUE, GLYPH_EFFECT_CATALOGUE, GLYPH_DEFAULTS, layered, marchingAnts } = rich;
 
 // A status bar's segments: ink, fill, text.
 const SEGMENTS = [
@@ -77,9 +77,10 @@ function perFrame(view, from, frames) {
 // load moves between the two scales both alike.
 for (const [name, make] of Object.entries(SELECTIONS)) {
   if (only !== undefined && name !== only) continue;
-  const view = make(bar());
+  const subject = name === "marching ants" ? new Panel(bar()) : bar();
+  const view = make(subject);
   perFrame(view, 1000, WARM);
-  const none = perFrame(bar(), 0, FRAMES);
+  const none = perFrame(subject, 0, FRAMES);
   const ms = perFrame(view, 0, FRAMES);
   console.log(`${name.padEnd(26)} ${ms.toFixed(3).padStart(8)} ms/frame  ${(ms / none).toFixed(1).padStart(6)}× none (${none.toFixed(3)} ms)`);
 }
