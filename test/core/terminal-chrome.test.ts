@@ -44,25 +44,20 @@ function committer(): <P extends keyof TerminalState>(features: Deciding, wanted
 }
 
 describe("the title", () => {
-  it("pushes the terminal's title before the first one, sets later ones alone, and pops to give it back", () => {
+  // Saving the terminal's own title under it is a lasting change the painter
+  // makes and holds, not a part of this state: test/host/undo-rows.test.ts.
+  it("sets each title as it changes, and sends nothing of its own to take it away", () => {
     const commit = committer();
     expect([commit(xterm, chromeState({ title: "build" })), commit(xterm, chromeState({ title: "test" })), commit(xterm, chromeState({}))]).toEqual([
-      `${ESC}[22;0t${ESC}]2;build${ST}`,
+      `${ESC}]2;build${ST}`,
       `${ESC}]2;test${ST}`,
-      `${ESC}[23;0t`,
+      "",
     ]);
   });
 
-  it("under tmux sets the pane's title natively, and cannot reach a stack to push or pop", () => {
+  it("under tmux sets the pane's title natively", () => {
     const commit = committer();
-    const underTmux = { ...xterm, layers: [tmux] };
-    expect([commit(underTmux, chromeState({ title: "build" })), commit(underTmux, chromeState({}))]).toEqual([`${ESC}]2;build${ST}`, ""]);
-  });
-
-  it("pops only a push that reached the terminal, though the features change between them", () => {
-    const commit = committer();
-    commit({ ...xterm, layers: [tmux] }, chromeState({ title: "build" }));
-    expect(commit(xterm, chromeState({}))).toBe("");
+    expect(commit({ ...xterm, layers: [tmux] }, chromeState({ title: "build" }))).toBe(`${ESC}]2;build${ST}`);
   });
 
   it("refuses, at compile time, a named part a value its type does not hold", () => {

@@ -88,7 +88,11 @@ what the environment infers or what the program declares — a program that runs
 ## The send log
 
 Every decision is reported to `onSend`, including the ones that write nothing,
-each with its reason:
+each with its reason. A console's request, or a lasting change an app makes or
+undoes, whose write threw is reported with `arrival: "unknown"`: its bytes may
+or may not have reached the terminal. What a live display or an app declares
+for a frame (its title, pointer, progress and chrome) is reported as it is
+decided, before the frame is written.
 
 ```ts
 import { Console, Progress, declareCapabilities, type TerminalSend } from "@promptctl/rich-js";
@@ -157,10 +161,19 @@ app.chrome = { title: "deploy", tabColor: amber, status: { indicator: amber, tex
 | `badge` | iTerm2 OSC 1337 `SetBadgeFormat` | iTerm2 | an empty badge |
 
 The title is pushed onto the terminal's title stack before the app's first
-title and popped when the app gives it back, so the window shows the title it
-had before. A terminal without a title stack ignores both, and the app's title
-then stays shown after it exits. tmux keeps a title per pane and has no stack
-to push onto, so under tmux the title is sent natively and is not given back.
+title, and popped when the app takes its title away or hands the terminal
+back, after the alternate screen is left, so the window shows the title it had
+before. The pop is decided with the push, under the same features: a tmux
+layer the app learns about afterwards (through `askTerminalIdentity`) does not
+keep the terminal's title from being given back. A terminal without a title
+stack ignores both, and the app's title then stays shown after it exits. tmux
+keeps a title per pane and has no stack to push onto, so under tmux the title
+is sent natively and is not given back. A push that was refused is not sent
+later in the same run, even after a resume or once the app learns there is no
+tmux: the app's title is still shown, so a push then would save the app's own
+title, and its pop would put the app's title back after the app had exited.
+Each push not sent this way is in the send log. A `Live` whose view declares a
+title does the same.
 The iTerm2 fields need iTerm2 to be identified or declared under `strict`.
 Behind tmux they go through its passthrough.
 

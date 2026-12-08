@@ -17,5 +17,6 @@ export type { AppMouseEvent, AppOptions, AppPhase, Asked, AskOptions, WheelEvent
 export { terminalColors } from "./terminal-colors.js";
 export { askTerminalIdentity } from "./terminal-version.js";
 export type { Surface } from "../core/paint.js";
+export type { Lasting, UndoSend } from "../core/exit-stack.js";
 export { keyName } from "./input.js";
 export type { KeyboardProtocol, KeyEvent, TerminalMouseEvent, TerminalReply } from "./input.js";

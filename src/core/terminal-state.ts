@@ -11,7 +11,7 @@
 import type { ColorRgba } from "./color.js";
 import { pick, type TerminalFeature, type TerminalFeatures, type TerminalSend } from "./terminal-capabilities.js";
 import {
-  BADGE, CURSOR_COLOR, POINTER, PROGRESS, SESSION_STATUS, TAB_COLOR, TITLE, TITLE_STACK, pointerShape, shownPercent, wireHex,
+  BADGE, CURSOR_COLOR, POINTER, PROGRESS, SESSION_STATUS, TAB_COLOR, TITLE, pointerShape, shownPercent, wireHex,
   type Chrome, type ParsedPointerShape, type SessionStatus, type TerminalDeclaration, type TerminalProgress,
 } from "./terminal-requests.js";
 
@@ -20,11 +20,10 @@ export interface TerminalState {
   readonly progress: TerminalProgress;
   readonly pointer: ParsedPointerShape;
   /**
-   * Whether the title the terminal showed is saved on its title stack. Its own
-   * part, so a pop is sent only for a push that reached the terminal, whatever
-   * the features were when the title was set.
+   * The program's title, over the terminal's own. Saving the terminal's on
+   * its title stack is a lasting change, not a part of this state: the
+   * painter makes it, and holds its undo, as the first title is committed.
    */
-  readonly titleSaved: boolean;
   readonly title: string | undefined;
   readonly tabColor: ColorRgba | undefined;
   readonly status: SessionStatus | undefined;
@@ -35,13 +34,11 @@ export interface TerminalState {
 /**
  * A terminal showing nothing a frame declared: what a take starts from and a
  * hand-back returns to. Its key order is the order a commit sends the parts
- * in, so `titleSaved` stands before `title`: the terminal's title is pushed
- * before a program's goes over it.
+ * in.
  */
 export const EMPTY_TERMINAL_STATE: TerminalState = {
   progress: { state: "none" },
   pointer: pointerShape("default"),
-  titleSaved: false,
   title: undefined,
   tabColor: undefined,
   status: undefined,
@@ -50,8 +47,8 @@ export const EMPTY_TERMINAL_STATE: TerminalState = {
 };
 
 /** The parts of the terminal's state a `Chrome` asks for, a field left out the terminal's own. */
-export function chromeState({ title, tabColor, status, badge }: Chrome): Pick<TerminalState, "titleSaved" | "title" | "tabColor" | "status" | "badge"> {
-  return { titleSaved: title !== undefined, title, tabColor, status, badge };
+export function chromeState({ title, tabColor, status, badge }: Chrome): Pick<TerminalState, "title" | "tabColor" | "status" | "badge"> {
+  return { title, tabColor, status, badge };
 }
 
 /** Every declaration of one frame, folded into the state it asks for: of every part but progress, the last declared wins. */
@@ -117,14 +114,8 @@ const whole = <V>(feature: TerminalFeature<V>, same: (a: V, b: V) => boolean): P
   same,
 });
 
-// The title the terminal showed is pushed before a program's goes over it, and
-// popping it gives that one back: the title is taken away by the pop, so taking
-// it away sends nothing of its own.
-const TITLE_SAVED_PART: Part<boolean> = {
-  send: (to, features) => pick(TITLE_STACK, to ? "push" : "pop", features),
-  same: (a, b) => a === b,
-};
-
+// The title is taken away by the pop of the title stack, which gives the
+// terminal's own back, so taking it away sends nothing of its own.
 const TITLE_PART: Part<string | undefined> = {
   send: (to, features) => (to === undefined ? undefined : pick(TITLE, to, features)),
   same: (a, b) => a === b,
@@ -140,7 +131,6 @@ const BADGE_PART: Part<string | undefined> = {
 const PARTS: { readonly [K in keyof TerminalState]: Part<TerminalState[K]> } = {
   progress: whole(PROGRESS, sameProgress),
   pointer: whole(POINTER, (a, b) => a === b),
-  titleSaved: TITLE_SAVED_PART,
   title: TITLE_PART,
   tabColor: whole(TAB_COLOR, sameColor),
   status: whole(SESSION_STATUS, sameStatus),
@@ -235,8 +225,8 @@ function commit(committed: Committed, named: Partial<TerminalState>, features: D
 /**
  * Every part that reached the terminal only inside a passthrough envelope,
  * sent again as if the terminal showed none of it: what a tmux reattach
- * forgets, and only that — a layer that took a part natively re-emits it
- * itself, and a part never wrapped (the title stack) is never sent twice.
+ * forgets, and only that: a layer that took a part natively re-emits it
+ * itself.
  */
 export function resendWrapped(committed: Committed, features: DecidingFeatures): { readonly next: Committed; readonly sends: readonly TerminalSend[] } {
   if (committed.wrapped.size === 0) return { next: committed, sends: [] };

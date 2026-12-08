@@ -187,6 +187,30 @@ Every step of the hand-back is tried, even when one before it throws — a write
 
 Any of these exits can be asked from inside a frame: a view that calls `stop()`, `fail()` or `suspend()` hands the terminal back there and then, and the frame it was drawing is not painted. An `onPaint` handler that stops the app is the last one called. What the app shows is another matter: setting `timeline`, `rate`, `terminal`, `terminalFeatures`, `pointerShape` or `chrome`, or calling `notify`, while a frame is drawn — from your `view` function, say — throws, as React refuses a state update in render, and fails the app.
 
+## Lasting changes
+
+Some changes outlast the bytes that make them: the terminal keeps a pushed kitty keyboard mode, a title saved on its title stack, or a notification whose clicks it reports, until something undoes them. The app records each one with its undo, decided together under the same features, and every way it hands the terminal back undoes each once, the last made first. A change whose undo would not be sent is not made, since nothing could take it back. If a write fails part-way, a pop that would take someone else's entry off a stack is not sent, while a close by id still is. The send log records each of these decisions.
+
+A subclass keeps a change of its own through the protected `change`, which is handed each take's features and returns the change and its undo as a `Lasting`. The app makes it on every take it holds: now if it runs, otherwise when `run()` starts, and again on each resume after `suspend()`. Every hand-back undoes it with the app's own changes. The function `change` returns undoes it at once and stops it being made again. `change` throws once the app has stopped, and, like the setters above, `change` and the function it returns throw while a frame is drawn.
+
+```ts silent
+import type { TerminalSend } from "@promptctl/rich-js";
+import { App, type Lasting } from "@promptctl/rich-js/host";
+
+// xterm's alternate scroll mode: the wheel arrives as arrow keys on the alternate screen.
+const alternateScroll = (bytes: string): TerminalSend => ({ feature: "alternate scroll", bytes, reason: "the app asked for it", wrapped: false });
+const ALTERNATE_SCROLL: Lasting = {
+  made: alternateScroll("\x1b[?1007h"),
+  // Resetting a mode twice does no more than once, so a reset is sent even after a write that failed.
+  undo: { send: alternateScroll("\x1b[?1007l"), idempotent: true },
+};
+
+class ScrollingApp extends App {
+  // Calling this undoes the mode and stops it being made again.
+  readonly stopScrollingWithTheWheel = this.change(() => ALTERNATE_SCROLL);
+}
+```
+
 ## Suspending
 
 In raw mode Ctrl+Z reaches the program as a key (`ctrl+z`), not as the signal that suspends it, so the app decides what it means: bind it to `suspend()`, as the first example does. `suspend()` hands the terminal back and stops the process the way the shell's job control does — the whole job, so a launcher such as `npm run` stops with it and the shell gets its prompt back. When the user runs `fg`, the app takes the terminal again and repaints; the promise `suspend()` returned resolves then.

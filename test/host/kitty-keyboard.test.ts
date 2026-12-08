@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "../../src/host/app.js";
 import { InputParser, keyName } from "../../src/host/input.js";
 import { RichText } from "../../src/core/text.js";
+import type { TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { fakeClock } from "../core/fake-clock.js";
 import { scriptedHost } from "./scripted-host.js";
 
@@ -86,14 +87,19 @@ const asked = () => new Promise((resolve) => setTimeout(resolve));
 function started(keyboard?: "kitty" | "legacy") {
   const host = scriptedHost();
   const clock = fakeClock();
-  const app = new App({ host, surface: "inline", clock, view: () => new RichText("x"), ...(keyboard === undefined ? {} : { keyboard }) });
+  // What the send log hears of the kitty keyboard: each push or pop's bytes and reason, or why it was not sent.
+  const decided: string[] = [];
+  const onSend = (send: TerminalSend): void => {
+    if (send.feature === "kitty keyboard") decided.push(send.bytes === undefined ? send.reason : `${send.bytes} ${send.reason}`);
+  };
+  const app = new App({ host, surface: "inline", clock, view: () => new RichText("x"), terminalFeatures: { onSend }, ...(keyboard === undefined ? {} : { keyboard }) });
   const done = app.run();
-  return { host, app, clock, done };
+  return { host, app, clock, done, decided };
 }
 
 describe("an app that asks for the kitty keyboard", () => {
   it("asks, and pushes it when the terminal answers, then pops it on stop", async () => {
-    const { host, app, done } = started("kitty");
+    const { host, app, done, decided } = started("kitty");
     await asked();
     expect(host.output()).toContain(`${QUERY}\x1b[c`);
     host.type(`\x1b[?0u${DA1_REPLY}`);
@@ -102,19 +108,21 @@ describe("an app that asks for the kitty keyboard", () => {
     app.stop();
     await done;
     expect(host.output().indexOf(POP)).toBeGreaterThan(host.output().indexOf(PUSH));
+    expect(decided).toEqual([`${PUSH} the terminal answered the kitty keyboard query`, `${POP} undoes the kitty keyboard push`]);
   });
 
   it("pushes nothing when the app stops between the answer and acting on it", async () => {
-    const { host, done } = started("kitty");
+    const { host, done, decided } = started("kitty");
     await asked();
     host.type(`\x1b[?0u${DA1_REPLY}\x03`);
     await done;
     await asked();
     expect(host.output()).not.toContain(PUSH);
+    expect(decided).toEqual(["not sent: the take that asked has been handed back"]);
   });
 
   it("stays on legacy keys where the terminal answers DA1 alone", async () => {
-    const { host, app, done } = started("kitty");
+    const { host, app, done, decided } = started("kitty");
     await asked();
     host.type(DA1_REPLY);
     await asked();
@@ -122,16 +130,18 @@ describe("an app that asks for the kitty keyboard", () => {
     await done;
     expect(host.output()).not.toContain(PUSH);
     expect(host.output()).not.toContain(POP);
+    expect(decided).toEqual(["not sent: the terminal gave no kitty keyboard answer"]);
   });
 
   it("stays on legacy keys where the terminal answers nothing", async () => {
-    const { host, app, clock, done } = started("kitty");
+    const { host, app, clock, done, decided } = started("kitty");
     await asked();
     clock.advance(1);
     await asked();
     app.stop();
     await done;
     expect(host.output()).not.toContain(PUSH);
+    expect(decided).toEqual(["not sent: the kitty keyboard query ended timeout"]);
   });
 
   it("pops on suspend, and asks again on resume", async () => {
