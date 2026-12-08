@@ -238,6 +238,7 @@ class DrawingConsole extends Console {
     return this.raise(title, body, options);
   }
 
+  // Public here: the app sends a raise it decided not to hold as a lasting change.
   override send(decided: TerminalSend): void {
     super.send(decided);
   }
@@ -362,7 +363,8 @@ export class App implements FrameHost {
     this.drawing = { ...this.drawing, terminalFeatures: features };
     this.console = this.drawingConsole();
     // What the old features refused is still unsent, so the next paint's
-    // commit decides it again under these.
+    // commit decides it again under these: all but a refused save of the
+    // terminal's title, which the program's title has already gone over.
     this.refresh();
   }
 
@@ -503,10 +505,10 @@ export class App implements FrameHost {
         // and code resumed after `run` would run inside it; what the hand-back
         // threw goes to the host, which reports it.
         if (ending === "ended") {
-          if (errors.length > 0) throw raised(errors, "App: the app");
+          if (errors.length > 0) throw raised(errors, APP_ENDED);
           return;
         }
-        if (errors.length > 0) return reject(raised(errors, "App: the app"));
+        if (errors.length > 0) return reject(raised(errors, APP_ENDED));
         resolve();
       };
     });
@@ -543,7 +545,7 @@ export class App implements FrameHost {
       // that rejection unheard.
       return ran.then(
         () => Promise.reject(late),
-        (first: unknown) => Promise.reject(raised([first, late], "App: the app")),
+        (first: unknown) => Promise.reject(raised([first, late], APP_ENDED)),
       );
     }
     return ran;
@@ -663,7 +665,7 @@ export class App implements FrameHost {
    */
   notify(title: string, body?: string, options: AppNotifyOptions = {}): string {
     if (this._phase !== "running") throw new Error(`App.notify: an app notifies while it runs, and this one is ${this._phase}`);
-    const { id, raised: notification, close } = this.console.notifyHeard(title, body, options);
+    const { id, notification, close } = this.console.notifyHeard(title, body, options);
     // A click report is a lasting change: until it is closed, a click is typed
     // at whatever reads the terminal. Its close was decided with its raise.
     if (options.reportClicks === true) this.change(() => ({ made: notification, undo: { send: close, idempotent: true } }));
@@ -839,7 +841,7 @@ export class App implements FrameHost {
     // [LAW:no-silent-failure] An error after the app ended has no `run` left
     // to reject, so it is thrown to whoever raised it instead of dropped.
     if (phase === "idle" || phase === "stopped") {
-      if (errors.length > 0) throw raised(errors, "App: the app");
+      if (errors.length > 0) throw raised(errors, APP_ENDED);
       return;
     }
     this.pointer = pointerShape("default");
@@ -965,6 +967,9 @@ export class App implements FrameHost {
     this.hear(this.paintHandlers, frame);
   }
 }
+
+// What ended, as an ending that threw more than once names it.
+const APP_ENDED = "App: the app";
 
 /** How an app ended: stopped by itself — `stop`, or `fail` with its error — or ended by the program. */
 type Ending = "stopped" | "ended";

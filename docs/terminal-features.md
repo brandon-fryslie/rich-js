@@ -88,7 +88,8 @@ what the environment infers or what the program declares — a program that runs
 ## The send log
 
 Every decision is reported to `onSend`, including the ones that write nothing,
-each with its reason:
+each with its reason. A decision whose write threw is reported with `arrival:
+"unknown"`: its bytes may or may not have reached the terminal.
 
 ```ts
 import { Console, Progress, declareCapabilities, type TerminalSend } from "@promptctl/rich-js";
@@ -167,8 +168,9 @@ keeps a title per pane and has no stack to push onto, so under tmux the title
 is sent natively and is not given back. A push that was refused is not sent
 later in the same run, even after a resume or once the app learns there is no
 tmux: the app's title is still shown, so a push then would save the app's own
-title, and its pop would put the app's title back after the app had exited. A
-`Live` whose view declares a title does the same.
+title, and its pop would put the app's title back after the app had exited.
+Each push not sent this way is in the send log. A `Live` whose view declares a
+title does the same.
 The iTerm2 fields need iTerm2 to be identified or declared under `strict`.
 Behind tmux they go through its passthrough.
 

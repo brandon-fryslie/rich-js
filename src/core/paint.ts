@@ -241,8 +241,7 @@ class DeclaredState {
   }
 
   /**
-   * The frame's declarations committed, or `wanted`: `handBack` commits the
-   * empty state, so what a frame set is taken away. Saving the terminal's
+   * The frame's declarations committed, or `wanted`. Saving the terminal's
    * title is a lasting change, so its push is not among the bytes returned:
    * it is made through the output as the commit is, ahead of them and so of
    * the title it saves the terminal's from.
@@ -250,33 +249,26 @@ class DeclaredState {
   commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): string {
     const features = this.featuresOf();
     const committed = commitTerminalState(this.committed, wanted, features);
-    this.saveTitle(this.committed.sent.title, committed.next.sent.title, features);
+    const was = this.committed.sent.title;
+    const shown = committed.next.sent.title;
+    if (shown === undefined) this.giveBackTitle(was, features);
+    else if (was === undefined) this.saveTitle(features);
     return this.written(committed, features);
   }
 
   // [LAW:one-source-of-truth] The terminal's title is saved as the program's
-  // first goes over it, its push and pop decided together under one read of
-  // the features, and given back by its record whenever a commit leaves no
-  // title shown, the hand-back's included. The record says what is owed, not
-  // the title's last transition, so a push whose write threw is still undone,
-  // or withheld, at the hand-back.
-  private saveTitle(was: string | undefined, shown: string | undefined, features: TerminalFeatures): void {
-    const saved = this.titleSaved;
-    if (shown === undefined) {
-      if (typeof saved === "object") {
-        saved.undo();
-        if (saved.state === "undone") this.titleSaved = undefined;
-      } else if (saved === "refused" && was !== undefined) {
-        // [LAW:nothing-unseen] The pop not sent is a decision too.
-        features.onSend?.(notSent(TITLE_STACK.name, "not sent: the push that would have saved the terminal's title was refused, so the program's title stays shown"));
-      }
-      return;
-    }
-    if (saved !== undefined) return;
+  // goes over it, its push and pop decided together under one read of the
+  // features. Once settled it is never saved again.
+  private saveTitle(features: TerminalFeatures): void {
     const push = pick(TITLE_STACK, "push", features);
     if (this.output.kind === "not a terminal") {
       features.onSend?.(this.forOutput(push));
       this.titleSaved = "refused";
+      return;
+    }
+    if (this.titleSaved !== undefined) {
+      // [LAW:nothing-unseen] The push not made is a decision too.
+      features.onSend?.(notSent(TITLE_STACK.name, `not sent: the program's title went over the terminal's unsaved, or was not given back, earlier in this run, so a push would save the program's own (would be ${push.reason})`));
       return;
     }
     const record = makeLasting(
@@ -285,6 +277,21 @@ class DeclaredState {
       (held) => (this.titleSaved = held),
     );
     if (record === undefined) this.titleSaved = "refused";
+  }
+
+  // The terminal's title given back by its record whenever a commit leaves no
+  // title shown, the hand-back's included. The record says what is owed, not
+  // the title's last transition, so a push whose write threw is still undone,
+  // or withheld, at the hand-back.
+  private giveBackTitle(was: string | undefined, features: TerminalFeatures): void {
+    const saved = this.titleSaved;
+    if (typeof saved === "object") {
+      saved.undo();
+      if (saved.state === "undone") this.titleSaved = undefined;
+    } else if (saved === "refused" && was !== undefined) {
+      // [LAW:nothing-unseen] The pop not sent is a decision too.
+      features.onSend?.(notSent(TITLE_STACK.name, "not sent: the push that would have saved the terminal's title was refused, so the program's title stays shown"));
+    }
   }
 
   // [LAW:single-enforcer] What a decision is on this output: itself on a
@@ -310,8 +317,20 @@ class DeclaredState {
     return bytes;
   }
 
-  handBack(): string {
-    return this.commit(EMPTY_TERMINAL_STATE);
+  /**
+   * The steps that take away what this state set, for the painter to attempt
+   * whole: the terminal's title given back by its record, then the empty
+   * state committed, its bytes through `write`. Two steps, so a pop whose
+   * write throws keeps nothing else from being taken away or logged.
+   */
+  handBack(write: (bytes: string) => void): (() => void)[] {
+    return [
+      () => this.giveBackTitle(this.committed.sent.title, this.featuresOf()),
+      () => {
+        const features = this.featuresOf();
+        write(this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, features), features));
+      },
+    ];
   }
 
   /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
@@ -471,11 +490,12 @@ export class SurfaceRenderer implements Renderer {
 
   /**
    * Hand the terminal back: style reset, then the cursor shown on the
-   * program's next line, the surface left, then the empty state committed,
-   * so the title's pop lands outside the surface.
+   * program's next line, the surface left, then the terminal's title given
+   * back and the empty state committed, so the title's pop lands outside the
+   * surface.
    *
-   * [LAW:no-silent-failure] Attempted whole: a leave whose write throws does
-   * not keep the title's record from being given back, or the rows from
+   * [LAW:no-silent-failure] Attempted whole: a leave or a pop whose write
+   * throws does not keep the rest from being taken away, or the rows from
    * being forgotten.
    */
   handBack(): void {
@@ -483,7 +503,7 @@ export class SurfaceRenderer implements Renderer {
     const shape = this.shaped === undefined ? "" : DEFAULT_SHAPE;
     const errors = attemptEach([
       () => this.write(RESET_STYLE + last + shape + SHOW_CURSOR + this.geometry.below(this.rows) + this.geometry.leave),
-      () => this.write(this.state.handBack()),
+      ...this.state.handBack((bytes) => this.write(bytes)),
       () => {
         this.rows = 0;
         this.at = 0;

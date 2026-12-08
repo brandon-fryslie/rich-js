@@ -43,8 +43,8 @@ class HeardConsole extends Console {
   private readonly closes = new Map<string, TerminalSend>();
 
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): string {
-    const { id, raised, close } = this.raise(title, body, options);
-    this.send(raised);
+    const { id, notification, close } = this.raise(title, body, options);
+    this.send(notification);
     this.closes.set(id, close);
     return id;
   }

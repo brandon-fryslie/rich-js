@@ -416,7 +416,7 @@ export interface AppNotifyOptions extends NotifyOptions {
 /** A notification decided and not yet sent, with the close that withdraws it, decided with it. */
 export interface RaisedNotification {
   readonly id: string;
-  readonly raised: TerminalSend;
+  readonly notification: TerminalSend;
   readonly close: TerminalSend;
 }
 
@@ -853,8 +853,8 @@ export class Console {
     if (buttons !== undefined || reportClicks !== undefined) {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
-    const { id, raised } = this.raise(title, body, options);
-    this.send(raised);
+    const { id, notification } = this.raise(title, body, options);
+    this.send(notification);
     return id;
   }
 
@@ -871,7 +871,7 @@ export class Console {
     const id = Math.random().toString(36).slice(2, 12);
     return {
       id,
-      raised: this._decide(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks })),
+      notification: this._decide(NOTIFICATION, parseNotification({ title, body, id, urgency: options.urgency, buttons: options.buttons, reportClicks: options.reportClicks })),
       close: this._decide(NOTIFICATION_CLOSE, id),
     };
   }

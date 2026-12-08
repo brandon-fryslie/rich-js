@@ -119,12 +119,15 @@ export function heldLayers(layers: readonly (Layer | LayerDeclaration)[]): reado
  * One decision the send log records: the bytes written, or `undefined` and
  * why not, and whether they cross a layer only inside its passthrough
  * envelope — which a tmux reattach forgets, so it must be sent again.
+ * `arrival` is `"unknown"` when the write that carried the bytes threw, so
+ * whether the terminal received them cannot be told.
  */
 export interface TerminalSend {
   readonly feature: string;
   readonly bytes: string | undefined;
   readonly reason: string;
   readonly wrapped: boolean;
+  readonly arrival?: "unknown";
 }
 
 /** A decision to write nothing, and why. */

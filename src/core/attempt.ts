@@ -6,7 +6,7 @@
  * left, the cursor from being shown or an owed undo from being written.
  *
  * [LAW:single-enforcer] "A hand-back is attempted whole" is one rule with one
- * implementation: the App's hand-back and the painter's both run here.
+ * implementation: the App's hand-back, Live's and the painter's all run here.
  */
 
 import { betweenPasses } from "./protocol.js";

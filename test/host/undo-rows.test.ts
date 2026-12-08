@@ -241,13 +241,30 @@ describe("the title saved under the app's", () => {
     expect(count(host.output(), TITLE_POP)).toBe(1);
   });
 
-  it("is not pushed again after a push whose write threw, and its pop is withheld and logged once", async () => {
+  it("does not keep the rest of what the app showed from being taken away and logged when its pop's write throws", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const failingHost: ScriptedHost = { ...host, write: (data) => (String(data) === TITLE_POP ? (() => { throw new Error("EPIPE"); })() : host.write(data)) };
+    const decided: string[] = [];
+    const onSend = (send: TerminalSend): void => void decided.push(`${send.feature} ${send.arrival === "unknown" ? "?" : (send.bytes ?? "not sent")}`);
+    const { app, done } = start(failingHost, { terminalFeatures: { ...kitty, onSend } });
+    app.chrome = { title: "build" };
+    app.pointerShape = "pointer";
+    await tick();
+    const handedBack = decided.length;
+    app.stop();
+    await expect(done).rejects.toThrow("EPIPE");
+    const pointerReset = `${ESC}]22;default${ST}`;
+    expect(host.output().slice(host.output().lastIndexOf(LEAVE_ALTERNATE))).toContain(pointerReset);
+    expect(decided.slice(handedBack)).toEqual(["title stack ?", `pointer ${pointerReset}`]);
+  });
+
+  it("is not pushed again after a push whose write threw, the push not made is logged, and its pop is withheld and logged once", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     let failing = true;
     const failingHost: ScriptedHost = { ...host, write: (data) => (failing && String(data) === TITLE_PUSH ? (failing = false, (() => { throw new Error("EPIPE"); })()) : host.write(data)) };
     const decided: string[] = [];
     const onSend = (send: TerminalSend): void => {
-      if (send.feature === "title stack") decided.push(send.bytes === undefined ? `not sent: ${send.reason}` : send.reason.includes("unknown") ? "push?" : send.bytes);
+      if (send.feature === "title stack") decided.push(send.bytes === undefined ? `not sent: ${send.reason}` : send.arrival === "unknown" ? "push?" : send.bytes);
     };
     const { app, done } = start(failingHost, { terminalFeatures: { ...kitty, onSend } });
     expect(() => (app.chrome = { title: "build" })).toThrow("EPIPE");
@@ -259,9 +276,10 @@ describe("the title saved under the app's", () => {
     expect(written).not.toContain(TITLE_PUSH);
     expect(written).toContain(`${ESC}]2;test${ST}`);
     expect(written).not.toContain(TITLE_POP);
-    expect(decided).toHaveLength(2);
+    expect(decided).toHaveLength(3);
     expect(decided[0]).toBe("push?");
-    expect(decided[1]).toContain("did not finish");
+    expect(decided[1]).toContain("was not given back");
+    expect(decided[2]).toContain("did not finish");
   });
 });
 

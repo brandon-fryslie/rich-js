@@ -32,13 +32,20 @@ export interface SendOutput {
 /**
  * [LAW:single-enforcer] Sends a decision: its bytes written, `written` run as
  * the write returns, then the decision logged. Every decision reaches the
- * log, one whose write threw included, as one whose arrival is unknown.
+ * log, one whose write threw included, with its arrival `unknown`.
+ *
+ * [LAW:no-silent-failure] A log that throws as it records a write that threw
+ * does not hide the write's error: both are raised.
  */
 export function send(output: SendOutput, decided: TerminalSend, written: () => void = () => {}): void {
   try {
     if (decided.bytes !== undefined) output.write(decided.bytes);
   } catch (error) {
-    output.log({ ...decided, reason: `${decided.reason}; the write threw, so whether it arrived is unknown` });
+    try {
+      output.log({ ...decided, arrival: "unknown" });
+    } catch (logged) {
+      throw new AggregateError([error, logged], `${decided.feature}: the write threw, and so did the send log recording it`);
+    }
     throw error;
   }
   written();

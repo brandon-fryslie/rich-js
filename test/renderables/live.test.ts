@@ -159,6 +159,69 @@ describe("Live outside start() and stop()", () => {
   });
 });
 
+describe("Live's hand-back, attempted whole", () => {
+  const modes = [
+    ["inline", false, SHOW_CURSOR + "\n"],
+    ["on the alternate screen", true, SHOW_CURSOR + EXIT_ALT_SCREEN],
+  ] as const;
+
+  it.each(modes)("still shows the cursor and leaves the surface %s when the timer's cancel throws, and stop() throws the cancel's error", (_mode, altScreen, handBack) => {
+    const cancel = new Error("cancel failed");
+    const clock = fakeClock();
+    // The second cancel throws, as a custom clock's Unsubscribe might: the
+    // first is the final frame re-arming its wake, the second the hand-back's.
+    let cancels = 0;
+    const throwingClock = {
+      now: () => clock.now(),
+      every: clock.every.bind(clock),
+      at: (time: number, tick: () => void) => {
+        const stop = clock.at(time, tick);
+        return () => {
+          cancels += 1;
+          if (cancels === 2) throw cancel;
+          stop();
+        };
+      },
+    };
+    const { live: display, out } = live({ altScreen, clock: throwingClock });
+    display.start();
+    expect(() => display.stop()).toThrow(cancel);
+    expect(out().endsWith(handBack)).toBe(true);
+  });
+
+  it("throws the final frame's error and the hand-back's together, the frame's first", () => {
+    const write = new Error("EPIPE");
+    const chunks: string[] = [];
+    const console = new Console({
+      width: 20,
+      height: 5,
+      colorSystem: null,
+      forceTerminal: true,
+      hyperlinks: false,
+      file: {
+        write: (s: string) => {
+          if (s.includes(SHOW_CURSOR)) throw write;
+          chunks.push(s);
+        },
+      },
+    });
+    const display = new Live(new RichText("good"), { console, autoRefresh: false, altScreen: true });
+    display.start();
+    display.refresh();
+    display.update(broken);
+    let thrown: unknown;
+    try {
+      display.stop();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect((thrown as AggregateError).errors).toHaveLength(2);
+    expect((thrown as AggregateError).errors[0]).toBeInstanceOf(RenderFailed);
+    expect((thrown as AggregateError).errors[1]).toBe(write);
+  });
+});
+
 describe("Live's title", () => {
   const TITLE_PUSH = "\x1b[22;0t";
   const TITLE_POP = "\x1b[23;0t";

@@ -33,7 +33,7 @@ function output(throwing: Set<string> = new Set()) {
       written.push(bytes);
     },
     log: (decided: TerminalSend) =>
-      void logged.push(decided.bytes === undefined ? `not sent ${decided.feature}` : decided.reason.includes("whether it arrived is unknown") ? `${decided.bytes}?` : decided.bytes),
+      void logged.push(decided.bytes === undefined ? `not sent ${decided.feature}` : decided.arrival === "unknown" ? `${decided.bytes}?` : decided.bytes),
   };
 }
 
@@ -99,6 +99,22 @@ describe("a lasting change's record", () => {
       expect(failingUndo.written).toEqual(["M", ...afterwards]);
       expect(failingUndo.logged).toEqual(["M", "u?", ...loggedAfterwards]);
     });
+  });
+});
+
+describe("a send whose write throws", () => {
+  it("raises the write's error beside the send log's when recording it throws too, the write's first", () => {
+    const write = new Error("EPIPE");
+    const log = new Error("log");
+    const throwing = { write: () => { throw write; }, log: () => { throw log; } };
+    let thrown: unknown;
+    try {
+      makeLasting(throwing, pushed("P", "p"), () => {});
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AggregateError);
+    expect((thrown as AggregateError).errors).toEqual([write, log]);
   });
 });
 
