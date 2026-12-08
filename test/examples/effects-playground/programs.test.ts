@@ -52,12 +52,14 @@ describe("an effect's program", () => {
   });
 });
 
-describe("an effect's card", { timeout: 120_000 }, () => {
+const CARD_BUILD_TIMEOUT_MS = 120_000;
+
+describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
   let cards: readonly EffectCard[];
-  // Made where a failure is reported against this block, not as a rejection nobody awaits yet.
+  // Cold setup type-checks the public entries before bundling the cards.
   beforeAll(async () => {
     cards = await effectCards();
-  });
+  }, CARD_BUILD_TIMEOUT_MS);
 
   /** The bytes `program` writes in its first `ms` of running in its card's terminal. */
   async function drawn(program: CardProgram, ms = 340): Promise<string> {
