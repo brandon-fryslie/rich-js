@@ -85,7 +85,7 @@ import { ABORTS, osc8Sequences, STRING_STOPS } from "./osc8.js";
 import { pattern } from "./pattern.js";
 import { ATTRIBUTE_NAMES, ATTRIBUTE_SGR, NULL_STYLE, Style, UNDERLINE, UNDERLINE_KINDS, type Underline } from "./style.js";
 import type { StyleOptions } from "./style.js";
-import { RichText } from "./text.js";
+import { RichText, RichTextBuilder } from "./text.js";
 import type { RichTextOptions } from "./text.js";
 
 type Token =
@@ -1115,10 +1115,10 @@ export function scanUndrawn(bytes: string, before: LineState = LINE_START, width
  */
 export function decodeAnsi(ansi: string, options: RichTextOptions & AnsiDecoderOptions = {}): RichText {
   const { width, ...textOptions } = options;
-  const result = new RichText("", textOptions);
+  const result = new RichTextBuilder("", textOptions);
   new AnsiDecoder(width === undefined ? {} : { width }).decode(ansi).forEach((line, index) => {
     if (index > 0) result.append("\n");
     result.append(line);
   });
-  return result;
+  return result.finish();
 }

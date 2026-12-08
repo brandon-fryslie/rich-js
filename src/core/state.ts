@@ -75,7 +75,15 @@ export class ListState<T> {
   // One item, not a rest parameter: a caller spreading a long list into one overflows the call stack.
   push(item: T): void {
     refuseRenderWrite(this.#owner);
+    if (Object.isFrozen(this.#items)) this.#items = [...this.#items];
     this.#items.push(item);
+  }
+
+  /** Share the current list as an immutable snapshot. Either owner detaches on its next append. */
+  shareFrom(source: ListState<T>): void {
+    refuseRenderWrite(this.#owner);
+    Object.freeze(source.#items);
+    this.#items = source.#items;
   }
 
   set(items: Iterable<T>): void {

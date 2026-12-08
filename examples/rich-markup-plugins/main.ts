@@ -25,8 +25,8 @@ const tags = new MarkupRegistry();
 tags.register("click", ({ attrs, children }) => {
   const href = attrs["href"];
   if (href === undefined) throw new Error(`[click] needs href=`);
-  const link = new RichText("", { end: "" }).append(children);
-  link.stylize(new Style({ link: href, underline: true }));
+  let link = new RichText("", { end: "" }).append(children);
+  link = link.stylize(new Style({ link: href, underline: true }));
   return link;
 });
 
@@ -37,11 +37,11 @@ const badgeStyles: Record<string, string> = {
   info: "white on blue",
 };
 tags.register("badge", ({ attrs, children }) => {
-  const badge = new RichText(" ", { end: "" }).append(children).append(" ");
+  let badge = new RichText(" ", { end: "" }).append(children).append(" ");
   const kind = attrs["kind"] ?? "";
   const style = badgeStyles[kind];
   if (style === undefined) throw new Error(`[badge] kind="${kind}" is none of ${Object.keys(badgeStyles).join(", ")}`);
-  badge.stylize(style);
+  badge = badge.stylize(style);
   return badge;
 });
 
@@ -58,8 +58,8 @@ for (const markup of samples) show(markup, renderMarkup(markup, { registry: tags
 // straight to `print`.
 const before = globalMarkupRegistry.get("shout");
 globalMarkupRegistry.register("shout", ({ children }) => {
-  const shout = new RichText(children.plain.toUpperCase(), { end: "" });
-  shout.stylize("bold yellow");
+  let shout = new RichText(children.plain.toUpperCase(), { end: "" });
+  shout = shout.stylize("bold yellow");
   return shout;
 });
 try {

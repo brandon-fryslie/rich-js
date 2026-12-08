@@ -24,15 +24,15 @@ function styleAt(text: RichText, index: number): Style {
 
 describe("decodeAnsi round trip", () => {
   const url = "https://example.com/docs";
-  const sample = new RichText();
-  sample.append("plain ");
-  sample.append("bold ", "bold");
-  sample.append("red ", "bold red");
-  sample.append("palette ", "italic color(200)");
-  sample.append("true ", "underline #3a7bd5 on #102030");
-  sample.append("link", new Style({ link: url, color: ColorSpec.parse("green") }));
-  sample.append(" dim", "dim reverse strike on blue");
-  sample.stylize("overline", 0, 11);
+  let sample = new RichText();
+  sample = sample.append("plain ");
+  sample = sample.append("bold ", "bold");
+  sample = sample.append("red ", "bold red");
+  sample = sample.append("palette ", "italic color(200)");
+  sample = sample.append("true ", "underline #3a7bd5 on #102030");
+  sample = sample.append("link", new Style({ link: url, color: ColorSpec.parse("green") }));
+  sample = sample.append(" dim", "dim reverse strike on blue");
+  sample = sample.stylize("overline", 0, 11);
 
   for (const depth of [ColorDepth.TRUECOLOR, ColorDepth.EIGHT_BIT, ColorDepth.STANDARD]) {
     it(`re-renders byte-identically at ${ColorDepth[depth]}`, () => {

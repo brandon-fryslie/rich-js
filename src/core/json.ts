@@ -71,11 +71,7 @@ export class JSONRenderable implements Renderable, Measurable {
     // withholds would leave a document that no longer parses back to this data.
     const text = new RichText(escaped(jsonStr, jsonEscape));
 
-    if (doHighlight) {
-      highlighter.highlight(text);
-    }
-
-    return new JSONRenderable(text);
+    return new JSONRenderable(doHighlight ? highlighter.highlight(text) : text);
   }
 
   *render(options: RenderOptions): Iterable<Segment> {

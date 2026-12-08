@@ -15,7 +15,7 @@ import {
   // Box itself, for a box style the library does not ship
   Box,
   // Renderables
-  Columns, ProgressBar, Progress, Status, Group, Panel, Rule, RichText, Align, Padding,
+  Columns, ProgressBar, Progress, Status, Group, Panel, Rule, RichText, RichTextBuilder, Align, Padding,
   Table, Spinner,
   // Progress columns
   TextColumn, BarColumn, TaskProgressColumn, MofNCompleteColumn,
@@ -121,8 +121,8 @@ export class CoverageRenderable implements Renderable {
     // ── 4. The Highlighter family ────────────────────────────────────
     items.push(new Rule("[bold cyan]Highlighters", { style: "bold cyan" }));
     const nh = new NullHighlighter();
-    const nhText = new RichText("NullHighlighter applied: no styles changed");
-    nh.highlight(nhText);
+    let nhText = new RichText("NullHighlighter applied: no styles changed");
+    nhText = nh.highlight(nhText);
     items.push(nhText);
     // Also exercise Highlighter.call (the convenience method)
     const called = nh.call("NullHighlighter.call() works");
@@ -137,7 +137,7 @@ export class CoverageRenderable implements Renderable {
     // Highlighter is a base class, not a closed set: subclassing it is how a
     // consumer adds their own rule. `call` comes from the base for free.
     class ShoutHighlighter extends Highlighter {
-      highlight(text: RichText): void {
+      applyTo(text: RichTextBuilder): void {
         for (const match of text.plain.matchAll(/\b[A-Z]{2,}\b/g)) {
           text.stylize(Style.parse("bold magenta"), match.index, match.index + match[0].length);
         }
@@ -167,21 +167,21 @@ export class CoverageRenderable implements Renderable {
     stack.push(Style.parse("bold"));
     stack.push(Style.parse("italic red"));
     const stackResult = stack.current;
-    const stackText = new RichText(
+    const stackText = new RichTextBuilder(
       `StyleStack: bold=${String(stackResult.bold)} italic=${String(stackResult.italic)}`,
     );
     stackText.stylize(stackResult);
     stack.pop();
     stack.pop();
-    items.push(stackText);
+    items.push(stackText.finish());
     // Theme with custom + default
     const theme = new Theme({ "custom.test": "bold green" });
     items.push(new RichText(
       `Theme: ${Object.keys(DEFAULT_STYLES).length} default styles + 1 custom`,
     ));
     const customStyle = theme.get("custom.test");
-    const themeText = new RichText("Custom theme style: bold green");
-    if (customStyle) themeText.stylize(customStyle);
+    let themeText = new RichText("Custom theme style: bold green");
+    if (customStyle) themeText = themeText.stylize(customStyle);
     items.push(themeText);
     // NULL_STYLE
     items.push(new RichText(`NULL_STYLE.isNull: ${String(NULL_STYLE.isNull)}`));
@@ -316,9 +316,9 @@ export class CoverageRenderable implements Renderable {
     items.push(new Rule("[bold cyan]Span", { style: "bold cyan" }));
     // Styling annotates ranges; it never rewrites the text. Reading the
     // spans back is how you see that — the plain string is untouched.
-    const spanned = new RichText("Spans annotate a range, not the whole string.");
-    new ShoutHighlighter().highlight(spanned);
-    spanned.stylize(Style.parse("bold yellow"), 0, 5);
+    let spanned = new RichText("Spans annotate a range, not the whole string.");
+    spanned = new ShoutHighlighter().highlight(spanned);
+    spanned = spanned.stylize(Style.parse("bold yellow"), 0, 5);
     items.push(spanned);
     items.push(new RichText(
       `plain text unchanged; ${spanned.spans.length} spans, all Span instances = ` +

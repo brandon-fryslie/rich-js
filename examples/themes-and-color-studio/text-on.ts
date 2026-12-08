@@ -66,12 +66,12 @@ const LABEL = 19;
 
 /** One row: `intent` under `fit` on every ground, a cell under its floor ending in a red dot. */
 function row(palette: Palette, intent: TextIntent, label: string, fit: TextFit): RichText {
-  const line = new RichText().append(label.padEnd(LABEL), "dim");
+  let line = new RichText().append(label.padEnd(LABEL), "dim");
   for (const ground of grounds(palette)) {
     const text = textOn(palette, intent, ground, { fit, drawnAt: DRAWN_AT_TRUECOLOR });
     const bg = ColorSpec.fromRgba(ground);
-    line.append("Aa", Style.fromColor(ColorSpec.fromRgba(text), bg));
-    line.append(readsOn(text, ground, floorOn(intent, palette.get("foreground"), ground)) ? " " : "•", new Style({ color: "red", bold: true, bgcolor: bg }));
+    line = line.append("Aa", Style.fromColor(ColorSpec.fromRgba(text), bg));
+    line = line.append(readsOn(text, ground, floorOn(intent, palette.get("foreground"), ground)) ? " " : "•", new Style({ color: "red", bold: true, bgcolor: bg }));
   }
   return line;
 }

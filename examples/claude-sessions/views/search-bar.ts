@@ -7,7 +7,7 @@ import type { AppState } from "../state.js";
  * renderable (even an empty spacer) so the layout doesn't branch on visibility.
  */
 export function buildSearchBar(state: AppState): Renderable {
-  const text = new RichText("", { end: "" });
+  let text = new RichText("", { end: "" });
   const s = state.search;
   const scopePrefix = (mode: string): [string, string] => {
     if (mode === "typing-local" || mode === "results-local") return [" /", "local"];
@@ -17,7 +17,7 @@ export function buildSearchBar(state: AppState): Renderable {
 
   switch (s.mode) {
     case "off":
-      text.append(" ");
+      text = text.append(" ");
       return text;
     case "typing-local":
     case "typing-global": {
@@ -28,13 +28,13 @@ export function buildSearchBar(state: AppState): Renderable {
       // The cell past the query holds none of it (`Style.asTextEnd`), so it is
       // shown beside the character typed last, whatever direction ends it.
       const line = (marked: boolean): RichText => {
-        const out = new RichText("", { end: "" });
-        out.append(`${sigil} `, "bold yellow on black");
-        out.append(`${label}: `, "dim yellow on black");
-        out.append(query, "white on black");
-        if (marked) out.append(" ", Style.parse("on black").asTextEnd.withCaret(caretMark("bar")));
-        else out.append("█", Style.parse("bold yellow on black").asTextEnd);
-        out.append("    [⏎] search  [esc] cancel", "dim");
+        let out = new RichText("", { end: "" });
+        out = out.append(`${sigil} `, "bold yellow on black");
+        out = out.append(`${label}: `, "dim yellow on black");
+        out = out.append(query, "white on black");
+        if (marked) out = out.append(" ", Style.parse("on black").asTextEnd.withCaret(caretMark("bar")));
+        else out = out.append("█", Style.parse("bold yellow on black").asTextEnd);
+        out = out.append("    [⏎] search  [esc] cancel", "dim");
         return out;
       };
       const marked = line(true);
@@ -48,21 +48,21 @@ export function buildSearchBar(state: AppState): Renderable {
     case "results-local": {
       const total = s.matches.length;
       const cur = total > 0 ? s.cursor + 1 : 0;
-      text.append(" / ", "bold yellow on black");
-      text.append("local: ", "dim yellow on black");
-      text.append(s.query, "white on black");
-      text.append(`  ${cur}/${total}`, "yellow");
-      text.append("    [n] next  [N] prev  [esc] exit", "dim");
+      text = text.append(" / ", "bold yellow on black");
+      text = text.append("local: ", "dim yellow on black");
+      text = text.append(s.query, "white on black");
+      text = text.append(`  ${cur}/${total}`, "yellow");
+      text = text.append("    [n] next  [N] prev  [esc] exit", "dim");
       return text;
     }
     case "results-global": {
       const total = s.globalHits.length;
       const cur = total > 0 ? s.globalCursor + 1 : 0;
-      text.append(" S ", "bold yellow on black");
-      text.append("global: ", "dim yellow on black");
-      text.append(s.query, "white on black");
-      text.append(`  ${cur}/${total}`, "yellow");
-      text.append("    [⏎] open  [↑↓] move  [esc] exit", "dim");
+      text = text.append(" S ", "bold yellow on black");
+      text = text.append("global: ", "dim yellow on black");
+      text = text.append(s.query, "white on black");
+      text = text.append(`  ${cur}/${total}`, "yellow");
+      text = text.append("    [⏎] open  [↑↓] move  [esc] exit", "dim");
       return text;
     }
   }

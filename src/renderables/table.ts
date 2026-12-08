@@ -1227,8 +1227,8 @@ export class Table implements Renderable, Measurable {
     // text emits stay unstyled. A `RichText` title takes none of it, because
     // the reference renders a `Text` title without the title style
     // (rich-table-qj6i).
-    const source = text.text({ ...options, highlight: false }, getStyle(options, ownStyle));
-    if (source.overflow === "ignore") source.overflow = undefined;
+    let source = text.text({ ...options, highlight: false }, getStyle(options, ownStyle));
+    if (source.overflow === "ignore") source = source.withFormat({ overflow: undefined });
     //
     // Rendered at the table's own width with nothing suppressed, because that
     // is what the reference hands its title: an annotation too wide for the

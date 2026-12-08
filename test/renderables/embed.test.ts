@@ -10,7 +10,7 @@ import { Console, type ConsoleOptions, type PrintOptions } from "../../src/core/
 import { Highlighter } from "../../src/core/highlighter.js";
 import { renderToString } from "../../src/core/render.js";
 import type { Renderable } from "../../src/core/protocol.js";
-import { RichText } from "../../src/core/text.js";
+import { RichText, RichTextBuilder } from "../../src/core/text.js";
 import { Columns } from "../../src/renderables/columns.js";
 import { Layout } from "../../src/renderables/layout.js";
 import { Padding } from "../../src/renderables/padding.js";
@@ -121,7 +121,7 @@ describe("a console's markup and highlight settings, in content embedded in a re
 
   /** Underlines everything it is handed, so its reach is one escape to find. */
   class Underliner extends Highlighter {
-    highlight(text: RichText): void {
+    applyTo(text: RichTextBuilder): void {
       text.stylize("underline");
     }
   }

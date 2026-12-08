@@ -242,6 +242,8 @@ export function reglyphText(text: RichText, effect: GlyphEffect, options: { read
  */
 function rewritten(text: RichText, glyphs: readonly PlacedGlyph[], shown: readonly string[]): RichText {
   if (shown.every((s, i) => s === glyphs[i]!.glyph)) return text;
+  const plain = shown.join("");
+  if (shown.every((s, i) => s.length === glyphs[i]!.glyph.length)) return text.withPlain(plain);
   // Where each glyph starts, before and after, with one more entry for the end.
   const from = [0];
   const to = [0];
@@ -250,13 +252,17 @@ function rewritten(text: RichText, glyphs: readonly PlacedGlyph[], shown: readon
     to.push(to[i]! + shown[i]!.length);
   });
   const moved = (offset: number): number => {
-    let i = 0;
-    while (i + 1 < from.length && from[i + 1]! <= offset) i++;
+    let i = 0, end = from.length;
+    while (i + 1 < end) {
+      const mid = Math.floor((i + end) / 2);
+      if (from[mid]! <= offset) i = mid;
+      else end = mid;
+    }
     return i === glyphs.length ? to[i]! : to[i]! + Math.min(offset - from[i]!, shown[i]!.length);
   };
-  const result = text.blankCopy(shown.join(""));
+  const result = text.blankCopy(plain).toBuilder();
   for (const span of text.spans) result.stylize(span.style, moved(span.start), moved(span.end));
-  return result;
+  return result.finish();
 }
 
 /** Line breaks and tabs, which `sanitized` leaves for a text's own lines and which no cell may hold. */

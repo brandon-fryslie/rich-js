@@ -10,7 +10,7 @@ exampleContext: |
 
 # Rich Text
 
-`RichText` is a mutable string-like object where regions can be independently styled. Unlike a plain string, it carries visual intent. Unlike markup, styles are attached programmatically rather than parsed from a syntax. It can be passed anywhere a plain string is accepted — including table cells, panel titles, and tree labels.
+`RichText` is an immutable text value where regions can be independently styled. Unlike a plain string, it carries visual intent. Unlike markup, styles are attached programmatically rather than parsed from a syntax. It can be passed anywhere a plain string is accepted — including table cells, panel titles, and tree labels.
 
 ## Applying styles by offset
 
@@ -19,25 +19,27 @@ Apply a style to a character range with `stylize(style, start, end)`. The style 
 ```typescript
 import { RichText } from "@promptctl/rich-js";
 
-const text = new RichText("Hello, World!");
-text.stylize("bold magenta", 0, 5);   // "Hello"
-text.stylize("cyan underline", 7, 12); // "World"
+const text = new RichText("Hello, World!")
+  .stylize("bold magenta", 0, 5)
+  .stylize("cyan underline", 7, 12);
 
 console.print(text);
 ```
 
 ## Building by appending
 
-Build up styled text by appending pieces:
+Use the value returned by `append`, `stylize` and other transformations. Use `withFormat({ end: "" })` to change layout options and `withPlain(text)` to replace the characters. For a loop that assembles many pieces, a builder appends them in place and publishes an immutable snapshot with `finish()`. Future appends detach the shared span list on the first write.
 
 ```typescript
-const text = new RichText();
+import { RichTextBuilder } from "@promptctl/rich-js";
+
+const text = new RichTextBuilder();
 text.append("Name: ",  "bold");
 text.append("Alice",   "cyan");
 text.append(" — ");
 text.append("active",  "green");
 
-console.print(text);
+console.print(text.finish());
 ```
 
 ## Assembling from parts
@@ -60,9 +62,9 @@ console.print(text);
 Apply a style to specific whole words. Matching is case-sensitive unless you pass `{ caseSensitive: false }`:
 
 ```typescript
-const log = new RichText("boot ok\nWARN disk 91% full\nERROR write failed");
-log.highlightWords(["ERROR"], "bold red");
-log.highlightWords(["WARN"], "bold yellow");
+const log = new RichText("boot ok\nWARN disk 91% full\nERROR write failed")
+  .highlightWords(["ERROR"], "bold red")
+  .highlightWords(["WARN"], "bold yellow");
 
 console.print(log);
 ```
@@ -70,8 +72,8 @@ console.print(log);
 Apply a style to every match of a regular expression:
 
 ```typescript
-const summary = new RichText("3 passed, 1 failed, 12 skipped in 42 ms");
-summary.highlightRegex(/\d+/, "bold yellow");
+const summary = new RichText("3 passed, 1 failed, 12 skipped in 42 ms")
+  .highlightRegex(/\d+/, "bold yellow");
 
 console.print(summary);
 ```

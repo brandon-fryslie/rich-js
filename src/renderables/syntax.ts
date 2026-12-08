@@ -11,7 +11,7 @@
 import { escaped } from "../core/bidi.js";
 import { cellLen, expandTabs, parseTabSize, unicodeEscape } from "../core/cells.js";
 import { Segment } from "../core/segment.js";
-import { RichText } from "../core/text.js";
+import { RichTextBuilder } from "../core/text.js";
 import {
   drawable,
   groundedStyle,
@@ -167,7 +167,7 @@ export class Syntax implements Renderable, Measurable {
 
     // Tokenized whole and then sliced, so a block comment or a triple-quoted
     // string that spans lines is one token even when the range starts inside it.
-    const text = new RichText(this._lines.join("\n"), { end: "" });
+    const text = new RichTextBuilder(this._lines.join("\n"), { end: "" });
     for (const match of text.plain.matchAll(new RegExp(GRAMMARS[this.language].source, "g"))) {
       const [token] = Object.entries(match.groups!).find(([, value]) => value !== undefined)!;
       text.stylize(`syntax.${token}`, match.index, match.index + match[0].length);

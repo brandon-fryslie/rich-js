@@ -274,7 +274,7 @@ class TextRun implements Renderable, Measurable {
     items: readonly RichText[],
     private readonly end: Segment,
   ) {
-    this.text = items.reduce((joined, item) => joined.append(item), new RichText("", { end: "" }));
+    this.text = RichText.fromFragments(items);
   }
 
   *render(options: RenderOptions): Iterable<Segment> {
@@ -799,8 +799,7 @@ export class Console {
     const options = this.options;
     const stamped = logTime(this._getDatetime());
     const repeated = stamped === this._lastLogTime.get();
-    const time = new RichText(stamped, { end: "" });
-    time.stylize("log.time");
+    const time = new RichText(stamped, { end: "" }).stylize("log.time");
     const width = Math.min(time.cellLength, options.maxWidth - 1);
     const { rows, cropWidth } = this._draw(args, { ...options, maxWidth: options.maxWidth - width });
     const [stampLine = []] = Segment.splitLines(render(time, { ...options, maxWidth: time.cellLength }));

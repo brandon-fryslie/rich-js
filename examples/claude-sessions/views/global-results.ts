@@ -12,25 +12,25 @@ import { highlightSearch } from "./block-renderers/_common.js";
 
 function buildHitLine(hit: GlobalHit, isSelected: boolean, query: string): RichText {
   // Each line of a hit ends at the pane's edge rather than wrapping under it.
-  const header = new RichText("", { end: "", noWrap: true, overflow: "ellipsis" });
+  let header = new RichText("", { end: "", noWrap: true, overflow: "ellipsis" });
   const prefix = isSelected ? "▶ " : "  ";
-  header.append(prefix, isSelected ? "bold yellow" : "dim");
+  header = header.append(prefix, isSelected ? "bold yellow" : "dim");
   const loc = `${hit.projectDisplayName} · ${hit.sessionLabel}:${hit.lineNumber}`;
-  header.append(loc, isSelected ? "bold cyan" : "cyan");
-  header.append("\n    ", "dim");
+  header = header.append(loc, isSelected ? "bold cyan" : "cyan");
+  header = header.append("\n    ", "dim");
   // Build snippet as its own RichText so we can highlight the search match
-  const snippetText = new RichText(hit.snippet, { end: "" });
-  if (!isSelected) snippetText.stylize("dim");
+  let snippetText = new RichText(hit.snippet, { end: "" });
+  if (!isSelected) snippetText = snippetText.stylize("dim");
   highlightSearch(snippetText, query);
-  header.append(snippetText);
+  header = header.append(snippetText);
   return header;
 }
 
 function hitItems(state: AppState): Renderable[] {
   const { globalHits, globalCursor, query } = state.search;
   if (globalHits.length === 0) {
-    const empty = new RichText(`No results for "${query}"`, { end: "" });
-    empty.stylize("dim italic");
+    let empty = new RichText(`No results for "${query}"`, { end: "" });
+    empty = empty.stylize("dim italic");
     return [empty];
   }
   return globalHits.map((hit, i) => buildHitLine(hit, i === globalCursor, query));

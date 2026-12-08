@@ -85,10 +85,10 @@ export class ScrubBar extends WidgetBase {
       Animation.map(TIME, (t) => {
         const window = new ScrubWindow(Math.floor(t / WINDOW) * WINDOW, cells);
         const col = Math.min(cells - 1, Math.floor(((t - window.start) * cells) / WINDOW));
-        const text = new RichText("", { end: "" });
-        text.append("━".repeat(col), "#89b4fa");
-        text.append("●", "bold #f9e2af");
-        text.append("─".repeat(cells - col - 1), "#6c7086");
+        let text = new RichText("", { end: "" });
+        text = text.append("━".repeat(col), "#89b4fa");
+        text = text.append("●", "bold #f9e2af");
+        text = text.append("─".repeat(cells - col - 1), "#6c7086");
         return { render: (inner: RenderOptions) => Segment.anchorLines(Segment.splitLines(render(text, inner)), window).flatMap((line) => [...line, Segment.line()]) };
       }),
       options,

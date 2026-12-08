@@ -222,7 +222,7 @@ export type { Unsubscribe } from "./core/subscription.js";
 export { Measurement, measureRenderables } from "./core/measure.js";
 
 // Text
-export { Span, RichText } from "./core/text.js";
+export { Span, RichText, RichTextBuilder } from "./core/text.js";
 export type { Direction, RichTextOptions, WrapOptions } from "./core/text.js";
 
 // Strip + Separator

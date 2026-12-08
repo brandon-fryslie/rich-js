@@ -165,8 +165,8 @@ function borderRow(
   }
   const canvas = span - 2;
   const text = borderTitle(label, options);
-  cutLabel(text, canvas, text.overflow === "ellipsis" ? drawable(options, "\u2026", ".") : "");
-  const fitted = drawLabel(text, borderLabel(options), labelStyle);
+  const cut = cutLabel(text, canvas, text.overflow === "ellipsis" ? drawable(options, "\u2026", ".") : "");
+  const fitted = drawLabel(cut, borderLabel(options), labelStyle);
   const excess = canvas - Segment.getLineLength(fitted);
   const before = Math.floor(excess / 2);
   return [

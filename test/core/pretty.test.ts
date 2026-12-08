@@ -5,7 +5,7 @@ import type { PrettyOptions } from "../../src/core/pretty.js";
 import { cellLen } from "../../src/core/cells.js";
 import type { Renderable, RenderOptions } from "../../src/core/protocol.js";
 import { Highlighter, NullHighlighter } from "../../src/core/highlighter.js";
-import type { RichText } from "../../src/core/text.js";
+import type { RichText, RichTextBuilder } from "../../src/core/text.js";
 
 // [LAW:behavior-not-structure] Tests assert behavioral contracts, not implementation details
 
@@ -111,7 +111,7 @@ describe("Pretty", () => {
     it("any highlighter reads the shown text with each arrow's > a space, and nothing else changed", () => {
       const read: string[] = [];
       const highlighter = new (class extends Highlighter {
-        highlight(text: RichText): void {
+        applyTo(text: RichTextBuilder): void {
           read.push(text.plain);
         }
       })();
@@ -801,7 +801,7 @@ describe("Pretty", () => {
     // custom highlighter through to a formatted value.
     const seen: string[] = [];
     class Recorder extends Highlighter {
-      highlight(text: RichText): void {
+      applyTo(text: RichTextBuilder): void {
         seen.push(text.plain);
       }
     }

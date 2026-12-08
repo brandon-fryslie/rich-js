@@ -235,14 +235,14 @@ export function runDemo(host: TerminalHost): DemoHandle {
         });
         const isOk = lum > contrastThreshold;
         const tagColor = palette.get(isOk ? "success" : "warning")!;
-        const swatch = RichText.assemble([
+        let swatch = RichText.assemble([
           [` ${key.padEnd(10)}`, swatchStyle],
           [isOk ? " OK " : "low ", new Style({ color: ColorSpec.fromRgba(tagColor) })],
         ]);
         if (showMuted) {
           const muted = palette.get(`${key}-muted`)!;
           const mutedFgLight = luminance(muted) > 0.179;
-          swatch.append(" muted ", new Style({
+          swatch = swatch.append(" muted ", new Style({
             color: mutedFgLight ? ColorSpec.fromRgb(0, 0, 0) : ColorSpec.fromRgb(200, 200, 200),
             bgcolor: ColorSpec.fromRgba(muted),
           }));

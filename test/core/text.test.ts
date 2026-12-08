@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { Span, RichText, resolveStyle } from "../../src/core/text.js";
+import { Span, RichText, RichTextBuilder, resolveStyle } from "../../src/core/text.js";
 import { Style, NULL_STYLE } from "../../src/core/style.js";
 import { Segment } from "../../src/core/segment.js";
 import { cellLen } from "../../src/core/cells.js";
@@ -168,8 +168,8 @@ describe("RichText construction", () => {
   it("drops a carriage return from content set by the constructor, the plain setter and append, as Rich's Text does", () => {
     expect(new RichText("a\r\nb").plain).toBe("a\nb");
     expect(new RichText().append("a\r\nb").plain).toBe("a\nb");
-    const t = new RichText();
-    t.plain = "a\r\nb";
+    let t = new RichText();
+    t = t.withPlain("a\r\nb");
     expect(t.plain).toBe("a\nb");
   });
 
@@ -202,16 +202,16 @@ describe("RichText construction", () => {
 
 describe("RichText properties", () => {
   it(".plain get/set", () => {
-    const t = new RichText("Hello");
+    let t = new RichText("Hello");
     expect(t.plain).toBe("Hello");
-    t.plain = "Hi";
+    t = t.withPlain("Hi");
     expect(t.plain).toBe("Hi");
   });
 
   it(".plain setter trims spans beyond new length", () => {
-    const t = new RichText("Hello World");
-    t.stylize("bold", 0, 11);
-    t.plain = "Hi";
+    let t = new RichText("Hello World");
+    t = t.stylize("bold", 0, 11);
+    t = t.withPlain("Hi");
     // Span should be trimmed to new length
     expect(t.spans.length).toBeGreaterThan(0);
     expect(t.spans[0]!.end).toBeLessThanOrEqual(2);
@@ -237,9 +237,9 @@ describe("RichText properties", () => {
   });
 
   it(".style setter updates the base style", () => {
-    const t = new RichText("hi");
+    let t = new RichText("hi");
     const bold = Style.parse("bold");
-    t.style = bold;
+    t = t.withFormat({ style: bold });
     expect(t.style).toBe(bold);
   });
 
@@ -266,14 +266,14 @@ describe("RichText properties", () => {
 
 describe("RichText.append()", () => {
   it("appends string", () => {
-    const t = new RichText("Hello");
-    t.append(" World");
+    let t = new RichText("Hello");
+    t = t.append(" World");
     expect(t.plain).toBe("Hello World");
   });
 
   it("appends string with style", () => {
-    const t = new RichText("Hello");
-    t.append(" World", "bold");
+    let t = new RichText("Hello");
+    t = t.append(" World", "bold");
     expect(t.plain).toBe("Hello World");
     expect(t.spans).toHaveLength(1);
     expect(t.spans[0]!.start).toBe(5);
@@ -281,19 +281,19 @@ describe("RichText.append()", () => {
   });
 
   it("appends RichText and remaps spans", () => {
-    const a = new RichText("Hello");
-    const b = new RichText(" World");
-    b.stylize("italic", 0, 6);
-    a.append(b);
+    let a = new RichText("Hello");
+    let b = new RichText(" World");
+    b = b.stylize("italic", 0, 6);
+    a = a.append(b);
     expect(a.plain).toBe("Hello World");
     expect(a.spans[0]!.start).toBe(5); // remapped
   });
 
   it("keeps an appended RichText's base style as a span under its own", () => {
-    const a = new RichText("Hello");
-    const b = new RichText(" World", { style: "bold" });
-    b.stylize("italic", 1, 6);
-    a.append(b);
+    let a = new RichText("Hello");
+    let b = new RichText(" World", { style: "bold" });
+    b = b.stylize("italic", 1, 6);
+    a = a.append(b);
     expect(a.spans.map((span) => [span.start, span.end, String(span.style)])).toEqual([
       [5, 11, "bold"],
       [6, 11, "italic"],
@@ -301,9 +301,9 @@ describe("RichText.append()", () => {
   });
 
   it("appends a text to itself with the spans it had", () => {
-    const t = new RichText("ab");
-    t.stylize("bold", 0, 1);
-    t.append(t);
+    let t = new RichText("ab");
+    t = t.stylize("bold", 0, 1);
+    t = t.append(t);
     expect(t.plain).toBe("abab");
     expect(t.spans.map((span) => [span.start, span.end, String(span.style)])).toEqual([
       [0, 1, "bold"],
@@ -315,8 +315,8 @@ describe("RichText.append()", () => {
   // leaves its `end` behind, which is what lets a label keep its own end and
   // still sit inside a line, as `Spinner` sets one (rich-embed-1r2m).
   it("keeps its own end and drops the appended RichText's", () => {
-    const a = new RichText("Hello", { end: "" });
-    a.append(new RichText(" World", { end: "!!" }));
+    let a = new RichText("Hello", { end: "" });
+    a = a.append(new RichText(" World", { end: "!!" }));
     expect(a.end).toBe("");
     expect([...a.render({ maxWidth: 40 })].map((s) => s.text).join("")).toBe("Hello World");
   });
@@ -327,11 +327,11 @@ describe("RichText.append()", () => {
     expect(() => a.append(b, "bold")).toThrow();
   });
 
-  it("returns this for chaining", () => {
+  it("chains transformations while preserving the source", () => {
     const t = new RichText();
     const result = t.append("a").append("b");
-    expect(result).toBe(t);
-    expect(t.plain).toBe("ab");
+    expect(result.plain).toBe("ab");
+    expect(t.plain).toBe("");
   });
 });
 
@@ -369,8 +369,8 @@ describe("RichText.slice()", () => {
   });
 
   it("preserves spans in range", () => {
-    const t = new RichText("Hello World");
-    t.stylize("bold", 0, 5);
+    let t = new RichText("Hello World");
+    t = t.stylize("bold", 0, 5);
     const sliced = t.slice(0, 5);
     expect(sliced.spans).toHaveLength(1);
     expect(sliced.spans[0]!.start).toBe(0);
@@ -388,55 +388,55 @@ describe("RichText.slice()", () => {
 
 describe("RichText.stylize()", () => {
   it("applies style to range", () => {
-    const t = new RichText("Hello World");
-    t.stylize("bold", 0, 5);
+    let t = new RichText("Hello World");
+    t = t.stylize("bold", 0, 5);
     expect(t.spans).toHaveLength(1);
     expect(t.spans[0]!.start).toBe(0);
     expect(t.spans[0]!.end).toBe(5);
   });
 
   it("applies to entire text when no range given", () => {
-    const t = new RichText("Hello");
-    t.stylize("bold");
+    let t = new RichText("Hello");
+    t = t.stylize("bold");
     expect(t.spans[0]!.start).toBe(0);
     expect(t.spans[0]!.end).toBe(5);
   });
 
   it("supports negative indices", () => {
-    const t = new RichText("Hello World");
-    t.stylize("bold", -5);
+    let t = new RichText("Hello World");
+    t = t.stylize("bold", -5);
     expect(t.spans[0]!.start).toBe(6);
     expect(t.spans[0]!.end).toBe(11);
   });
 
   it("does nothing for empty style string", () => {
-    const t = new RichText("Hello");
-    t.stylize("");
+    let t = new RichText("Hello");
+    t = t.stylize("");
     expect(t.spans).toHaveLength(0);
   });
 
   it("does nothing for NULL_STYLE", () => {
-    const t = new RichText("Hello");
-    t.stylize(NULL_STYLE);
+    let t = new RichText("Hello");
+    t = t.stylize(NULL_STYLE);
     expect(t.spans).toHaveLength(0);
   });
 });
 
-describe("RichText.highlightRegex()", () => {
+describe("RichTextBuilder.highlightRegex()", () => {
   it("highlights regex matches", () => {
-    const t = new RichText("foo bar foo");
+    const t = new RichTextBuilder("foo bar foo");
     const count = t.highlightRegex(/foo/g, "bold");
     expect(count).toBe(2);
     expect(t.spans).toHaveLength(2);
   });
 
   it("returns 0 for no matches", () => {
-    const t = new RichText("hello");
+    const t = new RichTextBuilder("hello");
     expect(t.highlightRegex(/xyz/g, "bold")).toBe(0);
   });
 
   it("applies named capture groups as style names", () => {
-    const t = new RichText("hello world");
+    const t = new RichTextBuilder("hello world");
     const count = t.highlightRegex(/(?<bold>hello)/g);
     expect(count).toBe(1);
     expect(t.spans).toHaveLength(1);
@@ -446,15 +446,15 @@ describe("RichText.highlightRegex()", () => {
   });
 });
 
-describe("RichText.highlightWords()", () => {
+describe("RichTextBuilder.highlightWords()", () => {
   it("highlights word occurrences", () => {
-    const t = new RichText("The cat sat on the mat");
+    const t = new RichTextBuilder("The cat sat on the mat");
     const count = t.highlightWords(["cat", "mat"], "bold");
     expect(count).toBe(2);
   });
 
   it("supports case-insensitive matching", () => {
-    const t = new RichText("Hello HELLO hello");
+    const t = new RichTextBuilder("Hello HELLO hello");
     const count = t.highlightWords(["hello"], "bold", { caseSensitive: false });
     expect(count).toBe(3);
   });
@@ -462,7 +462,7 @@ describe("RichText.highlightWords()", () => {
   it("counts every match, whatever its style resolves to", () => {
     // A name resolves against the theme of the render that draws it, which
     // does not exist yet, so the count cannot depend on it.
-    const t = new RichText("The cat sat on the mat");
+    const t = new RichTextBuilder("The cat sat on the mat");
     expect(t.highlightWords(["cat", "mat"], "no.such.style")).toBe(2);
     expect(t.highlightWords(["cat", "mat"], "")).toBe(2);
   });
@@ -472,18 +472,34 @@ describe("RichText.highlightWords()", () => {
 // Copy Operations
 // =========================================================
 
+describe("RichTextBuilder snapshots", () => {
+  it("shares finished spans until the next append and keeps formatting edits independent", () => {
+    const builder = new RichTextBuilder("a", { end: "", tabSize: 4 }).append("b", "red");
+    const first = builder.finish();
+    expect(builder.spans).toBe(first.spans);
+    const second = builder.append("c", "blue").finish();
+    expect(first.plain).toBe("ab");
+    expect(first.spans).toHaveLength(1);
+    expect(second.plain).toBe("abc");
+    expect(second.spans[0]).toBe(first.spans[0]);
+    expect(first.withFormat({ end: "!" }).spans).toBe(first.spans);
+    expect(first.withPlain("xy").spans).toBe(first.spans);
+    expect(second.tabSize).toBe(4);
+  });
+});
+
 describe("RichText.copy()", () => {
   it("creates an independent deep copy with text, style, justify, and spans", () => {
-    const original = new RichText("Hello", { style: "bold", justify: "center" });
-    original.stylize("italic", 0, 5);
-    const copy = original.copy();
+    let original = new RichText("Hello", { style: "bold", justify: "center" });
+    original = original.stylize("italic", 0, 5);
+    let copy = original.copy();
     expect(copy.plain).toBe("Hello");
     expect(copy.spans).toHaveLength(1);
     expect(copy.style).toBe("bold");
     expect(copy.justify).toBe("center");
 
     // Modifying copy does not affect original
-    copy.append(" World");
+    copy = copy.append(" World");
     expect(original.plain).toBe("Hello");
     expect(original.spans).toHaveLength(1);
   });
@@ -491,8 +507,8 @@ describe("RichText.copy()", () => {
 
 describe("RichText.blankCopy()", () => {
   it("copies metadata (style, justify) but no text or spans", () => {
-    const original = new RichText("Hello", { style: "italic", justify: "center" });
-    original.stylize("bold");
+    let original = new RichText("Hello", { style: "italic", justify: "center" });
+    original = original.stylize("bold");
     const blank = original.blankCopy();
     expect(blank.plain).toBe("");
     expect(blank.spans).toHaveLength(0);
@@ -551,8 +567,8 @@ describe("RichText.divide()", () => {
   });
 
   it("splits spans correctly across division boundaries", () => {
-    const t = new RichText("hello world");
-    t.stylize("bold", 0, 11); // span covers entire text
+    let t = new RichText("hello world");
+    t = t.stylize("bold", 0, 11); // span covers entire text
     const parts = t.divide([5, 6]);
     expect(parts).toHaveLength(3);
     // Each part should carry the bold span for its range
@@ -574,29 +590,29 @@ describe("RichText.divide()", () => {
 
 describe("RichText.rstrip()", () => {
   it("removes trailing whitespace", () => {
-    const t = new RichText("hello   ");
-    t.rstrip();
+    let t = new RichText("hello   ");
+    t = t.rstrip();
     expect(t.plain).toBe("hello");
   });
 
   it("does nothing when no trailing whitespace", () => {
-    const t = new RichText("hello");
-    t.rstrip();
+    let t = new RichText("hello");
+    t = t.rstrip();
     expect(t.plain).toBe("hello");
   });
 });
 
 describe("RichText.pad()", () => {
   it("pads both sides", () => {
-    const t = new RichText("hi");
-    t.pad(2);
+    let t = new RichText("hi");
+    t = t.pad(2);
     expect(t.plain).toBe("  hi  ");
   });
 
   it("shifts spans by count", () => {
-    const t = new RichText("hi");
-    t.stylize("bold");
-    t.pad(3);
+    let t = new RichText("hi");
+    t = t.stylize("bold");
+    t = t.pad(3);
     expect(t.spans[0]!.start).toBe(3);
     expect(t.spans[0]!.end).toBe(5);
   });
@@ -604,39 +620,39 @@ describe("RichText.pad()", () => {
 
 describe("RichText.padLeft()", () => {
   it("pads left side only", () => {
-    const t = new RichText("hi");
-    t.padLeft(3);
+    let t = new RichText("hi");
+    t = t.padLeft(3);
     expect(t.plain).toBe("   hi");
   });
 });
 
 describe("RichText.padRight()", () => {
   it("pads right side only", () => {
-    const t = new RichText("hi");
-    t.padRight(3);
+    let t = new RichText("hi");
+    t = t.padRight(3);
     expect(t.plain).toBe("hi   ");
   });
 });
 
 describe("RichText.setLength()", () => {
   it("pads if short", () => {
-    const t = new RichText("hi");
-    t.setLength(5);
+    let t = new RichText("hi");
+    t = t.setLength(5);
     expect(t.plain).toBe("hi   ");
   });
 
   it("crops if long", () => {
-    const t = new RichText("hello world");
-    t.setLength(5);
+    let t = new RichText("hello world");
+    t = t.setLength(5);
     expect(t.plain).toBe("hello");
   });
 });
 
 describe("RichText.extendStyle()", () => {
   it("appends spaces and extends terminal spans", () => {
-    const t = new RichText("hi");
-    t.stylize("bold", 0, 2);
-    t.extendStyle(3);
+    let t = new RichText("hi");
+    t = t.stylize("bold", 0, 2);
+    t = t.extendStyle(3);
     expect(t.plain).toBe("hi   ");
     // Span that ended at old length should be extended
     expect(t.spans[0]!.end).toBe(5);
@@ -649,48 +665,48 @@ describe("RichText.extendStyle()", () => {
 
 describe("RichText.truncate()", () => {
   it("does nothing when text fits", () => {
-    const t = new RichText("hi");
-    t.truncate(10);
+    let t = new RichText("hi");
+    t = t.truncate(10);
     expect(t.plain).toBe("hi");
   });
 
   it("truncates to width", () => {
-    const t = new RichText("hello world");
-    t.truncate(5);
+    let t = new RichText("hello world");
+    t = t.truncate(5);
     expect(t.cellLength).toBeLessThanOrEqual(5);
   });
 
   it("with no options, cuts on the right and marks the cut with \u2026", () => {
-    const t = new RichText("hello world");
-    t.truncate(6);
+    let t = new RichText("hello world");
+    t = t.truncate(6);
     expect(t.plain).toBe("hello\u2026");
     expect(t.cellLength).toBe(6);
   });
 
   it("mode: right with default marker", () => {
-    const t = new RichText("hello world");
-    t.truncate(6, { mode: "right" });
+    let t = new RichText("hello world");
+    t = t.truncate(6, { mode: "right" });
     expect(t.plain).toBe("hello\u2026");
     expect(t.cellLength).toBe(6);
   });
 
   it("mode: left prepends marker; keeps the right side", () => {
-    const t = new RichText("hello world");
-    t.truncate(6, { mode: "left" });
+    let t = new RichText("hello world");
+    t = t.truncate(6, { mode: "left" });
     expect(t.plain).toBe("\u2026world");
     expect(t.cellLength).toBe(6);
   });
 
   it("mode: middle keeps halves; inserts marker in the middle", () => {
-    const t = new RichText("hello world!");
-    t.truncate(6, { mode: "middle" });
+    let t = new RichText("hello world!");
+    t = t.truncate(6, { mode: "middle" });
     expect(t.plain).toBe("he\u2026ld!");
     expect(t.cellLength).toBe(6);
   });
 
   it("custom marker for mode: right", () => {
-    const t = new RichText("hello world");
-    t.truncate(7, { mode: "right", marker: ">>" });
+    let t = new RichText("hello world");
+    t = t.truncate(7, { mode: "right", marker: ">>" });
     expect(t.plain).toBe("hello>>");
     expect(t.cellLength).toBe(7);
   });
@@ -736,15 +752,15 @@ describe("RichText.truncate()", () => {
   });
 
   it("empty marker = raw crop", () => {
-    const t = new RichText("hello world");
-    t.truncate(5, { mode: "right", marker: "" });
+    let t = new RichText("hello world");
+    t = t.truncate(5, { mode: "right", marker: "" });
     expect(t.plain).toBe("hello");
   });
 
   it("mode: left preserves spans on the kept right side", () => {
-    const t = new RichText("hello world");
-    t.stylize("red", 6, 11); // "world" is red
-    t.truncate(6, { mode: "left" });
+    let t = new RichText("hello world");
+    t = t.stylize("red", 6, 11); // "world" is red
+    t = t.truncate(6, { mode: "left" });
     expect(t.plain).toBe("\u2026world");
     // The "world" span should still cover "world" in the new text (chars 1..6).
     const redSpan = t.spans.find(
@@ -756,9 +772,9 @@ describe("RichText.truncate()", () => {
   });
 
   it("mode: right preserves spans on the kept left side", () => {
-    const t = new RichText("hello world");
-    t.stylize("red", 0, 5); // "hello" is red
-    t.truncate(6, { mode: "right" });
+    let t = new RichText("hello world");
+    t = t.stylize("red", 0, 5); // "hello" is red
+    t = t.truncate(6, { mode: "right" });
     expect(t.plain).toBe("hello\u2026");
     const redSpan = t.spans[0];
     expect(redSpan!.start).toBe(0);
@@ -772,26 +788,26 @@ describe("RichText.truncate()", () => {
 
 describe("RichText.align()", () => {
   it("left-pads right for left alignment", () => {
-    const t = new RichText("hi");
-    t.align("left", 6);
+    let t = new RichText("hi");
+    t = t.align("left", 6);
     expect(t.plain).toBe("hi    ");
   });
 
   it("left-pads for right alignment", () => {
-    const t = new RichText("hi");
-    t.align("right", 6);
+    let t = new RichText("hi");
+    t = t.align("right", 6);
     expect(t.plain).toBe("    hi");
   });
 
   it("centers text", () => {
-    const t = new RichText("hi");
-    t.align("center", 6);
+    let t = new RichText("hi");
+    t = t.align("center", 6);
     expect(t.plain).toBe("  hi  ");
   });
 
   it("does nothing when text fills width", () => {
-    const t = new RichText("hello");
-    t.align("center", 5);
+    let t = new RichText("hello");
+    t = t.align("center", 5);
     expect(t.plain).toBe("hello");
   });
 });
@@ -802,14 +818,14 @@ describe("RichText.align()", () => {
 
 describe("RichText.removeSuffix()", () => {
   it("removes matching suffix", () => {
-    const t = new RichText("hello.txt");
-    t.removeSuffix(".txt");
+    let t = new RichText("hello.txt");
+    t = t.removeSuffix(".txt");
     expect(t.plain).toBe("hello");
   });
 
   it("does nothing when suffix not present", () => {
-    const t = new RichText("hello");
-    t.removeSuffix(".txt");
+    let t = new RichText("hello");
+    t = t.removeSuffix(".txt");
     expect(t.plain).toBe("hello");
   });
 });
@@ -820,8 +836,8 @@ describe("RichText.removeSuffix()", () => {
 
 describe("RichText.appendTokens()", () => {
   it("appends [text, style] pairs", () => {
-    const t = new RichText();
-    t.appendTokens([
+    let t = new RichText();
+    t = t.appendTokens([
       ["Hello", "bold"],
       [" "],
       ["World", "italic"],
@@ -847,8 +863,8 @@ describe("RichText.assemble()", () => {
   });
 
   it("accepts RichText parts", () => {
-    const part = new RichText("world");
-    part.stylize("italic");
+    let part = new RichText("world");
+    part = part.stylize("italic");
     const t = RichText.assemble(["hello ", part]);
     expect(t.plain).toBe("hello world");
   });
@@ -893,10 +909,10 @@ describe("RichText.fromFragments()", () => {
   });
 
   it("preserves a fragment's internal spans, shifted by its offset", () => {
-    const f1 = new RichText("ab");
-    f1.stylize("bold", 0, 1);   // span: "a" bold
-    const f2 = new RichText("cd");
-    f2.stylize("italic", 1, 2); // span: "d" italic
+    let f1 = new RichText("ab");
+    f1 = f1.stylize("bold", 0, 1);   // span: "a" bold
+    let f2 = new RichText("cd");
+    f2 = f2.stylize("italic", 1, 2); // span: "d" italic
     const t = RichText.fromFragments([f1, f2]);
     expect(t.plain).toBe("abcd");
     // Spans propagated and offset: "a" bold (0-1), "d" italic (3-4).
@@ -939,8 +955,8 @@ describe("RichText.fromFragments()", () => {
 
 describe("RichText.render()", () => {
   it("keeps a zero-width character at a justified edge out of the pad, style and all", () => {
-    const t = new RichText("\u200bab", { style: "on blue", justify: "right" });
-    t.stylize("red", 0, 1);
+    let t = new RichText("\u200bab", { style: "on blue", justify: "right" });
+    t = t.stylize("red", 0, 1);
     const segments = collect(t.render({ maxWidth: 6 })).filter((s) => s.text !== "\n");
     expect(segments.map((s) => [s.text, s.style?.toString()])).toEqual([
       ["    ", "on blue"],
@@ -957,8 +973,8 @@ describe("RichText.render()", () => {
   });
 
   it("produces styled segments", () => {
-    const t = new RichText("Hello World");
-    t.stylize("bold", 0, 5);
+    let t = new RichText("Hello World");
+    t = t.stylize("bold", 0, 5);
     const segments = collect(t.render({ maxWidth: 80 }));
     // First segment should be styled "Hello"
     const hello = segments.find((s) => s.text === "Hello");
@@ -1103,8 +1119,8 @@ describe("RichText.render()", () => {
   });
 
   it("keeps a span after a tab on the characters it styled", () => {
-    const t = new RichText("\tab", { tabSize: 4, end: "" });
-    t.stylize("bold", 2, 3);
+    let t = new RichText("\tab", { tabSize: 4, end: "" });
+    t = t.stylize("bold", 2, 3);
     const bold = collect(t.render({ maxWidth: 80 })).filter((s) => s.style?.bold);
     expect(bold.map((s) => s.text)).toEqual(["b"]);
   });
@@ -1122,20 +1138,17 @@ describe("RichText.render() cost tracks the number of spans, not its square", ()
   // version still looks fast at any input small enough to keep a test quick.
   function countingSpans(count: number): { text: RichText; reads: () => number } {
     let reads = 0;
-    const text = new RichText("x".repeat(count));
+    const text = new RichTextBuilder("x".repeat(count));
     for (let i = 0; i < count; i++) text.stylize("bold", i, i + 1);
-    for (const span of text.spans) {
-      for (const edge of ["start", "end"] as const) {
-        const offset = span[edge];
-        Object.defineProperty(span, edge, {
-          get: () => {
-            reads++;
-            return offset;
-          },
-        });
-      }
-    }
-    return { text, reads: () => reads };
+    // Instrument the builder before it publishes the read-only span list.
+    text.spans.forEach((span, index, list) => {
+      const counted = Object.create(span, {
+        start: { get: () => { reads++; return span.start; } },
+        end: { get: () => { reads++; return span.end; } },
+      });
+      Object.defineProperty(list, index, { value: counted });
+    });
+    return { text: text.finish(), reads: () => reads };
   }
 
   it("reads a span's bounds a fixed number of times however many spans there are", () => {
@@ -1225,14 +1238,14 @@ describe("OSC-terminator stripping at the RichText trust boundary", () => {
   const clean = "https://evil.example/\\hostilemoreend";
 
   it("strips ESC/BEL/ST from a link added via stylize()", () => {
-    const t = new RichText("click");
-    t.stylize(new Style({ link: dirty }));
+    let t = new RichText("click");
+    t = t.stylize(new Style({ link: dirty }));
     expect((t.spans[0]!.style as Style).link).toBe(clean);
   });
 
   it("strips ESC/BEL/ST from a link added via append(content, style)", () => {
-    const t = new RichText("");
-    t.append("click", new Style({ link: dirty }));
+    let t = new RichText("");
+    t = t.append("click", new Style({ link: dirty }));
     expect((t.spans[0]!.style as Style).link).toBe(clean);
   });
 
@@ -1242,8 +1255,8 @@ describe("OSC-terminator stripping at the RichText trust boundary", () => {
   });
 
   it("strips ESC/BEL/ST from a link assigned via the style setter", () => {
-    const t = new RichText("click");
-    t.style = new Style({ link: dirty });
+    let t = new RichText("click");
+    t = t.withFormat({ style: new Style({ link: dirty }) });
     expect(baseStyleOf(t).link).toBe(clean);
   });
 
@@ -1252,8 +1265,8 @@ describe("OSC-terminator stripping at the RichText trust boundary", () => {
     // (already-clean URL) decides that the result is the identity Style.
     // This is observable as referential identity, not a branch in callsites.
     const base = new Style({ link: "https://safe.example/" });
-    const t = new RichText("click");
-    t.stylize(base);
+    let t = new RichText("click");
+    t = t.stylize(base);
     expect(t.spans[0]!.style).toBe(base);
   });
 
@@ -1269,14 +1282,14 @@ describe("OSC-terminator stripping at the RichText trust boundary", () => {
     // structural: `resolveStyle` is the canonical normalizer, and the
     // sanitizer lives inside it. New style-accepting APIs inherit the
     // invariant automatically.
-    const t = new RichText("click here");
-    t.highlightRegex(/click/, new Style({ link: dirty }));
+    let t = new RichText("click here");
+    t = t.highlightRegex(/click/, new Style({ link: dirty }));
     expect((t.spans[0]!.style as Style).link).toBe(clean);
   });
 
   it("strips ESC/BEL/ST from a link added via highlightWords(words, style)", () => {
-    const t = new RichText("click here");
-    t.highlightWords(["click"], new Style({ link: dirty }));
+    let t = new RichText("click here");
+    t = t.highlightWords(["click"], new Style({ link: dirty }));
     expect((t.spans[0]!.style as Style).link).toBe(clean);
   });
 
@@ -1284,8 +1297,8 @@ describe("OSC-terminator stripping at the RichText trust boundary", () => {
     // [LAW:behavior-not-structure] End-to-end: `_buildSegments` re-normalizes
     // span styles through `resolveStyle`, so any link reaching a Segment
     // emitted by render() is sanitized — independent of which API attached it.
-    const t = new RichText("click");
-    t.stylize(new Style({ link: dirty }));
+    let t = new RichText("click");
+    t = t.stylize(new Style({ link: dirty }));
     const segments = [...t.render({ maxWidth: 80 })];
     const linkSegment = segments.find((s) => s.style?.link !== undefined);
     expect(linkSegment).toBeDefined();
@@ -1307,28 +1320,28 @@ describe("RichText widths count a tab as the cells it draws", () => {
   });
 
   it("truncates to the width it draws", () => {
-    const text = tabbed();
-    text.stylize("bold", 3, 5);
-    text.truncate(6);
+    let text = tabbed();
+    text = text.stylize("bold", 3, 5);
+    text = text.truncate(6);
     expect(drawn(text)).toBe("ab   \u2026");
     expect(text.cellLength).toBe(6);
-    const wide = tabbed();
-    wide.stylize("bold", 3, 5);
-    wide.truncate(9, { marker: "" });
+    let wide = tabbed();
+    wide = wide.stylize("bold", 3, 5);
+    wide = wide.truncate(9, { marker: "" });
     const bold = collect(wide.render({ maxWidth: 80 })).filter((s) => s.style?.bold);
     expect(bold.map((s) => s.text).join("")).toBe("c");
   });
 
   it("cuts from the left and the middle at the width it draws", () => {
-    const left = tabbed();
-    left.stylize("bold", 0, 2);
-    left.stylize("italic", 3, 5);
-    left.truncate(6, { mode: "left" });
+    let left = tabbed();
+    left = left.stylize("bold", 0, 2);
+    left = left.stylize("italic", 3, 5);
+    left = left.truncate(6, { mode: "left" });
     expect(drawn(left)).toBe("…   cd");
     expect(left.spans.map((s) => [left.plain.slice(s.start, s.end), s.style])).toEqual([["cd", "italic"]]);
-    const middle = tabbed();
-    middle.stylize("italic", 3, 5);
-    middle.truncate(6, { mode: "middle" });
+    let middle = tabbed();
+    middle = middle.stylize("italic", 3, 5);
+    middle = middle.truncate(6, { mode: "middle" });
     expect(drawn(middle)).toBe("ab… cd");
     expect(middle.spans.map((s) => middle.plain.slice(s.start, s.end))).toEqual(["cd"]);
   });
@@ -1349,9 +1362,9 @@ describe("RichText widths count a tab as the cells it draws", () => {
 
 describe("RichText.expandTabs()", () => {
   it("widens each tab to its stop and moves spans with the characters they style", () => {
-    const text = new RichText("a\tb");
-    text.stylize("bold", 2, 3);
-    text.expandTabs();
+    let text = new RichText("a\tb");
+    text = text.stylize("bold", 2, 3);
+    text = text.expandTabs();
     expect(text.plain).toBe("a       b");
     expect(text.spans.map((s) => [s.start, s.end])).toEqual([[8, 9]]);
   });

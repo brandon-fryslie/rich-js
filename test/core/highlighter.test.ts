@@ -42,8 +42,8 @@ describe("built-in highlighters under the default theme", () => {
 describe("NullHighlighter", () => {
   it("highlight does not modify text spans", () => {
     const h = new NullHighlighter();
-    const text = new RichText("hello 42 true");
-    h.highlight(text);
+    let text = new RichText("hello 42 true");
+    text = h.highlight(text);
     expect(text.spans).toHaveLength(0);
   });
 
@@ -65,8 +65,8 @@ describe("RegexHighlighter", () => {
       static override baseStyle = "repr.";
     }
     const h = new TestHighlighter();
-    const text = new RichText("value is 42");
-    h.highlight(text);
+    let text = new RichText("value is 42");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.number");
     expect(matched).toContain("42");
   });
@@ -90,8 +90,8 @@ describe("RegexHighlighter", () => {
       static override highlights = [/(?<str>'[^']*')/g];
     }
     const h = new QuoteHighlighter();
-    const text = new RichText("say 'hello' now");
-    h.highlight(text);
+    let text = new RichText("say 'hello' now");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.str");
     expect(matched).toContain("'hello'");
   });
@@ -102,8 +102,8 @@ describe("RegexHighlighter", () => {
       static override baseStyle = "repr.";
     }
     const h = new MultiHighlighter();
-    const text = new RichText("42 true");
-    h.highlight(text);
+    let text = new RichText("42 true");
+    text = h.highlight(text);
     const numbers = matchedTexts(text, "repr.number");
     const bools = matchedTexts(text, "repr.bool");
     expect(numbers).toContain("42");
@@ -116,80 +116,80 @@ describe("RegexHighlighter", () => {
 describe("ReprHighlighter", () => {
   it("highlights integer numbers", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("value is 42");
-    h.highlight(text);
+    let text = new RichText("value is 42");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.number");
     expect(matched).toContain("42");
   });
 
   it("highlights float numbers", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("pi is 3.14");
-    h.highlight(text);
+    let text = new RichText("pi is 3.14");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.number");
     expect(matched).toContain("3.14");
   });
 
   it("highlights double-quoted strings", () => {
     const h = new ReprHighlighter();
-    const text = new RichText('name is "hello"');
-    h.highlight(text);
+    let text = new RichText('name is "hello"');
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.str");
     expect(matched).toContain('"hello"');
   });
 
   it("highlights single-quoted strings", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("name is 'hello'");
-    h.highlight(text);
+    let text = new RichText("name is 'hello'");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.str");
     expect(matched).toContain("'hello'");
   });
 
   it("highlights booleans true and false", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("flag is true and false");
-    h.highlight(text);
+    let text = new RichText("flag is true and false");
+    text = h.highlight(text);
     expect(matchedTexts(text, "repr.bool_true")).toEqual(["true"]);
     expect(matchedTexts(text, "repr.bool_false")).toEqual(["false"]);
   });
 
   it("highlights null", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("value is null");
-    h.highlight(text);
+    let text = new RichText("value is null");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.none");
     expect(matched).toContain("null");
   });
 
   it("highlights undefined", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("value is undefined");
-    h.highlight(text);
+    let text = new RichText("value is undefined");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.none");
     expect(matched).toContain("undefined");
   });
 
   it("highlights None", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("value is None");
-    h.highlight(text);
+    let text = new RichText("value is None");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.none");
     expect(matched).toContain("None");
   });
 
   it("highlights URLs", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("visit https://example.com today");
-    h.highlight(text);
+    let text = new RichText("visit https://example.com today");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.url");
     expect(matched).toContain("https://example.com");
   });
 
   it("highlights UUIDs", () => {
     const h = new ReprHighlighter();
-    const text = new RichText("id: 550e8400-e29b-41d4-a716-446655440000");
-    h.highlight(text);
+    let text = new RichText("id: 550e8400-e29b-41d4-a716-446655440000");
+    text = h.highlight(text);
     const matched = matchedTexts(text, "repr.uuid");
     expect(matched).toContain("550e8400-e29b-41d4-a716-446655440000");
   });

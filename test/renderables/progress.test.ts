@@ -336,9 +336,9 @@ describe("SpinnerColumn (rich-progress-sy9s)", () => {
   });
 
   it("keeps its own copy of a finished text the caller goes on to change", () => {
-    const text = new RichText("done");
+    let text = new RichText("done");
     const column = new SpinnerColumn("dots", { finishedText: text });
-    text.append("!");
+    text = text.append("!");
     expect(draw(column, 10)).toBe("done end\n");
   });
 });
@@ -445,8 +445,8 @@ describe("the percentage and time columns' colors (rich-progress-rihd)", () => {
     ["TimeRemainingColumn", new TimeRemainingColumn(), "\x1b[36m-:--:--\x1b[0m"],
   ])("%s writes Rich's bytes", (_name, column, bytes) => {
     // A task never started shows its cells as text, no clock placed in them.
-    const text = column.render(task) as RichText;
-    text.end = "";
+    let text = column.render(task) as RichText;
+    text = text.withFormat({ end: "" });
     expect(renderToString(text, { colorSystem: "truecolor" })).toBe(bytes);
   });
 });

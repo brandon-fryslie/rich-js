@@ -29,7 +29,7 @@ import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js"
 import { measure, render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
 import type { Style, TextStyle } from "../core/style.js";
-import { RichText, type Span } from "../core/text.js";
+import { RichText, type Span, RichTextBuilder } from "../core/text.js";
 
 /** A string as `readStr` reads it, which is a text of the default format: its characters and its spans. */
 interface Reading {
@@ -73,19 +73,18 @@ export class EmbeddedText implements Renderable, Measurable {
    * and a title Rich reads with highlighting on draws without it.
    */
   text(options: RenderOptions, base?: TextStyle): RichText {
-    if (typeof this._source !== "string") return this._source.copy();
+    if (typeof this._source !== "string") return this._source;
     const source = this._source;
     const markup = options.markup !== false;
     const reading = this._readings.get(markup ? "markup" : "plain", () => {
       const read = readStr(source, markup);
       return { plain: read.plain, spans: [...read.spans] };
     });
-    const text = new RichText(reading.plain);
-    for (const span of reading.spans) text.stylize(span.style, span.start, span.end);
     const highlighter = activeHighlighter(options);
-    if (base !== undefined && highlighter === undefined) text.style = base;
-    highlighter?.highlight(text);
-    return text;
+    const text = new RichTextBuilder(reading.plain, { style: highlighter ? undefined : base });
+    for (const span of reading.spans) text.stylize(span.style, span.start, span.end);
+    highlighter?.applyTo(text);
+    return text.finish();
   }
 
   render(options: RenderOptions): Iterable<Segment> {
@@ -151,9 +150,7 @@ export class InlineLabel {
  * caller hands over already read (`FrameSequence`).
  */
 export function setIntoLine(text: RichText): RichText {
-  text.end = "";
-  text.plain = text.plain.replaceAll("\n", " ");
-  return text.expandTabs();
+  return text.withFormat({ end: "" }).withPlain(text.plain.replaceAll("\n", " ")).expandTabs();
 }
 
 /**
@@ -164,9 +161,9 @@ export function setIntoLine(text: RichText): RichText {
  * pad and the marker take the styling of what they replace. A label that fits
  * is left as it is.
  */
-export function cutLabel(text: RichText, width: number, marker: string): void {
-  if (text.cellLength <= width) return;
-  text.plain = setCellSize(text.plain, cellCount(width - cellLen(marker))) + marker;
+export function cutLabel(text: RichText, width: number, marker: string): RichText {
+  if (text.cellLength <= width) return text;
+  return text.withPlain(setCellSize(text.plain, cellCount(width - cellLen(marker))) + marker);
 }
 
 /**
@@ -188,8 +185,7 @@ export function mounted(content: string | RichText | undefined): content is stri
  * them.
  */
 export function drawLabel(text: RichText, options: RenderOptions, base: Style | undefined): Segment[] {
-  text.overflow = "ignore";
-  return [...Segment.applyStyle(render(text, options), base)];
+  return [...Segment.applyStyle(render(text.withFormat({ overflow: "ignore" }), options), base)];
 }
 
 /**

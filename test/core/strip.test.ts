@@ -550,9 +550,9 @@ describe("edge-aware separator protocol with varying interior styling", () => {
   });
 
   it("RichText.edgeStyle reports span-overridden bg at the matching edge", () => {
-    const r = new RichText("hello", { style: "white on red", end: "" });
+    let r = new RichText("hello", { style: "white on red", end: "" });
     // Spans override bg on the right edge.
-    r.stylize("on green", 4, 5);
+    r = r.stylize("on green", 4, 5);
     expect(r.edgeStyle("left", OPTIONS).bgcolor?.name).toBe("red");
     expect(r.edgeStyle("right", OPTIONS).bgcolor?.name).toBe("green");
   });
@@ -561,17 +561,17 @@ describe("edge-aware separator protocol with varying interior styling", () => {
     // A span's end is exclusive: [0, 1) covers column 0 alone, so the right
     // edge — column 1 — is the base style. An inclusive end would paint the
     // separator in a color that is not on the boundary column.
-    const r = new RichText("ab", { style: "white on red", end: "" });
-    r.stylize("on green", 0, 1);
+    let r = new RichText("ab", { style: "white on red", end: "" });
+    r = r.stylize("on green", 0, 1);
     expect(r.edgeStyle("left", OPTIONS).bgcolor?.name).toBe("green");
     expect(r.edgeStyle("right", OPTIONS).bgcolor?.name).toBe("red");
   });
 
   it("a separator paints the transition using the actual edge bgs", () => {
-    const left = new RichText("ab", { style: "white on red", end: "" });
-    left.stylize("on yellow", 1, 2); // right edge becomes yellow
-    const right = new RichText("cd", { style: "white on blue", end: "" });
-    right.stylize("on green", 0, 1); // left edge is green
+    let left = new RichText("ab", { style: "white on red", end: "" });
+    left = left.stylize("on yellow", 1, 2); // right edge becomes yellow
+    let right = new RichText("cd", { style: "white on blue", end: "" });
+    right = right.stylize("on green", 0, 1); // left edge is green
     const strip = new Strip([left, right], arrows());
     const segs = render(strip);
     const mid = segs.find((s) => s.text === ">")!;
@@ -603,8 +603,8 @@ describe("edge styles resolved against the render's theme", () => {
   });
 
   it("resolves a span's theme name at the edge the span covers", () => {
-    const r = cell("ab", "strip.lead");
-    r.stylize("strip.tail", 1, 2);
+    let r = cell("ab", "strip.lead");
+    r = r.stylize("strip.tail", 1, 2);
     expect(r.edgeStyle("left", THEMED).bgcolor?.name).toBe("red");
     expect(r.edgeStyle("right", THEMED).bgcolor?.name).toBe("blue");
   });

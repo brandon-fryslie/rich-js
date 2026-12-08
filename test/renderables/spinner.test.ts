@@ -177,11 +177,12 @@ describe("Spinner", () => {
       expect(collectText(new Spinner("dots", "[bold][/]").at(0), { maxWidth: 80 })).toBe("⠋\n");
     });
 
-    it("draws a RichText label changed in place as changed, as Rich's kept Text does", () => {
-      const label = new RichText("hello");
+    it("keeps its original immutable label when an extended label is made", () => {
+      let label = new RichText("hello");
       const s = new Spinner("dots", label).at(0);
-      label.append(" world");
-      expect(collectText(s, { maxWidth: 80 })).toBe("⠋ hello world\n");
+      label = label.append(" world");
+      expect(label.plain).toBe("hello world");
+      expect(collectText(s, { maxWidth: 80 })).toBe("⠋ hello\n");
     });
 
     it("wraps a long label with its frame when drawn as a line of its own", () => {

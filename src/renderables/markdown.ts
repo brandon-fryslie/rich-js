@@ -13,7 +13,7 @@ import { withoutExplicit } from "../core/bidi.js";
 import { cellCount, cellLen } from "../core/cells.js";
 import { Segment } from "../core/segment.js";
 import { Style } from "../core/style.js";
-import { RichText, resolveStyle } from "../core/text.js";
+import { RichText, resolveStyle, RichTextBuilder } from "../core/text.js";
 import { Rule } from "./rule.js";
 import { Padding } from "./padding.js";
 import { pyRstrip } from "./python-space.js";
@@ -132,7 +132,7 @@ function headingStyle(options: RenderOptions, level: HeadingLevel): Style {
  * is the link; or, without hyperlinks, nothing is, and its text is written
  * plain with the URL after it, for a reader who cannot click it.
  */
-function appendInline(result: RichText, inlines: readonly Inline[], settings: InlineSettings, options: RenderOptions): void {
+function appendInline(result: RichTextBuilder, inlines: readonly Inline[], settings: InlineSettings, options: RenderOptions): void {
   // Rich's style stack: each open construct's style laid over the styles it
   // sits in, so every piece of text takes one span, the style on top, and a
   // nest ten thousand deep costs one combination a level.
@@ -346,8 +346,8 @@ function* documentSteps(tokens: readonly MdToken[], options: RenderOptions, sett
 function drawImage(image: Image, options: RenderOptions, settings: InlineSettings): Iterable<Segment> {
   // Rich reads the link off its style stack, so a link a crossed `</kbd>` left open still holds.
   const style = image.styles.reduce<Style>((under, over) => under.add(resolveStyle(options, over)), Style.null());
-  const title = image.alt ? new RichText(image.alt).stylize(style) : new RichText(image.src.replace(/\/+$/, "").split("/").pop() ?? "");
-  if (settings.hyperlinks) title.stylize(new Style({ link: style.link || image.src || undefined }));
+  let title = image.alt ? new RichText(image.alt).stylize(style) : new RichText(image.src.replace(/\/+$/, "").split("/").pop() ?? "");
+  if (settings.hyperlinks) title = title.stylize(new Style({ link: style.link || image.src || undefined }));
   return render(new RichText("", { end: "" }).append(drawable(options, "🌆 ", "")).append(title).append(" "), options);
 }
 
@@ -382,10 +382,10 @@ function inline(
 ): Renderable {
   return {
     *render(options) {
-      const body = new RichText("", { end: "", style });
+      const body = new RichTextBuilder("", { end: "", style });
       appendInline(body, text, settings, options);
       // `append` lays the body's base style down as the first span.
-      yield* render(new RichText("", { end: "", justify }).append(body), options);
+      yield* render(new RichText("", { end: "", justify }).append(body.finish()), options);
       yield Segment.line();
     },
   };
@@ -479,9 +479,9 @@ function* renderBlock(token: MdToken, options: RenderOptions, settings: BlockSet
       // Rich's TableElement: each cell inline Markdown placed by its
       // column's alignment, the header's in `markdown.table.header` on top.
       const cell = (text: readonly Inline[], justify: CellAlign): RichText => {
-        const content = new RichText("", { justify });
+        const content = new RichTextBuilder("", { justify });
         appendInline(content, text, settings, options);
-        return content;
+        return content.finish();
       };
       const table = new Table({ box: SIMPLE, padEdge: false, style: "markdown.table.border", showEdge: true, collapsePadding: true });
       for (const { header, align } of token.columns) table.addColumn(cell(header, align).stylize("markdown.table.header"));

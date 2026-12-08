@@ -21,7 +21,7 @@
 import { closed } from "./bidi.js";
 import { cellLen } from "./cells.js";
 import { Style, StyleSyntaxError } from "./style.js";
-import { RichText, sanitized } from "./text.js";
+import { RichText, sanitized, RichTextBuilder } from "./text.js";
 import { emojiReplace } from "./emoji.js";
 import type { RenderOptions as DrawOptions } from "./protocol.js";
 import { pattern } from "./pattern.js";
@@ -561,8 +561,7 @@ export function renderStr(
   settings: Pick<DrawOptions, "markup" | "highlight" | "highlighter">,
 ): RichText {
   const text = readStr(source, settings.markup !== false);
-  activeHighlighter(settings)?.highlight(text);
-  return text;
+  return activeHighlighter(settings)?.highlight(text) ?? text;
 }
 
 // --- The walk ---
@@ -816,7 +815,7 @@ function compose(frame: Frame, baseStyle?: string | Style): RichText {
   // outer arrives first and the inner repaints it (rich-markup-krk).
   const spans = [...frame.spans].reverse().sort((a, b) => a.start - b.start);
 
-  const result = new RichText(frame.plain);
+  const result = new RichTextBuilder(frame.plain);
   if (baseStyle) result.stylize(baseStyle);
 
   // Apply link parameters as link styles
@@ -840,7 +839,7 @@ function compose(frame: Frame, baseStyle?: string | Style): RichText {
     for (const span of text.spans) result.stylize(span.style, at + span.start, at + span.end);
   }
 
-  return result;
+  return result.finish();
 }
 
 function pluginOf(tag: ParsedTag, registry: MarkupRegistry): PluginTag | undefined {

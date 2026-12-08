@@ -103,14 +103,14 @@ describe("each C0 control and DEL in content", () => {
 
   it("writes a CRLF as one line break, however it was chunked", () => {
     expect(new RichText("a\r\nb").plain).toBe("a\nb");
-    const chunked = new RichText("a\r");
-    chunked.append("\nb");
+    let chunked = new RichText("a\r");
+    chunked = chunked.append("\nb");
     expect(chunked.plain).toBe("a\nb");
   });
 
   it("holds one code unit for one, so a span past a control stays on its cells", () => {
-    const text = new RichText("\x1b\x07ab");
-    text.stylize("bold", 2, 3);
+    let text = new RichText("\x1b\x07ab");
+    text = text.stylize("bold", 2, 3);
     expect(text.divide([2]).at(-1)!.plain).toBe("ab");
     expect(text.length).toBe(4);
   });

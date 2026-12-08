@@ -727,13 +727,13 @@ describe("A column's header and footer are stamped on assignment, not just at co
     "copies a RichText assigned to %s, so the caller cannot mutate the table afterwards",
     (position) => {
       const t = tableWithSlack();
-      const mine = new RichText("Mine");
+      let mine = new RichText("Mine");
       t.columns[0]![position] = mine;
 
       const before = collectLines(t, { maxWidth: 30 });
       expect(before.some((l) => l.includes("Mine"))).toBe(true);
 
-      mine.append("MUTATED");
+      mine = mine.append("MUTATED");
       expect(collectLines(t, { maxWidth: 30 })).toEqual(before);
     },
   );

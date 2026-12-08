@@ -98,15 +98,15 @@ A group whose name the theme does not define prints plain.
 
 ### Custom highlighter from scratch
 
-For complete control, extend the base `Highlighter` class and implement `highlight(text)`. It styles the `RichText` in place with `stylize(style, start, end)`:
+For complete control, extend the base `Highlighter` class and implement `applyTo(builder)`. It styles the text under construction with `stylize(style, start, end)`:
 
 ```typescript
-import { Console, Highlighter, RichText } from "@promptctl/rich-js";
+import { Console, Highlighter, type RichTextBuilder } from "@promptctl/rich-js";
 
 const COLORS = ["red", "green", "yellow", "blue", "magenta", "cyan"];
 
 class RainbowHighlighter extends Highlighter {
-  highlight(text: RichText): void {
+  applyTo(text: RichTextBuilder): void {
     for (let i = 0; i < text.length; i++) {
       text.stylize(COLORS[i % COLORS.length]!, i, i + 1);
     }

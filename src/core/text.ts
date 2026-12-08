@@ -81,7 +81,7 @@ function sanitizeStyleLink(style: Style): Style {
 function admitStyle(style: TextStyle): TextStyle {
   if (typeof style === "string") return style;
   if (style instanceof Style) return admitDefined(style);
-  return { under: style.under, over: admitDefined(style.over) };
+  return Object.freeze({ under: style.under, over: admitDefined(style.over) });
 }
 
 function admitDefined(style: Style): Style {
@@ -136,6 +136,7 @@ export class Span {
     this.start = start;
     this.end = end;
     this.style = style;
+    Object.freeze(this);
   }
 
   get hasLength(): boolean {
@@ -212,19 +213,15 @@ interface TextFormat {
   readonly direction: Direction | undefined;
 }
 
-export class RichText implements Renderable, Measurable {
-  // Rich's `Text` is changed in place — appended to, stylized, padded — so its
-  // characters, spans and format are state, and a write to one while
-  // something is drawn throws. Four holders rather than one per field: a
-  // `RichText` is the most-made object in the library.
-  private readonly _text: State<string>;
-  private readonly _spans = new ListState<Span>();
+abstract class TextContent {
+  protected readonly _text: State<string>;
+  protected readonly _spans = new ListState<Span>();
   // What `append` has added to `text` since it last closed it, so closing reads
   // no more than that. Any other write leaves `text` naming an older string, and
   // the whole is read instead.
   private readonly _closure = new State<{ readonly text: string; readonly tail: string }>({ text: "", tail: "" });
-  private readonly _format: State<TextFormat>;
-  private readonly _tabSize: TabSize;
+  protected readonly _format: State<TextFormat>;
+  protected readonly _tabSize: TabSize;
 
   constructor(text?: string, options?: RichTextOptions) {
     this._text = new State(text ? sanitized(text) : "");
@@ -241,13 +238,6 @@ export class RichText implements Renderable, Measurable {
     this._tabSize = parseTabSize(options?.tabSize ?? 8);
   }
 
-  layoutSnapshot(): (() => boolean) | undefined {
-    if (this.constructor !== RichText) return undefined;
-    const text = this._text.get(), format = this._format.get(), spans = this._spans.get();
-    const count = spans.length;
-    return () => text === this._text.get() && format === this._format.get() && spans === this._spans.get() && spans.length === count;
-  }
-
   /** The part of the text whose direction state nothing has closed. */
   private _unclosed(): string {
     const text = this._text.get();
@@ -256,12 +246,12 @@ export class RichText implements Renderable, Measurable {
   }
 
   /** The paragraph level this text states, if it states one. */
-  private _level(): ParagraphLevel | undefined {
+  protected _level(): ParagraphLevel | undefined {
     const direction = this._format.get().direction;
     return direction === undefined ? undefined : LEVEL_OF[direction];
   }
 
-  private _reformat(change: Partial<TextFormat>): void {
+  protected _reformat(change: Partial<TextFormat>): void {
     this._format.set({ ...this._format.get(), ...change });
   }
 
@@ -271,9 +261,11 @@ export class RichText implements Renderable, Measurable {
     return this._text.get();
   }
 
-  set plain(value: string) {
+  protected _setPlain(value: string) {
     const clean = sanitized(value);
+    const previousLength = this.length;
     this._text.set(clean);
+    if (clean.length >= previousLength) return;
     // Trim spans that extend beyond new length
     const len = clean.length;
     this._spans.set(this._spans.get()
@@ -297,6 +289,10 @@ export class RichText implements Renderable, Measurable {
     return cellLen(expandTabs(this._text.get(), this._tabSize).text);
   }
 
+  get tabSize(): number {
+    return this._tabSize;
+  }
+
   get hasContent(): boolean {
     return this._text.get().length > 0;
   }
@@ -306,48 +302,24 @@ export class RichText implements Renderable, Measurable {
     return this._format.get().style;
   }
 
-  set style(value: TextStyle) {
-    this._reformat({ style: admitStyle(value) });
-  }
-
   get justify(): Justify | undefined {
     return this._format.get().justify;
-  }
-
-  set justify(value: Justify | undefined) {
-    this._reformat({ justify: value });
   }
 
   get overflow(): OverflowMethod | undefined {
     return this._format.get().overflow;
   }
 
-  set overflow(value: OverflowMethod | undefined) {
-    this._reformat({ overflow: value });
-  }
-
   get end(): string {
     return this._format.get().end;
-  }
-
-  set end(value: string) {
-    this._reformat({ end: value });
   }
 
   get noWrap(): boolean {
     return this._format.get().noWrap;
   }
 
-  set noWrap(value: boolean) {
-    this._reformat({ noWrap: value });
-  }
-
   get direction(): Direction | undefined {
     return this._format.get().direction;
-  }
-
-  set direction(value: Direction | undefined) {
-    this._reformat({ direction: value });
   }
 
   get spans(): readonly Span[] {
@@ -401,7 +373,7 @@ export class RichText implements Renderable, Measurable {
 
   // --- Content Operations ---
 
-  append(content: string | RichText, style?: TextStyle): this {
+  protected _append(content: string | RichText, style?: TextStyle): this {
     if (content instanceof RichText) {
       if (style !== undefined) {
         throw new Error("Style argument must not be provided when appending RichText");
@@ -482,7 +454,7 @@ export class RichText implements Renderable, Measurable {
     this._spans.push(new Span(start, end, admitted));
   }
 
-  stylize(style: TextStyle, start?: number, end?: number): this {
+  protected _stylize(style: TextStyle, start?: number, end?: number): this {
     const len = this._text.get().length;
     const s = start !== undefined ? (start < 0 ? len + start : start) : 0;
     const e = end !== undefined ? (end < 0 ? len + end : end) : len;
@@ -495,7 +467,7 @@ export class RichText implements Renderable, Measurable {
     return this;
   }
 
-  highlightRegex(pattern: RegExp, style?: TextStyle): number {
+  protected _highlightRegex(pattern: RegExp, style?: TextStyle): number {
     const text = this._text.get();
     let count = 0;
 
@@ -534,7 +506,7 @@ export class RichText implements Renderable, Measurable {
     return count;
   }
 
-  highlightWords(
+  protected _highlightWords(
     words: string[],
     style: TextStyle,
     options?: { caseSensitive?: boolean },
@@ -559,10 +531,21 @@ export class RichText implements Renderable, Measurable {
 
   // --- Copy Operations ---
 
-  copy(): RichText {
-    const result = this.blankCopy(this._text.get());
-    result._spans.set(this._spans.get());
+  /** A new owner of these spans. The spans themselves are immutable. */
+  protected _copyInto<T extends TextContent>(result: T): T {
+    result._text.set(this._text.get());
+    result._closure.set(this._closure.get());
+    result._format.set(this._format.get());
+    result._spans.shareFrom(this._spans);
     return result;
+  }
+
+  copy(): RichText {
+    return this._copyInto(new RichText("", { tabSize: this._tabSize }));
+  }
+
+  toBuilder(): RichTextBuilder {
+    return this._copyInto(new RichTextBuilder("", { tabSize: this._tabSize }));
   }
 
   blankCopy(text?: string): RichText {
@@ -605,15 +588,15 @@ export class RichText implements Renderable, Measurable {
 
   // --- Whitespace Operations ---
 
-  rstrip(): this {
+  protected _rstrip(): this {
     const trimmed = this._text.get().replace(/\s+$/, "");
     if (trimmed.length < this._text.get().length) {
-      this.plain = trimmed;
+      this._setPlain(trimmed);
     }
     return this;
   }
 
-  pad(count: number, char?: string): this {
+  protected _pad(count: number, char?: string): this {
     const padding = sanitized(char ?? " ").repeat(count);
     // Shift all spans right by what the left side gained.
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
@@ -626,7 +609,7 @@ export class RichText implements Renderable, Measurable {
    * `Text.expand_tabs` widens it: spans move with the characters they style, so
    * the text measures what it will draw.
    */
-  expandTabs(): this {
+  protected _expandTabs(): this {
     const expanded = expandTabs(this._text.get(), this._tabSize);
     this._spans.set(this._spans.get().map(
       (s) => new Span(expanded.offsetOf(s.start), expanded.offsetOf(s.end), s.style),
@@ -635,28 +618,28 @@ export class RichText implements Renderable, Measurable {
     return this;
   }
 
-  padLeft(count: number, char?: string): this {
+  protected _padLeft(count: number, char?: string): this {
     const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._text.set(padding + this._text.get());
     return this;
   }
 
-  padRight(count: number, char?: string): this {
+  protected _padRight(count: number, char?: string): this {
     this._text.set(this._text.get() + sanitized(char ?? " ").repeat(count));
     return this;
   }
 
-  setLength(length: number): this {
+  protected _setLength(length: number): this {
     if (this._text.get().length < length) {
       this._text.set(this._text.get() + " ".repeat(length - this._text.get().length));
     } else if (this._text.get().length > length) {
-      this.plain = this._text.get().slice(0, length);
+      this._setPlain(this._text.get().slice(0, length));
     }
     return this;
   }
 
-  extendStyle(count: number): this {
+  protected _extendStyle(count: number): this {
     const oldLen = this._text.get().length;
     this._text.set(this._text.get() + " ".repeat(count));
     // Extend existing spans to cover new spaces
@@ -696,7 +679,7 @@ export class RichText implements Renderable, Measurable {
    * the walk is the same shape regardless. No "if truncated then rebuild"
    * branch \u2014 the unchanged path just early-returns when content fits.
    */
-  truncate(
+  protected _truncate(
     width: number,
     options?: {
       mode?: "right" | "left" | "middle";
@@ -706,7 +689,7 @@ export class RichText implements Renderable, Measurable {
     if (this.cellLength <= width) return this;
     // [LAW:one-source-of-truth] Cut what is drawn: once a tab is spaces, a cell
     // of the plain text is a cell of the output, so the cut lands where it looks.
-    this.expandTabs();
+    this._expandTabs();
 
     const mode = options?.mode ?? "right";
     // [LAW:dataflow-not-control-flow] the marker is fitted to the width as a
@@ -766,7 +749,7 @@ export class RichText implements Renderable, Measurable {
   }
 
   private _cropRightTo(targetWidth: CellCol): void {
-    this.plain = cellFit(this._text.get(), targetWidth);
+    this._setPlain(cellFit(this._text.get(), targetWidth));
   }
 
   private _cropLeftTo(targetWidth: CellCol): void {
@@ -786,26 +769,26 @@ export class RichText implements Renderable, Measurable {
 
   // --- Alignment ---
 
-  align(justify: "left" | "center" | "right", width: number): this {
+  protected _align(justify: "left" | "center" | "right", width: number): this {
     const currentWidth = this.cellLength;
     if (currentWidth >= width) return this;
     // Padded to `width`, the text claims that width only while its tab stops
     // hold: widened now, padding on either side cannot move them.
-    this.expandTabs();
+    this._expandTabs();
 
     const gap = width - currentWidth;
     switch (justify) {
       case "left":
-        this.padRight(gap);
+        this._padRight(gap);
         break;
       case "right":
-        this.padLeft(gap);
+        this._padLeft(gap);
         break;
       case "center": {
         const leftPad = Math.floor(gap / 2);
         const rightPad = gap - leftPad;
-        this.padLeft(leftPad);
-        this.padRight(rightPad);
+        this._padLeft(leftPad);
+        this._padRight(rightPad);
         break;
       }
     }
@@ -815,19 +798,19 @@ export class RichText implements Renderable, Measurable {
 
   // --- Suffix Removal ---
 
-  removeSuffix(suffix: string): this {
+  protected _removeSuffix(suffix: string): this {
     if (this._text.get().endsWith(suffix)) {
-      this.plain = this._text.get().slice(0, -suffix.length);
+      this._setPlain(this._text.get().slice(0, -suffix.length));
     }
     return this;
   }
 
   // --- Token Appending ---
 
-  appendTokens(tokens: Array<[string, TextStyle?]>): this {
+  protected _appendTokens(tokens: Array<[string, TextStyle?]>): this {
     // Each token is its own content, as `assemble`'s parts are.
     for (const [text, style] of tokens) {
-      this.append(new RichText(text, { style }));
+      this._append(new RichText(text, { style }));
     }
     return this;
   }
@@ -842,16 +825,16 @@ export class RichText implements Renderable, Measurable {
     // Each part is its own content, a string's included, so each takes
     // `append`'s RichText arm.
     for (const part of parts) {
-      if (part instanceof RichText) result.append(part);
-      else if (typeof part === "string") result.append(new RichText(part));
-      else result.append(new RichText(part[0], { style: part[1] }));
+      if (part instanceof RichText) result._append(part);
+      else if (typeof part === "string") result._append(new RichText(part));
+      else result._append(new RichText(part[0], { style: part[1] }));
     }
     return result;
   }
 
   static styled(text: string, style: TextStyle): RichText {
     const result = new RichText(text);
-    result.stylize(style);
+    result._stylize(style);
     return result;
   }
 
@@ -876,10 +859,15 @@ export class RichText implements Renderable, Measurable {
     options?: { end?: string },
   ): RichText {
     const result = new RichText("", { end: options?.end ?? "" });
-    for (const frag of fragments) result.append(frag);
+    for (const frag of fragments) result._append(frag);
     return result;
   }
 
+
+}
+
+/** A styled text value. Transformations return a value and leave their input available for redraw. */
+export class RichText extends TextContent implements Renderable, Measurable {
   // --- Wrapping ---
 
   /**
@@ -1064,6 +1052,135 @@ export class RichText implements Renderable, Measurable {
       });
     }
     return { rows, maxWidth, edge, base, justify };
+  }
+
+  layoutSnapshot(): (() => boolean) | undefined {
+    return this.constructor === RichText ? stableText : undefined;
+  }
+
+  override get spans(): readonly Span[] {
+    return Object.freeze(super.spans);
+  }
+
+  withPlain(plain: string): RichText {
+    if (plain === this.plain) return this;
+    const result = this.copy();
+    result._setPlain(plain);
+    return result;
+  }
+
+  withFormat(format: Partial<TextFormat>): RichText {
+    const result = this.copy();
+    result._reformat(format.style === undefined ? format : { ...format, style: admitStyle(format.style) });
+    return result;
+  }
+
+  append(content: string | RichText, style?: TextStyle): RichText {
+    return this.copy()._append(content, style);
+  }
+
+  stylize(style: TextStyle, start?: number, end?: number): RichText {
+    return this.copy()._stylize(style, start, end);
+  }
+
+  rstrip(): RichText {
+    return this.copy()._rstrip();
+  }
+
+  pad(count: number, char?: string): RichText {
+    return this.copy()._pad(count, char);
+  }
+
+  expandTabs(): RichText {
+    if (!this.plain.includes("\t")) return this;
+    return this.copy()._expandTabs();
+  }
+
+  padLeft(count: number, char?: string): RichText {
+    if (count === 0) return this;
+    return this.copy()._padLeft(count, char);
+  }
+
+  padRight(count: number, char?: string): RichText {
+    if (count === 0) return this;
+    return this.copy()._padRight(count, char);
+  }
+
+  setLength(length: number): RichText {
+    return this.copy()._setLength(length);
+  }
+
+  extendStyle(count: number): RichText {
+    return this.copy()._extendStyle(count);
+  }
+
+  truncate(
+    width: number,
+    options?: {
+      mode?: "right" | "left" | "middle";
+      marker?: string;
+    },
+  ): RichText {
+    if (this.cellLength <= width) return this;
+    return this.copy()._truncate(width, options);
+  }
+
+  align(justify: "left" | "center" | "right", width: number): RichText {
+    if (this.cellLength >= width) return this;
+    return this.copy()._align(justify, width);
+  }
+
+  removeSuffix(suffix: string): RichText {
+    return this.copy()._removeSuffix(suffix);
+  }
+
+  appendTokens(tokens: Array<[string, TextStyle?]>): RichText {
+    return this.copy()._appendTokens(tokens);
+  }
+
+  highlightRegex(pattern: RegExp, style?: TextStyle): RichText {
+    const text = this.copy();
+    text._highlightRegex(pattern, style);
+    return text;
+  }
+
+  highlightWords(
+    words: string[],
+    style: TextStyle,
+    options?: { caseSensitive?: boolean },
+  ): RichText {
+    const text = this.copy();
+    text._highlightWords(words, style, options);
+    return text;
+  }
+}
+
+const stableText = () => true;
+
+/** Assemble a run of fragments in linear space. Each finished value is independent of later writes. */
+export class RichTextBuilder extends TextContent {
+  finish(): RichText {
+    return this.copy();
+  }
+
+  append(content: string | RichText, style?: TextStyle): this {
+    return this._append(content, style);
+  }
+
+  stylize(style: TextStyle, start?: number, end?: number): this {
+    return this._stylize(style, start, end);
+  }
+
+  highlightRegex(pattern: RegExp, style?: TextStyle): number {
+    return this._highlightRegex(pattern, style);
+  }
+
+  highlightWords(
+    words: string[],
+    style: TextStyle,
+    options?: { caseSensitive?: boolean },
+  ): number {
+    return this._highlightWords(words, style, options);
   }
 }
 

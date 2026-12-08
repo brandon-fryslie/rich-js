@@ -19,16 +19,16 @@ function expansionIndicator(node: NodeData): string {
 }
 
 function buildLabel(node: NodeData, state: AppState): RichText {
-  const label = new RichText(
+  let label = new RichText(
     `${expansionIndicator(node)}${node.entry.name}`,
     { end: "", noWrap: true, overflow: "ellipsis" },
   );
   if (node.entry.path === state.selectedPath) {
-    label.stylize("reverse bold");
+    label = label.stylize("reverse bold");
   } else {
-    label.stylize(KIND_STYLE[node.entry.kind]);
+    label = label.stylize(KIND_STYLE[node.entry.kind]);
   }
-  if (node.entry.error) label.append(" ✗", "red");
+  if (node.entry.error) label = label.append(" ✗", "red");
   return label;
 }
 
@@ -47,8 +47,8 @@ export function buildTreePane(
   focused: boolean,
 ): Renderable {
   const root = state.nodes.get(state.rootPath);
-  const rootLabel = new RichText(root?.entry.path ?? state.rootPath, { end: "", noWrap: true, overflow: "ellipsis" });
-  rootLabel.stylize("bold white");
+  let rootLabel = new RichText(root?.entry.path ?? state.rootPath, { end: "", noWrap: true, overflow: "ellipsis" });
+  rootLabel = rootLabel.stylize("bold white");
   const tree = new Tree(rootLabel, { guideStyle: "dim" });
 
   if (root?.expanded && root.children) {

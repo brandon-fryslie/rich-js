@@ -38,14 +38,14 @@ describe("layout retained while only the effect moves", () => {
   });
 
   it("reads appended text, new spans and replaced items in an unbounded strip", () => {
-    const text = new RichText("a");
+    let text = new RichText("a");
     const items = [text];
     const strip = new Strip(items, SEPARATOR_STYLES.powerline);
     const count = vi.spyOn(strip, "render");
     draw(colored(strip), 0);
-    text.append("b");
+    items[0] = text = text.append("b");
     expect(draw(colored(strip), 1)).toContain("ab");
-    text.stylize("bold");
+    items[0] = text.stylize("bold");
     draw(colored(strip), 2);
     items[0] = new RichText("other");
     expect(draw(colored(strip), 3)).toContain("other");

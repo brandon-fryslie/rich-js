@@ -24,7 +24,7 @@
 
 import { Console } from "../core/console.js";
 import { renderMarkup } from "../core/markup.js";
-import { RichText } from "../core/text.js";
+import { RichText, RichTextBuilder } from "../core/text.js";
 import { pattern } from "../core/pattern.js";
 
 // --- Types ---
@@ -95,7 +95,7 @@ interface PromptKind<T> {
 // hint appended as plain text — never read as markup, so `[y/n]` is drawn and
 // not parsed as a tag — then the suffix.
 function makePrompt<T>(promptText: string, kind: PromptKind<T>, options: AskOptions<T>): RichText {
-  const prompt = new RichText("", { style: "prompt", end: "" }).append(renderMarkup(promptText));
+  const prompt = new RichTextBuilder("", { style: "prompt", end: "" }).append(renderMarkup(promptText));
   // Rich's `if self.show_choices and self.choices`: an empty list draws no hint.
   if (options.showChoices !== false && kind.choices !== undefined && kind.choices.length > 0) {
     prompt.append(" ").append(`[${kind.choices.join("/")}]`, "prompt.choices");
@@ -103,7 +103,7 @@ function makePrompt<T>(promptText: string, kind: PromptKind<T>, options: AskOpti
   if (options.showDefault !== false && options.default !== undefined) {
     prompt.append(" ").append(`(${kind.renderDefault(options.default)})`, "prompt.default");
   }
-  return prompt.append(": ");
+  return prompt.append(": ").finish();
 }
 
 // Rich's `PromptBase.__call__`: ask, return the default for an empty answer —

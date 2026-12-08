@@ -117,8 +117,8 @@ describe("line-break controls", () => {
   });
 
   it("keeps a hyphenated row's style to its last cell, and pads past it", () => {
-    const text = new RichText(`foo${SHY}barbaz`);
-    text.stylize("red", 0, 4);
+    let text = new RichText(`foo${SHY}barbaz`);
+    text = text.stylize("red", 0, 4);
     expect(wire(text, 6, "truecolor")).toContain("\x1b[31mfoo-\x1b[0m");
   });
 
@@ -181,8 +181,8 @@ describe("line and paragraph separators", () => {
     const text = new RichText(`ab${LS}cd`);
     expect(text.split("\n")).toHaveLength(2);
     expect(text.plain.length).toBe(5);
-    const styled = new RichText(`ab${LS}cd`);
-    styled.stylize("red", 3, 5);
+    let styled = new RichText(`ab${LS}cd`);
+    styled = styled.stylize("red", 3, 5);
     expect(wire(styled, 10, "truecolor")).toContain("\x1b[31mcd\x1b[0m");
   });
 
@@ -267,8 +267,8 @@ describe("tag characters", () => {
   });
 
   it("leaves spans where they were: only the wire reads a tag's neighbours", () => {
-    const text = new RichText(`a${HIDDEN}b`);
-    text.stylize("red", 5, 6);
+    let text = new RichText(`a${HIDDEN}b`);
+    text = text.stylize("red", 5, 6);
     expect(text.plain.length).toBe(6);
     expect(wire(text, 10, "truecolor")).toContain("\x1b[31mb\x1b[0m");
   });
