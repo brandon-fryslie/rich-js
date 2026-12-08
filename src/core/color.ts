@@ -11,9 +11,9 @@ import type { Palette } from "../themes/palette.js";
 
 // --- ColorRgba ---
 
-function hex2(byte: number): string {
-  return byte.toString(16).padStart(2, "0");
-}
+const HEX_BYTES: readonly string[] = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+const hex2 = (byte: number): string => HEX_BYTES[byte]!;
+const hexOf = new WeakMemo<string, ColorRgba>();
 
 /** A terminal keeps a match only while the two immutable colours that produced it are in use. */
 type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
@@ -60,8 +60,10 @@ export class ColorRgba {
 
   /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
   get hex(): string {
-    const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
-    return this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
+    return hexOf.get(this, ({ red, green, blue, alpha }) => {
+      const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+      return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+    });
   }
 
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
@@ -864,6 +866,7 @@ export class ColorSpec {
     // A pure function of its five arguments, asked again for every cell a
     // frame moves to a color an earlier cell or frame moved it to: remembered
     // per terminal, then per depth and slot, then per pair of colors.
+    if (was === now) return undefined;
     const bySlot = movesMemo.get(theme, () => new Memo());
     const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
     return byWas.get(was, () => new WeakMemo()).get(now, () => {
