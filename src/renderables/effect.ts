@@ -347,7 +347,7 @@ export class Recolored implements Renderable, Measurable {
     // stay one run. A cell the effect gave its neighbour's look is drawn as
     // that neighbour was.
     const runs: { text: string; cells: number; colors: CellColors; attributes: CellAttributes; drawn: DrawnColors }[] = [];
-    for (const [k, { glyph }] of glyphs.entries()) {
+    for (const [k, { glyph, width }] of glyphs.entries()) {
       const now = moved[k]!;
       // Back from the screen to the style's slots: the same swap undoes itself.
       const colors = onScreen(now, pair.reverse);
@@ -355,10 +355,10 @@ export class Recolored implements Renderable, Measurable {
       const writes = last !== undefined && sameColors(last.colors, colors) ? last.drawn : this.respec(wire, slots, colors, drawn);
       if (last !== undefined && writesAlike(last.drawn, writes) && sameAttributes(last.attributes, now.attributes)) {
         last.text += glyph;
-        last.cells += cellLen(glyph);
+        last.cells += width;
         last.colors = colors;
       } else {
-        runs.push({ text: glyph, cells: cellLen(glyph), colors, attributes: now.attributes, drawn: writes });
+        runs.push({ text: glyph, cells: width, colors, attributes: now.attributes, drawn: writes });
       }
     }
     if (runs.every((run) => writesAlike(run.drawn, wire) && sameAttributes(run.attributes, attributes))) {
@@ -641,7 +641,7 @@ export function walkGlyphs(segments: readonly Segment[]): (readonly WalkedGlyph[
     const boxFrame = segment.style?.boxFrame;
     // Cells into the segment, as `base.shiftedBy` counts them in the render.
     let into = 0;
-    return [...graphemes(segment.text)].map((glyph) => {
+    return graphemes(segment.text).map((glyph) => {
       const cell = glyph === "\n" ? undefined : { row, col, anchor: anchor && shiftAnchor(anchor, into), boxFrame };
       const width = cellLen(glyph);
       [row, col] = glyph === "\n" ? [row + 1, 0] : [row, col + width];
@@ -735,10 +735,11 @@ function neighboursOf(walked: readonly Walked[], depth: ColorDepth, terminal: Te
   const neighbours = new Map<number, Sides>();
   walked.forEach(({ look, glyphs }, segment) => {
     const joined = look === undefined ? undefined : joinedCell(look.style.anchor);
-    const placed = glyphs.flatMap(({ cell, width }) => (cell === undefined ? [] : [{ cell, width }]));
-    const [first] = placed;
+    if (look === undefined || joined?.follows !== true) return;
+    const placed = glyphs.flatMap(({ cell, width }) => cell === undefined ? [] : [{ cell, width }]);
+    const first = placed[0];
     // A join cell that draws no cell shows nothing an effect could move.
-    if (look === undefined || joined?.follows !== true || first === undefined) return;
+    if (first === undefined) return;
     const cells = placed.map(({ cell }) => cell);
     const read = (side: JoinSideName): Neighbour | null => {
       const reads = joined.reads[side];
