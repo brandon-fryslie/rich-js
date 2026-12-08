@@ -206,12 +206,16 @@ export interface Renderer {
 class DeclaredState {
   private pending: TerminalDeclaration[] = [];
   private committed: Committed = NOTHING_COMMITTED;
-  // The take's lasting changes, and where saving the terminal's title under
-  // the program's stands: not saved; saved, with the record that gives it
-  // back, held from the commit that first shows a title to the one that takes
-  // it away; or settled for the take, the push refused by those features or
-  // its write unfinished, so neither a push nor a pop is sent again.
-  private undos: UndoStack | null = null;
+  // The take's record of lasting changes, from `take` to the end of the
+  // hand-back, and none between takes: a title committed then fails loudly.
+  private taken: UndoStack | null = null;
+  // Where saving the terminal's title under the program's stands: not saved;
+  // saved, with the take's record that gives it back, from the commit that
+  // first shows a title to the one that takes it away; or settled for as long
+  // as this painter paints — the push refused, or its write unfinished. A
+  // fact about the terminal, not the take: taking the program's title away
+  // after a settled push leaves it shown, so a push in a later take would
+  // save the program's own title, and its pop would put that back.
   private titleSaved: Undo | "refused" | "unfinished" | undefined;
 
   constructor(
@@ -227,8 +231,7 @@ class DeclaredState {
 
   take(undos: UndoStack): void {
     this.pending = [];
-    this.undos = undos;
-    this.titleSaved = undefined;
+    this.taken = undos;
   }
 
   /**
@@ -240,11 +243,17 @@ class DeclaredState {
     this.pending = [];
   }
 
-  /** The frame's declarations committed, or `wanted`: `handBack` commits the empty state, so what a frame set is taken away. */
+  /**
+   * The frame's declarations committed, or `wanted`: `handBack` commits the
+   * empty state, so what a frame set is taken away. Returns the bytes for the
+   * painter to write with the frame. Saving the terminal's title is a lasting
+   * change, so its push is not among them: it is written through the take's
+   * record as it is made, ahead of them, which is what holds it there.
+   */
   commit<P extends keyof TerminalState>(wanted: Pick<TerminalState, P> = declaredState(this.pending.splice(0))): string {
     const features = this.featuresOf();
     const committed = commitTerminalState(this.committed, wanted, features);
-    this.saveTitle(committed.next.sent.title, features);
+    this.saveTitle(this.committed.sent.title, committed.next.sent.title, features);
     return this.written(committed, features);
   }
 
@@ -254,22 +263,27 @@ class DeclaredState {
   // under the same features. A push those features refuse stands for the
   // take: taking the title away sends nothing, so the program's stays shown,
   // and a later push would save it. Whether the title is saved is this one
-  // field's to say, read against the title the commit leaves shown.
-  private saveTitle(shown: string | undefined, features: TerminalFeatures): void {
+  // field's to say, read against the title the commit leaves shown; the title
+  // it was shown over says only when one is taken away.
+  private saveTitle(was: string | undefined, shown: string | undefined, features: TerminalFeatures): void {
     const saved = this.titleSaved;
-    if (typeof saved === "string") return;
     if (shown === undefined) {
-      saved?.undo();
-      this.titleSaved = undefined;
+      if (typeof saved === "object") {
+        saved.undo();
+        this.titleSaved = undefined;
+      } else if (saved !== undefined && was !== undefined) {
+        // [LAW:nothing-unseen] The pop not sent is a decision too.
+        features.onSend?.(notSent(TITLE_STACK.name, `not sent: the push that would have saved the terminal's title was ${saved}`));
+      }
       return;
     }
     if (saved !== undefined) return;
-    if (this.undos === null) throw new Error("DeclaredState: a title was committed to an output not taken");
+    if (this.taken === null) throw new Error("DeclaredState: a title was committed to an output not taken");
     const pop = { send: this.forOutput(pick(TITLE_STACK, "pop", features)), idempotent: false };
     // Settled until the push's write returns: one that throws leaves the
     // take's record attempted, its pop withheld, and no second push owed.
     this.titleSaved = "unfinished";
-    this.titleSaved = this.undos.make(this.forOutput(pick(TITLE_STACK, "push", features)), pop) ?? "refused";
+    this.titleSaved = this.taken.make(this.forOutput(pick(TITLE_STACK, "push", features)), pop) ?? "refused";
   }
 
   // [LAW:single-enforcer] What a decision is on this output: itself on a
@@ -295,15 +309,20 @@ class DeclaredState {
     return bytes;
   }
 
+  /** The empty state committed, and the take over, whether or not the commit returns. */
   handBack(): string {
-    return this.commit(EMPTY_TERMINAL_STATE);
+    try {
+      return this.commit(EMPTY_TERMINAL_STATE);
+    } finally {
+      this.taken = null;
+    }
   }
 
-  /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
+  /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. The take is over. */
   forget(): void {
     this.pending = [];
     this.committed = NOTHING_COMMITTED;
-    this.titleSaved = undefined;
+    this.taken = null;
   }
 }
 

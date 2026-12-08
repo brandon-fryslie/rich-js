@@ -28,7 +28,8 @@ function stack(throwing: Set<string> = new Set()): { undos: UndoStack; written: 
       if (throwing.has(bytes)) throw new Error(`write ${bytes}`);
       written.push(bytes);
     },
-    log: (decided) => logged.push(decided.bytes ?? `refused ${decided.feature}`),
+    // A decision whose write threw is logged with a `?`: its arrival is unknown.
+    log: (decided) => logged.push(decided.bytes === undefined ? `refused ${decided.feature}` : decided.reason.includes("whether it arrived is unknown") ? `${decided.bytes}?` : decided.bytes),
   });
   return { undos, written, logged };
 }
@@ -89,6 +90,13 @@ describe("an UndoStack", () => {
     expect(written).toEqual(["P", "p"]);
   });
 
+  it("makes no change once it is released, since nothing would undo it", () => {
+    const { undos, written } = stack();
+    releaseAll(undos);
+    expect(() => undos.make(sent("push", "P"), pop("p"))).toThrow("a take handed back makes no lasting change (push)");
+    expect(written).toEqual([]);
+  });
+
   describe("a write that throws", () => {
     // [LAW:behavior-not-structure] The same two failures for each kind of
     // undo: what the terminal is written afterwards, and what the log says of
@@ -102,7 +110,7 @@ describe("an UndoStack", () => {
       releaseAll(failingMake.undos);
       releaseAll(failingMake.undos);
       expect(failingMake.written).toEqual(afterwards);
-      expect(failingMake.logged).toEqual(loggedAfterwards);
+      expect(failingMake.logged).toEqual(["M?", ...loggedAfterwards]);
 
       const throwing = new Set(["u"]);
       const failingUndo = stack(throwing);
@@ -114,7 +122,7 @@ describe("an UndoStack", () => {
       releaseAll(failingUndo.undos);
       expect(change.state).toBe(settled);
       expect(failingUndo.written).toEqual(["M", ...afterwards]);
-      expect(failingUndo.logged).toEqual(["M", ...loggedAfterwards]);
+      expect(failingUndo.logged).toEqual(["M", "u?", ...loggedAfterwards]);
     });
   });
 });

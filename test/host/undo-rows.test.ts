@@ -152,7 +152,9 @@ describe("the title saved under the app's", () => {
     const { written, refused } = await learning(SESSIONS.kittyFromTmux);
     expect(written).not.toContain(TITLE_PUSH);
     expect(written).not.toContain(TITLE_POP);
-    expect(refused).toHaveLength(1);
+    // The push refused, then the pop not sent as the title is taken away at the stop.
+    expect(refused).toHaveLength(2);
+    expect(refused[1]).toContain("was refused");
   });
 
   it("is not saved late by a title set again after the refused one was taken away", async () => {
@@ -164,7 +166,36 @@ describe("the title saved under the app's", () => {
     });
     expect(written).not.toContain(TITLE_PUSH);
     expect(written).not.toContain(TITLE_POP);
-    expect(refused).toHaveLength(1);
+    // One push refused; a pop not sent each time a title is taken away.
+    expect(refused).toHaveLength(3);
+    expect(refused.slice(1).every((reason) => reason.includes("was refused"))).toBe(true);
+  });
+
+  it("is not saved late after a suspend, though the layer that refused the push was dropped before it", async () => {
+    const host = replayHost(SESSIONS.kittyFromTmux);
+    const pushes: string[] = [];
+    const onSend = (send: TerminalSend): void => {
+      if (send.feature === "title stack") pushes.push(send.bytes ?? "not sent");
+    };
+    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const done = app.run();
+    app.terminalFeatures = { ...app.terminalFeatures, onSend };
+    app.chrome = { title: "build" };
+    await tick();
+    app.terminalFeatures = { ...(await askTerminalIdentity(app))!, onSend };
+    await tick();
+    // The suspend leaves the app's title shown, so a push on the resume would save the app's own.
+    const suspended = app.suspend();
+    await tick();
+    host.resume();
+    await suspended;
+    app.chrome = { title: "again" };
+    await tick();
+    app.stop();
+    await done;
+    expect(host.output()).not.toContain(TITLE_PUSH);
+    expect(host.output()).not.toContain(TITLE_POP);
+    expect(pushes.every((sent) => sent === "not sent")).toBe(true);
   });
 
   it("is given back when the app's title is taken away, and saved again under the next", async () => {
@@ -197,8 +228,10 @@ describe("the title saved under the app's", () => {
     expect(written).not.toContain(TITLE_PUSH);
     expect(written).toContain(`${ESC}]2;test${ST}`);
     expect(written).not.toContain(TITLE_POP);
-    expect(withheld).toHaveLength(1);
+    // At the stop: withheld by the take's record, then not sent as the painter takes the title away.
+    expect(withheld).toHaveLength(2);
     expect(withheld[0]).toContain("did not finish");
+    expect(withheld[1]).toContain("was unfinished");
   });
 });
 

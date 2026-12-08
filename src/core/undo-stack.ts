@@ -69,9 +69,8 @@ class Change implements Undo {
   }
 
   /** Writes the change: held once its bytes are written. */
-  make(bytes: string): void {
-    this.output.write(bytes);
-    this._state.set("held");
+  make(made: TerminalSend): void {
+    this.send(made, "held");
   }
 
   undo(): void {
@@ -82,40 +81,56 @@ class Change implements Undo {
       return;
     }
     this._state.set("attempted");
-    if (this.undoing.send.bytes !== undefined) this.output.write(this.undoing.send.bytes);
-    this._state.set("undone");
-    this.output.log(this.undoing.send);
+    this.send(this.undoing.send, "undone");
+  }
+
+  // [LAW:nothing-unseen] Every decision is logged, its write's outcome
+  // included: one whose write threw is logged as of unknown arrival, so the
+  // log holds the attempt its undo is later decided for.
+  private send(decided: TerminalSend, after: UndoState): void {
+    try {
+      if (decided.bytes !== undefined) this.output.write(decided.bytes);
+    } catch (error) {
+      this.output.log({ ...decided, reason: `${decided.reason}; the write threw, so whether it arrived is unknown` });
+      throw error;
+    }
+    this._state.set(after);
+    this.output.log(decided);
   }
 }
 
 export class UndoStack {
   private readonly changes = new ListState<Change>();
+  private readonly released = new State(false);
 
   constructor(private readonly output: UndoOutput) {}
 
   /**
    * Makes a lasting change and records `undo`, decided with it. A change the
    * decision does not send holds nothing, and its decision is logged all the
-   * same.
+   * same. A take released makes no change: nothing would undo it.
    */
   make(made: TerminalSend, undo: UndoSend): Undo | undefined {
+    if (this.released.get()) throw new Error(`UndoStack: a take handed back makes no lasting change (${made.feature})`);
     if (made.bytes === undefined) {
       this.output.log(made);
       return undefined;
     }
     const change = new Change(this.output, undo);
     this.changes.push(change);
-    change.make(made.bytes);
-    this.output.log(made);
+    change.make(made);
     return change;
   }
 
   /**
    * One step per change, the last made first, as a stack is unwound: each
    * writes its change's undo while it is owed. For the caller to attempt every
-   * one whatever another throws.
+   * one whatever another throws. The first step ends the take, so a change
+   * an undo's send log asks for is refused; a step, not the listing, since a
+   * hand-back asked from inside a render lists its steps there and runs them
+   * between passes.
    */
   release(): (() => void)[] {
-    return [...this.changes.get()].reverse().map((change) => () => change.undo());
+    return [() => this.released.set(true), ...[...this.changes.get()].reverse().map((change) => () => change.undo())];
   }
 }

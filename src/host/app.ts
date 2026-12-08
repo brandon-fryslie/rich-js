@@ -61,7 +61,8 @@ import type { TerminalFeatures, TerminalSend } from "../core/terminal-capabiliti
 import { UndoStack, type Undo, type UndoSend } from "../core/undo-stack.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
-import { betweenPasses, fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
+import { attemptEach, raised } from "../core/attempt.js";
+import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
 import { refuseRenderWrite } from "../core/state.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
@@ -501,10 +502,10 @@ export class App implements FrameHost {
         // and code resumed after `run` would run inside it; what the hand-back
         // threw goes to the host, which reports it.
         if (ending === "ended") {
-          if (errors.length > 0) throw raised(errors);
+          if (errors.length > 0) throw raised(errors, "App: the app");
           return;
         }
-        if (errors.length > 0) return reject(raised(errors));
+        if (errors.length > 0) return reject(raised(errors, "App: the app"));
         resolve();
       };
     });
@@ -541,7 +542,7 @@ export class App implements FrameHost {
       // that rejection unheard.
       return ran.then(
         () => Promise.reject(late),
-        (first: unknown) => Promise.reject(raised([first, late])),
+        (first: unknown) => Promise.reject(raised([first, late], "App: the app")),
       );
     }
     return ran;
@@ -836,7 +837,7 @@ export class App implements FrameHost {
     // [LAW:no-silent-failure] An error after the app ended has no `run` left
     // to reject, so it is thrown to whoever raised it instead of dropped.
     if (phase === "idle" || phase === "stopped") {
-      if (errors.length > 0) throw raised(errors);
+      if (errors.length > 0) throw raised(errors, "App: the app");
       return;
     }
     this.pointer = pointerShape("default");
@@ -965,26 +966,3 @@ export class App implements FrameHost {
 
 /** How an app ended: stopped by itself — `stop`, or `fail` with its error — or ended by the program. */
 type Ending = "stopped" | "ended";
-
-// [LAW:no-silent-failure] Every step is attempted whatever an earlier one
-// threw, and what each threw is returned to be raised once all have run.
-// Between passes: an exit asked from a view is the app's own act, so the
-// withdraw it makes is not a write the view makes.
-function attemptEach(steps: readonly (() => void)[]): unknown[] {
-  return betweenPasses(() =>
-    steps.flatMap((step) => {
-      try {
-        step();
-        return [];
-      } catch (error) {
-        return [error];
-      }
-    }),
-  );
-}
-
-// One error as itself, several as one AggregateError holding each in the
-// order it was thrown — the frame's or `fail`'s first.
-function raised(errors: readonly unknown[]): unknown {
-  return errors.length === 1 ? errors[0] : new AggregateError(errors, `App: the app ended with ${errors.length} errors`);
-}

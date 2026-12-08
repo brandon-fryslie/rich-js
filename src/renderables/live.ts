@@ -30,6 +30,7 @@ import { Console } from "../core/console.js";
 import { Segment } from "../core/segment.js";
 import { FinalFrameRenderer, SurfaceRenderer, type FrameSource, type Renderer, type Screen } from "../core/paint.js";
 import { UndoStack } from "../core/undo-stack.js";
+import { attemptEach, raised } from "../core/attempt.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
@@ -165,17 +166,21 @@ export class Live implements FrameHost {
   stop(): void {
     const held = this._held.get();
     if (held === null) return;
-    // [LAW:no-silent-failure] A final frame that throws still propagates, and
-    // the terminal is handed back on the way out.
+    // [LAW:no-silent-failure] A final frame that throws still propagates, the
+    // terminal is handed back on the way out, and what the hand-back throws
+    // reaches the caller beside it, the frame's error first.
+    const errors: unknown[] = [];
     try {
       if (this._transient) {
         this._paint(() => []);
       } else {
         this.refresh();
       }
-    } finally {
-      this._release(held);
+    } catch (error) {
+      errors.push(error);
     }
+    errors.push(...attemptEach(this._release(held)));
+    if (errors.length > 0) throw raised(errors, "Live: the display");
   }
 
   update(view?: View, options?: { refresh?: boolean }): void {
@@ -241,8 +246,7 @@ export class Live implements FrameHost {
       try {
         this.refresh();
       } catch (error) {
-        this._release(held);
-        throw error;
+        throw raised([error, ...attemptEach(this._release(held))], "Live: the display");
       }
     });
     this._waking.set({ at, stop });
@@ -297,18 +301,18 @@ export class Live implements FrameHost {
     return kept;
   }
 
-  // [LAW:single-enforcer] The one way the terminal is handed back — the timer
-  // stopped, every lasting change the take made undone as it was decided (the
-  // title saved under one a frame declared among them), the cursor shown, the
-  // alternate screen left — whether `stop()` ran or a frame threw with no
-  // caller to run it.
-  private _release(held: Held): void {
-    held.region();
+  // [LAW:single-enforcer] The one list of steps that hands the terminal back
+  // — the region given up, the timer stopped, every lasting change the take
+  // made undone as it was decided (the title saved under one a frame declared
+  // among them), the cursor shown, the alternate screen left — whether
+  // `stop()` ran or a frame threw with no caller to run it. For the caller to
+  // attempt whole (`attemptEach`). The display is stopped as the list is
+  // made, so a step that re-enters finds nothing held.
+  private _release(held: Held): (() => void)[] {
+    const waking = this._waking.get();
     this._held.set(null);
-    this._waking.get()?.stop();
     this._waking.set(undefined);
-    for (const undo of held.take.release()) undo();
-    this._painter.handBack();
+    return [held.region, () => waking?.stop(), ...held.take.release(), () => this._painter.handBack()];
   }
 }
 
