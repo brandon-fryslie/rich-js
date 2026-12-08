@@ -158,7 +158,7 @@ export { caretMark } from "./core/style.js";
 export type { Attributes, CaretMark, CaretShape, Underline, UnderlineKind, ValidityInterval, StyleOptions, TextStyle, LayeredStyle } from "./core/style.js";
 export type { Attention, Chrome, NotificationClick, NotificationUrgency, PointerShape, SemanticMark, SessionStatus } from "./core/terminal-requests.js";
 export { declareCapabilities } from "./core/terminal-capabilities.js";
-export type { Evidence, Layer, LayerDeclaration, TerminalCapabilities, TerminalFeaturesOption, TerminalFeatures, TerminalPolicy, TerminalSend } from "./core/terminal-capabilities.js";
+export type { Arrival, Evidence, Layer, LayerDeclaration, SendLog, TerminalCapabilities, TerminalFeaturesOption, TerminalFeatures, TerminalPolicy, TerminalSend, TerminalWrite } from "./core/terminal-capabilities.js";
 
 export {
   Segment,

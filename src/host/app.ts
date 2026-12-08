@@ -53,13 +53,14 @@
 
 import { frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.js";
-import { attemptEach, raised } from "../core/attempt.js";
+import { attemptEach } from "../core/attempt.js";
+import { raised } from "../core/attempt-all.js";
 import { Console, type AppNotifyOptions, type ConsoleOptions, type RaisedNotification } from "../core/console.js";
 import { ExitStack, type Lasting, type Undo } from "../core/exit-stack.js";
 import { notificationClick, pointerShape, type Chrome, type NotificationClick, type ParsedPointerShape, type PointerShape } from "../core/terminal-requests.js";
 import { chromeState } from "../core/terminal-state.js";
 import { identifyTerminal, type TerminalIdentity } from "../core/terminal-identity.js";
-import { notSent, sender, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
+import { notSent, sender, sendLog, type SendOutput, type TerminalFeatures, type TerminalSend } from "../core/terminal-capabilities.js";
 import { Segment } from "../core/segment.js";
 import { SurfaceRenderer, type Surface } from "../core/paint.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
@@ -286,6 +287,10 @@ export class App implements FrameHost {
   // begins with, so no change is made on one its hand-back does not unwind.
   // An ask's answer acts only on the take that asked, since a hand-back can
   // run between the answer and its handler.
+  // [LAW:single-enforcer] Every decision the app writes to its host goes out
+  // here, then to one send log: the painter's frames and the take's lasting
+  // changes alike, so a log handler that writes is heard in byte order.
+  private readonly send: SendOutput = sender((bytes) => this.host.write(bytes), sendLog(() => this.console.terminalFeatures));
   private take: ExitStack = this.newTake();
   // What `change` keeps, made on every take until it is let go.
   private readonly kept = new Set<Kept>();
@@ -335,7 +340,7 @@ export class App implements FrameHost {
     this.console = this.drawingConsole();
     // The painter reads the features of the console that draws now, so what
     // `terminalFeatures` learns reaches the next commit.
-    this.painter = new SurfaceRenderer(options.surface, (bytes) => this.host.write(bytes), () => this.console.terminalFeatures, this.host.writesToTerminal);
+    this.painter = new SurfaceRenderer(options.surface, this.send, () => this.console.terminalFeatures, this.host.writesToTerminal);
   }
 
   /**
@@ -713,13 +718,14 @@ export class App implements FrameHost {
     return () => {
       refuseRenderWrite(undefined);
       this.kept.delete(kept);
-      kept.record?.undo();
+      if (kept.record !== undefined) this.take.undo(kept.record);
     };
   }
 
   // A kept change made on this take, under the features the app holds now.
-  // Its record is held as the take holds it, before the write, so a let-go
-  // reaches this take's whatever the write does.
+  // Its record is held as the take holds it, as the write is completed and
+  // before the log hears it, so a let-go reaches this take's whatever the
+  // write did.
   private make(kept: Kept): void {
     this.take.make(kept.decide(this.console.terminalFeatures), (record) => (kept.record = record));
   }
@@ -821,7 +827,7 @@ export class App implements FrameHost {
   // --- the terminal ---
 
   private newTake(): ExitStack {
-    return new ExitStack(sender((bytes) => this.host.write(bytes), (decided) => this.console.terminalFeatures.onSend?.(decided)));
+    return new ExitStack(this.send);
   }
 
   private enter(): void {

@@ -522,6 +522,31 @@ describe("an exit asked from the send log", () => {
     expect(out.indexOf(TITLE_PUSH)).toBeLessThan(out.indexOf(TITLE_POP));
   });
 
+  it("at a frame's first send is heard after the rest of that frame's sends, so the log hears every send in the order its bytes went out", async () => {
+    const host = scriptedHost();
+    const heard: string[] = [];
+    const log = exitOnSend(() => app.stop());
+    const features = { ...log.features, onSend: (send: TerminalSend) => {
+      if (send.bytes !== undefined) heard.push(send.bytes);
+      log.features.onSend();
+    } };
+    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), terminalFeatures: features, view: counted(() => {}) });
+    app.chrome = { title: "build" };
+    log.arm();
+    await app.run();
+    const out = host.output();
+    // The hand-back's pop is heard, and after the frame's own title.
+    expect(heard).toContain(TITLE_POP);
+    expect(heard.indexOf(`${ESC}]2;build${ST}`)).toBeLessThan(heard.indexOf(TITLE_POP));
+    // Each send heard is found in the output after the one heard before it.
+    let from = 0;
+    for (const bytes of heard) {
+      const at = out.indexOf(bytes, from);
+      expect(at, JSON.stringify(bytes)).toBeGreaterThanOrEqual(from);
+      from = at + bytes.length;
+    }
+  });
+
   it("that throws at a frame's first send fails the app with it, the terminal handed back once with nothing of the frame after", async () => {
     const host = scriptedHost();
     const failed = new Error("from the send log");

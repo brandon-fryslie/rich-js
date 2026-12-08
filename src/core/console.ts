@@ -10,7 +10,7 @@ import { textOrderOf, type TextOrder } from "./text-order.js";
 import { identifyTerminal } from "./terminal-identity.js";
 import { ATTENTION, BELL, CLIPBOARD, NOTIFICATION, NOTIFICATION_CLOSE, POINTER, SEMANTIC_MARK, TITLE, parseAttention, parseMark, parseNotification, pointerShape, type Attention, type NotificationUrgency, type PointerShape, type SemanticMark } from "./terminal-requests.js";
 import { underlineSupport } from "./style-effects.js";
-import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sender, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
+import { decisionWrite, heldLayers, inferCapabilities, notSent, pick, plainWrite, sendLog, sender, type SendLog, type SendOutput, type TerminalFeaturesOption, type TerminalFeature, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import type { ColorSystemName, OutputTarget } from "./color.js";
 import type { Env } from "./env.js";
 import type { TerminalColors, TerminalTheme } from "./color.js";
@@ -437,9 +437,10 @@ export class Console {
   private readonly _isTerminal: boolean;
   private readonly _attended: boolean;
   private readonly _features: TerminalFeatures;
-  // Everything this console writes goes out here, then to the send log: what
+  // Everything this console writes goes out here, then to its send log: what
   // it prints, a live frame's repaint around it, and every request it makes.
-  private readonly _send: SendOutput = sender((bytes) => void this.file.write(bytes), (logged) => this._features.onSend?.(logged));
+  private readonly _log: SendLog = sendLog(() => this._features);
+  private readonly _send: SendOutput = sender((bytes) => void this.file.write(bytes), this._log);
   private readonly _interactive: boolean;
   private readonly _file: ConsoleSink | undefined;
   // [LAW:one-source-of-truth] The resolved output stream, not the `stderr`
@@ -563,8 +564,17 @@ export class Console {
     return this._features;
   }
 
-  // [LAW:one-source-of-truth] Output target lookup matches `_write`'s:
-  // explicit `file` wins, otherwise `defaultSink` returns the bound stream
+  /**
+   * This console's send log: what a live display writes to `file` is heard
+   * here, so the log hears the console's writes and the display's in the
+   * order they went out, a log handler's own included.
+   */
+  get sendLog(): SendLog {
+    return this._log;
+  }
+
+  // [LAW:one-source-of-truth] The one output target lookup, which every
+  // write this console sends reads: explicit `file` wins, otherwise `defaultSink` returns the bound stream
   // (or throws clearly when the environment has none). Exposed
   // so renderables that bypass the segment pipeline (e.g. Live's raw control
   // sequences) still write to the caller's configured stream. Return type is

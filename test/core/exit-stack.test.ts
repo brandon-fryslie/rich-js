@@ -1,6 +1,6 @@
 /**
- * Contract of a lasting change's record and of `ExitStack`: a change is
- * written and then held, its undo is the one decided with it, written once and
+ * Contract of a lasting change's record, of `ExitStack`, and of the road
+ * their writes take to the send log: a change is written and then held, its undo is the one decided with it, written once and
  * the last made first; a write that throws leaves the record `attempted` and
  * is logged as of unknown arrival; an attempted record's undo is written only
  * if it is idempotent, and otherwise withheld and logged once as not sent.
@@ -11,12 +11,15 @@
 
 import { describe, expect, it } from "vitest";
 
-import { notSent, sender, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, notSent, sendLog, sender, type TerminalFeatures, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { ExitStack, makeLasting, type Lasting, type Undo } from "../../src/core/exit-stack.js";
 
 const sent = (feature: string, bytes: string): TerminalSend => ({ feature, bytes, reason: "test", wrapped: false });
 const pushed = (made: string, undo: string): Lasting => ({ made: sent("push", made), undo: { send: sent("pop", undo), idempotent: false } });
 const raised = (made: string, undo: string): Lasting => ({ made: sent("raise", made), undo: { send: sent("close", undo), idempotent: true } });
+
+// A send log that hands each decision to `onSend`.
+const logTo = (onSend: (decided: TerminalSend) => void) => sendLog((): TerminalFeatures => ({ capabilities: declareCapabilities([], "other"), policy: "strict", layers: [], onSend }));
 
 // An output that records every write and every logged decision, and throws
 // on the bytes it is told to while `throwing` holds them. A logged decision
@@ -33,9 +36,16 @@ function output(throwing: Set<string> = new Set()) {
         if (throwing.has(bytes)) throw new Error(`write ${bytes}`);
         written.push(bytes);
       },
-      (decided) => void logged.push(decided.bytes === undefined ? `not sent ${decided.feature}` : decided.arrival === "unknown" ? `${decided.bytes}?` : decided.bytes),
+      logTo((decided) => void logged.push(decided.bytes === undefined ? `not sent ${decided.feature}` : decided.arrival === "unknown" ? `${decided.bytes}?` : decided.bytes)),
     ),
   };
+}
+
+// `lasting` made through `out`: the record it was held with, if any.
+function made(out: ReturnType<typeof output>, lasting: Lasting): Undo | undefined {
+  let held: Undo | undefined;
+  out.send(makeLasting(lasting, (record) => (held = record)));
+  return held;
 }
 
 const unwound = (stack: ExitStack): void => stack.unwind().forEach((step) => step());
@@ -43,37 +53,44 @@ const unwound = (stack: ExitStack): void => stack.unwind().forEach((step) => ste
 describe("a lasting change's record", () => {
   it("is held once written, and its undo is written once and logged after its write", () => {
     const out = output();
-    const record = makeLasting(out.send, pushed("P", "p"), () => {})!;
+    const record = made(out, pushed("P", "p"))!;
     expect(record.state).toBe("held");
-    record.undo();
-    record.undo();
+    out.send(record.undo());
+    out.send(record.undo());
     expect(record.state).toBe("undone");
     expect(out.written).toEqual(["P", "p"]);
     expect(out.logged).toEqual(["P", "p"]);
   });
 
-  it("is not made where its decision sends nothing, and the decision is logged", () => {
+  it("does not exist until the write that makes it is sent, and an undo never sent leaves it owed", () => {
     const out = output();
     let held: Undo | undefined;
-    expect(makeLasting(out.send, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false } }, (record) => (held = record))).toBeUndefined();
+    const write = makeLasting(pushed("P", "p"), (record) => (held = record));
     expect(held).toBeUndefined();
+    out.send(write);
+    held!.undo();
+    expect(held!.state).toBe("held");
+    expect(out.written).toEqual(["P"]);
+  });
+
+  it("is not made where its decision sends nothing, and the decision is logged", () => {
+    const out = output();
+    expect(made(out, { made: notSent("push", "refused"), undo: { send: sent("pop", "p"), idempotent: false } })).toBeUndefined();
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
 
   it("is not made where its undo sends nothing, since it would stand after the program ends, and the send log says why", () => {
     const out = output();
-    let held: Undo | undefined;
-    expect(makeLasting(out.send, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } }, (record) => (held = record))).toBeUndefined();
-    expect(held).toBeUndefined();
+    expect(made(out, { made: sent("push", "P"), undo: { send: notSent("pop", "refused"), idempotent: false } })).toBeUndefined();
     expect(out.written).toEqual([]);
     expect(out.logged).toEqual(["not sent push"]);
   });
 
-  it("is handed to whoever holds it before the write, so a write that throws leaves it held by them, attempted", () => {
+  it("is handed to whoever holds it as the write ends, so a write that throws leaves it held by them, attempted", () => {
     const out = output(new Set(["P"]));
     let held: Undo | undefined;
-    expect(() => makeLasting(out.send, pushed("P", "p"), (record) => (held = record))).toThrow("write P");
+    expect(() => out.send(makeLasting(pushed("P", "p"), (record) => (held = record)))).toThrow("write P");
     expect(held?.state).toBe("attempted");
     expect(out.logged).toEqual(["P?"]);
   });
@@ -89,9 +106,9 @@ describe("a lasting change's record", () => {
       // The make's write throws.
       const failingMake = output(new Set(["M"]));
       let record: Undo | undefined;
-      expect(() => makeLasting(failingMake.send, lasting("M", "u"), (held) => (record = held))).toThrow("write M");
-      record!.undo();
-      record!.undo();
+      expect(() => failingMake.send(makeLasting(lasting("M", "u"), (held) => (record = held)))).toThrow("write M");
+      failingMake.send(record!.undo());
+      failingMake.send(record!.undo());
       expect(record!.state).toBe(settled);
       expect(failingMake.written).toEqual(afterwards);
       expect(failingMake.logged).toEqual(["M?", ...loggedAfterwards]);
@@ -99,13 +116,13 @@ describe("a lasting change's record", () => {
       // The undo's own write throws.
       const throwing = new Set(["u"]);
       const failingUndo = output(throwing);
-      const made = makeLasting(failingUndo.send, lasting("M", "u"), () => {})!;
-      expect(() => made.undo()).toThrow("write u");
-      expect(made.state).toBe("attempted");
+      const kept = made(failingUndo, lasting("M", "u"))!;
+      expect(() => failingUndo.send(kept.undo())).toThrow("write u");
+      expect(kept.state).toBe("attempted");
       throwing.clear();
-      made.undo();
-      made.undo();
-      expect(made.state).toBe(settled);
+      failingUndo.send(kept.undo());
+      failingUndo.send(kept.undo());
+      expect(kept.state).toBe(settled);
       expect(failingUndo.written).toEqual(["M", ...afterwards]);
       expect(failingUndo.logged).toEqual(["M", "u?", ...loggedAfterwards]);
     });
@@ -120,13 +137,13 @@ describe("a send whose write throws", () => {
       () => {
         throw write;
       },
-      () => {
+      logTo(() => {
         throw log;
-      },
+      }),
     );
     let thrown: unknown;
     try {
-      makeLasting(throwing, pushed("P", "p"), () => {});
+      throwing(makeLasting(pushed("P", "p"), () => {}));
     } catch (error) {
       thrown = error;
     }
@@ -135,14 +152,48 @@ describe("a send whose write throws", () => {
   });
 });
 
+describe("the send log", () => {
+  it("hears every decision a write carried when the handler throws at one, and raises what it threw", () => {
+    const heard: string[] = [];
+    const thrown = new Error("onSend");
+    const send = sender(
+      () => {},
+      logTo((decided) => {
+        heard.push(decided.feature);
+        if (decided.feature === "a") throw thrown;
+      }),
+    );
+    expect(() => send({ bytes: "abc", decisions: [sent("a", "a"), sent("b", "b"), sent("c", "c")], completed: () => {} })).toThrow(thrown);
+    expect(heard).toEqual(["a", "b", "c"]);
+  });
+
+  it("hears a write a handler makes after the rest of the write it was hearing, in the order the bytes went out", () => {
+    const written: string[] = [];
+    const heard: string[] = [];
+    const send = sender(
+      (bytes) => void written.push(bytes),
+      logTo((decided) => {
+        heard.push(decided.feature);
+        // A handler that writes as it hears the first decision: the app's
+        // hand-back, started from the log.
+        if (decided.feature === "a") send({ bytes: "X", decisions: [sent("x", "X")], completed: () => {} });
+      }),
+    );
+    send({ bytes: "ab", decisions: [sent("a", "a"), sent("b", "b")], completed: () => {} });
+    expect(written).toEqual(["ab", "X"]);
+    expect(heard).toEqual(["a", "b", "x"]);
+  });
+});
+
 describe("an ExitStack", () => {
   it("unwinds every record still owed, the last made first, and one undone early is not written again", () => {
     const out = output();
     const stack = new ExitStack(out.send);
     stack.make(pushed("A", "a"));
-    const b = stack.make(pushed("B", "b"))!;
+    let b: Undo | undefined;
+    stack.make(pushed("B", "b"), (record) => (b = record));
     stack.make(pushed("C", "c"));
-    b.undo();
+    stack.undo(b!);
     unwound(stack);
     expect(out.written).toEqual(["A", "B", "C", "b", "c", "a"]);
   });
@@ -153,13 +204,14 @@ describe("an ExitStack", () => {
       sender(
         (bytes) => void written.push(bytes),
         // A send log that hands the terminal back as the push is logged.
-        (decided) => {
+        logTo((decided) => {
           if (decided.bytes === "P") unwound(stack);
-        },
+        }),
       ),
     );
-    const record = stack.make(pushed("P", "p"))!;
-    expect(record.state).toBe("undone");
+    let record: Undo | undefined;
+    stack.make(pushed("P", "p"), (held) => (record = held));
+    expect(record!.state).toBe("undone");
     expect(written).toEqual(["P", "p"]);
   });
 });
