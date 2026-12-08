@@ -184,6 +184,7 @@ export class Oklch {
     if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) {
       throw new RangeError(`Oklch.alpha must be a finite number in [0,1]; got ${alpha}`);
     }
+    this.#lab = labOf(c, h);
   }
 
   /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
@@ -240,7 +241,9 @@ export class Oklch {
     if (!Number.isFinite(luminance) || !Number.isFinite(hueShift)) throw new RangeError("luminance and hue shift must be finite");
     // The bracket consumes coordinates by value. An opaque sample with the
     // same bytes can use them without registering another transient object.
-    const from = color.alpha === 1 ? Oklch.coordinatesOf(color) : Oklch.fromRgba(color);
+    const from = color.alpha === 1
+      ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => coordinates.get(color, Oklch.convert))
+      : Oklch.fromRgba(color);
     const [cos, sin] = labOf(1, from.h + hueShift);
     const raw = linearRgb(from.l, from.c, cos, sin);
     const y = clamp01(luminance);
@@ -383,16 +386,16 @@ export class Oklch {
    * Symmetric and pure.
    */
   deltaE(other: Oklch): number {
-    const [a, b] = measuredLab.get(this, cartesianOf);
-    const [otherA, otherB] = measuredLab.get(other, cartesianOf);
+    const [a, b] = this.#lab;
+    const [otherA, otherB] = other.#lab;
     return Math.hypot(this.l - other.l, a - otherA, b - otherB);
   }
+
+  // A palette compares this colour with every candidate, reading the same
+  // Cartesian coordinates each time.
+  readonly #lab: readonly [number, number];
 }
 
-// Palette matching compares one color with many entries. A light sampled
-// directly into RGB never asks for this coordinate pair.
-const cartesianOf = ({ c, h }: Oklch) => labOf(c, h);
-const measuredLab = new WeakMemo<readonly [number, number], Oklch>();
 const opaqueCoordinates = new Memo<Oklch, number>();
 const coordinates = new WeakMemo<Oklch, ColorRgba>();
 
