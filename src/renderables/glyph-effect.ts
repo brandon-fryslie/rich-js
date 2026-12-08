@@ -54,6 +54,7 @@
 
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
+import { Memo, WeakMemo } from "../core/memo.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
@@ -128,7 +129,7 @@ export class Reglyphed implements Renderable, Measurable {
     const { placed, cells } = placeGlyphs(segments, this.key);
     const animation = this.effect({ cells, asciiOnly: options.asciiOnly === true });
     const frame = shownAt(animation, this._t, options);
-    const shown = showGlyphs(placed, frame.value);
+    const shown = showGlyphs(placed, frame.value, this.effect);
     options.onReads?.(this._t, this.key, validityOver(cells.length > 0, frame, this._t));
     return segments.map((segment, i) => (shown[i]!.every((text, j) => text === placed[i]![j]!.glyph) ? segment : new Segment(shown[i]!.join(""), segment.style)));
   }
@@ -202,9 +203,9 @@ function placeGlyphs(segments: readonly Segment[], key: string): { placed: Place
 }
 
 /** What `frame` shows for each placed glyph, held to the contract (`shows`, `standsApart`). */
-function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFrame): string[][] {
+function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFrame, effect: GlyphEffect): string[][] {
   const shown = placed.map((glyphs) => glyphs.map(({ glyph, cell }) => (cell === undefined ? glyph : shows(frame, cell))));
-  standsApart(placed.flat(), shown.flat());
+  standsApart(placed.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
 
@@ -224,7 +225,7 @@ function showGlyphs(placed: readonly (readonly PlacedGlyph[])[], frame: GlyphFra
  */
 export function reglyphText(text: RichText, effect: GlyphEffect, options: { readonly key: string; readonly asciiOnly: boolean }): Animation<RichText> {
   const { placed, cells } = placeGlyphs([new Segment(text.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame) => rewritten(text, placed[0]!, showGlyphs(placed, frame)[0]!));
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame) => rewritten(text, placed[0]!, showGlyphs(placed, frame, effect)[0]!));
 }
 
 /**
@@ -278,6 +279,9 @@ function shows(frame: GlyphFrame, cell: GlyphCell): string {
   return text;
 }
 
+// A looping glyph effect repeatedly draws the same short strings at its seams.
+const seamCounts = new WeakMemo<Memo<number>, GlyphEffect>();
+
 /**
  * Every text `frame` changed, in `shown`, stands apart from the texts beside
  * it on its line: joined to them, it splits into as many grapheme clusters as
@@ -289,8 +293,9 @@ function shows(frame: GlyphFrame, cell: GlyphCell): string {
  * by seam, so a child that splits a cluster across its own segments is drawn
  * as it drew it, whatever becomes of the glyph its mark sits on.
  */
-function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[]): void {
-  const fuse = (left: string, right: string): boolean => graphemes(left + right).length < graphemes(left).length + graphemes(right).length;
+function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[], counts: Memo<number>): void {
+  const count = (text: string): number => counts.get(text, (value) => graphemes(value).length);
+  const fuse = (left: string, right: string): boolean => count(left + right) < count(left) + count(right);
   // Whether the text at `i` fuses across its left seam and across its right.
   const seams = (texts: (j: number) => string, i: number): readonly boolean[] => {
     // A line break is no cell, and nothing joins across it.
