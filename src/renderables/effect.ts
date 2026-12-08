@@ -271,7 +271,6 @@ interface ColorDrawing {
   readonly neighbours: Neighbours;
   readonly drawn: Drawn;
   readonly anyCell: boolean;
-  readonly animation: Animation<EffectFrame>;
 }
 const colorDrawings = new WeakMemo<DrawingMemo<ColorDrawing>, TerminalColors>();
 
@@ -319,9 +318,9 @@ export class Recolored implements Renderable, Measurable {
       const neighbours = neighboursOf(walked, depth, terminal);
       const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
       const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined));
-      return { walked, neighbours, drawn, anyCell, animation: this.effect(drawn) };
+      return { walked, neighbours, drawn, anyCell };
     });
-    const shown = shownAt(prepared.animation, this._t, options);
+    const shown = shownAt(this.effect(prepared.drawn), this._t, options);
     options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
     return this._recolored(current, prepared.walked, prepared.neighbours, shown.value, prepared.drawn);
   }
