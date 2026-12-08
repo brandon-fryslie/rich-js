@@ -16,6 +16,7 @@
 
 import { NodeTerminalHost } from "../../src/node/terminal-host.js";
 import { App, askTerminalIdentity } from "../../src/host/index.js";
+import { PALETTE, PALETTE_POP } from "../../src/core/terminal-requests.js";
 import {
   CATPPUCCIN_MOCHA,
   DRACULA,
@@ -48,7 +49,7 @@ const THEMES = [
 let shown = 0;
 let lastWord = "nothing sent yet";
 const onSend = (send: TerminalSend): void => {
-  if (send.feature.startsWith("palette")) lastWord = send.bytes === undefined ? send.reason : `${send.feature} sent`;
+  if (send.feature === PALETTE.name || send.feature === PALETTE_POP.name) lastWord = send.bytes === undefined ? send.reason : `${send.feature} sent`;
 };
 
 // Each slot drawn in the terminal's own color for it, so it follows the palette.
@@ -66,7 +67,7 @@ const app = new App({
     onSend,
   },
   view: () => {
-    const held = THEMES.find(([, theme]) => app.terminal === theme);
+    const held = THEMES.find(([, theme]) => app.palette === theme);
     const body = RichText.assemble([
       swatches(),
       `\n\npalette  ${held === undefined ? "the terminal's own" : held[0]}\n`,
@@ -86,7 +87,6 @@ const choose = (next: number | undefined): void => {
     shown = next;
     letGo = app.setPalette(THEMES[shown]![1]);
   }
-  app.refresh();
 };
 app.onKey((press) => {
   if (press.key === "space") choose((shown + 1) % THEMES.length);

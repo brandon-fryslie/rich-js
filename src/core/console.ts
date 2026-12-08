@@ -892,7 +892,8 @@ export class Console {
 
   // [LAW:single-enforcer] Every request this console makes of the terminal is
   // decided here: it reaches whoever is at the terminal and no one else.
-  // Protected, so the console an app draws on decides its lasting changes here too.
+  // Protected, so the console an app draws on decides every lasting change
+  // the app keeps here too.
   protected decideRequest<A>(feature: TerminalFeature<A>, value: A): TerminalSend {
     return !this._attended
       ? notSent(feature.name, "not sent: no one is at a terminal")

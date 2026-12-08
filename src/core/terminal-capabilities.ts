@@ -466,3 +466,10 @@ export function pick<A>(feature: TerminalFeature<A>, value: A, features: Pick<Te
   }
   return notSent(feature.name, `fallback: ${refusals.join("; ")}`);
 }
+
+/**
+ * A request decided as whoever sends it decides: `pick` under its features,
+ * behind its own gate — a console sends nothing where no one is at a
+ * terminal, or where its output is captured.
+ */
+export type DecideRequest = <A>(feature: TerminalFeature<A>, value: A) => TerminalSend;

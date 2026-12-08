@@ -16,7 +16,7 @@ import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { RichText } from "../../src/core/text.js";
 import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
-import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, type TerminalFeature, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
@@ -40,6 +40,12 @@ const PALETTE_COLORS = new TerminalColors(new ColorRgba(0, 0, 0), new ColorRgba(
 
 const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, reason: "test", wrapped: false });
 
+// A change only kitty takes, and only with nothing between.
+const KITTY_ONLY: TerminalFeature<string> = {
+  name: "kitty change",
+  encodings: [{ name: "T", terminals: ["kitty"], failure: "ignored", routes: { tmux: "impossible", screen: "impossible", zellij: "impossible", editor: "impossible" }, encode: (sign) => `${ESC}[K${sign}` }],
+};
+
 // An app with one more kind of lasting change than the library makes: the
 // fourth row, made through the one door a new kind goes through, and a view
 // that can stop the app from inside a frame.
@@ -50,6 +56,10 @@ class TestApp extends App {
 
   lastingChange(): () => void {
     return this.change(() => ({ made: sent(`${ESC}[T+`), undo: { send: sent(`${ESC}[T-`), idempotent: false } }));
+  }
+
+  kittyChange(): () => void {
+    return this.change((request) => ({ made: request(KITTY_ONLY, "+"), undo: { send: request(KITTY_ONLY, "-"), idempotent: false } }));
   }
 }
 
@@ -157,6 +167,30 @@ describe("every lasting change an app makes", () => {
     const before = host.output();
     expect(() => app.lastingChange()).toThrow("App.change: a stopped app has handed its terminal back for good");
     expect(host.output()).toBe(before);
+  });
+
+  it("decides a kept change through the app's console, which sends nothing where no one is at a terminal", async () => {
+    const host = { ...scriptedHost({ cols: 20, rows: 4 }), writesToTerminal: false } as ScriptedHost;
+    const { app, done } = start(host);
+    app.kittyChange();
+    app.stop();
+    await done;
+    expect(host.output()).not.toContain(`${ESC}[K`);
+  });
+
+  it("makes a kept change the features refused once features that take it are learned, and undoes it once", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host, { terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
+    app.kittyChange();
+    expect(host.output()).not.toContain(`${ESC}[K+`);
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    expect(count(host.output(), `${ESC}[K+`)).toBe(1);
+    // Learned again, the change already made stands: it is not made twice.
+    app.terminalFeatures = { ...app.terminalFeatures, ...kitty };
+    expect(count(host.output(), `${ESC}[K+`)).toBe(1);
+    app.stop();
+    await done;
+    expect(count(host.output(), `${ESC}[K-`)).toBe(1);
   });
 });
 

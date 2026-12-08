@@ -1,8 +1,8 @@
 /**
  * Contract of the palette an app pushes onto its terminal (`App.setPalette`):
  * what the terminal receives and when, what the send log says where it is
- * refused, and that the colors the app reports and draws against are the
- * palette exactly while the terminal holds it. Every way out pops it: that is
+ * refused, and that the palette the app reports and draws against is the
+ * one the terminal holds, beside the program's own word about its terminal. Every way out pops it: that is
  * a row of test/host/undo-rows.test.ts, which runs each row through each exit.
  *
  * [LAW:behavior-not-structure] Driven through an `App` on a scripted or
@@ -16,6 +16,7 @@ import { askTerminalIdentity } from "../../src/host/terminal-version.js";
 import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
 import { RichText } from "../../src/core/text.js";
 import { declareCapabilities, type TerminalFeatures, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { PALETTE, PALETTE_POP } from "../../src/core/terminal-requests.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import type { Renderable } from "../../src/core/protocol.js";
 import { fakeClock } from "../core/fake-clock.js";
@@ -40,7 +41,7 @@ const kitty: Partial<TerminalFeatures> = { capabilities: declareCapabilities([],
 function start(host: ScriptedHost, options: Partial<AppOptions> = {}, view: Renderable = new RichText("hi")) {
   const decided: TerminalSend[] = [];
   const onSend = (send: TerminalSend): void => {
-    if (send.feature.startsWith("palette")) decided.push(send);
+    if (send.feature === PALETTE.name || send.feature === PALETTE_POP.name) decided.push(send);
   };
   const terminalFeatures = { ...kitty, ...options.terminalFeatures, onSend };
   const app = new App({ host, surface: "alternate", clock: fakeClock(0), view, terminal: PROGRAMS, ...options, terminalFeatures });
@@ -127,7 +128,7 @@ describe("a palette an app pushes onto its terminal", () => {
     letGo();
     app.setPalette(DAWN);
     expect(count(host.output(), PUSH)).toBe(2);
-    expect(app.terminal).toBe(DAWN);
+    expect(app.palette).toBe(DAWN);
     app.stop();
     await done;
   });
@@ -144,7 +145,7 @@ describe("a palette an app pushes onto its terminal", () => {
     const done = run();
     app.setPalette(DUSK);
     expect(host.output()).not.toContain("30001");
-    expect(app.terminal).toBe(PROGRAMS);
+    expect(app.palette).toBeUndefined();
     expect(decided.map((send) => send.bytes)).toEqual([undefined]);
     expect(decided[0]!.reason).toContain(why);
     app.stop();
@@ -159,30 +160,30 @@ describe("a palette an app pushes onto its terminal", () => {
     expect(host.output()).not.toContain(PUSH);
     app.terminalFeatures = (await askTerminalIdentity(app))!;
     expect(count(host.output(), PUSH)).toBe(1);
-    expect(app.terminal).toBe(DUSK);
+    expect(app.palette).toBe(DUSK);
     app.stop();
     await done;
     expect(count(host.output(), POP)).toBe(1);
   });
 
-  it("is the colors the app reports while the terminal holds it, and the program's otherwise", async () => {
+  it("is the palette the app reports exactly while the terminal holds it, beside the program's own word about its terminal", async () => {
     const host = scriptedHost();
     const { app, run } = start(host);
     const done = run();
     const letGo = app.setPalette(DUSK);
-    expect(app.terminal).toBe(DUSK);
-    // The program's word about its terminal changes nothing shown while the palette is.
-    const later = new TerminalColors(new ColorRgba(1, 2, 3), new ColorRgba(4, 5, 6), STANDARD_TABLE);
-    app.terminal = later;
-    expect(app.terminal).toBe(DUSK);
+    expect(app.palette).toBe(DUSK);
+    // The program's word is its own: read and set back, it is still the program's.
+    app.terminal = app.terminal;
+    expect(app.terminal).toBe(PROGRAMS);
     void app.suspend();
     await tick();
-    expect(app.terminal).toBe(later);
+    expect(app.palette).toBeUndefined();
     host.resume();
     await tick();
-    expect(app.terminal).toBe(DUSK);
+    expect(app.palette).toBe(DUSK);
     letGo();
-    expect(app.terminal).toBe(later);
+    expect(app.palette).toBeUndefined();
+    expect(app.terminal).toBe(PROGRAMS);
     app.stop();
     await done;
   });
@@ -200,14 +201,17 @@ describe("a palette an app pushes onto its terminal", () => {
     const { app, run } = start(host, {}, view);
     const done = run();
     await tick();
-    app.setPalette(DUSK);
+    const letGo = app.setPalette(DUSK);
     await tick();
     expect(painted.at(-1)).toEqual([DUSK]);
+    letGo();
+    await tick();
+    expect(painted.at(-1)).toEqual([PROGRAMS]);
     app.stop();
     await done;
   });
 
-  it("is refused from inside a frame, set or let go, and nothing is written", async () => {
+  it("is refused from inside a frame, set or let go: nothing is written and it is still held", async () => {
     const host = scriptedHost();
     let inView: (() => void) | undefined;
     const thrown: unknown[] = [];
@@ -235,32 +239,33 @@ describe("a palette an app pushes onto its terminal", () => {
     expect(thrown.every((error) => error instanceof RenderWriteError)).toBe(true);
     expect(count(host.output(), PUSH)).toBe(1);
     expect(host.output()).not.toContain(POP);
+    expect(app.palette).toBe(DUSK);
     app.stop();
     await done;
     expect(count(host.output(), POP)).toBe(1);
   });
 
-  it("whose push write threw is not set: another is taken, and the first's pop is withheld at exit and logged", async () => {
+  it("whose push write threw is not set: its pop is withheld at once and logged, and another is taken", async () => {
     const base = scriptedHost();
     let failing = true;
     const host: ScriptedHost = { ...base, write: (data) => (failing && String(data).includes(PUSH) ? (failing = false, (() => { throw new Error("EPIPE"); })()) : base.write(data)) };
     const { app, decided, run } = start(host);
     const done = run();
     expect(() => app.setPalette(DUSK)).toThrow("EPIPE");
-    expect(app.terminal).toBe(PROGRAMS);
+    expect(app.palette).toBeUndefined();
+    expect(decided.at(-1)!.reason).toContain("did not finish");
     app.setPalette(DAWN);
-    expect(app.terminal).toBe(DAWN);
+    expect(app.palette).toBe(DAWN);
     app.stop();
     await done;
     expect(count(base.output(), POP)).toBe(1);
-    expect(decided.at(-1)!.reason).toContain("did not finish");
   });
 
-  it("whose log handler threw on the push is still held: the app reports it, refuses another, and pops it at exit", async () => {
+  it("whose log handler threw on the push is not set: it is popped at once, and another is taken", async () => {
     const host = scriptedHost();
     let failing = true;
     const onSend = (send: TerminalSend): void => {
-      if (failing && send.feature === "palette") {
+      if (failing && send.feature === PALETTE.name) {
         failing = false;
         throw new Error("log down");
       }
@@ -268,10 +273,11 @@ describe("a palette an app pushes onto its terminal", () => {
     const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi"), terminal: PROGRAMS, terminalFeatures: { ...kitty, onSend } });
     const done = app.run();
     expect(() => app.setPalette(DUSK)).toThrow("log down");
-    expect(app.terminal).toBe(DUSK);
-    expect(() => app.setPalette(DAWN)).toThrow("a palette is already set");
+    expect(count(host.output(), POP)).toBe(1);
+    expect(app.palette).toBeUndefined();
+    app.setPalette(DAWN);
     app.stop();
     await done;
-    expect(count(host.output(), POP)).toBe(1);
+    expect(count(host.output(), POP)).toBe(2);
   });
 });

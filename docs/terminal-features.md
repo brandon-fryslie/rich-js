@@ -207,7 +207,10 @@ An `App` on kitty can push a theme onto the terminal itself with
 `app.setPalette(colors)`: the sixteen ANSI colors, the foreground and the
 background. The terminal then draws in them, and so does every program it
 starts, a shell the app suspends to included. While the terminal holds the
-palette, `app.terminal` is those colors and every frame is drawn against them.
+palette, `app.palette` is those colors and every frame is drawn against them;
+`app.terminal` stays the colors the program says its terminal has. A terminal
+asked for its colors (`terminalColors`) while it holds the palette answers
+with the palette's, so ask before setting one or after letting it go.
 A `TerminalTheme`, a bundled one among them, is such a set of colors.
 
 ```ts silent
@@ -223,8 +226,8 @@ The palette goes onto kitty's color stack (OSC 30001, then OSC 4, 10 and 11),
 and the pop (OSC 30101) gives the terminal its own colors back. Like a change
 made through `change`, it is pushed each time the app takes the terminal: at
 `run`, or then if it was set before, and again on each resume. It is popped on
-every way out: a stop, a failure, a suspend. Calling the function
-`setPalette` returns pops it now, and only once. The push and the pop are
+every way out: a stop, a failure, a suspend. `setPalette` returns a function
+that lets it go now; only its first call pops. The push and the pop are
 decided together, so a pop is never sent for a push that was not. One palette
 is set at a time; let the last go before setting the next.
 
