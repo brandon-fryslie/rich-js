@@ -19,42 +19,19 @@ export type Fnv1aState = number & { readonly __fnv1aState: unique symbol };
 /** The state before any text: FNV-1a's 32-bit offset basis. */
 export const FNV1A_START = 0x811c9dc5 as Fnv1aState;
 
-/**
- * The state after `text` from `from`. Its bytes are `text`'s UTF-8, as
- * `TextEncoder` writes them — a surrogate with no partner is U+FFFD — read
- * off the code units in place rather than encoded into a buffer first.
- */
+const utf8 = new TextEncoder();
+const withByte = (hash: number, byte: number): number => Math.imul(hash ^ byte, 0x01000193);
+
+/** ASCII cell coordinates are already UTF-8 bytes. Encode the remaining text at the first non-ASCII character. */
 export function fnv1aAfter(text: string, from: Fnv1aState = FNV1A_START): Fnv1aState {
   let hash: number = from;
-  const byte = (b: number): void => {
-    hash = Math.imul(hash ^ b, 0x01000193);
-  };
   for (let i = 0; i < text.length; i++) {
-    let code = text.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdfff) {
-      const low = text.charCodeAt(i + 1);
-      // A high surrogate and the low one after it are one code point; anything else is U+FFFD.
-      if (code <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) {
-        code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
-        i++;
-      } else {
-        code = 0xfffd;
-      }
+    const code = text.charCodeAt(i);
+    if (code > 0x7f) {
+      for (const byte of utf8.encode(text.slice(i))) hash = withByte(hash, byte);
+      break;
     }
-    if (code < 0x80) byte(code);
-    else if (code < 0x800) {
-      byte(0xc0 | (code >> 6));
-      byte(0x80 | (code & 0x3f));
-    } else if (code < 0x10000) {
-      byte(0xe0 | (code >> 12));
-      byte(0x80 | ((code >> 6) & 0x3f));
-      byte(0x80 | (code & 0x3f));
-    } else {
-      byte(0xf0 | (code >> 18));
-      byte(0x80 | ((code >> 12) & 0x3f));
-      byte(0x80 | ((code >> 6) & 0x3f));
-      byte(0x80 | (code & 0x3f));
-    }
+    hash = withByte(hash, code);
   }
   return hash as Fnv1aState;
 }

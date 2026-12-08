@@ -546,7 +546,7 @@ function seedOf(key: string, place: readonly [row: number, col: number] | readon
   // The JSON of `[key, ...place]` is the key's prefix, then the place's
   // spelling; the prefix is hashed once a key (`fnv1aAfter`), and each place
   // carries it on, which hashes the whole.
-  const rest = place.length === 2 ? `${place[0]},${place[1]}]` : `${JSON.stringify(place[0])}]`;
+  const rest = place.length === 2 ? `${Number.isFinite(place[0]) ? place[0] : "null"},${Number.isFinite(place[1]) ? place[1] : "null"}]` : `${JSON.stringify(place[0])}]`;
   return fnv1aUnit(rest, keyPrefixes.get(key, (named) => fnv1aAfter(`[${JSON.stringify(named)},`)));
 }
 
