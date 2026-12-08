@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-638",
-      "ref": "refs/pull/638/merge",
-      "sha": "0705a6370f84f58fcb78b8a980e7afb7342fcd7b",
-      "timestamp": "2026-12-08T12:11:45.537Z",
-      "commits": [
-        {
-          "sha": "0705a6370f84f58fcb78b8a980e7afb7342fcd7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:08:48-07:00",
-          "message": "Merge 22f4625f463f9ccfb5b0687b52f188b2fdb7206b into 380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e\n"
-        },
-        {
-          "sha": "22f4625f463f9ccfb5b0687b52f188b2fdb7206b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:08:03-07:00",
-          "message": "Reuse valid child layout across colour and glyph frames\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e",
-      "timestamp": "2026-12-08T12:02:28.424Z",
+      "sha": "9d69fe576f1901e65b61cc97a2513071dbe0eac4",
+      "timestamp": "2026-12-08T12:12:53.069Z",
       "commits": [
         {
-          "sha": "380ee4963a7ae8ae94fd6e6e58ef9d0b3aa2016e",
+          "sha": "9d69fe576f1901e65b61cc97a2513071dbe0eac4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:59:34-07:00",
-          "message": "Reduce repeated work in colour and glyph effects (rich-effect-cost-3fx7.ve7) (#637)\n\n* bench:effects: what each catalogued effect costs a moving frame, beside the element with none (rich-effect-cost-3fx7.ve7)\n\n* Reuse settled colour transforms and glyph validation across effect frames\n\n* Measure the whole bar and advance nested effects on the host frame\n\n* Keep UTF-8 seed encoding with the platform encoder for non-ASCII names\n\n* Validate printable ASCII replacements without retaining frame text\n\n* Reuse walked cell widths and gather neighbours only for joins\n\n* Limit colour match lifetime to its inputs and exercise active glyph transitions\n\n* Bound complete lighting lookups and exercise marching ants on a frame\n\n* Measure each uneffected subject once and verify transitions move\n\n* Retain one settled drawing per terminal with one budget for wheel samples\n\n* Reuse Unicode seam counts for the lifetime of a glyph effect\n\n* Share the cell width implementation’s printable ASCII predicate\n\n* Reuse immutable colour hex keys throughout a moving frame\n\n* Prepare effects once for identical finished segments while observing every child draw\n\n* Check preparation reuse against fresh and changed child drawings\n\n* Document drawing reuse and comparable benchmark subjects\n\n* Bracket wheel luminance on its hue and skip unlit sparkle work\n\n* Show how to reuse an effected view across frame times\n\n* Preserve the opaque-colour check on unchanged moves\n\n* Preserve the original rounded crossing at folded gamut boundaries\n\n* Reuse drawing geometry while sampling caller-provided effects afresh\n\n* Use exact numeric lighting keys and avoid redundant truecolor matching\n\n* Reuse source colour coordinates and freeze the wheel lookup table\n\n* Retain wheel regions with their drawing and share exact frame turns\n\n* Avoid palette matching and repeated geometry on moving truecolour frames\n\n* Interpolate cached wheel colours and integrate sparkle motion analytically"
+          "timestamp": "2026-12-08T05:10:41-07:00",
+          "message": "Reuse valid child layout across colour and glyph frames (#638)"
         }
       ]
     },
