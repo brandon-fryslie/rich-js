@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-623",
+      "ref": "refs/pull/623/merge",
+      "sha": "effba4325cd95cc058b660f6e75a977d6657d663",
+      "timestamp": "2026-12-08T00:39:23.290Z",
+      "commits": [
+        {
+          "sha": "effba4325cd95cc058b660f6e75a977d6657d663",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:36:39-07:00",
+          "message": "Merge 2a79afde746843e65a4b1a5412b1d12f352fac8a into cdeb75f1534672d4b5175eda2e4bd204f325f4da\n"
+        },
+        {
+          "sha": "2a79afde746843e65a4b1a5412b1d12f352fac8a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:36:18-07:00",
+          "message": "App hands the terminal back whatever a step throws, and an exit from a view still hands it back (fdj)\n\nThe hand-back is one list of steps run by one loop (attemptEach): every\nstep is attempted, whatever an earlier one threw. run rejects with what\nwas thrown, as an AggregateError when there are several. When the program\nis ending under the app, it is thrown to the host's exit handler, which\nreports it (vf0). The hand-back runs between passes, so stop, fail and\nsuspend from a view withdraw their click reports instead of throwing\nRenderWriteError. draw reads the phase after the view is drawn, so a frame\ndrawn for a terminal already handed back is not painted. A take that fails\n(host.start, a subscription, enter, a resume's enter) ends the app through\nthe same list. suspend() is no longer async. The six setters refuse a\nrender-pass write through refuseRenderWrite, the enforcer the console\nuses.\n\nNo field is added to App. Outcome is gone: a failure is a stop with its\nerror.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "cdeb75f1534672d4b5175eda2e4bd204f325f4da",
