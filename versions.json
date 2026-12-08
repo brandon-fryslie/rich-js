@@ -4,15 +4,22 @@
     {
       "version": "pr-629",
       "ref": "refs/pull/629/merge",
-      "sha": "ad53ffb9c6523f7f4777cc17dee5d749d19448e0",
-      "timestamp": "2026-12-08T04:43:54.901Z",
+      "sha": "dddec21b8234ffbdd9b6f216842ef31700473619",
+      "timestamp": "2026-12-08T04:54:53.333Z",
       "commits": [
         {
-          "sha": "ad53ffb9c6523f7f4777cc17dee5d749d19448e0",
+          "sha": "dddec21b8234ffbdd9b6f216842ef31700473619",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:41:39Z",
-          "message": "Merge 96d916184dfd3e91bcc1270d883520814ab6cd95 into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+          "timestamp": "2026-12-08T04:52:01Z",
+          "message": "Merge 348066da2db5a018c7eadeb8b188d5497a094e2a into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+        },
+        {
+          "sha": "348066da2db5a018c7eadeb8b188d5497a094e2a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:51:49-07:00",
+          "message": "Pin a Change's settling as a paint change, run either way, and mark the template exception (rich-animation-27tq.4dc review 2)\n\nThe settle test runs a host backwards from past the settle, the one reading\nthat tells paintOnly around the transition from paintOnly inside it.\nFrameSequence answers from one paint-only timing built once. The template\nemission's every-mark-is-layout trade is marked where it is kept, pointing\nat rich-animation-27tq.pgm.\n"
         },
         {
           "sha": "96d916184dfd3e91bcc1270d883520814ab6cd95",
