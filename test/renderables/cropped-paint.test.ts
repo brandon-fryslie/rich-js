@@ -101,6 +101,16 @@ const TIMES = [0.25, 1 / 60, 1, 1.75];
 /** What a frame's rows take: each row's cells. A paint change keeps it. */
 const geometry = (lines: readonly Segment[][]): number[] => lines.map((line) => cellLen(line.map((s) => s.text).join("")));
 
+// A template, as a renderable drawn in the frame it is handed.
+let drawnIn: TemplateFrame = { time: 0 };
+const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
+const templated = (source: string): Renderable => ({
+  render: (options) => {
+    drawnIn = templateFrame(options);
+    return renderTemplate(engine, source, {}, options);
+  },
+});
+
 describe("a paint change cropped out of view wakes no host", () => {
   for (const [what, made, inView, cropped] of paints) {
     describe(what, () => {
@@ -120,6 +130,41 @@ describe("a paint change cropped out of view wakes no host", () => {
       });
     });
   }
+});
+
+describe("a template's animated colour is a paint change; what a template prints from it is not", () => {
+  const STEPPED = `stepped 1 "#ff0000" 1 "#0000ff"`;
+  const everySecond = nextStep(1);
+  // Each template, and when a crop that hides it says the frame next changes on its account at `t`.
+  const templates: readonly [string, string, (t: number) => number][] = [
+    ["a colour sink", `{{ fg (${STEPPED}) "pulse" }}`, () => NEVER],
+    ["a colour sink inside another style function", `{{ bold (fg (${STEPPED}) "x") }}`, () => NEVER],
+    ["a style spec computed from the colour", `{{ $c := ${STEPPED} }}{{ style (printf "bold %s" $c) "x" }}`, () => NEVER],
+    // Its text changes at the step, and a change of text out of view can move what is shown.
+    ["a comparison printing true or false", `{{ eq (${STEPPED}) "#ff0000" }}`, everySecond],
+    ["the colour printed", `{{ printf "%s" (${STEPPED}) }}`, everySecond],
+  ];
+  // A template measures nothing, so it is given the width it draws at.
+  const drawn = (source: string): Renderable => new Constrain(templated(source), 10);
+  const colourAt = (source: string, t: number): string | undefined => drawnAt(drawn(source), t, OPTIONS).lines[0]![0]!.style?.color?.name;
+
+  for (const [what, source, cropped] of templates) {
+    describe(what, () => {
+      for (const [by, crop] of crops) {
+        it(`cropped by ${by}, wakes the host ${cropped === everySecond ? "at the step" : "never"}`, () => {
+          for (const t of TIMES) expect(drawnAt(crop(drawn(source)), t, OPTIONS).validUntil).toBe(cropped(t));
+        });
+      }
+
+      it("in view, changes at the step", () => {
+        for (const t of TIMES) expect(drawnAt(drawn(source), t, OPTIONS).validUntil).toBe(everySecond(t));
+      });
+    });
+  }
+
+  it("in view, the colour it paints is the step's", () => {
+    expect([0.25, 1.25].map((t) => colourAt(`{{ fg (${STEPPED}) "pulse" }}`, t))).toEqual(["#ff0000", "#0000ff"]);
+  });
 });
 
 describe("a Change settling is a paint change too", () => {
@@ -185,16 +230,6 @@ describe("a layout change out of view still wakes the host", () => {
       for (const t of [0, 1, 4.5]) expect(drawnAt(crop(appearing), t, OPTIONS).validUntil).toBe(5);
     });
   }
-
-  // A template, as a renderable drawn in the frame it is handed.
-  let drawnIn: TemplateFrame = { time: 0 };
-  const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
-  const templated = (source: string): Renderable => ({
-    render: (options) => {
-      drawnIn = templateFrame(options);
-      return renderTemplate(engine, source, {}, options);
-    },
-  });
 
   it("a number left of a scroll slot that grows moves the text in the slot, and the frame says when", () => {
     const counting = templated(`{{ tween 10.0 "linear" 0.0 0.0 1000.0 | printf "%.0f" }} VISIBLE`);

@@ -29,10 +29,20 @@ import {
 import { ColorSpec } from "../core/color.js";
 import { applyStyleToFragment } from "./helpers.js";
 
+// [LAW:types-are-the-program] What each argument is to the text a style function
+// returns is declared on its slot, so the engine can tell a mark that may change
+// what is printed from one that changes only how it looks (`EngineConfig.emitted`'s
+// `styleOnly`): the child is the result's text, unchanged (`content`), and the
+// colour, attribute spec or URL never reaches the text (`style`). An animated
+// colour drawn through `fg` is then a paint change, which a crop hides
+// (`withAnimation` in ./animation-funcs.ts).
+const CHILD = { type: "liftable", role: "content" } as const;
+const STYLE_SPEC = { type: "string", role: "style" } as const;
+
 function attrFunc(style: Style): TemplateFunc {
   return {
     fn: ((child: unknown) => applyStyleToFragment(child, style)) as TemplateFunc["fn"],
-    argTypes: ["liftable"],
+    argTypes: [CHILD],
     arity: { kind: "exact" },
     returnType: "T",
   };
@@ -68,7 +78,7 @@ function colorSinkFunc(slot: "color" | "bgcolor" | "underlineColor"): TemplateFu
         child,
         new Style({ [slot]: ColorSpec.parse(spec) }),
       )) as TemplateFunc["fn"],
-    argTypes: ["string", "liftable"],
+    argTypes: [STYLE_SPEC, CHILD],
     arity: { kind: "exact" },
     returnType: "T",
   };
@@ -133,7 +143,7 @@ const styleSpecFunc: TemplateFunc = {
   fn: ((spec: string, child: unknown) => {
     return applyStyleToFragment(child, Style.parse(spec));
   }) as TemplateFunc["fn"],
-  argTypes: ["string", "liftable"],
+  argTypes: [STYLE_SPEC, CHILD],
   arity: { kind: "exact" },
   returnType: "T",
 };
@@ -163,7 +173,7 @@ const linkFunc: TemplateFunc = {
   fn: ((url: string, child: unknown) => {
     return applyStyleToFragment(child, new Style({ link: url }));
   }) as TemplateFunc["fn"],
-  argTypes: ["string", "liftable"],
+  argTypes: [STYLE_SPEC, CHILD],
   arity: { kind: "exact" },
   returnType: "T",
 };

@@ -476,6 +476,8 @@ for (const t of [0.5, 3]) {
 }
 ```
 
-A declaration that is false — values that do draw different cells — leaves a layout change out of view unseen, so declare only what holds for every value. A template's values are never paint-only: whatever the template computes from one reaches the emission that read it, and a comparison of a color prints `true` or `false`, so every animated value a template draws or decides on is told to the frame.
+A declaration that is false — values that do draw different cells — leaves a layout change out of view unseen, so declare only what holds for every value.
+
+A [template](/template-bindings#animating-a-template) needs no declaration: what it does with a value says which kind its change is. An animated color that reaches the text only as its color — <code v-pre>{{ fg (stepped 1 "#ff0000" 1 "#0000ff") "pulse" }}</code>, the same inside `bold`, or a `style` spec built from it — is a paint change, and out of view it wakes no host. A value the template prints, or computes text from — <code v-pre>{{ eq (stepped 1 "#ff0000" 1 "#0000ff") "#ff0000" }}</code> prints `true` or `false` — is a layout change and is told to the frame, cropped or not, as is any value an `if`, `with` or `range` decides on.
 
 A renderable of your own says the same with the two channels directly. Its cells' `Style.validity` is dropped with the cells, so it is all a paint change needs; a change to which cells it draws goes to the `onValidity` of the options it was handed as well, which no crop can drop. A stamp alone is a paint change: inside a `Viewport` or a scroll slot, a renderable that adds a row above the window and says so only on its cells leaves the rows in view stale. An effect's drawing reporting through `onReads` is a paint change by the same rule.

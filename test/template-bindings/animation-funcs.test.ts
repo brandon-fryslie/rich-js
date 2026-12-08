@@ -378,16 +378,27 @@ describe("a validity interval reaches the frame only through what is drawn or de
     });
   });
 
-  // Told too: an emission's cells may be cropped away, and what a template computes from a value — a
-  // comparison printing `true` or `false` — may change which cells it draws.
-  describe("a stepped color drawn carries its step, [0, 1), on the cells and to the frame, through whatever it passed", () => {
+  // A colour reaching the cells only through a style function's colour slot changes how they look and never
+  // which cells there are: a paint change, on the cells alone, so a crop that hides them hides it.
+  describe("a stepped color painted carries its step, [0, 1), on the cells only, through whatever it passed", () => {
     it.each([
       [`a color sink`, `{{ fg (${STEPPED}) "x" }}`],
       [`a variable`, `{{ $c := ${STEPPED} }}{{ fg $c "x" }}`],
+      [`the dot of a template invocation`, `{{ define "paint" }}{{ fg . "x" }}{{ end }}{{ $c := ${STEPPED} }}{{ template "paint" $c }}`],
+      [`another style function around the sink`, `{{ bold (fg (${STEPPED}) "x") }}`],
+    ])("%s", (_, source) => {
+      expect(heldAt(source, 0.25)).toEqual({ cells: { validFrom: 0, validUntil: 1 }, told: NEVER });
+    });
+  });
+
+  // Told too: what a template prints from a value — the value itself, a comparison printing `true` or `false` —
+  // may change which cells it draws, and that moves what is shown even when these cells are cropped away.
+  describe("a stepped color printed carries its step, [0, 1), on the cells and to the frame, through whatever it passed", () => {
+    it.each([
       [`printf, a function rich-js does not own`, `{{ $c := ${STEPPED} }}{{ printf "%s" $c }}`],
       [`an emission of the bare value`, `{{ $c := ${STEPPED} }}{{ $c }}`],
       [`a comparison`, `{{ $c := ${STEPPED} }}{{ eq $c "#ff0000" }}`],
-      [`the dot of a template invocation`, `{{ define "paint" }}{{ fg . "x" }}{{ end }}{{ $c := ${STEPPED} }}{{ template "paint" $c }}`],
+      [`a comparison painted with the color it compares`, `{{ $c := ${STEPPED} }}{{ fg $c (printf "%t" (eq $c "#ff0000")) }}`],
       [`a frame flattened by printf`, `{{ printf "%s" (frames 1 "a" 1 "b") }}`],
     ])("%s", (_, source) => {
       expect(heldAt(source, 0.25)).toEqual({ cells: { validFrom: 0, validUntil: 1 }, told: { validFrom: 0, validUntil: 1 } });

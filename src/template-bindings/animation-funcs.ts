@@ -66,11 +66,14 @@
  * variable, dot and function the value passes through, reporting it where
  * the output depends on it. `emitted` is where a template's cells take a
  * validity: every fragment the template emits, stamped with the validity intervals of the
- * marked values its action read, and the frame told them too, as layout changes
- * (`Reads`, `../core/animation.ts`): the engine hands an emission the marks of
- * everything its action read, and a template computes what it likes from a value, a
- * comparison of a color printing `true` or `false`, so no mark can be shown to reach
- * the cells as a paint change only. `decided` is the route for a validity interval no cell
+ * marked values its action read. The engine hands an emission those marks with the part
+ * of them that reached it only through an argument declared `style` (`fg`'s colour,
+ * `link`'s URL; `./style-funcs.ts` declares them): those can change how the cells look
+ * and never which cells there are, so they are paint changes (`Reads`,
+ * `../core/animation.ts`) and ride on the cells alone, where a crop that hides the cells
+ * hides them too. Every other mark may have changed the text — a comparison of a colour
+ * printing `true` or `false` — and the frame is told it as a layout change, since a
+ * change of text out of view can move what is shown. `decided` is the route for a validity interval no cell
  * can carry, told to the frame (`TemplateFrame.onValidity`): a mark an
  * `if`/`with`/`range` consumed, whichever arm it took, because the frame may
  * show cells for it later and must say when without a cell to say it on, as
@@ -286,7 +289,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
     throw new RangeError(`withAnimation registers ${taken.join(", ")}, already in config.funcs`);
   }
 
-  const validityMarks = (marks: ReadonlySet<unknown>): ValidityMark[] => [...marks].filter((mark): mark is ValidityMark => mark instanceof ValidityMark);
+  const validityMarks = (marks: Iterable<unknown>): ValidityMark[] => [...marks].filter((mark): mark is ValidityMark => mark instanceof ValidityMark);
   // The validity intervals among `marks` layered onto the fragment's base style, which an
   // empty text still draws as its one piece of no width: `Style.add` keeps
   // the later `validFrom` and the sooner `validUntil`, so cells that read
@@ -297,7 +300,7 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   // scope holds to more than one emission.
   const stamped = (fragment: RichText, marks: ReadonlySet<unknown>): RichText =>
     validityMarks(marks).reduce((stamp, mark) => styleOver(stamp, stampValidity(mark.validity)), fragment);
-  const told = (marks: ReadonlySet<unknown>): void => {
+  const told = (marks: Iterable<unknown>): void => {
     for (const mark of validityMarks(marks)) mark.frame.onValidity?.(mark.validity);
   };
   // The hooks `config` brought run first and hear everything they did; a
@@ -307,11 +310,9 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   return {
     ...config,
     funcs: { ...config.funcs, ...funcs },
-    emitted: (fragment, marks) => {
-      // [LAW:escape-local-minima] exception: every mark told as a layout change, a colour's included, until the
-      // engine says which marks reach a fragment without changing its text (rich-animation-27tq.pgm).
-      told(marks);
-      return stamped(emitted(fragment, marks), marks);
+    emitted: (fragment, marks, styleOnly) => {
+      told([...marks].filter((mark) => !styleOnly.has(mark)));
+      return stamped(emitted(fragment, marks, styleOnly), marks);
     },
     // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
     decided: (marks) => {
