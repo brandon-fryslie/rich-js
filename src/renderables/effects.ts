@@ -214,7 +214,7 @@ export function onColors(loop: Loop, colors?: ReadonlySet<string>): Effect {
   const settle = (drawn: Drawn): ReadonlyMap<string, number> => {
     const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled.get(drawn.terminal, () => new Memo(1)).get(key, () => shares(drawn, lit, loop.touch));
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle));
 }
@@ -1370,7 +1370,7 @@ export function wheel(curve: Curve, z: number): Effect {
   // the cell was handed and the step it is turned to — what `choose` reads,
   // so a color a frame turns to a step an earlier frame turned it to is
   // looked up.
-  const settled = new WeakMemo<Memo<{ readonly bounds: ReadonlyMap<string, Bounds>; readonly turns: Memo<Memo<Memo<ColorRgba, number>, string | number>> }>, TerminalColors>();
+  const settled = new WeakMemo<Memo<{ readonly bounds: ReadonlyMap<string, Bounds>; readonly turns: Memo<ColorRgba> }>, TerminalColors>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     // Whether a slot shows one of the element's colors.
@@ -1386,7 +1386,7 @@ export function wheel(curve: Curve, z: number): Effect {
       const other = side === "fg" ? "bg" : "fg";
       return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : undefined;
     };
-    const { bounds, turns } = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => ({ bounds: turnedBounds(drawn.pairs, depth, boundsKey), turns: new Memo() }));
+    const { bounds, turns } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ bounds: turnedBounds(drawn.pairs, depth, boundsKey), turns: new Memo() }));
     // Each pair's bounds key on each side, worked out once a pair: every cell of a segment is handed its one pair.
     const keys = new WeakMemo<Readonly<Record<Side, string | undefined>>, Pair>();
     // 256 colors writes a turned color as one it has an index for; truecolor
@@ -1415,7 +1415,7 @@ export function wheel(curve: Curve, z: number): Effect {
           const bound = key[side];
           if (bound === undefined) return shown[side];
           const step = stepAt(seedAt(cell, pair[side].hex));
-          return turns.get(bound, () => new Memo()).get(colorKey(shown[side]), () => new Memo()).get(step, () => choose(shown[side], pair[side], bound, step));
+          return turns.get(`${bound}:${colorKey(shown[side])}:${step}`, () => choose(shown[side], pair[side], bound, step));
         };
         return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
@@ -1645,7 +1645,7 @@ export function layered(...effects: readonly Effect[]): Effect {
   const settled = new WeakMemo<Memo<{ readonly grounds: ReadonlyMap<string, Bounds>; readonly landed: Memo<CellColors> }>, TerminalColors>();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const { grounds, landed } = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
+    const { grounds, landed } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words = new Set(drawn.pairs.map(pairKey));
     const offered = depth === ColorDepth.TRUECOLOR ? undefined : measuredIndexed(depth, terminal);
     // `color` as itself if it is within the first of `bounds`, else the nearest

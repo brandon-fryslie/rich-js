@@ -20,6 +20,10 @@ export const MEMO_MAX = 4096;
 export class Memo<V extends NonNullable<unknown>, K extends string | number = string> {
   private readonly entries = new Map<K, V>();
 
+  constructor(private readonly capacity = MEMO_MAX) {
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MEMO_MAX) throw new RangeError(`memo capacity must be 1..${MEMO_MAX}, got ${capacity}`);
+  }
+
   get size(): number {
     return this.entries.size;
   }
@@ -29,7 +33,7 @@ export class Memo<V extends NonNullable<unknown>, K extends string | number = st
     if (remembered !== undefined) return remembered;
     // Computed before the clear, so a compute that throws costs no entries.
     const value = compute(key);
-    if (this.entries.size >= MEMO_MAX) this.entries.clear();
+    if (this.entries.size >= this.capacity) this.entries.clear();
     this.entries.set(key, value);
     return value;
   }
