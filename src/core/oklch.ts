@@ -191,9 +191,13 @@ export class Oklch {
   static fromRgba(color: ColorRgba): Oklch {
     // Equal RGB bytes have equal coordinates even when successive animation
     // samples created different objects. Continuous alpha keeps its exact value.
+    return coordinates.get(color, Oklch.coordinatesOf);
+  }
+
+  private static coordinatesOf(color: ColorRgba): Oklch {
     return color.alpha === 1
       ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => Oklch.convert(color))
-      : coordinates.get(color, Oklch.convert);
+      : Oklch.convert(color);
   }
 
   private static convert(color: ColorRgba): Oklch {

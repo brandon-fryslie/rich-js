@@ -476,7 +476,12 @@ function slotted(palette: Palette, text: TextIntent, ground: ColorRgba, fit: Tex
     return picked === candidate[1] ? candidate : nearestOf(pool.filter((s) => contrast(s) >= floor), picked);
   };
   const named: readonly Slot[] = drawnAt.terminal === undefined ? [] : [[ColorSpec.default(), terminal.foregroundColor]];
-  const visible = [...named, ...table].filter(([, shown]) => shown.hex !== groundShown.hex);
+  const groundRgb = ColorRgba.rgb24(groundShown);
+  const visible = [...named, ...table].filter(([, shown]) =>
+    ColorRgba.rgb24(shown) !== groundRgb ||
+    // The serialized alpha distinguishes opaque from #rrggbbff and rounds
+    // translucent values to a byte. Preserve it for custom terminal tables.
+    ((shown.alpha !== 1 || groundShown.alpha !== 1) && shown.hex !== groundShown.hex));
   // [LAW:no-silent-failure] A table that shows every slot as the ground's color has no text to offer.
   if (visible.length === 0) throw new RangeError(`writeText: every color this table writes shows as the ground ${groundShown.hex}, so no text can be seen on it`);
   const drawn = (intent: TextIntent): Slot => {
