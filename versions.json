@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-633",
+      "ref": "refs/pull/633/merge",
+      "sha": "80e347ae6a30258132633bf52e1641566fe2a5dd",
+      "timestamp": "2026-12-08T08:06:18.788Z",
+      "commits": [
+        {
+          "sha": "80e347ae6a30258132633bf52e1641566fe2a5dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:03:25Z",
+          "message": "Merge d7e8ee3c500d65c4491c48bb044dca6d58ca6b8f into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
+        },
+        {
+          "sha": "d7e8ee3c500d65c4491c48bb044dca6d58ca6b8f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:03:11-07:00",
+          "message": "A write between frames has one owner: sender refuses a send begun inside another's write, and the painter refuses a settle it does not hold the terminal for (rich-control-codes-xh4n.6ch.rgt)\n\nLaw review pass 1 on #633: the painter test pinned the ticket's repro at an\ninternal seam with a vacuous assertion. The repro is now also pinned through\nApp's pointerShape and chrome setters, and two re-entry roads the review found\nopen (a host's write calling back, a settle after the hand-back) are refused\nby their owners.\n"
+        },
+        {
+          "sha": "d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:48:04-07:00",
+          "message": "A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-635",
       "ref": "refs/pull/635/merge",
       "sha": "e5187d12687791499de7617e0e33e4dd740f32d7",
@@ -42,28 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T00:51:05-07:00",
           "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-633",
-      "ref": "refs/pull/633/merge",
-      "sha": "ecb166a14e6745cb6881f948c6673741ddb7f0d3",
-      "timestamp": "2026-12-08T07:50:55.057Z",
-      "commits": [
-        {
-          "sha": "ecb166a14e6745cb6881f948c6673741ddb7f0d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:48:29-07:00",
-          "message": "Merge d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d into 6a4c48451835712b1a1d85dcdd18b328f5bcbb36\n"
-        },
-        {
-          "sha": "d609e0cc33b8cdb4bc6b146613c2d8ff8424d96d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:48:04-07:00",
-          "message": "A settle made while the send log hears a frame follows the frame, and the painter believes what the wire shows (rich-control-codes-xh4n.6ch.rgt)\n\nThe ticket's defect — a settle from onSend writing ahead of the frame and\nrecording a pointer the terminal never shows — no longer reproduces: #628\nmade `sender` write a commit's bytes, run its completion (where `committed`\nis set), and only then let the log hear it. Nothing pinned that interleaving:\n#628's tests drive an exit from the log, not a settle.\n\nThis pins it with the ticket's own repro against a real SurfaceRenderer:\nthe crosshair is written after the frame's synchronized block, and a later\nsettle of it writes nothing while one of \"text\" writes text. Moving\n`log.hear` ahead of the write in `sender` fails both tests.\n"
         }
       ]
     },
