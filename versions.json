@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "ae6d837f0d1152d9202c78c57f685af2277efb65",
+      "timestamp": "2026-12-08T05:05:37.381Z",
+      "commits": [
+        {
+          "sha": "ae6d837f0d1152d9202c78c57f685af2277efb65",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:02:54-07:00",
+          "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc) (#629)\n\n* A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n\n* A paint change out of view wakes no host wherever it is composed (rich-animation-27tq.4dc review 1)\n\nSpinner forwards Reads, so one inside a combinator answers as a paint change.\nscroll and marquee declare their window's moves paint-only. Change declares its\nwhole transition, settling included. LOOK/Animation.looks are renamed to the\nrendering pipeline's word, PAINT/Animation.paintOnly, beside LAYOUT. Reads takes\na nameable ReadsKey. The argument for the two channels lives at Reads, and the\nother sites point to it. The lifecycle intersects its phase validity with its\nspan and builds a frame only when asked. Tests pin every producer cropped three\nways, that its cells stay fixed across values, a caller's own stamp vs tell,\nthe exit phase, and a remapped clock.\n\n* Pin a Change's settling as a paint change, run either way, and mark the template exception (rich-animation-27tq.4dc review 2)\n\nThe settle test runs a host backwards from past the settle, the one reading\nthat tells paintOnly around the transition from paintOnly inside it.\nFrameSequence answers from one paint-only timing built once. The template\nemission's every-mark-is-layout trade is marked where it is kept, pointing\nat rich-animation-27tq.pgm."
+        }
+      ]
+    },
+    {
       "version": "pr-628",
       "ref": "refs/pull/628/merge",
       "sha": "1b34a9423a9e58ca7770d0510fc1c86d123cfa18",
@@ -34,57 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T21:14:28-07:00",
           "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-629",
-      "ref": "refs/pull/629/merge",
-      "sha": "dddec21b8234ffbdd9b6f216842ef31700473619",
-      "timestamp": "2026-12-08T04:54:53.333Z",
-      "commits": [
-        {
-          "sha": "dddec21b8234ffbdd9b6f216842ef31700473619",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:52:01Z",
-          "message": "Merge 348066da2db5a018c7eadeb8b188d5497a094e2a into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
-        },
-        {
-          "sha": "348066da2db5a018c7eadeb8b188d5497a094e2a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:51:49-07:00",
-          "message": "Pin a Change's settling as a paint change, run either way, and mark the template exception (rich-animation-27tq.4dc review 2)\n\nThe settle test runs a host backwards from past the settle, the one reading\nthat tells paintOnly around the transition from paintOnly inside it.\nFrameSequence answers from one paint-only timing built once. The template\nemission's every-mark-is-layout trade is marked where it is kept, pointing\nat rich-animation-27tq.pgm.\n"
-        },
-        {
-          "sha": "96d916184dfd3e91bcc1270d883520814ab6cd95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:41:28-07:00",
-          "message": "A paint change out of view wakes no host wherever it is composed (rich-animation-27tq.4dc review 1)\n\nSpinner forwards Reads, so one inside a combinator answers as a paint change.\nscroll and marquee declare their window's moves paint-only. Change declares its\nwhole transition, settling included. LOOK/Animation.looks are renamed to the\nrendering pipeline's word, PAINT/Animation.paintOnly, beside LAYOUT. Reads takes\na nameable ReadsKey. The argument for the two channels lives at Reads, and the\nother sites point to it. The lifecycle intersects its phase validity with its\nspan and builds a frame only when asked. Tests pin every producer cropped three\nways, that its cells stay fixed across values, a caller's own stamp vs tell,\nthe exit phase, and a remapped clock.\n"
-        },
-        {
-          "sha": "8b982c5aa6551b8c40773097dee540e4380daee3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:23:22-07:00",
-          "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "b8bb0a48d0141d006954b00ee63cd24855085f87",
-      "timestamp": "2026-12-08T03:59:38.219Z",
-      "commits": [
-        {
-          "sha": "b8bb0a48d0141d006954b00ee63cd24855085f87",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:57:17-07:00",
-          "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr) (#626)\n\n* Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n\n* Review pass 1 on 7lr: the title's give-back is its own hand-back step, Live hands back whole, a push not made is logged (rich-app-exit-nieh.7lr, rich-unfiled-791c.a50w)\n\n- DeclaredState.handBack returns two steps for the painter to attempt: the title given back by its record, then the empty state committed. A pop whose write throws no longer keeps the pointer, progress and chrome resets from being sent and logged.\n- A title shown over a settled title record (a push refused, or a pop not finished) logs the push not made.\n- Live._release is a step list run through attemptEach; stop() raises the final frame's error and the hand-back's together, the frame's first (a50w).\n- send: a send log that throws while recording a write that threw no longer hides the write's error. A decision whose write threw is logged with arrival \"unknown\", a typed field, not prose in its reason.\n- RaisedNotification.raised is now notification; the hand-back error labels are named once each.\n- Tests: attempt.ts's contract directly; the pop-throws hand-back; the throwing log; Live's two hand-back proofs.\n\n* Review pass 2 on 7lr: the title's save is one tagged state, an early undo is refused in a frame, every kitty keyboard ending is logged (rich-app-exit-nieh.7lr)\n\n- DeclaredState holds the title as TitleSave (unsaved | saved with its record | settled, because why), switched on exhaustively. An output that is not a terminal is a PaintedOutput whose decide is the one rule for what a decision is there; its give-back no longer logs a refused push that never happened.\n- Undo.undo() returns where it leaves the change (Undone), so no caller reads state after it.\n- App.change refuses a render-pass write for the change and for the early undo it hands out, both before the record moves: a refusal inside the write would read as a write that threw and withhold the pop for good.\n- The kitty keyboard logs why it was not pushed (handed back, the query's ending, no answer), and its pop has its own reason.\n- send and SendOutput move beside TerminalSend in terminal-capabilities.ts. Their claim, and the send log's in docs/terminal-features.md, now cover only what is logged after its write: a painter's commit is still logged before (a1v).\n- App.change is documented in docs/app.md (\"Lasting changes\"); Lasting, Undo, Undone, UndoSend and UndoState are exported from ./host.\n\n* Review pass 3 on 7lr: a change whose undo sends nothing is not made, and what App.change keeps is made on every take (rich-app-exit-nieh.7lr)\n\n- makeLasting makes a change only with an undo that sends bytes, and a record's undo is typed to hold them, so `undone` always means an undo was written. A change whose undo the features refuse is logged as not sent, with why.\n- App.notify holds a click report only where its close can be sent (kitty's OSC 99); elsewhere the notification is a plain request.\n- App.change keeps a change for as long as the app holds the terminal: made now if it runs, at run() otherwise, and again on each resume; undone by every hand-back; let go by the function it returns. It throws once the app has stopped.\n- Undo, Undone and UndoState are no longer exported: change() returns a function, so only Lasting and UndoSend are on its surface. docs/app.md says what change keeps and when.\n\n* Review pass 4 on 7lr: a kept change's record is held before its write, and one whose write threw is not kept (rich-app-exit-nieh.7lr)\n\nPass 4 returned NO MAJOR FINDINGS, and named this one local bug: App.change kept a change whose make threw, with no function returned to let it go, and assigned its record only after the write returned. ExitStack.make now hands the record to the caller as it holds it, and a change whose write threw is not kept; the take's own record still withholds its pop at exit."
         }
       ]
     },
