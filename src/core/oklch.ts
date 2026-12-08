@@ -22,7 +22,7 @@
  */
 
 import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
-import { WeakMemo } from "./memo.js";
+import { Memo, WeakMemo } from "./memo.js";
 
 // ---------------------------------------------------------------------------
 // ColorAdjustment — the "key signature" applied during adjustment.
@@ -189,7 +189,11 @@ export class Oklch {
 
   /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
   static fromRgba(color: ColorRgba): Oklch {
-    return coordinates.get(color, Oklch.convert);
+    // Equal RGB bytes have equal coordinates even when successive animation
+    // samples created different objects. Continuous alpha keeps its exact value.
+    return color.alpha === 1
+      ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => Oklch.convert(color))
+      : coordinates.get(color, Oklch.convert);
   }
 
   private static convert(color: ColorRgba): Oklch {
@@ -388,6 +392,7 @@ export class Oklch {
   readonly #lab: readonly [number, number];
 }
 
+const opaqueCoordinates = new Memo<Oklch, number>();
 const coordinates = new WeakMemo<Oklch, ColorRgba>();
 
 const LAB_TO_LMS = [
@@ -463,6 +468,18 @@ function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
     const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
     return new ColorRgba(sR, sG, sB, alpha);
   };
+}
+
+/** Opaque sRGB candidates at the origin's hue and chroma, nearest step
+ * first and lighter first on a tie. Share gamut conversion across the walk. */
+export function* lightnessRay(origin: Oklch, step: number): Iterable<ColorRgba> {
+  if (!Number.isFinite(step) || step <= 0) throw new RangeError("lightness step must be positive and finite");
+  const rgba = lineOf(origin.c, origin.h, 1);
+  for (let k = 1; k * step <= 1; k++) {
+    const lighter = origin.l + k * step, darker = origin.l - k * step;
+    if (lighter >= 0 && lighter <= 1) yield rgba(lighter);
+    if (darker >= 0 && darker <= 1) yield rgba(darker);
+  }
 }
 
 const RGB_EDGES: readonly number[] = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));

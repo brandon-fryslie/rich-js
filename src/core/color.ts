@@ -13,7 +13,6 @@ import type { Palette } from "../themes/palette.js";
 
 const HEX_BYTES: readonly string[] = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
 const hex2 = (byte: number): string => HEX_BYTES[byte]!;
-const hexOf = new WeakMemo<string, ColorRgba>();
 
 /** A terminal keeps a match only while the two immutable colours that produced it are in use. */
 type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
@@ -43,6 +42,11 @@ function assertChannel(name: string, v: number): void {
  * constructor throws rather than silently masking out-of-range input.
  */
 export class ColorRgba {
+  /** Three validated sRGB channels packed as one 24-bit unsigned integer. */
+  static rgb24({ red, green, blue }: ColorRgba): number {
+    return (red << 16) | (green << 8) | blue;
+  }
+
   constructor(
     readonly red: number,
     readonly green: number,
@@ -61,10 +65,8 @@ export class ColorRgba {
 
   /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
   get hex(): string {
-    return hexOf.get(this, ({ red, green, blue, alpha }) => {
-      const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
-      return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
-    });
+    const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
+    return this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
   }
 
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
@@ -874,8 +876,7 @@ export class ColorSpec {
     if (was === now && now.alpha === 1) return undefined;
     if (depth === ColorDepth.TRUECOLOR && now.alpha === 1) {
       if (was.red === now.red && was.green === now.green && was.blue === now.blue) return undefined;
-      const rgb = (now.red << 16) | (now.green << 8) | now.blue;
-      return truecolorMoves.get(rgb, () => ColorSpec.fromRgba(now));
+      return truecolorMoves.get(ColorRgba.rgb24(now), () => ColorSpec.fromRgba(now));
     }
     const bySlot = movesMemo.get(theme, () => new Memo());
     const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
