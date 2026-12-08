@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-629",
+      "ref": "refs/pull/629/merge",
+      "sha": "1d27b28355f27659aba7ff1c8b40815205dbda78",
+      "timestamp": "2026-12-08T04:26:01.324Z",
+      "commits": [
+        {
+          "sha": "1d27b28355f27659aba7ff1c8b40815205dbda78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:23:45-07:00",
+          "message": "Merge 8b982c5aa6551b8c40773097dee540e4380daee3 into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+        },
+        {
+          "sha": "8b982c5aa6551b8c40773097dee540e4380daee3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:23:22-07:00",
+          "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-628",
       "ref": "refs/pull/628/merge",
       "sha": "169cd6b5573e80043f9f9d4dcb212f0db7f5ae5e",
