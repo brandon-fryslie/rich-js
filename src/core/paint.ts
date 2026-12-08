@@ -25,7 +25,7 @@ import { raised } from "./attempt-all.js";
 import { makeLasting, type Undo } from "./exit-stack.js";
 import { decisionWrite, joined, notSent, pick, plainWrite, type SendOutput, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "./terminal-capabilities.js";
 import { TITLE_STACK, type TerminalDeclaration } from "./terminal-requests.js";
-import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, type Committed, type TerminalState } from "./terminal-state.js";
+import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, resendWrapped, staled, type Committed, type TerminalState } from "./terminal-state.js";
 
 /**
  * Where a frame is painted. `alternate` is the whole terminal, in the
@@ -373,6 +373,11 @@ class DeclaredState {
     return [() => this.giveBackTitle(this.committed.sent.title), () => this.written(commitTerminalState(this.committed, EMPTY_TERMINAL_STATE, this.featuresOf()))];
   }
 
+  /** `parts` no longer known to stand as committed: the next commit sends them again. */
+  invalidate(parts: readonly (keyof TerminalState)[]): void {
+    this.committed = staled(this.committed, parts);
+  }
+
   /** The terminal is believed to show nothing, with nothing sent or logged: what was committed never reached it. */
   forget(): void {
     this.pending = [];
@@ -452,6 +457,15 @@ export class SurfaceRenderer implements Renderer {
    */
   resend(): void {
     this.send(() => this.state.resend());
+  }
+
+  /**
+   * `parts` no longer known to stand as committed — a lasting change's undo
+   * put them back to what they were when it was made — so the next commit,
+   * a frame's or the hand-back's, sends each again.
+   */
+  invalidate(parts: readonly (keyof TerminalState)[]): void {
+    this.state.invalidate(parts);
   }
 
   /**

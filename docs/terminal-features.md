@@ -209,8 +209,9 @@ background. The terminal then draws in them, and so does every program it
 starts, a shell the app suspends to included. While the terminal holds the
 palette, `app.palette` is those colors and every frame is drawn against them;
 `app.terminal` stays the colors the program says its terminal has. A terminal
-asked for its colors (`terminalColors`) while it holds the palette answers
-with the palette's, so ask before setting one or after letting it go.
+holding the palette would answer a question about its colors with the
+palette's, so `terminalColors` refuses to ask then: ask before setting one or
+after letting it go.
 A `TerminalTheme`, a bundled one among them, is such a set of colors.
 
 ```ts silent

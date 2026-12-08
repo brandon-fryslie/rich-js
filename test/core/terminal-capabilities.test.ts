@@ -25,7 +25,8 @@ import {
 import { identifyTerminal, readVersionAnswer, type Intermediary, type TerminalName } from "../../src/core/terminal-identity.js";
 import { pointerShape } from "../../src/core/terminal-requests.js";
 import { underlineSupport } from "../../src/core/style-effects.js";
-import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, type Committed } from "../../src/core/terminal-state.js";
+import { EMPTY_TERMINAL_STATE, NOTHING_COMMITTED, commitTerminalState, declaredState, staled, type Committed } from "../../src/core/terminal-state.js";
+import { ColorRgba } from "../../src/core/color.js";
 import { App } from "../../src/host/app.js";
 import { Progress } from "../../src/renderables/progress.js";
 import { scriptedHost } from "../host/scripted-host.js";
@@ -88,14 +89,23 @@ describe("commitTerminalState", () => {
 
   it("sends nothing for a frame that declares what the terminal already shows", () => {
     const shown = { ...EMPTY_TERMINAL_STATE, progress: { state: "normal" as const, percent: 50.2 } };
-    const committed: Committed = { sent: shown, refused: {}, wrapped: new Set() };
+    const committed: Committed = { sent: shown, refused: {}, wrapped: new Set(), stale: new Set() };
     const steady = commitTerminalState(committed, { ...shown, progress: { state: "normal", percent: 49.9 } }, features);
     expect(steady.sends).toEqual([]);
     expect(steady.next).toBe(committed);
   });
 
+  it("sends a part again once it is stale, whatever it was sent, and then no more", () => {
+    const orange = new ColorRgba(255, 136, 0);
+    const shown = { ...EMPTY_TERMINAL_STATE, cursorColor: orange };
+    const stale = staled({ ...NOTHING_COMMITTED, sent: shown }, ["cursorColor"]);
+    const resent = commitTerminalState(stale, shown, features);
+    expect(resent.sends.map((send) => send.bytes)).toEqual(["\x1b]12;#ff8800\x1b\\"]);
+    expect(commitTerminalState(resent.next, shown, features).sends).toEqual([]);
+  });
+
   it.each([[150, 160], [Number.NaN, Number.NaN], [-5, 0]])("sends nothing between %s%% and %s%%, which are sent as the same bytes", (from, to) => {
-    expect(commitTerminalState({ sent: { ...EMPTY_TERMINAL_STATE, progress: { state: "normal", percent: from } }, refused: {}, wrapped: new Set() }, { progress: { state: "normal", percent: to } }, features).sends).toEqual([]);
+    expect(commitTerminalState({ sent: { ...EMPTY_TERMINAL_STATE, progress: { state: "normal", percent: from } }, refused: {}, wrapped: new Set(), stale: new Set() }, { progress: { state: "normal", percent: to } }, features).sends).toEqual([]);
   });
 
   it("re-sends everything against an empty terminal, as one that forgot it needs", () => {

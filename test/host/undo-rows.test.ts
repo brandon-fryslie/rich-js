@@ -38,12 +38,16 @@ const count = (text: string, part: string): number => text.split(part).length - 
 
 const PALETTE_COLORS = new TerminalColors(new ColorRgba(0, 0, 0), new ColorRgba(255, 255, 255), STANDARD_TABLE);
 
-const sent = (bytes: string): TerminalSend => ({ feature: "test change", bytes, reason: "test", wrapped: false });
+// A change any terminal takes, through any layer.
+const ANY_CHANGE: TerminalFeature<string> = {
+  name: "test change",
+  encodings: [{ name: "T", terminals: "any", failure: "ignored", routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" }, encode: (sign) => `${ESC}[T${sign}` }],
+};
 
 // A change only kitty takes, and only with nothing between.
 const KITTY_ONLY: TerminalFeature<string> = {
   name: "kitty change",
-  encodings: [{ name: "T", terminals: ["kitty"], failure: "ignored", routes: { tmux: "impossible", screen: "impossible", zellij: "impossible", editor: "impossible" }, encode: (sign) => `${ESC}[K${sign}` }],
+  encodings: [{ name: "K", terminals: ["kitty"], failure: "ignored", routes: { tmux: "impossible", screen: "impossible", zellij: "impossible", editor: "impossible" }, encode: (sign) => `${ESC}[K${sign}` }],
 };
 
 // An app with one more kind of lasting change than the library makes: the
@@ -55,11 +59,11 @@ class TestApp extends App {
   undoInView: (() => void) | undefined;
 
   lastingChange(): () => void {
-    return this.change(() => ({ made: sent(`${ESC}[T+`), undo: { send: sent(`${ESC}[T-`), idempotent: false } }));
+    return this.change({ made: { feature: ANY_CHANGE, value: "+" }, undo: { feature: ANY_CHANGE, value: "-" }, idempotent: false, restores: [] });
   }
 
   kittyChange(): () => void {
-    return this.change((request) => ({ made: request(KITTY_ONLY, "+"), undo: { send: request(KITTY_ONLY, "-"), idempotent: false } }));
+    return this.change({ made: { feature: KITTY_ONLY, value: "+" }, undo: { feature: KITTY_ONLY, value: "-" }, idempotent: false, restores: [] });
   }
 }
 
@@ -176,6 +180,19 @@ describe("every lasting change an app makes", () => {
     app.stop();
     await done;
     expect(host.output()).not.toContain(`${ESC}[K`);
+  });
+
+  it("refuses a second push onto the stack a kept change pushes onto, until the first is let go", async () => {
+    const host = scriptedHost({ cols: 20, rows: 4 });
+    const { app, done } = start(host);
+    const letGo = app.lastingChange();
+    expect(() => app.lastingChange()).toThrow("App.change: test change is already kept; let it go first");
+    letGo();
+    app.lastingChange();
+    app.stop();
+    await done;
+    expect(count(host.output(), `${ESC}[T+`)).toBe(2);
+    expect(count(host.output(), `${ESC}[T-`)).toBe(2);
   });
 
   it("makes a kept change the features refused once features that take it are learned, and undoes it once", async () => {

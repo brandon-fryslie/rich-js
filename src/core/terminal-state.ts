@@ -147,21 +147,32 @@ export interface Refusal<V> {
 
 /**
  * What a commit remembers: what the terminal was actually sent; for each
- * part, the last change refused; and the parts whose bytes crossed a layer
- * inside its passthrough envelope. A refusal writes nothing, so `sent` stays
- * what the terminal holds, and the next commit under other features decides
- * that change again on its own.
+ * part, the last change refused; the parts whose bytes crossed a layer
+ * inside its passthrough envelope; and the parts something else has since put
+ * back, so the terminal may no longer show what was sent (`stale`). A refusal
+ * writes nothing, so `sent` stays what the terminal holds, and the next commit
+ * under other features decides that change again on its own.
  */
 export interface Committed {
   readonly sent: TerminalState;
   readonly refused: Readonly<Refusals>;
   readonly wrapped: ReadonlySet<keyof TerminalState>;
+  readonly stale: ReadonlySet<keyof TerminalState>;
 }
 
 type Refusals = { [K in keyof TerminalState]?: Refusal<TerminalState[K]> };
 
 /** Nothing sent and nothing refused: what a take starts from. */
-export const NOTHING_COMMITTED: Committed = { sent: EMPTY_TERMINAL_STATE, refused: {}, wrapped: new Set() };
+export const NOTHING_COMMITTED: Committed = { sent: EMPTY_TERMINAL_STATE, refused: {}, wrapped: new Set(), stale: new Set() };
+
+/**
+ * `committed` with `parts` no longer known to stand as sent — a pop of kitty's
+ * color stack puts back the cursor color it saved — so the next commit sends
+ * each of them whatever it was sent last.
+ */
+export function staled(committed: Committed, parts: readonly (keyof TerminalState)[]): Committed {
+  return parts.length === 0 ? committed : { ...committed, stale: new Set([...committed.stale, ...parts]) };
+}
 
 /**
  * The terminal brought from what it was sent to `wanted`, part by part — a
@@ -190,6 +201,7 @@ function commit(committed: Committed, named: Partial<TerminalState>, features: D
   const sent: { -readonly [K in keyof TerminalState]: TerminalState[K] } = { ...committed.sent };
   const refused: Refusals = { ...committed.refused };
   const wrapped = new Set(committed.wrapped);
+  const stale = new Set(committed.stale);
   const sends: TerminalSend[] = [];
   let changed = false;
   const decide = <K extends keyof TerminalState>(part: K): void => {
@@ -197,7 +209,7 @@ function commit(committed: Committed, named: Partial<TerminalState>, features: D
     const value = named[part];
     const { send, same } = PARTS[part];
     const refusal = committed.refused[part];
-    if (same(committed.sent[part], value as TerminalState[K])) {
+    if (!committed.stale.has(part) && same(committed.sent[part], value as TerminalState[K])) {
       if (refusal !== undefined) {
         delete refused[part];
         changed = true;
@@ -213,13 +225,14 @@ function commit(committed: Committed, named: Partial<TerminalState>, features: D
       (refused as { [Q in K]?: Refusal<TerminalState[K]> })[part] = refusal;
     } else {
       sent[part] = value as TerminalState[K];
+      stale.delete(part);
       delete refused[part];
       if (decided?.wrapped === true) wrapped.add(part);
       else wrapped.delete(part);
     }
   };
   PART_NAMES.forEach(decide);
-  return { next: changed ? { sent, refused, wrapped } : committed, sends };
+  return { next: changed ? { sent, refused, wrapped, stale } : committed, sends };
 }
 
 /**

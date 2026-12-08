@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { App, type AppOptions } from "../../src/host/app.js";
 import { askTerminalIdentity } from "../../src/host/terminal-version.js";
+import { terminalColors } from "../../src/host/terminal-colors.js";
 import { ColorRgba, STANDARD_TABLE, TerminalColors } from "../../src/core/color.js";
 import { RichText } from "../../src/core/text.js";
 import { declareCapabilities, type TerminalFeatures, type TerminalSend } from "../../src/core/terminal-capabilities.js";
@@ -123,7 +124,7 @@ describe("a palette an app pushes onto its terminal", () => {
     const done = run();
     const letGo = app.setPalette(DUSK);
     const before = host.output();
-    expect(() => app.setPalette(DAWN)).toThrow("a palette is already set; let it go first");
+    expect(() => app.setPalette(DAWN)).toThrow("App.setPalette: palette is already kept; let it go first");
     expect(host.output()).toBe(before);
     letGo();
     app.setPalette(DAWN);
@@ -207,6 +208,42 @@ describe("a palette an app pushes onto its terminal", () => {
     letGo();
     await tick();
     expect(painted.at(-1)).toEqual([PROGRAMS]);
+    app.stop();
+    await done;
+  });
+
+  it("gives the cursor color its push saved back when popped, so the app sends its own again", async () => {
+    const host = scriptedHost();
+    const orange = `${ESC}]12;#ff8800${ST}`;
+    const view: Renderable = {
+      render(options) {
+        options.declare?.({ kind: "cursor", color: new ColorRgba(255, 136, 0) });
+        return new RichText("hi").render(options);
+      },
+    };
+    const { app, run } = start(host, {}, view);
+    // Pushed as the app takes the terminal, before any frame gives the cursor its color.
+    const letGo = app.setPalette(DUSK);
+    const done = run();
+    await tick();
+    expect(count(host.output(), orange)).toBe(1);
+    letGo();
+    await tick();
+    expect(host.output().lastIndexOf(orange)).toBeGreaterThan(host.output().lastIndexOf(POP));
+    expect(count(host.output(), orange)).toBe(2);
+    app.stop();
+    await done;
+  });
+
+  it("is never asked about by terminalColors while the terminal holds it, which would answer with its colors", async () => {
+    const host = scriptedHost();
+    const { app, run } = start(host);
+    const done = run();
+    const letGo = app.setPalette(DUSK);
+    const before = host.output();
+    await expect(terminalColors(app)).rejects.toThrow("the terminal holds the app's palette");
+    expect(host.output()).toBe(before);
+    letGo();
     app.stop();
     await done;
   });

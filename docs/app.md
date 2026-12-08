@@ -191,23 +191,34 @@ Any of these exits can be asked from inside a frame: a view that calls `stop()`,
 
 Some changes outlast the bytes that make them: the terminal keeps a pushed kitty keyboard mode, a title saved on its title stack, or a notification whose clicks it reports, until something undoes them. The app records each one with its undo, decided together under the same features, and every way it hands the terminal back undoes each once, the last made first. A change whose undo would not be sent is not made, since nothing could take it back. If a write fails part-way, a pop that would take someone else's entry off a stack is not sent, while a close by id still is. The send log records each of these decisions.
 
-A subclass keeps a change of its own through the protected `change`, which is handed each take's features and returns the change and its undo as a `Lasting`. The app makes it on every take it holds: now if it runs, otherwise when `run()` starts, and again on each resume after `suspend()`. Every hand-back undoes it with the app's own changes. The function `change` returns undoes it at once and stops it being made again. `change` throws once the app has stopped, and, like the setters above, `change` and the function it returns throw while a frame is drawn.
+A subclass keeps a change of its own through the protected `change`, which names the request that makes it and the one that undoes it, each a feature of the terminal and the value asked of it. The app decides both together on every take it holds, under that take's features, and only where someone is at a terminal. It makes the change now if it runs, otherwise when `run()` starts, and again on each resume after `suspend()`. Every hand-back undoes it with the app's own changes. The function `change` returns undoes it at once and stops it being made again. An undo that is not idempotent is a pop, so a second change pushing onto the same stack is refused until the first is let go. `restores` names the parts of what frames declare that the undo puts back to what they were when the change was made, which the app then sends again. `change` throws once the app has stopped, and, like the setters above, `change` and the function it returns throw while a frame is drawn.
 
 ```ts silent
-import type { TerminalSend } from "@promptctl/rich-js";
-import { App, type Lasting } from "@promptctl/rich-js/host";
+import { App, type TerminalFeature } from "@promptctl/rich-js/host";
 
 // xterm's alternate scroll mode: the wheel arrives as arrow keys on the alternate screen.
-const alternateScroll = (bytes: string): TerminalSend => ({ feature: "alternate scroll", bytes, reason: "the app asked for it", wrapped: false });
-const ALTERNATE_SCROLL: Lasting = {
-  made: alternateScroll("\x1b[?1007h"),
-  // Resetting a mode twice does no more than once, so a reset is sent even after a write that failed.
-  undo: { send: alternateScroll("\x1b[?1007l"), idempotent: true },
+const ALTERNATE_SCROLL: TerminalFeature<boolean> = {
+  name: "alternate scroll",
+  encodings: [
+    {
+      name: "DECSET 1007",
+      terminals: "any",
+      failure: "ignored",
+      routes: { tmux: "native", screen: "native", zellij: "native", editor: "native" },
+      encode: (on) => `\x1b[?1007${on ? "h" : "l"}`,
+    },
+  ],
 };
 
 class ScrollingApp extends App {
-  // Calling this undoes the mode and stops it being made again.
-  readonly stopScrollingWithTheWheel = this.change(() => ALTERNATE_SCROLL);
+  // Calling this undoes the mode and stops it being made again. Resetting a
+  // mode twice does no more than once, so the reset is idempotent.
+  readonly stopScrollingWithTheWheel = this.change({
+    made: { feature: ALTERNATE_SCROLL, value: true },
+    undo: { feature: ALTERNATE_SCROLL, value: false },
+    idempotent: true,
+    restores: [],
+  });
 }
 ```
 
