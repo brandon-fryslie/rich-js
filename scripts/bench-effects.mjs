@@ -44,9 +44,9 @@ const bar = () => renderMarkup(`${row(0)}\n${row(3)}`);
 const target = { z: 0.37 };
 const loops = EFFECT_CATALOGUE.loops;
 const glyphs = GLYPH_EFFECT_CATALOGUE;
-// A transition held mid-way for as long as the bench runs.
+// Each transition spans the measured sequence so its changed cells move through the bar.
 /** @param {keyof typeof GLYPH_DEFAULTS} name */
-const held = (name) => glyphs.transitions[name](target, { seconds: 1e6, ease: GLYPH_DEFAULTS[name].ease }).effect;
+const held = (name) => glyphs.transitions[name](target, { seconds: FRAMES / 30, ease: GLYPH_DEFAULTS[name].ease }).effect;
 const four = () => layered(loops.shimmer(target), loops.pulse(target), loops.sparkle(target), loops.wheel(target));
 const color = (/** @type {any} */ effect) => (/** @type {any} */ element) => new Effected(element, effect(), { key: "bar" });
 const glyph = (/** @type {any} */ effect) => (/** @type {any} */ element) => new GlyphEffected(element, effect(), { key: "bar" });
@@ -56,16 +56,14 @@ const SELECTIONS = {
   ...Object.fromEntries(Object.keys(loops).map((name) => [name, color(() => loops[name](target))])),
   "four loops": color(four),
   "every loop": color(() => layered(...Object.values(loops).map((loop) => loop(target)))),
-  typewriter: glyph(() => held("typewriter")),
-  scramble: glyph(() => held("scramble")),
-  backspace: glyph(() => held("backspace")),
+  ...Object.fromEntries(Object.keys(glyphs.transitions).map((name) => [name, glyph(() => held(name))])),
   ...Object.fromEntries(Object.keys(glyphs.loops).map((name) => [name, glyph(() => glyphs.loops[name](target))])),
   "marching ants": glyph(() => marchingAnts(GLYPH_DEFAULTS.march)),
   "scramble under four loops": (element) => color(four)(glyph(() => held("scramble"))(element)),
 };
 
 const only = process.argv[2];
-if (only !== undefined && !(only in SELECTIONS)) throw new Error(`no selection named ${only}: one of ${Object.keys(SELECTIONS).join(", ")}`);
+if (only !== undefined && !Object.hasOwn(SELECTIONS, only)) throw new Error(`no selection named ${only}: one of ${Object.keys(SELECTIONS).join(", ")}`);
 
 /** ms per frame of `view` drawn from `from`, one frame after another. @param {any} view @param {number} from @param {number} frames */
 function perFrame(view, from, frames) {
@@ -82,6 +80,6 @@ for (const [name, make] of Object.entries(SELECTIONS)) {
   const view = make(bar());
   perFrame(view, 1000, WARM);
   const none = perFrame(bar(), 0, FRAMES);
-  const ms = perFrame(view, 2000, FRAMES);
+  const ms = perFrame(view, 0, FRAMES);
   console.log(`${name.padEnd(26)} ${ms.toFixed(3).padStart(8)} ms/frame  ${(ms / none).toFixed(1).padStart(6)}× none (${none.toFixed(3)} ms)`);
 }

@@ -15,16 +15,9 @@ function hex2(byte: number): string {
   return byte.toString(16).padStart(2, "0");
 }
 
-/**
- * A color exactly, as a key: an opaque one's channels as one number, a
- * translucent one's spelled out with its alpha, so no two colors share one.
- */
-function colorKey({ red, green, blue, alpha }: ColorRgba): string | number {
-  return alpha === 1 ? (red << 16) | (green << 8) | blue : `${red},${green},${blue},${alpha}`;
-}
-
-/** `ColorSpec.matchMove`'s answers: per terminal, per depth and slot, per color written, per color moved to. */
-const movesMemo = new WeakMemo<Memo<Memo<Memo<{ readonly spec: ColorSpec | undefined }, string | number>, string | number>, number>, TerminalColors>();
+/** A terminal keeps a match only while the two immutable colours that produced it are in use. */
+type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
+const movesMemo = new WeakMemo<Memo<MoveMatches, number>, TerminalColors>();
 
 // [LAW:one-source-of-truth] The one statement of a color byte's range: the
 // constructor asserts it and the string parser reports it, from this predicate.
@@ -872,8 +865,8 @@ export class ColorSpec {
     // frame moves to a color an earlier cell or frame moved it to: remembered
     // per terminal, then per depth and slot, then per pair of colors.
     const bySlot = movesMemo.get(theme, () => new Memo());
-    const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new Memo());
-    return byWas.get(colorKey(was), () => new Memo()).get(colorKey(now), () => {
+    const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
+    return byWas.get(was, () => new WeakMemo()).get(now, () => {
       const match = ColorSpec.matchOn(now, depth, theme, foreground);
       return { spec: roundingDistance(was, now) <= roundingDistance(match.getTruecolor(theme, foreground), now) ? undefined : match };
     }).spec;
