@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-632",
+      "ref": "refs/pull/632/merge",
+      "sha": "6c0cca5fe70316cb4e8bf37cd7ebdddbc669c04a",
+      "timestamp": "2026-12-08T06:45:18.317Z",
+      "commits": [
+        {
+          "sha": "6c0cca5fe70316cb4e8bf37cd7ebdddbc669c04a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:42:32-07:00",
+          "message": "Merge e5ff7972326f5b84874f91d6c6b1041cab282b75 into fadaf8a08b6dee09f623a526b7476e3d21460819\n"
+        },
+        {
+          "sha": "e5ff7972326f5b84874f91d6c6b1041cab282b75",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:42:10-07:00",
+          "message": "0.34.0: tide, ember and dapple in the effects catalogue (rich-unfiled-791c.c3qx)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "fadaf8a08b6dee09f623a526b7476e3d21460819",
