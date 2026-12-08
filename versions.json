@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-628",
+      "ref": "refs/pull/628/merge",
+      "sha": "9a1636349f15deffa76ea15af90f6e6ec2988809",
+      "timestamp": "2026-12-08T04:38:15.648Z",
+      "commits": [
+        {
+          "sha": "9a1636349f15deffa76ea15af90f6e6ec2988809",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:35:33Z",
+          "message": "Merge b95138f39f8381156904a015dfdc2bc9d768ee63 into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
+        },
+        {
+          "sha": "b95138f39f8381156904a015dfdc2bc9d768ee63",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:35:19-07:00",
+          "message": "A write changes nothing until it is sent, and one log per output hears it in byte order (rich-app-exit-nieh.a1v, review pass 1)\n\nLaw review pass 1 on #628 found the painter keeping two timelines: `committed`\nadvanced when a commit was built, the title's record when its write returned.\n\n- `TerminalWrite.completed(arrival)` replaces `written()`: every write tells\n  whoever decided it how it ended, `written` or `unknown`, before the log hears\n  it. Building a write changes nothing.\n- `DeclaredState.commit`, `resend` and `handBack` are pure: `committed` and the\n  title's record move only in the completion. The `deciding` accumulator and\n  `toWrite` are gone. `handBack` returns thunks, so each step decides inside\n  the `attemptEach` step that sends it.\n- `makeLasting` and `Undo.undo` return writes; a record is made as its write\n  completes (`held`, or `attempted` after a throw), so `attempted` now means\n  only \"a write threw\". `ExitStack.undo(record)` sends a let-go.\n- `SurfaceRenderer`'s rows/at/shown/shaped are one `Painted` value, computed by\n  a pure `over` and set by the write's completion: a commit or second `over`\n  that throws no longer leaves the painter ahead of the terminal.\n- `sendLog`: one queue per output. A handler that writes mid-batch is heard\n  after the rest of that batch. App shares one road between painter and take;\n  Live sends through its console's log (`Console.sendLog`).\n- `sender` runs write, completion and every log through `attemptAll` (new tier-0\n  `attempt-all.ts`, with `raised`), so one throwing handler no longer stops the\n  rest of a write's decisions being logged.\n- `FinalFrameRenderer` uses the console's road (no throwing dead writer); its\n  hand-back logs the frame's declarations even when the print throws.\n- `TerminalWrite`, `Arrival`, `SendLog` exported as types: `LiveRegion.around`\n  returns one, so a consumer can name and build it.\n"
+        },
+        {
+          "sha": "06d9269b0419d4865375f7717df299cd316b0e0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:14:28-07:00",
+          "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-629",
       "ref": "refs/pull/629/merge",
       "sha": "1d27b28355f27659aba7ff1c8b40815205dbda78",
@@ -20,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T21:23:22-07:00",
           "message": "A crop stops waking the host for looks it hides, and keeps every layout change (rich-animation-27tq.4dc)\n\nA look's hold rides only on its cells, so a crop drops it with them; a layout\nhold is told to the frame (onValidity), which no crop reaches. That split is\nwhat lets a container written outside rich-js crop correctly with no rich-js\ncode: a two-kind stamp on cells would make every crop re-tell what it cut.\n\n- The layout question the frame is told is now named: LAYOUT (was UNLAID).\n  Animation.looks(a) declares a's values draw the same cells; it answers\n  through Reads under a new key, LOOK, a unique symbol no drawing can report\n  under, so LAYOUT reads it as never-changing and a real drawing reads a's own\n  hold exactly. Composes through every combinator.\n- Looks: FrameSequence, the TextInput caret blink, a running Change, and a\n  lifecycle's fade (its half reads its effect's drawing by key; each phase is\n  bounded by its span). transition() now forwards Reads to its effect.\n- ScrollFrame no longer re-tells its content's stamps.\n- Template emissions tell the frame every mark they read: a template computes\n  what it likes from a value (eq on a color prints true/false), so none can\n  be shown to be a look.\n- docs/animation.md \"Out of view\"; template-bindings and frames pages agree.\n\nTests: test/renderables/cropped-looks.test.ts (each look under a Viewport, a\nscroll slot and a crop written in the test; layout changes under all three;\nthe scroll-slot template repro; a template line wrapping above a Viewport's\nwindow), a caret scrolled out of a Viewport in a WidgetApp paints nothing.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-628",
-      "ref": "refs/pull/628/merge",
-      "sha": "169cd6b5573e80043f9f9d4dcb212f0db7f5ae5e",
-      "timestamp": "2026-12-08T04:17:05.958Z",
-      "commits": [
-        {
-          "sha": "169cd6b5573e80043f9f9d4dcb212f0db7f5ae5e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:14:50-07:00",
-          "message": "Merge 06d9269b0419d4865375f7717df299cd316b0e0e into b8bb0a48d0141d006954b00ee63cd24855085f87\n"
-        },
-        {
-          "sha": "06d9269b0419d4865375f7717df299cd316b0e0e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:14:28-07:00",
-          "message": "The send log hears a painter's send once its write is out, so an exit from it follows the frame (rich-app-exit-nieh.a1v)\n\nDeclaredState used to log each commit decision through onSend while the\npainter was still assembling the bytes, and to write the title's push and pop\nitself mid-commit. An app stopped, failed or suspended from onSend at that\nmoment handed the terminal back, and the outer paint then wrote its frame onto\nthe shell's screen; an inline resume painted from a row the hand-back had\nalready left.\n\nNow every decision reaches the send log through one road, `sender` in\nterminal-capabilities: a TerminalWrite's bytes out, its `written` run, then\neach decision logged; a write that throws logs what it carried with arrival\n\"unknown\". A commit returns a TerminalWrite and writes nothing; the title\nrecord makes and undoes through the commit's write, so it goes held, or\nundone, as the frame's write returns. Undo.undo() no longer returns a state\n(it would be a guess once a write is deferred); the record's state is read.\nConsole prints and Live's repaint around them go through the same sender, so\na Live program's log follows its writes.\n"
         }
       ]
     },
