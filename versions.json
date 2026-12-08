@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-625",
+      "ref": "refs/pull/625/merge",
+      "sha": "99be095cf3d447e8737eb02ad334647a54d5bd4e",
+      "timestamp": "2026-12-08T02:58:50.058Z",
+      "commits": [
+        {
+          "sha": "99be095cf3d447e8737eb02ad334647a54d5bd4e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:56:27Z",
+          "message": "Merge aa7b986a9652b12d426dbf366e10fef48885c881 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "aa7b986a9652b12d426dbf366e10fef48885c881",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:56:14-07:00",
+          "message": "Harmony names: one parser reporting why a name misses; one family type; color spelling (review pass 2)\n"
+        },
+        {
+          "sha": "8bec0608c57f1ce6bfec3a8eeda7e91dd87ecb56",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:40:48-07:00",
+          "message": "Harmony names: one grammar from NAMED, named hues typed total, fans of k>1 span (0,360), hint on a harmony-shaped miss (review pass 1)\n"
+        },
+        {
+          "sha": "110b8fff056f69c429a6bf28c814049e52708882",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:26:49-07:00",
+          "message": "A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-626",
       "ref": "refs/pull/626/merge",
       "sha": "7f8f7670f708d15a30efc8506865c86e9999f161",
@@ -20,35 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T19:47:08-07:00",
           "message": "Every lasting change an App or Live makes is undone once at exit, as decided when it was made (rich-app-exit-nieh.7lr)\n\nA lasting change and its undo are one record (core/exit-stack.ts), decided\ntogether under one set of features. The App's take is an ExitStack holding\nthe kitty keyboard, click reports and any change a subclass makes through\nchange(decide); its hand-back unwinds them. The painter makes the title push\nin its own commits, so it holds that record itself and gives it back in its\nown hand-back, which is now attempted whole (core/attempt.ts).\n\n- vdg case A: a tmux layer learned after the push no longer refuses the pop.\n- vdg case B: a refused push stays refused for the painter's life, across\n  suspend and resume, so the app's own title is never saved and put back.\n- A write that throws leaves its record attempted: a pop is withheld and\n  logged once, a close by id is still sent; every decision reaches the log.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-625",
-      "ref": "refs/pull/625/merge",
-      "sha": "a590d900a92ae6674092a334df7db4a4fde1e4d5",
-      "timestamp": "2026-12-08T02:43:33.398Z",
-      "commits": [
-        {
-          "sha": "a590d900a92ae6674092a334df7db4a4fde1e4d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:41:05Z",
-          "message": "Merge 8bec0608c57f1ce6bfec3a8eeda7e91dd87ecb56 into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
-        },
-        {
-          "sha": "8bec0608c57f1ce6bfec3a8eeda7e91dd87ecb56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:40:48-07:00",
-          "message": "Harmony names: one grammar from NAMED, named hues typed total, fans of k>1 span (0,360), hint on a harmony-shaped miss (review pass 1)\n"
-        },
-        {
-          "sha": "110b8fff056f69c429a6bf28c814049e52708882",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:26:49-07:00",
-          "message": "A palette answers harmony hues of any accent role: complement, split complements and fans, with the accent's suffixes (rich-unfiled-791c.zbdq)\n\n<accent>-complement, -split-1, -split-2 and -fan-<spread>-<count>-<n> name the\naccent turned round the OKLCH hue wheel, L and C kept, chroma cut only to reach\nsRGB. The named ones are rows into the fan formula, not a second one. Each takes\nthe accent's -darken/-lighten/-muted suffixes and text- prefix, derived by the\naccent's own rules: those move out of buildPalette into themes/accent-family.ts so\nPalette can reach them without a cycle, and buildPalette uses them from there.\n\nPalette.get answers the names on demand, memoised per instance and drawn through\nthe constructor's drawnOn. vars, PALETTE_ROLES, mapRoles and adjustPalette are\nunchanged. resolveColorRef, and so the template color and ramp, need no change: a\nname the formulas cannot answer is undefined from get and a ColorRefError there.\nHarmonyRole and HarmonyHue are exported.\n"
         }
       ]
     },
