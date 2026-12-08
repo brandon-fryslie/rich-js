@@ -306,6 +306,7 @@ export function atShares(loop: Loop, share: (drawn: Drawn) => ReadonlyMap<string
       const field = loop.field(t, drawn);
       return (look, cell) => {
         const value = field(cell);
+        if (value === 0) return look;
         // [LAW:one-source-of-truth] A share belongs to the color the element drew; the touch falls on what is there now.
         const moved = (side: Side): ColorRgba => drawnColor(loop.touch, look[side], value, cell.pair.terminal[side] ? 0 : (shared.get(cell.pair[side].hex) ?? 0));
         return { ...look, fg: moved("fg"), bg: moved("bg") };
@@ -555,12 +556,22 @@ function lightLoop(what: string, curve: Curve, glow: ColorRgba, z: number, level
  * light from `left` and `top`, so the light rides with an element whose
  * first column moves, as centred words that change length do.
  */
-function bounds(drawn: Drawn): { left: number; top: number; width: number; height: number } {
-  const cells = drawn.cells();
-  const [left, right] = extent(cells.map((cell) => cell.col));
-  const [top, bottom] = extent(cells.map((cell) => cell.row));
-  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+function bounds(drawn: Drawn): Extents {
+  return extents.get(drawn, (drawing) => {
+    const cells = drawing.cells();
+    const [left, right] = extent(cells.map((cell) => cell.col));
+    const [top, bottom] = extent(cells.map((cell) => cell.row));
+    return { left, top, width: right - left + 1, height: bottom - top + 1 };
+  });
 }
+
+interface Extents {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+const extents = new WeakMemo<Extents, Drawn>();
 
 /**
  * The events out at `t` of a loop that sets one off a slot, slots `slot`
@@ -724,6 +735,7 @@ export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number)
         // Where two passes overlap the brighter wins, so light never doubles up.
         let lit = 0;
         for (const { strength, centre } of passes) lit = Math.max(lit, strength * bump((col - centre) / width));
+        if (lit === 0) return 0;
         const row = cell.row - top + z;
         const current = 0.8 * noise(col * 0.05, row * 0.3 + 1.3, t * 0.02);
         const caustic = (ripple(col * 0.21 + current, row * 0.9, t * 0.022) * ripple(col * 0.33 + 9.1 - current, row * 0.7, t * 0.018 + 4.2)) ** 2;
@@ -777,19 +789,21 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     // event: whether it comes, how bright, when in its turn and where are its
     // own. Between flashes the firefly is dark, so where it moves to is never
     // seen moving.
-    const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } => {
+    const firefly = (i: number, k: number, t: number, left: number, top: number): { x: number; y: number; glow: number } | undefined => {
       const id = i * 4.9 + k * 31.7 + 0.3 + z;
-      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       // Out of step with every other firefly from the first moment.
       const u = t + hash(i + k * 1013, 0.7 + z) * TURN;
       const n = Math.floor(u / TURN);
       const draw = draws(n, id);
       // A dark turn is a flash with no light: it keeps its length, so
       // every flash is timed alike.
-      const lit = draw(0) < 0.15 ? 0 : 1;
+      if (draw(0) < 0.15) return undefined;
       const strength = 0.5 + 0.5 * draw(1);
       const at = draw(2) * (1 - lasts(FLASH, strength));
       const s = u / TURN - n - at;
+      const glow = swell(FLASH, s, strength);
+      if (glow === 0) return undefined;
+      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       // While it glows it drifts a few cells one way or the other, as
       // fast as it is bright: quickest at its height, slowing as it
       // fades — the lit stroke a firefly draws on the dusk. A brighter
@@ -802,7 +816,7 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
           GLIDE * strength * (2 * draw(4) - 1) * given(FLASH, s, strength) +
           1.5 * noise(id, 0.1, t * 0.035),
         y: top + k * ROWS + 0.6 * noise(id, 2.2, t * 0.035),
-        glow: lit * swell(FLASH, s, strength),
+        glow,
       };
     };
     return (t, drawn) => {
@@ -823,7 +837,8 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
         const [ka, kb] = [Math.max(k0, Math.ceil(band(cell.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell.row + REACH_ROWS)))];
         for (let k = ka; k <= kb; k++)
           for (let i = ia; i <= ib; i++) {
-            const fly = flies[k - k0]![i - i0]!;
+            const fly = flies[k - k0]![i - i0];
+            if (fly === undefined) continue;
             shine = Math.max(shine, fly.glow * bump(Math.hypot(cell.col - fly.x, 2 * (cell.row - fly.y)) / HALO));
           }
         return shine;
@@ -1359,17 +1374,7 @@ export function wheel(curve: Curve, z: number): Effect {
   // Measured from where it stood at the start, as pulse's wander is, so the
   // first frame turns nothing and the second has turned only a frame's worth.
   const turned = (seed: number, t: number): number => (360 * t) / P + curve.swing * STRAY * ((stray(seed, t) - stray(seed, 0)) / 1.5);
-  // Where a segment's turn stands on the grid of `TURN_STEPS` steps a
-  // degree, wrapped to one turn: the angle its colors are turned by.
-  const stepOf = (seed: number, t: number): number => {
-    const step = Math.round(wrapDegrees(turned(seed, t)) * TURN_STEPS);
-    return step === 360 * TURN_STEPS ? 0 : step;
-  };
-  // A turned color's bounds rest on what a frame draws, never on `t`: settled
-  // once for each, and with them every color turned within them, by the color
-  // the cell was handed and the step it is turned to — what `choose` reads,
-  // so a color a frame turns to a step an earlier frame turned it to is
-  // looked up.
+  // A repeated turn of the same colour and bounds can share its result.
   const settled = new WeakMemo<Memo<{ readonly bounds: ReadonlyMap<string, Bounds>; readonly turns: Memo<ColorRgba> }>, TerminalColors>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
@@ -1397,16 +1402,16 @@ export function wheel(curve: Curve, z: number): Effect {
     // The bounds are measured from the color the element drew; a layer
     // beneath may have lit it, so they travel with it, and a lit color
     // turns round its own luminance rather than snapping back unturned.
-    const choose = (color: ColorRgba, rested: ColorRgba, key: string, step: number): ColorRgba => {
-      const turn = hueTurned(color, step / TURN_STEPS);
+    const choose = (color: ColorRgba, rested: ColorRgba, key: string, degrees: number): ColorRgba => {
+      const turn = hueTurned(color, degrees);
       const { lo, hi } = bounds.get(key) ?? UNBOUNDED;
       const lit = stop(color) - stop(rested);
       return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured) : indexed, { lo: lo + lit, hi: hi + lit });
     };
     return Animation.continuous((t): EffectFrame => {
-      // Each segment's step, once a frame.
-      const steps = new Map<number, number>();
-      const stepAt = (seed: number): number => steps.get(seed) ?? steps.set(seed, stepOf(seed, t)).get(seed)!;
+      // Every cell in a segment turns through the same angle this frame.
+      const angles = new Map<number, number>();
+      const angleAt = (seed: number): number => angles.get(seed) ?? angles.set(seed, turned(seed, t)).get(seed)!;
       return (shown, cell) => {
         const { pair } = cell;
         const key = keys.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
@@ -1414,28 +1419,14 @@ export function wheel(curve: Curve, z: number): Effect {
         const turn = (side: Side): ColorRgba => {
           const bound = key[side];
           if (bound === undefined) return shown[side];
-          const step = stepAt(seedAt(cell, pair[side].hex));
-          return turns.get(`${bound}:${colorKey(shown[side])}:${step}`, () => choose(shown[side], pair[side], bound, step));
+          const degrees = angleAt(seedAt(cell, pair[side].hex));
+          return turns.get(`${bound}:${colorKey(shown[side])}:${degrees}`, () => choose(shown[side], pair[side], bound, degrees));
         };
         return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
     });
   });
 }
-
-/**
- * How finely the wheel's turn is drawn: steps of a degree. A segment's colors
- * are turned by its angle rounded to the nearest step, so a color the wheel
- * turns is a lookup by the step, which frames share, rather than a search
- * at an angle no two frames share. What that moves: at any instant a turned
- * color is the one the exact angle gives within half a step of it, so a
- * color's change from one 8-bit value to the next arrives at most half a
- * step of turn early or late.
- */
-const TURN_STEPS = 16;
-
-/** `degrees` wrapped into [0, 360). */
-const wrapDegrees = (degrees: number): number => ((degrees % 360) + 360) % 360;
 
 /** A color turned round the hue circle at its luminance (`hueTurned`). */
 interface Turned {
@@ -1450,9 +1441,8 @@ interface Turned {
  * luminance, and at its own chroma where the gamut has it. WCAG contrast is
  * a ratio of luminances, so a pair of colors each turned this way reads at
  * the contrast it did; one turned at its OKLCH lightness instead does not,
- * since equal lightness is not equal luminance across hues. The lightness
- * is found by bisection, as `ensureContrastToward` finds one, and 8-bit
- * rounding lands the luminance between two colors, so both are kept. At 0
+ * since equal lightness is not equal luminance across hues. Rounding to 8-bit
+ * sRGB lands the luminance between two colors, so both are kept. At 0
  * degrees the color itself, exactly: an OKLCH round trip can land a step
  * off (`touchedAt`).
  */
@@ -1468,19 +1458,8 @@ function greyOf(color: ColorRgba): ColorRgba {
 
 /** `color` turned `degrees` round the hue circle and brought to `luminance`: the two 8-bit colors either side of it. */
 function atLuminance(color: ColorRgba, degrees: number, luminance: number): Turned {
-  const from = Oklch.fromRgba(color);
-  const at = Oklch.along(from.c, from.h + degrees, from.alpha);
-  // Each end's color is kept from the step that moved the end there, so none is drawn twice.
-  let [dim, bright] = [0, 1];
-  let [dimColor, brightColor]: (ColorRgba | undefined)[] = [undefined, undefined];
-  for (let i = 0; i < 24; i++) {
-    const mid = (dim + bright) / 2;
-    const color = at(mid);
-    if (relativeLuminance(color) < luminance) [dim, dimColor] = [mid, color];
-    else [bright, brightColor] = [mid, color];
-  }
-  const lit = brightColor ?? at(bright);
-  return { looks: lit, either: [dimColor ?? at(dim), lit] };
+  const either = Oklch.fromRgba(color).bracketLuminance(luminance, degrees);
+  return { looks: either[1], either };
 }
 
 /**
