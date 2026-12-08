@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-632",
+      "ref": "refs/pull/632/merge",
+      "sha": "41fbf140e20a9ad3fa4c1eb883d3485bb70bcabe",
+      "timestamp": "2026-12-08T07:08:03.189Z",
+      "commits": [
+        {
+          "sha": "41fbf140e20a9ad3fa4c1eb883d3485bb70bcabe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:05:18Z",
+          "message": "Merge a95341a838ceaca1258e371e0371634499c97591 into be874b577b7a3f2c00a1c52e468d384723b12123\n"
+        },
+        {
+          "sha": "a95341a838ceaca1258e371e0371634499c97591",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:42:10-07:00",
+          "message": "0.34.0: tide, ember and dapple in the effects catalogue (rich-unfiled-791c.c3qx)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-631",
       "ref": "refs/pull/631/merge",
       "sha": "664bd44056f92cbda1b6e235cecbb7f726462bf4",
@@ -49,28 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-07T23:48:13-07:00",
           "message": "A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz) (#630)\n\n* A segment's wheel pace goes with it: a layout change before it steps no hue (rich-unfiled-791c.yyoz)\n\nThe wheel read each segment's stray from noise at its centre column. Late\nin a session the noise at two columns is unrelated, so a counter gaining a\ndigit, or a gated item appearing, stepped the hue of every segment after\nit in one frame (up to 119 degrees for 13 columns on cc-candybar's bar).\n\nA segment's seed is now its color and which segment of that color it is in\ndraw order, through noise.hash. A width change, or an item of another color\nappearing or leaving, moves no seed; only a same-color segment appearing\nbefore it renames it. Two segments of one fill still pace apart. A cell no\nregion covers keeps its own EffectCell.seed. Place, Region bounds and\nSTRAY_SPREAD are gone.\n\nTests: the hand-listed and the Strip-level checks both fail on master and\npass here. The terminal-ground fixture now lists the cells it hands, and\nthe layered check asks that the wheel shows at some sampled moment, since\nits net turn passes within a degree of rest now and then.\n\n* A segment's seed is the element's, named by colour and order (rich-unfiled-791c.yyoz)\n\nLaw-review pass 1 on #630.\n\n- One seed rule: `Drawn.seed(name)` is FNV-1a of the element key and a\n  name, the rule `cellSeed` now derives from. The wheel names a segment\n  `hex:nth` through it instead of hashing for itself, so segment seeds read\n  the element key and two keyed elements pace apart. `drawnOf` takes the key.\n- The handed cell is the listed cell: `EffectCell` extends `ListedCell`, so\n  the wheel reads a seam's width off the cell it is handed; the lookup and\n  its one-column default are gone. A seam colour no neighbouring region\n  carries turns at its colour's own seed, wherever it falls.\n- The stray spreads its seed over a whole noise period on two axes\n  (`NOISE_PERIOD`, now exported by core/noise), so two segments pace alike\n  about one pair in sixteen thousand.\n- Docs and the segmentsOf comment claim what the naming does: a join or a\n  part of two same-colour runs, and multi-row growth past a region's first\n  row, rename.\n- Tests: the growing run's own hue, a same-colour segment appearing after,\n  and the key, each mutation-checked; the layered test asserts each layer\n  shows exactly when it moves the element alone.\n- The 1 fps wheel guard excludes colours on the gamut surface in both\n  frames, a cited exception: the base turn already outruns the step at a\n  primary's steep side, on master too, where a damped sample hid it.\n  rich-effects-ad1r.1ab owns it.\n\n* Every wheel seed has one rule: a seam's unmatched color is a region, names never collide (rich-unfiled-791c.yyoz)\n\nLaw-review pass 2 on #630. A seam color no region beside it carries is a\nregion of its own, named by the one rule, so caps cut off from their run\nno longer turn in lockstep; a cell Drawn.all does not list is an error.\nSeeds hash (key, place) as JSON, so no name collides with a cell's or\nanother element's. drawnOf takes { key, terminal }. NOISE_PERIOD derives\nfrom the permutation; fnv1aUnit is the one hash-to-[0,1) rule, strip's\nglyph pick included. The rename rule lives in segmentsOf only.\n\n* A seam's unseen neighbour is a cell Drawn.all lists, so the wheel turns a cut-off strip (rich-unfiled-791c.yyoz)\n\nLaw-review pass 3 on #630: an effect handed a seam cell carrying a hidden\nneighbour's edge that Drawn.all listed in the seam's own colors, so the\nwheel's refusal of an unlisted cell threw on a strip a narrower container\ncut. neighboursOf decides once per frame what each side of a join reads,\na painted cell or the unseen edge's cell at the seam; the listing lists\nthose cells and the render hands the same ones. edgesBeside is gone.\n\n* A seam and the unseen neighbour listed at its cell share a color as one seat (rich-unfiled-791c.yyoz)\n\nLaw-review pass 4 on #630 (NO MAJOR FINDINGS): a seam color shared with\nthe unseen edge listed at the same cell was covered twice, leaving an\norphan region that took a name and renamed later seam regions of that\ncolor. Seam colors are keyed by place and color before they are seated.\ndocs/effects.md names Drawn.seed, a cell's width and seam, and the\nunseen edge Drawn.all lists."
-        }
-      ]
-    },
-    {
-      "version": "pr-632",
-      "ref": "refs/pull/632/merge",
-      "sha": "6c0cca5fe70316cb4e8bf37cd7ebdddbc669c04a",
-      "timestamp": "2026-12-08T06:45:18.317Z",
-      "commits": [
-        {
-          "sha": "6c0cca5fe70316cb4e8bf37cd7ebdddbc669c04a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:42:32-07:00",
-          "message": "Merge e5ff7972326f5b84874f91d6c6b1041cab282b75 into fadaf8a08b6dee09f623a526b7476e3d21460819\n"
-        },
-        {
-          "sha": "e5ff7972326f5b84874f91d6c6b1041cab282b75",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:42:10-07:00",
-          "message": "0.34.0: tide, ember and dapple in the effects catalogue (rich-unfiled-791c.c3qx)\n"
         }
       ]
     },
