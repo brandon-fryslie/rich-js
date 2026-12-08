@@ -1,4 +1,6 @@
 import type { ColorRgba } from "../core/color.js";
+import { Memo } from "../core/memo.js";
+import { harmonyColor, parseHarmony } from "./harmony.js";
 
 export type AccentRole = "primary" | "secondary" | "accent" | "success" | "warning" | "error";
 export type BaseRole = AccentRole | "background" | "foreground";
@@ -56,6 +58,24 @@ export type PaletteRole =
   | "scrollbar-background-hover"
   | "scrollbar-corner-color";
 
+/**
+ * A harmony hue of an accent: the hue opposite it, the split complements 30°
+ * either side of that (`split-1` the lower angle), or hue `n` of `count`
+ * spread evenly across `spread` degrees centred on the complement — the
+ * numbers integers written plainly, spread 0–360, 1 ≤ n ≤ count.
+ */
+export type HarmonyHue = "complement" | "split-1" | "split-2" | `fan-${number}-${number}-${number}`;
+
+type Harmony = `${AccentRole}-${HarmonyHue}`;
+
+/**
+ * A palette names a harmony hue of each accent with that accent's suffixes:
+ * `primary-complement`, `secondary-split-1-lighten-2`, `accent-fan-90-4-2-muted`,
+ * `text-error-split-2`. Not a `PaletteRole`: a palette answers these on demand
+ * (`Palette.get`) rather than holding them, so `vars` stays the closed set.
+ */
+export type HarmonyRole = Harmony | `${Harmony}${Shade}` | `${Harmony}-muted` | `text-${Harmony}`;
+
 /** A color for each role: what proves a palette complete. */
 export type PaletteRoles = Readonly<Record<PaletteRole, ColorRgba>>;
 
@@ -92,22 +112,39 @@ export class Palette {
   readonly name: string;
   readonly dark: boolean;
   readonly vars: ReadonlyMap<PaletteRole, ColorRgba>;
+  readonly #draw: (color: ColorRgba) => ColorRgba;
+  readonly #harmonies = new Memo<ColorRgba>();
 
   constructor(name: string, dark: boolean, roles: PaletteRoles) {
     this.name = name;
     this.dark = dark;
     // [LAW:single-enforcer] Every palette is built through here, so this is
     // where "a palette color is opaque or draws nothing" holds.
-    const draw = drawnOn(name, roles.background);
+    this.#draw = drawnOn(name, roles.background);
     this.vars = new Map(
-      (Object.entries(roles) as [PaletteRole, ColorRgba][]).map(([role, color]) => [role, draw(color)]),
+      (Object.entries(roles) as [PaletteRole, ColorRgba][]).map(([role, color]) => [role, this.#draw(color)]),
     );
   }
 
+  /**
+   * The color `role` names: one of this palette's roles, or a harmony hue of
+   * one of its accents (`HarmonyRole`), worked out from this palette's own
+   * colors the first time it is asked for. `undefined` for any other name, a
+   * harmony name whose numbers are out of range (`primary-fan-90-4-5`)
+   * included.
+   */
   get(role: PaletteRole): ColorRgba;
+  get(role: HarmonyRole): ColorRgba | undefined;
   get(role: string): ColorRgba | undefined;
   get(role: string): ColorRgba | undefined {
-    return this.vars.get(role as PaletteRole);
+    return this.vars.get(role as PaletteRole) ?? this.#harmony(role);
+  }
+
+  #harmony(name: string): ColorRgba | undefined {
+    const harmony = parseHarmony(name);
+    // [LAW:single-enforcer] Drawn as every stored role is, so a harmony hue
+    // too is opaque or draws nothing.
+    return harmony === undefined ? undefined : this.#harmonies.get(name, () => this.#draw(harmonyColor(this, harmony)));
   }
 
   /** This palette's roles, each put through `color`: what a new palette is built from. */

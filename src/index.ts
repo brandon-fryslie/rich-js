@@ -46,7 +46,7 @@ export type { ColorAdjustment, OklchWeights } from "./core/oklch.js";
 
 // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
 export { Palette } from "./themes/palette.js";
-export type { AccentRole, BaseRole, PaletteRole, PaletteRoles, ShadedRole } from "./themes/palette.js";
+export type { AccentRole, BaseRole, HarmonyHue, HarmonyRole, PaletteRole, PaletteRoles, ShadedRole } from "./themes/palette.js";
 // The one checkpoint turning an author-written color string — a palette
 // variable name or a `#RRGGBB` literal — into a color. [LAW:parse-dont-validate]
 export { resolveColorRef, ColorRefError } from "./themes/colorRef.js";

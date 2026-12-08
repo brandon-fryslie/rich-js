@@ -126,6 +126,31 @@ palette.get("surface-lighten-2"); // derived
 
 `new Palette(name, dark, roles)` takes a color for every role, so a palette with one missing does not compile; `palette.mapRoles` makes such a record from an existing palette.
 
+## Harmony hues — more colours from an accent
+
+A palette also answers names for the hues that harmonize with each of its accents (`primary`, `secondary`, `accent`, `success`, `warning`, `error`), so a bar can use more decorative hues than a theme's three, or blend toward the hue opposite one it chose:
+
+- `<accent>-complement` — the hue opposite the accent
+- `<accent>-split-1`, `<accent>-split-2` — the split complements, 30° either side of the complement, `split-1` the lower angle
+- `<accent>-fan-<spread>-<count>-<n>` — `count` hues spread evenly across `spread` degrees, centred on the complement, `n` counted from 1. Each number is an integer written plainly. `spread` is 0–360, `count` at least 1, and `n` from 1 to `count`. A fan of one is the complement.
+
+Each harmony hue is its accent turned round the OKLCH hue wheel, keeping the accent's lightness and chroma. Chroma is reduced only as far as sRGB requires, so the hue is the one the formula asks for. The complement and split pair are points on the fan: `primary-complement` is `primary-fan-0-1-1`, and the split pair is `primary-fan-60-2-1` and `primary-fan-60-2-2`. A grey accent has no hue to turn, so its harmony hues are that grey.
+
+```ts
+import { Console, getThemePalette, resolveColorRef } from "@promptctl/rich-js";
+
+const console = new Console();
+const palette = getThemePalette("dracula");
+const names = ["primary", "primary-complement", "primary-split-1", "primary-split-2", "primary-fan-120-4-1", "primary-fan-120-4-4"];
+for (const name of names) {
+  console.print(`[on ${resolveColorRef(palette, name).hex}]      [/] ${name}`);
+}
+```
+
+A harmony hue takes its accent's suffixes and derives them by the same rules: `-darken-1`…`-lighten-3`, `-muted`, and `text-`, which is held to read on its own muted form and on the palette's grounds as `text-primary` is. Examples are `primary-split-1-lighten-2`, `secondary-complement-muted` and `text-accent-fan-90-4-2`. `HarmonyRole` is the type naming them.
+
+A palette works these colours out when it is asked for them, and does not hold them. `vars` and `PALETTE_ROLES` stay the roles above, and the palette `adjustPalette` returns answers every harmony name from its own adjusted accents. The names reach every place a role name does: `palette.get`, `resolveColorRef`, and the [template](/template-bindings) `color` and `ramp`. A name the formulas cannot answer, such as `primary-split-3`, `primary-fan-90-4-5` or `primary-fan-90-04-2`, is not a role. `get` reads it as `undefined`, and `resolveColorRef` throws a `ColorRefError` naming it.
+
 ## adjustPalette — a whole theme at once
 
 `adjustPalette(palette, key, name?)` returns a new `Palette` with every color adjusted. It is pure, and `IDENTITY` is byte-exact (no lossy round-trip):
