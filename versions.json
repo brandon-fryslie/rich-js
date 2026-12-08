@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-636",
+      "ref": "refs/pull/636/merge",
+      "sha": "92a2251acc47b139ad1420054ed1c9569a0b645b",
+      "timestamp": "2026-12-08T08:45:00.586Z",
+      "commits": [
+        {
+          "sha": "92a2251acc47b139ad1420054ed1c9569a0b645b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:42:14-07:00",
+          "message": "Merge 6cbae08dab7783d0811ae54c9ad2e445c05fc135 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "6cbae08dab7783d0811ae54c9ad2e445c05fc135",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:41:51-07:00",
+          "message": "Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-634",
       "ref": "refs/pull/634/merge",
       "sha": "ab3c2056508700d52bedcd8d4de0c2532d321b56",
