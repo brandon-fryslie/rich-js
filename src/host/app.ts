@@ -5,8 +5,10 @@
  *
  * [LAW:single-enforcer] Every change this runtime makes to the terminal —
  * the alternate screen, pointer reporting, the hidden cursor, raw mode, the
- * notifications it asked to hear clicks on — is made by `enter` and `notify`
- * and undone by the steps `release` lists, and nothing else touches them.
+ * notifications it asked to hear clicks on, and what the painter commits: each
+ * frame's declarations, the pointer and chrome settled between frames, a
+ * reattached client's resend — is made by `enter`, `notify` and the painter,
+ * and undone by the steps `release` lists, the painter's hand-back among them.
  * Stopping, suspending, an error in a frame, a take that fails and the program
  * ending by a signal or a crash all hand the terminal back through that one
  * list, so no exit path can hold a shorter one.
@@ -481,14 +483,10 @@ export class App implements FrameHost {
    * When the program ends under the app, `run` does not settle: nothing after
    * it runs, as nothing after it would have without the app. An app runs once.
    */
-  run(): Promise<void> {
-    // [LAW:types-are-the-program] One channel: whatever taking the terminal or
-    // painting its first frame throws — an error raised after the app ended
-    // included — rejects the promise rather than escaping `run`.
-    return new Promise<void>((resolve) => resolve(this.taking()));
-  }
-
-  private taking(): Promise<void> {
+  // [LAW:types-are-the-program] Async, so the promise is the one channel:
+  // whatever taking the terminal or painting its first frame throws — an error
+  // raised after the app ended included — rejects it rather than escaping `run`.
+  async run(): Promise<void> {
     if (this._phase !== "idle") throw new Error(`App.run: an app runs once, and this one is ${this._phase}`);
     const ran = new Promise<void>((resolve, reject) => {
       this.settle = (ending, errors) => {
@@ -523,12 +521,11 @@ export class App implements FrameHost {
       // exit the app's own code never saw. Ending hands the terminal back,
       // and the program then ends as it was going to.
       this.subscriptions.push(this.host.onExit(() => this.end("ended", [])));
-      this.enter();
-      this.paint();
-      this.tick();
     } catch (error) {
       this.end("stopped", [error]);
+      return ran;
     }
+    this.show();
     return ran;
   }
 
@@ -560,37 +557,35 @@ export class App implements FrameHost {
    * repaint when that resumes it. What sends the app here is the app's own —
    * in raw mode Ctrl+Z arrives as a key.
    */
-  suspend(): Promise<void> {
-    // One channel, as `run`'s: the hand-back runs in the executor, so it is
-    // still made before anything waits.
-    return new Promise<void>((resolve) => resolve(this.suspending()));
-  }
-
-  private suspending(): Promise<void> {
-    if (this._phase !== "running") return Promise.resolve();
+  // Async, as `run` is: what the hand-back, the host's suspend or the resume
+  // throws after the app has ended rejects the promise.
+  async suspend(): Promise<void> {
+    if (this._phase !== "running") return;
     this._phase = "suspended";
     // Handed back now, before anything waits: whoever suspends reads a
-    // terminal already given back. What is half-read belongs to no one then.
-    const errors = attemptEach([() => this.tick(), () => this.input.reset(), ...this.release()]);
+    // terminal already given back.
+    const errors = attemptEach(this.release());
     // [LAW:single-enforcer] The phase says who holds the terminal: a step that
     // stopped the app — from the send log, say — handed it back for good, and a
-    // hand-back that failed ends it. Either way the job is not suspended.
-    if (this._phase !== "suspended" || errors.length > 0) {
-      this.end("stopped", errors);
-      return Promise.resolve();
+    // hand-back that failed ends it. Either way the job is not suspended. That
+    // stop has already settled `run`, so what a later step threw goes to
+    // whoever suspended.
+    if (this._phase !== "suspended" || errors.length > 0) return this.end("stopped", errors);
+    try {
+      await this.host.suspend();
+    } catch (error) {
+      return this.end("stopped", [error]);
     }
-    // Called in an executor, so a suspend that throws ends the app as one that rejects does.
-    return new Promise<void>((resolve) => resolve(this.host.suspend())).then(
-      () => this.resume(),
-      (error: unknown) => this.end("stopped", [error]),
-    );
-  }
-
-  private resume(): void {
     // Stopped while suspended — by a signal, say: the terminal is already
     // handed back for good.
     if (this._phase !== "suspended") return;
     this._phase = "running";
+    this.show();
+  }
+
+  // Take the terminal and paint the frame the app shows now: the first take,
+  // and each resume. One that throws ends the app with that error.
+  private show(): void {
     try {
       this.enter();
       this.paint();
@@ -782,6 +777,9 @@ export class App implements FrameHost {
     this.owedDa1 = 0;
     const asking = this.asking;
     return [
+      // The clock stops as the phase now says, and what is half-read belongs to no one.
+      () => this.tick(),
+      () => this.input.reset(),
       () => asking?.finish("left"),
       ...reports.map((id) => () => this.console.withdrawHeard(id)),
       () => this.host.write((held?.pushed === true ? KITTY_KEYBOARD.pop : "") + FOCUS_REPORTS.off + BRACKETED_PASTE.off + POINTER[this.surface].off),
@@ -791,8 +789,10 @@ export class App implements FrameHost {
     ];
   }
 
-  // [LAW:dataflow-not-control-flow] Every ending runs these same steps; a
-  // failure is a stop with its error, and the errors are the whole difference.
+  // [LAW:dataflow-not-control-flow] Every ending runs one list — what the take
+  // still owes, which a suspend already paid, then the subscriptions and the
+  // host's stop. A failure is a stop with its error, and the errors are the
+  // whole difference.
   private end(ending: Ending, errors: readonly unknown[]): void {
     const phase = this._phase;
     // An app stopped before it ran holds nothing to hand back, and never takes
@@ -810,8 +810,7 @@ export class App implements FrameHost {
     this.subscriptions = [];
     // A suspended app handed the terminal back when it suspended.
     const release = phase === "running" ? this.release() : [];
-    const steps = [() => this.tick(), () => this.input.reset(), ...subscriptions, ...release, () => this.host.stop()];
-    this.settle(ending, [...errors, ...attemptEach(steps)]);
+    this.settle(ending, [...errors, ...attemptEach([...subscriptions, ...release, () => this.host.stop()])]);
   }
 
   // --- input ---
