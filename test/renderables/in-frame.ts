@@ -35,3 +35,16 @@ export function inFrame(renderable: Renderable, t: number): Renderable & Measura
 export function drawnAt(view: View, t: number, options: RenderOptions, timeline: Timeline = Timeline.play(0)): DrawnView {
   return drawView(hostView(view), { now: t, epoch: 0, timeline }, {}, options, (r, under) => Segment.splitLines(render(r, under)));
 }
+
+/**
+ * The first moment after 0, on a quarter-second grid up to a minute, at which
+ * `draw` draws other than it does at 0: when a placed animation that starts
+ * from rest — a pulsing bar, whose first pass has not set off at 0 — first
+ * shows. A test that needs it moving asks for that moment rather than naming
+ * one, which only the draws of the day made true.
+ */
+export function firstChange(draw: (t: number) => string): number {
+  const rest = draw(0);
+  for (let t = 0.25; t <= 60; t += 0.25) if (draw(t) !== rest) return t;
+  throw new Error("draws the same at every moment of a minute");
+}

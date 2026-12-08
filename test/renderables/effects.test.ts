@@ -51,10 +51,14 @@ import {
   EFFECT_CATALOGUE,
   EFFECT_CURVES,
   EFFECT_LIGHTS,
+  LOOP_LIGHTS,
   SHIMMER_WIDTH,
   atShares,
   blink,
+  dapple,
   dissolveOut,
+  capGaps,
+  ember,
   fadeIn,
   light,
   onColors,
@@ -64,12 +68,15 @@ import {
   sparkle,
   drawnColor,
   strengthOf,
+  tide,
   wheel,
   type AttributeLoopName,
   type Curve,
   type Loop,
+  type LightLoopName,
   type LoopName,
 } from "../../src/renderables/effects.js";
+import { hash } from "../../src/core/noise.js";
 import { inFrame } from "./in-frame.js";
 import { textOn } from "../../src/themes/text-on.js";
 
@@ -163,6 +170,10 @@ describe("each curve at rest draws the cells as they were, byte for byte", () =>
 
   it("the wheel at the start of its turn", () => {
     expect(drawn(wheel(curve(907, 0.25), 0), 0)).toBe(untouched);
+  });
+
+  it.each(["tide", "ember", "dapple"] as const)("%s as it starts, at its signed-off curve", (name) => {
+    for (const z of [0, 11.3, 22.6]) expect(drawn(EFFECT_CATALOGUE.loops[name]({ z }), 0)).toBe(untouched);
   });
 });
 
@@ -434,34 +445,70 @@ describe("the loops move", () => {
     expect(rows.some((row) => !row.includes(" "))).toBe(false);
   });
 
-  it("shimmer's passes come unevenly, as the sun goes in and out", () => {
+  it("shimmer's passes come unevenly, as the sun goes in and out, and never leave the row still for long", () => {
     const P = 10;
-    const loop = shimmer(curve(P, 0.7), 8, sun, 0);
-    // Whether any light is on the row, second by second, over sixty periods.
-    const on = Array.from({ length: 60 * P }, (_, t) => cells.map(loop.field(t, NOTHING)).some((w) => w > 0));
-    // The lengths of the unbroken runs where the light is `want`.
-    const spells = (want: boolean): number[] =>
-      on
-        .map((now) => (now === want ? "x" : " "))
-        .join("")
-        .split(" ")
-        .filter((run) => run.length > 0)
-        .map((run) => run.length);
-    // The first and last runs are cut by the window, so they measure it, not
-    // the sky.
-    const still = spells(false).slice(1, -1);
-    const lit = spells(true).slice(1, -1);
-    // Under cloud the row lies still for over a period, but never for long;
-    // in sun, passes follow close enough that the light hardly leaves it.
+    // The lengths of the unbroken runs where light is on the row (`true`) or
+    // off it, second by second over sixty periods, for an element at `z`. The
+    // first and last runs are cut by the window, so they measure it, not the
+    // sky.
+    const spells = (z: number): Record<"lit" | "still", number[]> => {
+      const loop = shimmer(curve(P, 0.7), 8, sun, z);
+      const on = Array.from({ length: 60 * P }, (_, t) => cells.map(loop.field(t, NOTHING)).some((w) => w > 0));
+      const runs = (want: boolean): number[] =>
+        on
+          .map((now) => (now === want ? "x" : " "))
+          .join("")
+          .split(" ")
+          .filter((run) => run.length > 0)
+          .map((run) => run.length)
+          .slice(1, -1);
+      return { lit: runs(true), still: runs(false) };
+    };
+    // Under cloud the row lies still for over a period; in sun, passes follow
+    // close enough that the light hardly leaves it.
+    const { lit, still } = spells(0);
     expect(Math.max(...still)).toBeGreaterThan(P);
-    expect(Math.max(...still)).toBeLessThan(4 * P);
     expect(Math.min(...still)).toBeLessThan(P / 2);
     expect(Math.max(...lit)).toBeGreaterThan(2 * P);
+    // But never still for long, wherever the element sits: a bound the draws'
+    // odds broke at each of these before a gap of slots was capped (capGaps).
+    // Four empty half-period slots, the next pass's slot and the most it waits
+    // in it to set off come to under three periods.
+    for (const z of [0, 1, 1.7, 2, 9.9]) {
+      const { still: quiet } = spells(z);
+      expect(quiet.length).toBeGreaterThan(0);
+      expect(Math.max(...quiet)).toBeLessThan(3 * P);
+    }
+  });
+
+  describe("capGaps", () => {
+    // The slots from 0 to `n` that hold an event, as a string: `x` holds, `.` is empty.
+    const held = (drew: (j: number) => boolean, longest: number, n = 60): string =>
+      Array.from({ length: n }, (_, j) => (capGaps(drew, longest)(j) ? "x" : ".")).join("");
+
+    it("holds every slot that drew", () => {
+      expect(held(() => true, 4, 8)).toBe("xxxxxxxx");
+    });
+
+    it("holds every longest + 1th of a gap, counted from slot 0, and no other", () => {
+      expect(held(() => false, 4, 15)).toBe("....x....x....x");
+      expect(held((j) => j === 2, 2, 12)).toBe("..x..x..x..x");
+    });
+
+    it("never leaves more than longest slots in a row empty, and leaves a gap as empty as it drew up to there", () => {
+      // Draws as sparse as shimmer's deepest cloud: one slot in three.
+      const drew = (j: number): boolean => hash(j, 0.5) < 0.35;
+      const slots = held(drew, 4, 4000);
+      expect(Math.max(...slots.split("x").map((gap) => gap.length))).toBeLessThanOrEqual(4);
+      // A slot held without a draw only ends a gap of exactly four.
+      for (let j = 0; j < slots.length; j++) if (slots[j] === "x" && !drew(j)) expect(slots.slice(j - 4, j)).toBe("....");
+    });
   });
 
   it.each([
     ["shimmer", shimmer(curve(2, 0.7), 8, sun, 0)],
     ["sparkle", sparkle(curve(22, 0.5), EFFECT_LIGHTS.firefly, 0)],
+    ["ember", ember(curve(22, 0.5), EFFECT_LIGHTS.ember, 0)],
   ])("%s lights every column of an element where its frame lists it, far from the screen's corner", (_, loop) => {
     // Three rows of forty columns, a hundred columns in and three rows down:
     // a padded or confined element. A width the caller stated would have
@@ -503,6 +550,58 @@ describe("the loops move", () => {
       for (const cell of element) if (field(cell) > 0) lit.add(cell.row);
     }
     expect(lit.size).toBe(10);
+  });
+
+  it("tide washes in from the shore and back: along a row the light never rises away from the first column, and between waves the row goes dark", () => {
+    const loop = tide(curve(60, 1), EFFECT_LIGHTS.moon, 0);
+    // Forty columns, thirty in from the screen's edge: the shore is the element's first column, not the screen's.
+    const element = block(2, 40, 1, 30);
+    let [reached, darkAfterLit, everLit] = [0, false, false];
+    for (let t = 0; t < 1200; t += 0.5) {
+      const field = loop.field(t, listing(element));
+      const row = element.filter((cell) => cell.row === 1).map(field);
+      row.forEach((value, i) => i > 0 && expect(value).toBeLessThanOrEqual(row[i - 1]! + 1e-12));
+      expect(element.filter((cell) => cell.row === 2).map(field)).toEqual(row);
+      const lit = row.filter((value) => value > 0).length;
+      reached = Math.max(reached, lit);
+      if (lit > 0) everLit = true;
+      else if (everLit) darkAfterLit = true;
+    }
+    // The furthest waves reach most of the way up the element, never past it.
+    expect(reached).toBeGreaterThan(30);
+    expect(reached).toBeLessThan(40);
+    expect(darkAfterLit).toBe(true);
+  });
+
+  it("ember glows over the whole element once kindled, hottest in a patch that wanders along the row", () => {
+    const loop = ember(curve(30, 1), EFFECT_LIGHTS.ember, 0);
+    const element = block(1, 60, 0, 20);
+    const hottest = new Set<number>();
+    for (let t = 30; t < 1200; t += 5) {
+      const row = element.map(loop.field(t, listing(element)));
+      for (const value of row) expect(value).toBeGreaterThan(0);
+      const most = Math.max(...row);
+      // The patch stands well above the coals around it.
+      expect(most).toBeGreaterThan(Math.min(...row) + 0.3);
+      hottest.add(Math.floor(row.indexOf(most) / 10));
+    }
+    // Over a sitting the patch visits every sixth of the row.
+    expect(hottest.size).toBe(6);
+  });
+
+  it("dapple lights pools: lit runs of several columns beside shaded ones, and the pools drift", () => {
+    const loop = dapple(curve(30, 1), EFFECT_LIGHTS.leaf, 0);
+    const element = block(2, 80);
+    const frame = (t: number): number[] => element.map(loop.field(t, listing(element)));
+    const [early, later] = [frame(60), frame(600)];
+    for (const values of [early, later]) {
+      expect(values.filter((v) => v > 0.3).length).toBeGreaterThan(8);
+      expect(values.filter((v) => v === 0).length).toBeGreaterThan(8);
+      // Neighbours move together: a pool spans several columns, never one lit cell among shaded ones.
+      const runs = values.map((v) => (v > 0.3 ? "#" : " ")).join("").match(/.{80}/g)!.flatMap((row) => row.match(/#+/g) ?? []);
+      expect(runs.reduce((sum, run) => sum + run.length, 0) / runs.length).toBeGreaterThan(3);
+    }
+    expect(later).not.toEqual(early);
   });
 
   it("shimmer draws a color wherever the noise peaks", () => {
@@ -835,11 +934,16 @@ describe("the loops never jump", () => {
   const fills: ColorRgba[] = [new ColorRgba(137, 180, 250), new ColorRgba(166, 227, 161), new ColorRgba(69, 71, 90), ink];
   // The curves as the demo runs them with no flags.
   const curves = EFFECT_CURVES;
+  // Every loop that lights, as the catalogue makes it: one added to `LightLoopName` does not compile until it is here.
+  const lit = (name: LightLoopName) => EFFECT_LIGHTS[LOOP_LIGHTS[name]];
   const loops = {
-    pulse: (z: number) => pulse(curves.pulse, sun, z),
-    shimmer: (z: number) => shimmer(curves.shimmer, SHIMMER_WIDTH, sun, z),
-    sparkle: (z: number) => sparkle(curves.sparkle, EFFECT_LIGHTS.firefly, z),
-  };
+    pulse: (z: number) => pulse(curves.pulse, lit("pulse"), z),
+    shimmer: (z: number) => shimmer(curves.shimmer, SHIMMER_WIDTH, lit("shimmer"), z),
+    sparkle: (z: number) => sparkle(curves.sparkle, lit("sparkle"), z),
+    tide: (z: number) => tide(curves.tide, lit("tide"), z),
+    ember: (z: number) => ember(curves.ember, lit("ember"), z),
+    dapple: (z: number) => dapple(curves.dapple, lit("dapple"), z),
+  } satisfies Record<LightLoopName, (z: number) => Loop>;
   // No loop repeats, so any watch is a sample of the moves it makes: five
   // minutes passed loops that jumped later on. Half an hour is a status
   // line's sitting, and every one of its seconds is a frame checked, on two

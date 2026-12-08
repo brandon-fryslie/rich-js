@@ -20,6 +20,9 @@ const SWING_UNITS: Record<EffectName, string> = {
   pulse: "mix toward the light at the top of a beat on a chosen element, 0–1",
   sparkle: "mix toward the firefly's color at its brightest flash, 0–1",
   wheel: "how far the segments stray from one another, 0–1 (1 is half a turn apart)",
+  tide: "mix toward the moonlight by the shore at the strongest wave, 0–1",
+  ember: "mix toward the ember's glow at the hottest coal, 0–1",
+  dapple: "mix toward the leaf light at the brightest pool, 0–1",
   fade: "how hidden at the start, 0–1",
   dissolve: "how hidden once gone, 0–1",
 };

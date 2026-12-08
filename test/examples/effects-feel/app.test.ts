@@ -16,9 +16,11 @@ import {
   contrastRatio,
   EFFECT_CATALOGUE,
   EFFECT_LIGHTS,
+  LOOP_LIGHTS,
   pulse,
   drawnOf,
   onColors,
+  type LightLoopName,
   type Renderable,
   type TerminalTheme,
 } from "../../../src/index.js";
@@ -82,12 +84,15 @@ describe("effects-feel", () => {
     // the demo is not allowed to do.
     expect(host.output()).toContain("measuring contrast…");
     // The test's own budget is the hang detector; this wait only must not end first.
-    await shown(host, measured("wheel"), task.timeout);
+    for (const loop of LOOPS) await shown(host, measured(loop), task.timeout);
     host.type("q");
     await demo.done;
     const out = host.output();
-    for (const name of TRANSITIONS) expect(out).toContain(name);
-    for (const loop of LOOPS) expect(out).toMatch(measured(loop));
+    // A transition's row is the frame's last: its line shows on a 40-row terminal.
+    for (const name of TRANSITIONS) expect(out).toMatch(new RegExp(`${name} +\\d+s · `));
+    // Two loops layered one way and the other, each saying which is on top.
+    expect(out).toContain("tide · ember  layered, ember painted on top");
+    expect(out).toContain("ember · tide  layered, tide painted on top");
   });
 
   it("says no color is drawn when there is none to measure", async () => {
@@ -113,7 +118,7 @@ describe("effects-feel", () => {
   });
 
   it("replays the transitions each cycle, the longest loop's period, without a key", async () => {
-    const periods = ["shimmer", "pulse", "sparkle", "wheel"].flatMap((loop) => [`--${loop}-period`, "0.5"]);
+    const periods = LOOPS.flatMap((loop) => [`--${loop}-period`, "0.5"]);
     const { host, demo } = started([...periods, "--fade-duration", "0.1", "--dissolve-duration", "0.1"]);
     await shown(host, "done — f replays");
     const before = host.output().length;
@@ -296,7 +301,7 @@ describe("every loop keeps the words readable", () => {
   const AA = 4.5;
   const { curves } = parseSettings([])!;
   // The loops that light, as the catalogue makes them, at full swing: the most any moves.
-  const lights = ["shimmer", "pulse", "sparkle"] as const;
+  const lights = Object.keys(LOOP_LIGHTS) as LightLoopName[];
   const grounds = [["dark", CATPPUCCIN_MOCHA], ["light", CATPPUCCIN_LATTE]] as const;
   const depths = [["truecolor", ColorDepth.TRUECOLOR, "truecolor"], ["256", ColorDepth.EIGHT_BIT, "256"], ["16", ColorDepth.STANDARD, "ansi"]] as const;
 

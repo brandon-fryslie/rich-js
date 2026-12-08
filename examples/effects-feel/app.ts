@@ -1,6 +1,7 @@
 /**
  * effects-feel — the demo body: a powerline strip and a run of text under
- * each effect, redrawn at the frame rate the run was given.
+ * each effect, and under two loops layered one way and the other, redrawn
+ * at the frame rate the run was given.
  *
  * THIS IS A DEMO: the library's effects (`src/renderables/effects.ts`) at
  * any frame rate, color depth and theme, for judging how they feel.
@@ -62,6 +63,8 @@ import {
   type TerminalTheme,
   EFFECT_CATALOGUE,
   EFFECT_LIGHTS,
+  LOOP_LIGHTS,
+  layered,
   pulse,
   type Curve,
   type Transition,
@@ -123,8 +126,22 @@ export interface ContrastSampling {
 /** What the demo measures with; `runDemo` takes another so a test need not draw every moment. */
 const CONTRAST: ContrastSampling = { periods: 8, samples: 60 };
 
+/** Two loops layered, the first under the second. */
+type Order = readonly [under: LoopName, over: LoopName];
+/** An order's name, and its row's label: its loops, under first. */
+type OrderName = `${LoopName} · ${LoopName}`;
+const orderName = ([under, over]: Order): OrderName => `${under} · ${over}`;
+
+/**
+ * Two loops layered one way and then the other: the light painted last tints
+ * a cell both light, so the order shows. Two loops casting lights of their
+ * own — tide's moon and ember's coals — are where it shows plainest.
+ */
+const PAIR: Order = ["tide", "ember"];
+const ORDERS: readonly Order[] = [PAIR, [PAIR[1], PAIR[0]]];
+
 /** An element's name for `Effected`. No curve here reads a cell's seed: a subject's `z` keeps it apart. */
-const seedKey = (effect: EffectName, subject: Subject): string => `${effect}:${subject.name}`;
+const seedKey = (drawing: EffectName | OrderName, subject: Subject): string => `${drawing}:${subject.name}`;
 
 /** `sampling.samples` moments a period, evenly across `sampling.periods` periods of `seconds`. */
 function sampled(seconds: number, sampling: ContrastSampling): number[] {
@@ -191,6 +208,8 @@ interface Scene {
   readonly measure: () => Generator<void>;
   /** The curves it was built with: the flags', at the magnitude on show. */
   readonly curves: Settings["curves"];
+  /** `ORDERS`, each layered from this scene's own loops. */
+  readonly orders: readonly { readonly order: Order; readonly effect: (subject: DrawnSubject) => Effect }[];
 }
 
 function scene(theme: TerminalTheme, drawnAt: RenderOptions, curves: Settings["curves"], sampling: ContrastSampling): Scene {
@@ -206,17 +225,17 @@ function scene(theme: TerminalTheme, drawnAt: RenderOptions, curves: Settings["c
   // subject — but a pulse, which breathes the subject's chosen elements, each
   // lit on its own (`pulsedOn`). Made once per scene: settling a loop's shares
   // is costly, and a transition is drawn at the time since it began.
+  const perSubject = <Made>(make: (s: DrawnSubject) => Made): ((subject: DrawnSubject) => Made) => {
+    const built = new Map(subjects.map((s) => [s, make(s)]));
+    return (s) => built.get(s)!;
+  };
   const each = <Name extends EffectName, Made>(names: readonly Name[], make: (name: Name, s: DrawnSubject) => Made) =>
-    Object.fromEntries(
-      names.map((name) => {
-        const built = new Map(subjects.map((s) => [s, make(name, s)]));
-        return [name, (s: DrawnSubject) => built.get(s)!];
-      }),
-    ) as Record<Name, (subject: DrawnSubject) => Made>;
+    Object.fromEntries(names.map((name) => [name, perSubject((s) => make(name, s))])) as Record<Name, (subject: DrawnSubject) => Made>;
   const loops = each(LOOPS, (name, s) =>
-    name === "pulse" ? pulsedOn(s, (z) => pulse(curves.pulse, EFFECT_LIGHTS.sun, z)) : EFFECT_CATALOGUE.loops[name](s, curves[name]),
+    name === "pulse" ? pulsedOn(s, (z) => pulse(curves.pulse, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)) : EFFECT_CATALOGUE.loops[name](s, curves[name]),
   );
   const transitions = each(TRANSITIONS, (name, s) => EFFECT_CATALOGUE.transitions[name](s, curves[name]));
+  const orders = ORDERS.map((order) => ({ order, effect: perSubject((s) => layered(...order.map((loop) => loops[loop](s)))) }));
 
   // With no color drawn there is no contrast to read: every effect is the
   // identity, and every cell is the terminal's own ink on its own ground.
@@ -233,7 +252,7 @@ function scene(theme: TerminalTheme, drawnAt: RenderOptions, curves: Settings["c
       contrast[loop] = `worst contrast ${ratio(worst)} over ${sampling.periods * curves[loop].seconds}s (at rest ${rest})`;
     }
   }
-  return { theme, ink, paper, quiet, heading, subjects, loops, transitions, contrast, measure, curves };
+  return { theme, ink, paper, quiet, heading, subjects, loops, transitions, contrast, measure, curves, orders };
 }
 
 /** `renderable` drawn on `terminal`: how one app shows the terminal the keys chose, where a program names its terminal once on its `App`. */
@@ -360,11 +379,13 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   const describe = (name: EffectName, curve: NamedCurve): string =>
     `${name.padEnd(9)} ${curve.seconds}s · ${curve.easeName} · swing ${curve.swing}`;
 
-  const row = (t: number, name: EffectName, status: string, effect: (subject: DrawnSubject) => Effect): Renderable[] => [
-    new RichText(`${describe(name, shown.curves[name])}   ${status}`, { style: shown.quiet, noWrap: true }),
-    ...shown.subjects.map((s) => new Effected(s.renderable, effect(s), { key: seedKey(name, s) }).at(t)),
-    new RichText(""),
+  /** The subjects under `effect` at `t`, under a line saying what it is. */
+  const drawnUnder = (t: number, label: string, key: EffectName | OrderName, effect: (subject: DrawnSubject) => Effect): Renderable[] => [
+    new RichText(label, { style: shown.quiet, noWrap: true }),
+    ...shown.subjects.map((s) => new Effected(s.renderable, effect(s), { key: seedKey(key, s) }).at(t)),
   ];
+  const row = (t: number, name: EffectName, status: string, effect: (subject: DrawnSubject) => Effect): Renderable[] =>
+    drawnUnder(t, `${describe(name, shown.curves[name])}   ${status}`, name, effect);
 
   /**
    * A transition's row, `t` into it: each subject under its own, as the
@@ -388,8 +409,13 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
           { style: shown.heading, noWrap: true },
         ),
         new RichText("f fade-in · d dissolve · n/p theme · </> fps · -/+ rate · space pauses · [/] magnitude · q quits", { style: shown.quiet, noWrap: true }),
+        // One blank line between the sections, and none inside one: the
+        // frame fits a 40-row terminal.
         new RichText(""),
         ...LOOPS.flatMap((loop) => row(t, loop, contrast[loop], loops[loop])),
+        new RichText(""),
+        ...shown.orders.flatMap(({ order, effect }) => drawnUnder(t, `${orderName(order).padEnd(13)} layered, ${order[1]} painted on top`, orderName(order), effect)),
+        new RichText(""),
         ...transitionRow(t - Math.max(began, fadePressed), "fade", "f"),
         ...transitionRow(t - Math.max(began, dissolvePressed), "dissolve", "d"),
       ),

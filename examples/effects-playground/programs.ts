@@ -19,7 +19,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { dissolveOut, fadeIn, pulse, shimmer, sparkle, wheel } from "../../src/index.js";
+import { dapple, dissolveOut, ember, fadeIn, pulse, shimmer, sparkle, tide, wheel } from "../../src/index.js";
 import { EFFECTS, EFFECT_DEFAULTS, RUN_DEFAULTS, STEP, type EffectName } from "../effects-feel/vocabulary.js";
 
 export const EFFECTS_FILE = fileURLToPath(new URL("../../src/renderables/effects.ts", import.meta.url));
@@ -62,17 +62,20 @@ const REPLAYING = "{ fps: FPS, step: STEP, every: CURVE.seconds * 1.25 }";
  * it under, which a shorthand key is checked to be. Never a function's
  * runtime `name`: the docs build's bundler renames one that collides.
  */
-const PLAYABLE = { shimmer, pulse, sparkle, wheel, fadeIn, dissolveOut };
+const PLAYABLE = { shimmer, pulse, sparkle, wheel, tide, ember, dapple, fadeIn, dissolveOut };
 
 /**
  * Each effect's function in `effects.ts`, and the line that plays it on the
  * demo's subjects as the demo does (`scene` and `view` in app.ts).
  */
 const PLAYED: Readonly<Record<EffectName, { readonly fn: keyof typeof PLAYABLE; readonly play: string }>> = {
-  shimmer: { fn: "shimmer", play: `play((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS.sun, s.z)), ${LOOPING});` },
-  pulse: { fn: "pulse", play: `play((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS.sun, z)), ${LOOPING});` },
-  sparkle: { fn: "sparkle", play: `play((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS.firefly, s.z)), ${LOOPING});` },
+  shimmer: { fn: "shimmer", play: `play((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], s.z)), ${LOOPING});` },
+  pulse: { fn: "pulse", play: `play((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)), ${LOOPING});` },
+  sparkle: { fn: "sparkle", play: `play((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], s.z)), ${LOOPING});` },
   wheel: { fn: "wheel", play: `play((s) => wheel(CURVE, s.z), ${LOOPING});` },
+  tide: { fn: "tide", play: `play((s) => onColors(tide(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.tide], s.z)), ${LOOPING});` },
+  ember: { fn: "ember", play: `play((s) => onColors(ember(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.ember], s.z)), ${LOOPING});` },
+  dapple: { fn: "dapple", play: `play((s) => onColors(dapple(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], s.z)), ${LOOPING});` },
   fade: { fn: "fadeIn", play: `play((s) => fadeIn(CURVE, s.z).effect, ${REPLAYING});` },
   dissolve: { fn: "dissolveOut", play: `play((s) => dissolveOut(CURVE, s.z).effect, ${REPLAYING});` },
 };
