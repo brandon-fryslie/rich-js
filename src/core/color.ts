@@ -15,6 +15,17 @@ function hex2(byte: number): string {
   return byte.toString(16).padStart(2, "0");
 }
 
+/**
+ * A color exactly, as a key: an opaque one's channels as one number, a
+ * translucent one's spelled out with its alpha, so no two colors share one.
+ */
+function colorKey({ red, green, blue, alpha }: ColorRgba): string | number {
+  return alpha === 1 ? (red << 16) | (green << 8) | blue : `${red},${green},${blue},${alpha}`;
+}
+
+/** `ColorSpec.matchMove`'s answers: per terminal, per depth and slot, per color written, per color moved to. */
+const movesMemo = new WeakMemo<Memo<Memo<Memo<{ readonly spec: ColorSpec | undefined }, string | number>, string | number>, number>, TerminalColors>();
+
 // [LAW:one-source-of-truth] The one statement of a color byte's range: the
 // constructor asserts it and the string parser reports it, from this predicate.
 function isByte(v: number): boolean {
@@ -109,12 +120,19 @@ export const SURFACE_BLACK = new ColorRgba(0, 0, 0);
  * [LAW:one-source-of-truth]
  */
 export function relativeLuminance(c: ColorRgba): number {
-  const ch = (v: number): number => {
-    const x = v / 255;
-    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue);
+  return 0.2126 * CHANNEL_LUMINANCE[c.red]! + 0.7152 * CHANNEL_LUMINANCE[c.green]! + 0.0722 * CHANNEL_LUMINANCE[c.blue]!;
 }
+
+/**
+ * WCAG's linearized channel for each byte a channel can hold (the
+ * constructor holds it to one), worked out once: a contrast is measured for
+ * every candidate a color search tries, and the channel function is the same
+ * expression whichever byte it is handed.
+ */
+const CHANNEL_LUMINANCE: readonly number[] = Array.from({ length: 256 }, (_, v) => {
+  const x = v / 255;
+  return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+});
 
 /**
  * WCAG 2.x contrast ratio between two colors, in [1, 21]. Symmetric — the
@@ -850,8 +868,15 @@ export class ColorSpec {
    * the cube — keeps the spec it was written in.
    */
   static matchMove(was: ColorRgba, now: ColorRgba, depth: ColorDepth, theme: TerminalColors, foreground: boolean): ColorSpec | undefined {
-    const match = ColorSpec.matchOn(now, depth, theme, foreground);
-    return roundingDistance(was, now) <= roundingDistance(match.getTruecolor(theme, foreground), now) ? undefined : match;
+    // A pure function of its five arguments, asked again for every cell a
+    // frame moves to a color an earlier cell or frame moved it to: remembered
+    // per terminal, then per depth and slot, then per pair of colors.
+    const bySlot = movesMemo.get(theme, () => new Memo());
+    const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new Memo());
+    return byWas.get(colorKey(was), () => new Memo()).get(colorKey(now), () => {
+      const match = ColorSpec.matchOn(now, depth, theme, foreground);
+      return { spec: roundingDistance(was, now) <= roundingDistance(match.getTruecolor(theme, foreground), now) ? undefined : match };
+    }).spec;
   }
 
   /**

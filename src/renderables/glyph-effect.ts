@@ -54,6 +54,7 @@
 
 import { Animation, placedRender, shownAt, type Reads } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
+import { Memo } from "../core/memo.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
@@ -254,6 +255,11 @@ function rewritten(text: RichText, glyphs: readonly PlacedGlyph[], shown: readon
 /** Line breaks and tabs, which `sanitized` leaves for a text's own lines and which no cell may hold. */
 const BREAKS = pattern(/[\n\t]/);
 
+// A replacement's width and control characters depend only on its text.
+const replacementWidths = new Memo<number>();
+const clusterCounts = new Memo<number>();
+const clusterCount = (text: string): number => clusterCounts.get(text, (value) => graphemes(value).length);
+
 /**
  * What `frame` shows in `cell`, held to the contract: as many cells wide as
  * the glyph, with no line break or control character. [LAW:single-enforcer]
@@ -263,7 +269,8 @@ const BREAKS = pattern(/[\n\t]/);
 function shows(frame: GlyphFrame, cell: GlyphCell): string {
   const text = frame(cell);
   if (text === cell.glyph) return text;
-  if (cellLen(text) !== cellLen(cell.glyph) || BREAKS.test(text) || sanitized(text) !== text) {
+  const width = replacementWidths.get(text, (value) => BREAKS.test(value) || sanitized(value) !== value ? -1 : cellLen(value));
+  if (width !== cellLen(cell.glyph)) {
     throw new RangeError(
       `a glyph effect turned ${JSON.stringify(cell.glyph)} at row ${cell.row}, column ${cell.col} into ${JSON.stringify(text)}: ` +
         `it must be ${cellLen(cell.glyph)} cell(s) wide, with no line break or control character`,
@@ -284,7 +291,7 @@ function shows(frame: GlyphFrame, cell: GlyphCell): string {
  * as it drew it, whatever becomes of the glyph its mark sits on.
  */
 function standsApart(placed: readonly PlacedGlyph[], shown: readonly string[]): void {
-  const fuse = (left: string, right: string): boolean => graphemes(left + right).length < graphemes(left).length + graphemes(right).length;
+  const fuse = (left: string, right: string): boolean => clusterCount(left + right) < clusterCount(left) + clusterCount(right);
   // Whether the text at `i` fuses across its left seam and across its right.
   const seams = (texts: (j: number) => string, i: number): readonly boolean[] => {
     // A line break is no cell, and nothing joins across it.

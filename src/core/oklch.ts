@@ -219,19 +219,23 @@ export class Oklch {
    * `ColorRgba` or a thrown error.
    */
   toRgba(): ColorRgba {
-    // The normalization boundary the constructor promises: clamp L into [0,1]
-    // and C to non-negative here, so out-of-range intermediates (e.g. c = -0.1
-    // from a mid-pipeline transform) canonicalize to a valid color rather than
-    // flipping hue through a negative chroma. H needs no wrap — the cos/sin in
-    // the conversion are periodic. [LAW:single-enforcer]
-    const l = clamp01(this.l);
-    const c = Math.max(0, this.c);
-    const cInGamut = this.findInGamutChroma(l, c, this.h);
-    const { r, g, b } = this.toLinearRgb(l, cInGamut, this.h);
-    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
-    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
-    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
-    return new ColorRgba(sR, sG, sB, this.alpha);
+    return lineOf(this.c, this.h, this.alpha)(this.l);
+  }
+
+  /**
+   * `new Oklch(l, c, h, alpha).toRgba()` for any lightness `l`: one hue and
+   * chroma drawn at many lightnesses — a search for the lightness that gives
+   * a luminance — with the hue's trigonometry worked out once for the line,
+   * not once a color and again at every step of the gamut search.
+   */
+  static along(c: number, h: number, alpha: number = 1): (l: number) => ColorRgba {
+    // The constructor's checks, so a line draws only what an `Oklch` could.
+    new Oklch(0, c, h, alpha);
+    const line = lineOf(c, h, alpha);
+    return (l) => {
+      if (!Number.isFinite(l)) throw new RangeError(`Oklch.l must be finite; got ${l}`);
+      return line(l);
+    };
   }
 
   /**
@@ -361,43 +365,68 @@ export class Oklch {
    * rather than once a comparison.
    */
   readonly #lab: readonly [number, number];
+}
 
-  /** Linear-sRGB coordinates for an explicit (l, C, h). Pure; `toRgba` passes
-   * already-normalized values so this never sees out-of-range inputs. */
-  private toLinearRgb(l: number, C: number, h: number): { r: number; g: number; b: number } {
-    const [aLab, bLab] = labOf(C, h);
+/**
+ * Linear-sRGB coordinates for an explicit (l, C) on the hue whose cosine and
+ * sine are `cos` and `sin`; `C * cos` and `C * sin` are OKLab's a and b as
+ * `labOf` spells them. Pure; `Oklch.along` passes already-normalized values
+ * so this never sees out-of-range inputs.
+ */
+function linearRgb(l: number, C: number, cos: number, sin: number): { r: number; g: number; b: number } {
+  const aLab = C * cos;
+  const bLab = C * sin;
 
-    const lCube = l + 0.3963377774 * aLab + 0.2158037573 * bLab;
-    const mCube = l - 0.1055613458 * aLab - 0.0638541728 * bLab;
-    const sCube = l - 0.0894841775 * aLab - 1.2914855480 * bLab;
+  const lCube = l + 0.3963377774 * aLab + 0.2158037573 * bLab;
+  const mCube = l - 0.1055613458 * aLab - 0.0638541728 * bLab;
+  const sCube = l - 0.0894841775 * aLab - 1.2914855480 * bLab;
 
-    const lLong = lCube * lCube * lCube;
-    const mLong = mCube * mCube * mCube;
-    const sLong = sCube * sCube * sCube;
+  const lLong = lCube * lCube * lCube;
+  const mLong = mCube * mCube * mCube;
+  const sLong = sCube * sCube * sCube;
 
-    return {
-      r: +4.0767416621 * lLong - 3.3077115913 * mLong + 0.2309699292 * sLong,
-      g: -1.2684380046 * lLong + 2.6097574011 * mLong - 0.3413193965 * sLong,
-      b: -0.0041960863 * lLong - 0.7034186147 * mLong + 1.7076147010 * sLong,
-    };
+  return {
+    r: +4.0767416621 * lLong - 3.3077115913 * mLong + 0.2309699292 * sLong,
+    g: -1.2684380046 * lLong + 2.6097574011 * mLong - 0.3413193965 * sLong,
+    b: -0.0041960863 * lLong - 0.7034186147 * mLong + 1.7076147010 * sLong,
+  };
+}
+
+/**
+ * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
+ * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
+ * precision, more than enough since the next step quantizes to 1/255.
+ */
+function inGamutChroma(l: number, c: number, cos: number, sin: number): number {
+  const direct = linearRgb(l, c, cos, sin);
+  if (inGamut(direct.r, direct.g, direct.b)) return c;
+  let lo = 0;
+  let hi = c;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const probe = linearRgb(l, mid, cos, sin);
+    if (inGamut(probe.r, probe.g, probe.b)) lo = mid;
+    else hi = mid;
   }
+  return lo;
+}
 
-  /**
-   * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
-   * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
-   * precision, more than enough since the next step quantizes to 1/255.
-   */
-  private findInGamutChroma(l: number, c: number, h: number): number {
-    const direct = this.toLinearRgb(l, c, h);
-    if (inGamut(direct.r, direct.g, direct.b)) return c;
-    let lo = 0;
-    let hi = c;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      const probe = this.toLinearRgb(l, mid, h);
-      if (inGamut(probe.r, probe.g, probe.b)) lo = mid;
-      else hi = mid;
-    }
-    return lo;
-  }
+/** `Oklch.along` for values an `Oklch` already holds, so already checked. */
+function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
+  const hRad = h * (Math.PI / 180);
+  const cos = Math.cos(hRad);
+  const sin = Math.sin(hRad);
+  return (lightness) => {
+    // The normalization boundary the constructor promises: clamp L into [0,1]
+    // and C to non-negative here, so out-of-range intermediates (e.g. c = -0.1
+    // from a mid-pipeline transform) canonicalize to a valid color rather than
+    // flipping hue through a negative chroma. H needs no wrap — the cos/sin in
+    // the conversion are periodic. [LAW:single-enforcer]
+    const l = clamp01(lightness);
+    const { r, g, b } = linearRgb(l, inGamutChroma(l, Math.max(0, c), cos, sin), cos, sin);
+    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
+    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
+    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
+    return new ColorRgba(sR, sG, sB, alpha);
+  };
 }

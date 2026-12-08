@@ -1,5 +1,5 @@
 /**
- * memo — a string-keyed memo with a size bound: the one cache shape for a
+ * memo — a memo keyed by strings or numbers, with a size bound: the one cache shape for a
  * pure computation whose keys a long-running host derives without end. A
  * statusline daemon redrawing a time-varying color parses a new hex string,
  * matches a new RGB triple, measures a new cell, on every frame; a memo that
@@ -17,7 +17,7 @@ export const MEMO_MAX = 4096;
  * be a pure function of `key`, so a value recomputed after a clear is the one
  * that was dropped.
  */
-export class Memo<V extends NonNullable<unknown>, K extends string = string> {
+export class Memo<V extends NonNullable<unknown>, K extends string | number = string> {
   private readonly entries = new Map<K, V>();
 
   get size(): number {

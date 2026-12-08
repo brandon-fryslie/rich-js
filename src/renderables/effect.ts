@@ -74,8 +74,9 @@ import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
 import { ColorDepth, ColorSpec, resolveTerminal, SURFACE_BLACK, type ColorRgba, type TerminalColors } from "../core/color.js";
-import { fnv1aUnit } from "../core/fnv1a.js";
+import { fnv1aAfter, fnv1aUnit, type Fnv1aState } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
+import { Memo } from "../core/memo.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
 import { Segment } from "../core/segment.js";
@@ -542,8 +543,15 @@ export function cellSeed(key: string, row: number, col: number): number {
  * another key's.
  */
 function seedOf(key: string, place: readonly [row: number, col: number] | readonly [name: string]): number {
-  return fnv1aUnit(JSON.stringify([key, ...place]));
+  // The JSON of `[key, ...place]` is the key's prefix, then the place's
+  // spelling; the prefix is hashed once a key (`fnv1aAfter`), and each place
+  // carries it on, which hashes the whole.
+  const rest = place.length === 2 ? `${place[0]},${place[1]}]` : `${JSON.stringify(place[0])}]`;
+  return fnv1aUnit(rest, keyPrefixes.get(key, (named) => fnv1aAfter(`[${JSON.stringify(named)},`)));
 }
+
+/** The hash state after each key's `[key,` prefix (`seedOf`). */
+const keyPrefixes = new Memo<Fnv1aState>();
 
 /** `cell` as `Drawn.all` lists it, `width` columns wide, drawn in `pair`, `seam` if a separator drew it. */
 function listedCell(cell: Placed, width: number, pair: Pair, seam: boolean): ListedCell {

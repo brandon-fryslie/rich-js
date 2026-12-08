@@ -63,7 +63,11 @@ import { ensureContrast } from "../themes/colorMath.js";
 import type { ColorRamp } from "../themes/ramp.js";
 import { Effected, type CellAttributes, type CellColors, type Drawn, type Effect, type EffectCell, type EffectFrame, type ListedCell, type Pair, type Placed } from "./effect.js";
 
-/** What a loop does to one color at strength `w` in [0, 1]: at 0, nothing. */
+/**
+ * What a loop does to one color at strength `w` in [0, 1]: at 0, nothing. A
+ * pure function of the two: what it answers is remembered (`touchedAt`), so
+ * it is asked once for each color and strength.
+ */
 export type ColorModifier = (color: ColorRgba, w: number) => ColorRgba;
 
 /**
@@ -228,9 +232,12 @@ function drawnKey({ depth, pairs }: Drawn): string {
  * (header), and a name this file imports from `./effect.js` is one the
  * package exports.
  */
-function pairKey({ fg, bg, terminal, reverse }: Pair): string {
-  return `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse}`;
+function pairKey(pair: Pair): string {
+  return pairKeys.get(pair, ({ fg, bg, terminal, reverse }) => `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse}`);
 }
+
+/** Each pair's key, spelled once: every cell of a segment is handed the segment's one pair. */
+const pairKeys = new WeakMemo<string, Pair>();
 
 /**
  * A ramp laid across the element: each lit cell's ink is the color `ramp`
@@ -293,18 +300,44 @@ function opaqueInk(spec: string): ColorSpec {
  * says; a color it gives none, and one the terminal supplies, stays as it is.
  */
 export function atShares(loop: Loop, share: (drawn: Drawn) => ReadonlyMap<string, number>): Effect {
+  // Each settled set of shares, as the draw at each share: one per set, kept
+  // as long as the set is, so a frame drawing what an earlier one drew reads
+  // every touch it already made.
+  const drawsAt = new WeakMemo<ReadonlyMap<string, Draw>, ReadonlyMap<string, number>>();
   return (drawn) => {
-    const shared = share(drawn);
+    const draws = drawsAt.get(share(drawn), (shared) => new Map([...shared].map(([hex, at]) => [hex, tabled(loop.touch, at)])));
     return Animation.continuous((t): EffectFrame => {
       const field = loop.field(t, drawn);
       return (look, cell) => {
-        const value = field(cell);
+        const level = levelOf(field(cell));
         // [LAW:one-source-of-truth] A share belongs to the color the element drew; the touch falls on what is there now.
-        const moved = (side: Side): ColorRgba => drawnColor(loop.touch, look[side], value, cell.pair.terminal[side] ? 0 : (shared.get(cell.pair[side].hex) ?? 0));
+        const moved = (side: Side): ColorRgba => (cell.pair.terminal[side] ? look[side] : (draws.get(cell.pair[side].hex) ?? UNTOUCHED)(look[side], level));
         return { ...look, fg: moved("fg"), bg: moved("bg") };
       };
     });
   };
+}
+
+/** A color as a loop draws it at one share, at a strength level of `LEVELS`. */
+type Draw = (color: ColorRgba, level: number) => ColorRgba;
+
+/** The draw at share 0: every color as it is. */
+const UNTOUCHED: Draw = (color) => color;
+
+/** The level of `LEVELS` a field's value is drawn at (`strengthOf`). */
+const levelOf = (field: number): number => Math.round(clamp01(field) * LEVELS);
+
+/**
+ * `drawnColor` at `share` as a lookup: what a color is drawn as at each level,
+ * worked out the first time it is asked and read after. [LAW:one-source-of-truth]
+ * Every entry is `drawnColor`'s, at the field the level stands for, so a color
+ * drawn from the table is the one drawn without it. Keyed by the color's
+ * channels and the level; at most `MEMO_MAX` entries for each alpha.
+ */
+function tabled(touch: ColorModifier, share: number): Draw {
+  const byAlpha = new Memo<Memo<ColorRgba, number>, number>();
+  return (color, level) =>
+    byAlpha.get(color.alpha, () => new Memo()).get(level * 0x1000000 + color.red * 0x10000 + color.green * 0x100 + color.blue, () => drawnColor(touch, color, level / LEVELS, share));
 }
 
 /**
@@ -348,7 +381,24 @@ function onlySlots(depth: ColorDepth): boolean {
  * off is another slot.
  */
 function touchedAt(touch: ColorModifier, color: ColorRgba, w: number): ColorRgba {
-  return w === 0 ? color : touch(color, w);
+  return w === 0 ? color : touches.get(touch, () => new Memo()).get(colorKey(color), () => new Memo()).get(w, () => touch(color, w));
+}
+
+/**
+ * What each touch has done to each color at each strength, kept as long as
+ * the touch is. A strength is a share of one of `LEVELS`, so a frame asks a
+ * touch what an earlier one asked, and the answer is looked up: a touch's
+ * search for a color in gamut is run once a color and strength, not once a
+ * cell, layer and frame.
+ */
+const touches = new WeakMemo<Memo<Memo<ColorRgba, number>, string | number>, ColorModifier>();
+
+/**
+ * A color exactly, as a key: an opaque one's channels as one number, a
+ * translucent one's spelled out with its alpha, so no two colors share one.
+ */
+function colorKey({ red, green, blue, alpha }: ColorRgba): string | number {
+  return alpha === 1 ? (red << 16) | (green << 8) | blue : `${red},${green},${blue},${alpha}`;
 }
 
 /**
@@ -1335,8 +1385,18 @@ export function wheel(curve: Curve, z: number): Effect {
   // Measured from where it stood at the start, as pulse's wander is, so the
   // first frame turns nothing and the second has turned only a frame's worth.
   const turned = (seed: number, t: number): number => (360 * t) / P + curve.swing * STRAY * ((stray(seed, t) - stray(seed, 0)) / 1.5);
-  // A turned color's bounds rest on what a frame draws, never on `t`: settled once for each.
-  const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
+  // Where a segment's turn stands on the grid of `TURN_STEPS` steps a
+  // degree, wrapped to one turn: the angle its colors are turned by.
+  const stepOf = (seed: number, t: number): number => {
+    const step = Math.round(wrapDegrees(turned(seed, t)) * TURN_STEPS);
+    return step === 360 * TURN_STEPS ? 0 : step;
+  };
+  // A turned color's bounds rest on what a frame draws, never on `t`: settled
+  // once for each, and with them every color turned within them, by the color
+  // the cell was handed and the step it is turned to — what `choose` reads,
+  // so a color a frame turns to a step an earlier frame turned it to is
+  // looked up.
+  const settled = new WeakMemo<Memo<{ readonly bounds: ReadonlyMap<string, Bounds>; readonly turns: Memo<Memo<Memo<ColorRgba, number>, string | number>> }>, TerminalColors>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     // Whether a slot shows one of the element's colors.
@@ -1345,50 +1405,63 @@ export function wheel(curve: Curve, z: number): Effect {
     // kept: itself if a fill or beside no own color, else the ground beside
     // it. Where it turns is `segmentsOf`'s, not this.
     const boundWith = (color: ColorRgba, other: ColorRgba, theirs: boolean): string => (fills.has(color.hex) || !theirs ? color.hex : other.hex);
-    // The bounds a color turns within, by the color it is bounded with: one bound for every place a frame writes it at.
-    const keyOf = (color: ColorRgba, bound: string): string => `${color.hex} ${bound}`;
-    const bounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () =>
-      turnedBounds(drawn.pairs, depth, (pair, side) => {
-        const other = side === "fg" ? "bg" : "fg";
-        return own(pair, side) ? keyOf(pair[side], boundWith(pair[side], pair[other], own(pair, other))) : undefined;
-      }),
-    );
+    // The bounds a color turns within, by the color it is bounded with: one
+    // bound for every place a frame writes it at; none for a side that does
+    // not turn.
+    const boundsKey = (pair: Pair, side: Side): string | undefined => {
+      const other = side === "fg" ? "bg" : "fg";
+      return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : undefined;
+    };
+    const { bounds, turns } = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => ({ bounds: turnedBounds(drawn.pairs, depth, boundsKey), turns: new Memo() }));
+    // Each pair's bounds key on each side, worked out once a pair: every cell of a segment is handed its one pair.
+    const keys = new WeakMemo<Readonly<Record<Side, string | undefined>>, Pair>();
     // 256 colors writes a turned color as one it has an index for; truecolor
     // as one of the two either side of its luminance.
     const indexed = measuredIndexed(depth, terminal);
     // Where each cell's colors turn, read off the frame's listing once.
     const seedAt = segmentsOf(drawn);
+    // The bounds are measured from the color the element drew; a layer
+    // beneath may have lit it, so they travel with it, and a lit color
+    // turns round its own luminance rather than snapping back unturned.
+    const choose = (color: ColorRgba, rested: ColorRgba, key: string, step: number): ColorRgba => {
+      const turn = hueTurned(color, step / TURN_STEPS);
+      const { lo, hi } = bounds.get(key) ?? UNBOUNDED;
+      const lit = stop(color) - stop(rested);
+      return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured) : indexed, { lo: lo + lit, hi: hi + lit });
+    };
     return Animation.continuous((t): EffectFrame => {
-      // [LAW:one-source-of-truth] A color turned at a seed within a
-      // segment's bounds is written once a frame, wherever it falls: the
-      // key is the bounds' key with the seed, so one entry never serves
-      // two bounds.
-      const written = new Map<string, ColorRgba>();
-      // The bounds are measured from the color the element drew; a layer
-      // beneath may have lit it, so they travel with it, and a lit color
-      // turns round its own luminance rather than snapping back unturned.
-      const choose = (color: ColorRgba, rested: ColorRgba, bound: string, seed: number): ColorRgba => {
-        const turn = hueTurned(color, turned(seed, t));
-        const { lo, hi } = bounds.get(keyOf(rested, bound)) ?? UNBOUNDED;
-        const lit = stop(color) - stop(rested);
-        return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured) : indexed, { lo: lo + lit, hi: hi + lit });
-      };
-      const write = (color: ColorRgba, rested: ColorRgba, bound: string, seed: number): ColorRgba => {
-        const key = `${color.hex} ${keyOf(rested, bound)} ${seed}`;
-        const found = written.get(key) ?? choose(color, rested, bound, seed);
-        written.set(key, found);
-        return found;
-      };
+      // Each segment's step, once a frame.
+      const steps = new Map<number, number>();
+      const stepAt = (seed: number): number => steps.get(seed) ?? steps.set(seed, stepOf(seed, t)).get(seed)!;
       return (shown, cell) => {
         const { pair } = cell;
-        const mine = { fg: own(pair, "fg"), bg: own(pair, "bg") };
-        const turn = (side: Side, other: Side): ColorRgba =>
-          mine[side] ? write(shown[side], pair[side], boundWith(pair[side], pair[other], mine[other]), seedAt(cell, pair[side].hex)) : shown[side];
-        return { ...shown, fg: turn("fg", "bg"), bg: turn("bg", "fg") };
+        const key = keys.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
+        // [LAW:one-source-of-truth] A color is turned once for its bounds, the color it was handed and its step, wherever it falls.
+        const turn = (side: Side): ColorRgba => {
+          const bound = key[side];
+          if (bound === undefined) return shown[side];
+          const step = stepAt(seedAt(cell, pair[side].hex));
+          return turns.get(bound, () => new Memo()).get(colorKey(shown[side]), () => new Memo()).get(step, () => choose(shown[side], pair[side], bound, step));
+        };
+        return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
     });
   });
 }
+
+/**
+ * How finely the wheel's turn is drawn: steps of a degree. A segment's colors
+ * are turned by its angle rounded to the nearest step, so a color the wheel
+ * turns is a lookup by the step, which frames share, rather than a search
+ * at an angle no two frames share. What that moves: at any instant a turned
+ * color is the one the exact angle gives within half a step of it, so a
+ * color's change from one 8-bit value to the next arrives at most half a
+ * step of turn early or late.
+ */
+const TURN_STEPS = 16;
+
+/** `degrees` wrapped into [0, 360). */
+const wrapDegrees = (degrees: number): number => ((degrees % 360) + 360) % 360;
 
 /** A color turned round the hue circle at its luminance (`hueTurned`). */
 interface Turned {
@@ -1422,13 +1495,18 @@ function greyOf(color: ColorRgba): ColorRgba {
 /** `color` turned `degrees` round the hue circle and brought to `luminance`: the two 8-bit colors either side of it. */
 function atLuminance(color: ColorRgba, degrees: number, luminance: number): Turned {
   const from = Oklch.fromRgba(color);
-  const at = (l: number): ColorRgba => new Oklch(l, from.c, from.h + degrees, from.alpha).toRgba();
+  const at = Oklch.along(from.c, from.h + degrees, from.alpha);
+  // Each end's color is kept from the step that moved the end there, so none is drawn twice.
   let [dim, bright] = [0, 1];
+  let [dimColor, brightColor]: (ColorRgba | undefined)[] = [undefined, undefined];
   for (let i = 0; i < 24; i++) {
     const mid = (dim + bright) / 2;
-    [dim, bright] = relativeLuminance(at(mid)) < luminance ? [mid, bright] : [dim, mid];
+    const color = at(mid);
+    if (relativeLuminance(color) < luminance) [dim, dimColor] = [mid, color];
+    else [bright, brightColor] = [mid, color];
   }
-  return { looks: at(bright), either: [at(dim), at(bright)] };
+  const lit = brightColor ?? at(bright);
+  return { looks: lit, either: [dimColor ?? at(dim), lit] };
 }
 
 /**
@@ -1585,10 +1663,15 @@ function groundBounds(pairs: readonly Pair[], depth: ColorDepth, terminal: Termi
  * one, as a lifecycle places it.
  */
 export function layered(...effects: readonly Effect[]): Effect {
-  const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
+  // What a frame's pairs settle — where each ground may land, and where each
+  // pair a layer moved to some colors lands — kept for every frame drawing
+  // those pairs, so a pair moved to colors an earlier frame moved it to lands
+  // by lookup. [LAW:one-source-of-truth] A landing is a function of the pair,
+  // the colors and what the frame draws, never of the frame.
+  const settled = new WeakMemo<Memo<{ readonly grounds: ReadonlyMap<string, Bounds>; readonly landed: Memo<Memo<Memo<CellColors, string | number>, string | number>> }>, TerminalColors>();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const grounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
+    const { grounds, landed } = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words = new Set(drawn.pairs.map(pairKey));
     const offered = depth === ColorDepth.TRUECOLOR ? undefined : measuredIndexed(depth, terminal);
     // `color` as itself if it is within the first of `bounds`, else the nearest
@@ -1625,16 +1708,10 @@ export function layered(...effects: readonly Effect[]): Effect {
       const [near, far] = stop(fg) >= stop(ground) ? [above, below] : [below, above];
       return { fg: landing(fg, pair.fg, near!, far!), bg: ground };
     };
-    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => {
-      // A color pair lands once a frame, wherever it falls. [LAW:one-source-of-truth]
-      const landed = new Map<string, CellColors>();
-      return (look, cell) => {
-        const moved = frames.reduce((under, frame) => frame(under, cell), look);
-        const key = `${pairKey(cell.pair)} ${moved.fg.hex} ${moved.bg.hex}`;
-        const colors = landed.get(key) ?? floored(cell.pair, moved);
-        landed.set(key, colors);
-        return { ...moved, ...colors };
-      };
+    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames): EffectFrame => (look, cell) => {
+      const moved = frames.reduce((under, frame) => frame(under, cell), look);
+      const colors = landed.get(pairKey(cell.pair), () => new Memo()).get(colorKey(moved.fg), () => new Memo()).get(colorKey(moved.bg), () => floored(cell.pair, moved));
+      return { ...moved, ...colors };
     });
   };
 }
