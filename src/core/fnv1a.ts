@@ -10,10 +10,24 @@
 
 const utf8 = new TextEncoder();
 
-export function fnv1a(text: string): string {
+/** FNV-1a of `text`, as the unsigned 32-bit integer. */
+function hashOf(text: string): number {
   let hash = 0x811c9dc5;
   for (const byte of utf8.encode(text)) {
     hash = Math.imul(hash ^ byte, 0x01000193);
   }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return hash >>> 0;
+}
+
+export function fnv1a(text: string): string {
+  return hashOf(text).toString(16).padStart(8, "0");
+}
+
+/**
+ * FNV-1a of `text` scaled into [0, 1): a number picked by what it names — an
+ * effect's seed, a separator's glyph — the same in every engine. Scaled rather
+ * than taken modulo, so the pick reads the high bits, which FNV-1a mixes best.
+ */
+export function fnv1aUnit(text: string): number {
+  return hashOf(text) / 0x1_0000_0000;
 }

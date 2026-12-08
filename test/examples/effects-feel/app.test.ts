@@ -208,7 +208,7 @@ describe("a strip under a pulse", () => {
   });
 
   /** What `subject` draws its words in, as `Effected` measures it. */
-  const drawnIn = (subject: { renderable: Renderable }, at = options) => drawnOf(subject.renderable.render(at), ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA);
+  const drawnIn = (subject: { renderable: Renderable }, at = options) => drawnOf(subject.renderable.render(at), ColorDepth.TRUECOLOR, { terminal: CATPPUCCIN_MOCHA, key: "element" });
 
   it.each([["glyphs", false], ["ASCII", true]] as const)("is measured on the lettering of its twelve cells and on none of its seams, in %s", (_, asciiOnly) => {
     const { pairs, fills } = drawnIn(stripSubject(CATPPUCCIN_MOCHA), { ...options, asciiOnly });
@@ -232,7 +232,7 @@ describe("a strip under a pulse", () => {
       const strip = drawnSubject(stripSubject(theme), options);
       const loop = pulse({ seconds: 2, ease: EASES.linear, swing: 1 }, EFFECT_LIGHTS.sun, 0);
       const lit = onColors(loop);
-      const drawn = drawnOf(strip.renderable.render(options), ColorDepth.TRUECOLOR, theme);
+      const drawn = drawnOf(strip.renderable.render(options), ColorDepth.TRUECOLOR, { terminal: theme, key: "element" });
       const { pairs, colors } = drawn;
       const share = shares(drawn, colors, loop.touch);
       const before = colorsByCell(strip.renderable, theme);

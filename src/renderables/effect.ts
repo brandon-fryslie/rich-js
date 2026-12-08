@@ -74,7 +74,7 @@ import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
 import { ColorDepth, ColorSpec, resolveTerminal, SURFACE_BLACK, type ColorRgba, type TerminalColors } from "../core/color.js";
-import { fnv1a } from "../core/fnv1a.js";
+import { fnv1aUnit } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
@@ -105,25 +105,10 @@ export interface CellLook extends CellColors {
   readonly attributes: CellAttributes;
 }
 
-/**
- * Where a cell is in the output of the renderable an effect wraps, its seed:
- * a number in [0, 1) that is the same for that cell on every frame, for an
- * effect that varies cell by cell (a per-cell offset in time, a sparkle) —
- * and what the element drew it in.
- */
-export interface EffectCell {
+/** Where a cell sits in the output of the renderable an effect wraps, and who drew it. */
+export interface Placed {
   readonly row: number;
   readonly col: number;
-  readonly seed: number;
-  /**
-   * The ink and ground the element drew the cell in: what the cell is, where
-   * the `CellLook` beside it is what is there now. Under one effect they are
-   * the same colors; under `layered` (`./effects.ts`) the look is what the
-   * layers beneath left, so an effect recognises a cell by its pair and moves
-   * its look. [LAW:one-source-of-truth] A pair's `terminal` is what tells a
-   * color the terminal resolved from one the element wrote at the same hex.
-   */
-  readonly pair: Pair;
   /**
    * Who drew the cell, and where it sits in their output, as
    * `Segment.anchorAt` reads it off a frame: what tells one owner's cells
@@ -133,9 +118,6 @@ export interface EffectCell {
   /** The drawing of a box the cell is the frame of (`Style.boxFrame`), or none. */
   readonly boxFrame: object | undefined;
 }
-
-/** Where a cell sits and who drew it: an `EffectCell` before it has a seed or colors. */
-export type Placed = Pick<EffectCell, "row" | "col" | "anchor" | "boxFrame">;
 
 /**
  * A cell as `Drawn.all` lists it: where it sits and who drew it, the
@@ -148,8 +130,26 @@ export type Placed = Pick<EffectCell, "row" | "col" | "anchor" | "boxFrame">;
  */
 export interface ListedCell extends Placed {
   readonly width: number;
+  /**
+   * The ink and ground the element drew the cell in: what the cell is, where
+   * the `CellLook` beside it is what is there now. Under one effect they are
+   * the same colors; under `layered` (`./effects.ts`) the look is what the
+   * layers beneath left, so an effect recognises a cell by its pair and moves
+   * its look. [LAW:one-source-of-truth] A pair's `terminal` is what tells a
+   * color the terminal resolved from one the element wrote at the same hex.
+   */
   readonly pair: Pair;
   readonly seam: boolean;
+}
+
+/**
+ * A cell as an effect is handed it: the cell as `Drawn.all` lists it, and
+ * its seed — `Drawn.seed` of its row and column, a number in [0, 1) that is
+ * the same for that cell on every frame, for an effect that varies cell by
+ * cell (a per-cell offset in time, a sparkle).
+ */
+export interface EffectCell extends ListedCell {
+  readonly seed: number;
 }
 
 /**
@@ -193,8 +193,10 @@ export interface Drawn {
    * spaces. A strip's join cell painted from the items beside it is here,
    * as a `seam`, but never handed its own look, since it follows them: it is
    * handed only a neighbour's edge the frame does not show, to be painted
-   * where the seam shows it. `confined` narrows it to the cells its owners
-   * drew. A call, so a frame whose effect does not ask lists none.
+   * where the seam shows it, and that edge is listed here too, at the seam's
+   * cell in the edge's colors, so every cell an effect is handed is listed.
+   * `confined` narrows it to the cells its owners drew. A call, so a frame
+   * whose effect does not ask lists none.
    */
   all(): readonly ListedCell[];
   /**
@@ -215,6 +217,14 @@ export interface Drawn {
   readonly depth: ColorDepth;
   /** The terminal the frame is drawn on. */
   readonly terminal: TerminalColors;
+  /**
+   * The element's seed for `name`, a number in [0, 1): the same for that name
+   * on every frame, and unrelated to any other name's or any other element's
+   * (`EffectedOptions.key`). A cell's seed is its row and column's
+   * (`EffectCell.seed`); an effect that names what it varies by some other
+   * way — `wheel`'s segments, by color and order — asks for it by that name.
+   */
+  seed(name: string): number;
 }
 
 /** What an effect does to the cells of one frame: each cell's look and where it is in, its look out. Return `look` to leave a cell be. */
@@ -293,13 +303,14 @@ export class Recolored implements Renderable, Measurable {
     // the one measure is what the effect's animation is made from.
     const looked = looks(segments, depth, terminal);
     const walked = walk(looked);
-    const drawn = measured(looked, () => walked, depth, terminal);
+    const neighbours = neighboursOf(walked, depth, terminal);
+    const drawn = measured(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
     const shown = shownAt(this.effect(drawn), this._t, options);
     options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell }) => cell !== undefined)), shown, this._t));
-    return this._recolored(walked, shown.value, drawn);
+    return this._recolored(walked, neighbours, shown.value, drawn);
   }
 
-  private *_recolored(walked: readonly Walked[], frame: EffectFrame, drawn: Drawn): Iterable<Segment> {
+  private *_recolored(walked: readonly Walked[], neighbours: Neighbours, frame: EffectFrame, drawn: Drawn): Iterable<Segment> {
     // [LAW:one-source-of-truth] Every cell but a join cell that follows its
     // neighbours is painted first, so that cell is resolved from the cells
     // beside it as the effect left them, wherever in the frame they fall.
@@ -308,13 +319,20 @@ export class Recolored implements Renderable, Measurable {
       const joined = joinedCell(look.style.anchor);
       if (joined?.follows === true) return { joined };
       const from: CellLook = { fg: look.pair.fg, bg: look.pair.bg, attributes: look.attributes };
-      return { painted: glyphs.map(({ cell }) => (cell === undefined ? from : returned(frame(from, { ...cell, seed: cellSeed(this.key, cell.row, cell.col), pair: look.pair })))) };
+      return { painted: glyphs.map(({ cell, width }) => (cell === undefined ? from : returned(frame(from, handed(listedCell(cell, width, look.pair, look.seam), this.key))))) };
     });
-    const beside = edgesBeside(walked, drawings);
+    // A neighbour the frame shows, as the effect left it.
+    const painted = ({ look, segment, glyph }: SeenNeighbour): CellColors => {
+      const drawing = drawings[segment];
+      // [LAW:no-silent-failure] Unreachable: a seen neighbour is a cell of a segment that is painted (`neighboursOf`).
+      if (drawing === undefined || !("painted" in drawing)) throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
+      return onScreen(drawing.painted[glyph]!, look.pair.reverse);
+    };
     for (const [i, { segment, look, glyphs }] of walked.entries()) {
       const drawing = drawings[i];
+      const sides = neighbours.get(i);
       if (look === undefined || drawing === undefined) yield segment;
-      else if ("joined" in drawing) yield this._rejoined(segment, look, drawing.joined, glyphs, beside, frame, drawn);
+      else if ("joined" in drawing) yield sides === undefined ? segment : this._rejoined(segment, look, drawing.joined, sides, painted, frame, drawn);
       else yield* this._repainted(segment, look, glyphs, drawing.painted, drawn);
     }
   }
@@ -363,12 +381,8 @@ export class Recolored implements Renderable, Measurable {
    * nothing of keeps the edge the cell was drawn from, so with neither moved
    * the cell is as it was drawn.
    */
-  private _rejoined(segment: Segment, look: Look, joined: JoinedCell, glyphs: readonly WalkedGlyph[], beside: EdgesBeside, frame: EffectFrame, measure: Drawn): Segment {
+  private _rejoined(segment: Segment, look: Look, joined: JoinedCell, sides: Sides, painted: (seen: SeenNeighbour) => CellColors, frame: EffectFrame, measure: Drawn): Segment {
     const { depth, terminal } = measure;
-    const cells = glyphs.flatMap(({ cell }) => (cell === undefined ? [] : [cell]));
-    // A join cell that draws no cell shows nothing an effect could move.
-    const [at] = cells;
-    if (at === undefined) return segment;
     // [LAW:one-source-of-truth] A moved edge is the spec the depth writes its
     // slot in, the spec the separator reads of an item drawn so: a palette slot
     // stays that slot, which the lift tells apart by number, never an RGB read
@@ -387,26 +401,18 @@ export class Recolored implements Renderable, Measurable {
       const specs = movedSpecs(from, to, depth, terminal);
       return specs.fg === undefined && specs.bg === undefined ? undefined : { color: edgeOf(specs.fg, true), bgcolor: edgeOf(specs.bg, false) };
     };
-    // [LAW:one-source-of-truth] A neighbour the frame shows no cell of beside
-    // the join (cut off by a narrower container, scrolled out of a `Viewport`,
-    // covered, or an item that draws nothing) is painted by the effect where
-    // the seam shows it: its edge, as the seam drew it, handed to the frame at
-    // the seam's own cell. An effect over the whole element moves it as it
-    // moves everything there; one confined to some owners leaves it, since no
-    // owner drew the seam. Where the frame is whole and every item draws, each
-    // neighbour a seam reads has a cell on its row, so only a partial frame
-    // comes here [LAW:no-silent-failure].
-    const unseen = (edge: Style): EdgeMove | undefined => {
-      const wire = edge.drawnColors(depth);
-      const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
-      const own = { fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true };
-      return moved(slots, returned(frame({ ...slots, attributes: cellAttributes(edge) }, { ...at, seed: cellSeed(this.key, at.row, at.col), pair: { ...slots, terminal: own, reverse: false } })));
-    };
-    const moveOf = (side: "left" | "right"): EdgeMove | undefined => {
-      const read = joined.reads[side];
-      if (read === null) return undefined;
-      const cell = beside(cells, side, read.owner);
-      return cell === undefined ? unseen(read.edge) : moved(cell.look.slots, onScreen(cell.moved, cell.look.pair.reverse));
+    // [LAW:one-source-of-truth] A neighbour the frame shows no cell of is
+    // painted by the effect where the seam shows it, as the cell `Drawn.all`
+    // lists for it there (`neighboursOf`). An effect over the whole element
+    // moves it as it moves everything there; one confined to some owners
+    // leaves it, since no owner drew the seam.
+    const moveOf = (side: JoinSideName): EdgeMove | undefined => {
+      const neighbour = sides[side];
+      if (neighbour === null) return undefined;
+      if ("seen" in neighbour) return moved(neighbour.seen.look.slots, painted(neighbour.seen));
+      const { cell, attributes } = neighbour.unseen;
+      const from = { fg: cell.pair.fg, bg: cell.pair.bg };
+      return moved(from, returned(frame({ ...from, attributes }, handed(cell, this.key))));
     };
     const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
     if (rederived === undefined) return segment;
@@ -518,12 +524,35 @@ export class Effected implements Animation<Renderable> {
 }
 
 /**
- * A cell's seed: FNV-1a of the element's key and the cell's position, scaled
- * into [0, 1). [LAW:one-source-of-truth] One rule for a color effect's seeds
- * and a glyph effect's, so one element under both twinkles from one seed.
+ * A cell's seed: the element's seed at the cell's position (`seedOf`).
+ * [LAW:one-source-of-truth] One rule for a color effect's seeds and a glyph
+ * effect's, so one element under both twinkles from one seed.
  */
 export function cellSeed(key: string, row: number, col: number): number {
-  return Number.parseInt(fnv1a(`${key}:${row}:${col}`), 16) / 0x1_0000_0000;
+  return seedOf(key, [row, col]);
+}
+
+/**
+ * The seed of `place` in the element `key` names — a cell's row and column,
+ * or a name an effect gives through `Drawn.seed` — FNV-1a of the two scaled
+ * into [0, 1). [LAW:one-source-of-truth] The one rule every seed an effect
+ * reads is made by, so each is the element's (`EffectedOptions.key`).
+ * [LAW:types-are-the-program] Hashed as a JSON array, so no two (key, place)
+ * pairs share an input: no name is a cell's place, and no key's places are
+ * another key's.
+ */
+function seedOf(key: string, place: readonly [row: number, col: number] | readonly [name: string]): number {
+  return fnv1aUnit(JSON.stringify([key, ...place]));
+}
+
+/** `cell` as `Drawn.all` lists it, `width` columns wide, drawn in `pair`, `seam` if a separator drew it. */
+function listedCell(cell: Placed, width: number, pair: Pair, seam: boolean): ListedCell {
+  return { ...cell, width, pair, seam };
+}
+
+/** `cell` as an effect of the element `key` names is handed it: listed, with its seed. */
+function handed(cell: ListedCell, key: string): EffectCell {
+  return { ...cell, seed: cellSeed(key, cell.row, cell.col) };
 }
 
 const DEFAULT = ColorSpec.default();
@@ -636,56 +665,90 @@ function walk(looked: readonly Looked[]): Walked[] {
  */
 type Drawing = { readonly painted: readonly CellLook[] } | { readonly joined: JoinedCell };
 
-/** A cell the effect painted: where it sits and who drew it, how its segment is drawn, and the look the effect left it in. */
-interface PaintedCell {
-  readonly col: number;
-  readonly anchor: Anchor | undefined;
+type JoinSideName = "left" | "right";
+
+/** A neighbour of a join cell the frame shows a cell of: how its segment is drawn, and where in `walked` the cell is. */
+interface SeenNeighbour {
   readonly look: Look;
-  readonly moved: CellLook;
+  readonly segment: number;
+  readonly glyph: number;
 }
 
 /**
- * The cell `owner` drew nearest a join on the join's row, on `side` of the
- * join's `cells`, which are at least one — or none, for an owner that drew no
- * cell there: a strip cut short by a narrower container, or an item that
- * draws nothing.
+ * What a join cell that follows its neighbours reads on one side, as the
+ * frame shows it: the neighbour's cell nearest the join on the join's row
+ * (`seen`), or, where the frame shows none — cut off by a narrower
+ * container, scrolled out of a `Viewport`, covered, or an item that draws
+ * nothing — the cell the effect is handed for it instead (`unseen`): its edge
+ * as the seam drew it, at the seam's own cell, in the attributes it draws in.
  */
-type EdgesBeside = (cells: readonly Placed[], side: "left" | "right", owner: object) => PaintedCell | undefined;
+type Neighbour = { readonly seen: SeenNeighbour } | { readonly unseen: { readonly cell: ListedCell; readonly attributes: CellAttributes } };
+
+/** Each side of a join cell: the neighbour it reads there, or `null` for a side it reads nothing of. */
+type Sides = Readonly<Record<JoinSideName, Neighbour | null>>;
+
+/** Every join cell in `walked` that follows its neighbours and draws a cell, by its segment's index: what it reads on each side. */
+type Neighbours = ReadonlyMap<number, Sides>;
 
 /**
- * Where to find the cells beside a join in `walked`, painted as `painted` says.
- * Read by owner, never by column alone: a `FlexStrip` can set a gap or a
- * justified fill between a seam and the items it joins.
+ * The neighbours every join cell in `walked` reads, drawn at `depth` on
+ * `terminal`. Found by owner, never by column alone: a `FlexStrip` can set a
+ * gap or a justified fill between a seam and the items it joins.
+ * [LAW:one-source-of-truth] The one reading of which neighbours a frame
+ * shows: `Drawn.all` lists each unseen one's cell, and the render hands that
+ * same cell, so the cell an effect is handed is a cell the listing names.
+ * Where the frame is whole and every item draws, every neighbour is seen.
  */
-function edgesBeside(walked: readonly Walked[], drawings: readonly (Drawing | undefined)[]): EdgesBeside {
-  let rows: Map<number, PaintedCell[]> | undefined;
-  const index = (): Map<number, PaintedCell[]> => {
-    const byRow = new Map<number, PaintedCell[]>();
-    walked.forEach(({ look, glyphs }, i) => {
-      const drawing = drawings[i];
-      if (look === undefined || drawing === undefined || !("painted" in drawing)) return;
-      const moved = drawing.painted;
-      glyphs.forEach(({ cell }, k) => {
+function neighboursOf(walked: readonly Walked[], depth: ColorDepth, terminal: TerminalColors): Neighbours {
+  // Every cell a segment that is painted places, by row, left to right as the walk places them; indexed once, if a join asks.
+  let rows: Map<number, { readonly col: number; readonly anchor: Anchor | undefined; readonly seen: SeenNeighbour }[]> | undefined;
+  const index = (): NonNullable<typeof rows> => {
+    const byRow: NonNullable<typeof rows> = new Map();
+    walked.forEach(({ look, glyphs }, segment) => {
+      if (look === undefined || joinedCell(look.style.anchor)?.follows === true) return;
+      glyphs.forEach(({ cell }, glyph) => {
         if (cell === undefined) return;
         const row = byRow.get(cell.row) ?? [];
-        row.push({ col: cell.col, anchor: cell.anchor, look, moved: moved[k]! });
+        row.push({ col: cell.col, anchor: cell.anchor, seen: { look, segment, glyph } });
         byRow.set(cell.row, row);
       });
     });
     return byRow;
   };
-  return (cells, side, owner) => {
-    // Cells on a row are listed left to right, as the walk places them.
+  // The cell `owner` drew nearest the join's `cells` on `side`, on their row.
+  const beside = (cells: readonly Placed[], side: JoinSideName, owner: object): SeenNeighbour | undefined => {
     const row = (rows ??= index()).get(cells[0]!.row) ?? [];
     const first = cells[0]!.col;
     const last = cells[cells.length - 1]!.col;
-    if (side === "right") return row.find((cell) => cell.col > last && drawnBy(cell.anchor, owner));
-    for (let k = row.length - 1; k >= 0; k--) {
-      const cell = row[k]!;
-      if (cell.col < first && drawnBy(cell.anchor, owner)) return cell;
-    }
-    return undefined;
+    // Cells on a row are listed left to right, so the nearest on the left is the last one before the join.
+    const found = side === "right" ? row.find((cell) => cell.col > last && drawnBy(cell.anchor, owner)) : row.filter((cell) => cell.col < first && drawnBy(cell.anchor, owner)).at(-1);
+    return found?.seen;
   };
+  const neighbours = new Map<number, Sides>();
+  walked.forEach(({ look, glyphs }, segment) => {
+    const joined = look === undefined ? undefined : joinedCell(look.style.anchor);
+    const placed = glyphs.flatMap(({ cell, width }) => (cell === undefined ? [] : [{ cell, width }]));
+    const [first] = placed;
+    // A join cell that draws no cell shows nothing an effect could move.
+    if (look === undefined || joined?.follows !== true || first === undefined) return;
+    const cells = placed.map(({ cell }) => cell);
+    const read = (side: JoinSideName): Neighbour | null => {
+      const reads = joined.reads[side];
+      if (reads === null) return null;
+      const seen = beside(cells, side, reads.owner);
+      if (seen !== undefined) return { seen };
+      const wire = reads.edge.drawnColors(depth);
+      const pair = {
+        fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true),
+        bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false),
+        terminal: { fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true },
+        reverse: false,
+      };
+      return { unseen: { cell: listedCell(first.cell, first.width, pair, look.seam), attributes: cellAttributes(reads.edge) } };
+    };
+    neighbours.set(segment, { left: read("left"), right: read("right") });
+  });
+  return neighbours;
 }
 
 /** Whether `style` draws in its ink on a blank glyph: a line under, through or over it, or a frame round it. */
@@ -700,17 +763,23 @@ function drawsLines(style: Style): boolean {
  * a glyph walk is what measuring the words alone, a segment at a time, is
  * spared (`drawnOf`).
  */
-function measured(looked: readonly Looked[], walked: () => readonly Walked[], depth: ColorDepth, terminal: TerminalColors): Drawn {
+function measured(looked: readonly Looked[], frame: () => { readonly walked: readonly Walked[]; readonly neighbours: Neighbours }, depth: ColorDepth, terminal: TerminalColors, key: string): Drawn {
   const ground = terminal.backgroundColor.hex;
   // [LAW:one-source-of-truth] One listing, each cell with whether it shows; `all` and `cells` are read off it.
   let everything: readonly { readonly cell: ListedCell; readonly shows: boolean }[] | undefined;
-  const list = (): readonly { readonly cell: ListedCell; readonly shows: boolean }[] =>
-    walked().flatMap(({ look, glyphs }) => {
+  const list = (): readonly { readonly cell: ListedCell; readonly shows: boolean }[] => {
+    const { walked, neighbours } = frame();
+    return walked.flatMap(({ look, glyphs }, segment) => {
       if (look === undefined) return [];
       // A blank glyph shows its ground, and any line its style draws in its ink.
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      return glyphs.flatMap(({ glyph, cell, width }) => (cell === undefined ? [] : [{ cell: { ...cell, width, pair: look.pair, seam: look.seam }, shows: inked(glyph) || blankShows }]));
+      const own = glyphs.flatMap(({ glyph, cell, width }) => (cell === undefined ? [] : [{ cell: listedCell(cell, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]));
+      // A neighbour the join cell reads and the frame does not show, listed at the seam's cell: shown there by the seam, not by itself.
+      const sides = neighbours.get(segment);
+      const unseen = sides === undefined ? [] : [sides.left, sides.right].flatMap((side) => (side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []));
+      return [...own, ...unseen];
     });
+  };
   const listed = (): readonly { readonly cell: ListedCell; readonly shows: boolean }[] => (everything ??= list());
   let all: readonly ListedCell[] | undefined;
   let shown: readonly ListedCell[] | undefined;
@@ -726,6 +795,7 @@ function measured(looked: readonly Looked[], walked: () => readonly Walked[], de
     fills: new Set(own("bg")),
     depth,
     terminal,
+    seed: (name) => seedOf(key, [name]),
   };
 }
 
@@ -757,15 +827,26 @@ export function confined(effect: Effect, ...owners: readonly object[]): Effect {
 }
 
 /**
- * What `segments`, drawn at `depth` on `terminal`, draw their words in, measured
- * as `Effected` measures its child for every frame, so `options.terminal` means
- * here what it means on a frame. Measure an element's output under an effect to
- * read the contrast its words are left at.
+ * What `segments`, drawn at `depth` on `options.terminal` — the terminal the
+ * depth assumes where it is unset — draw their words in, measured as
+ * `Effected` measures its child for every frame, so `options.terminal` means
+ * here what it means on a frame, and `options.key` names the element for its
+ * seeds as `EffectedOptions.key` does. Measure an element's output under an
+ * effect to read the contrast its words are left at.
  */
-export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, terminal?: TerminalColors): Drawn {
+export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, { key, terminal }: EffectedOptions & { readonly terminal?: TerminalColors }): Drawn {
   const on = resolveTerminal(terminal, depth);
   const looked = looks(segments, depth, on);
-  return measured(looked, () => walk(looked), depth, on);
+  return measured(
+    looked,
+    () => {
+      const walked = walk(looked);
+      return { walked, neighbours: neighboursOf(walked, depth, on) };
+    },
+    depth,
+    on,
+    key,
+  );
 }
 
 /**
