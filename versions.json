@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-624",
+      "ref": "refs/pull/624/merge",
+      "sha": "6736d9b546965960d686014122945e0fe5b90769",
+      "timestamp": "2026-12-08T01:40:54.033Z",
+      "commits": [
+        {
+          "sha": "6736d9b546965960d686014122945e0fe5b90769",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T18:38:45-07:00",
+          "message": "Merge 65e71b9054aa22e956947e1ce113254f4299689b into a1b552cbb2e4f72b23a98f23345efb332f50b592\n"
+        },
+        {
+          "sha": "65e71b9054aa22e956947e1ce113254f4299689b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T18:37:03-07:00",
+          "message": "Every change the App undoes at exit is undone as decided when it was made: a take's UndoStack (rich-app-exit-nieh.3vr)\n\nThe kitty keyboard push, the title saved under the app's, and a notification's\nclick report are lasting changes recorded on the take's UndoStack. Each holds\nits undo, decided under the features that made the change. The hand-back\nwrites every undo still owed in one step that names no kind, so a new kind of\nchange is one more row.\n\n- Title: the push is decided as the first title is committed, and its pop is\n  decided with it. A tmux layer learned later no longer refuses the pop (vdg\n  case A). A push refused at the first title stands for the take, so a late\n  push can no longer save the app's own title (case B, and the clear-then-set\n  route the plan review found).\n- A record is held as soon as its bytes are written, before the send log runs.\n  A write that throws leaves it attempted. Only an idempotent undo (a close by\n  id) is written for an attempted change; a stack pop never is.\n- Console splits a request into a decision and its write. raise() returns the\n  notification and its close, decided together.\n- titleSaved leaves the declared terminal state.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "a1b552cbb2e4f72b23a98f23345efb332f50b592",
