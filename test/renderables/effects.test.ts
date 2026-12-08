@@ -108,7 +108,7 @@ const frame = (own: ReadonlySet<string>, fills: ReadonlySet<string> = new Set(),
   depth: ColorDepth.TRUECOLOR,
   terminal: CATPPUCCIN_MOCHA,
   // The library's seeds, for an element named "frame".
-  seed: drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "frame").seed,
+  seed: drawnOf([], ColorDepth.TRUECOLOR, { terminal: CATPPUCCIN_MOCHA, key: "frame" }).seed,
 });
 /** A frame of `cells` whose element sets no colors of its own: one a loop reads only the cells of. */
 const NOTHING = frame(new Set());
@@ -311,10 +311,31 @@ describe("the wheel", () => {
     expect(hues(row(8, [], (from) => [...run(c, from, 3), ...run(a, from + 3, 6)]))).toEqual(was);
   });
 
+  it("a segment of one fill appearing before others renames none of another fill", () => {
+    const [a, b] = [fills[0]!, fills[1]!];
+    // Runs of `b`, `a` and `b`, then the same with a run of `a` in front.
+    const row = (lead: number): (EffectCell & ListedCell)[] => [...run(a, 0, lead), ...run(b, lead, 12), ...run(a, lead + 12, 8), ...run(b, lead + 20, 6)];
+    const huesOfB = (listed: readonly (EffectCell & ListedCell)[]): string[] =>
+      listed.filter((cell) => cell.pair.bg === b).flatMap((cell) => [2400, 1e5].map((t) => lookAt(listed, cell, t).bg.hex));
+    expect(huesOfB(row(3))).toEqual(huesOfB(row(0)));
+  });
+
+  it("a seam's color no run beside it carries is a segment of its own: two such caps pace apart", () => {
+    const [a, b, c] = fills as [ColorRgba, ColorRgba, ColorRgba];
+    // Caps of `a` whose run of `a` the frame does not show, one before a run of `b` and one after a run of `c`.
+    const listed = [shownAt(0, a, b, true), ...run(b, 1, 8), ...run(c, 9, 8), shownAt(17, a, c, true)];
+    for (const t of [2400, 1e5]) expect(lookAt(listed, listed[0]!, t).fg.hex).not.toBe(lookAt(listed, listed[17]!, t).fg.hex);
+  });
+
+  it("refuses a cell the frame does not list: no listing, no segment to turn it with", () => {
+    const listed = run(fills[0]!, 0, 8);
+    expect(() => lookAt(listed, shownAt(20, ink, fills[0]!), 300)).toThrow(/row 0, column 20.*Drawn\.all lists no such cell/);
+  });
+
   it("paces two elements apart: the same segments under another key turn at another pace", () => {
     const listed = [...run(fills[0]!, 0, 8), ...run(fills[1]!, 8, 8)];
     const under = (key: string): string[] => {
-      const keyed = { ...frame(own, grounds), all: () => listed, cells: () => listed, seed: drawnOf([], ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, key).seed };
+      const keyed = { ...frame(own, grounds), all: () => listed, cells: () => listed, seed: drawnOf([], ColorDepth.TRUECOLOR, { terminal: CATPPUCCIN_MOCHA, key }).seed };
       return [2400, 1e5].map((t) => on(wheel(curve(907, 1), 0), keyed)(t)({ fg: ink, bg: fills[0]!, attributes: PLAIN }, listed[3]!).bg.hex);
     };
     expect(under("left")).toEqual(under("left"));
@@ -1202,11 +1223,11 @@ describe("every loop keeps its words legible at every depth, the whole of its pe
   // snapping: between its turn and its rest, where its rounding fits at one
   // hue and not the next. At 256 colors every step is to another indexed
   // color, so it is measured where the rounding is finest.
-  // [LAW:verifiable-goals] exception: a color on the gamut's surface in both
-  // frames is not measured. Its chroma is what sRGB allows at its hue, which
-  // beside a primary falls fast enough that a turn at the wheel's rate moves
-  // it more than the bar with no snap at all — rich-effects-ad1r.1ab, which
-  // deletes this exception.
+  // [LAW:escape-local-minima] exception: a color on the gamut's surface in
+  // both frames is not measured. Its chroma is what sRGB allows at its hue,
+  // which beside a primary falls fast enough that a turn at the wheel's rate
+  // is itself a visible step: the defect rich-effects-ad1r.1ab fixes,
+  // deleting this exception.
   it("the wheel at truecolor moves no cell more than the bar between frames at 1 fps", () => {
     const theme = DEFAULT_TERMINAL_THEME;
     const onSurface = (color: ColorRgba): boolean => [color.red, color.green, color.blue].some((v) => v === 0 || v === 255);

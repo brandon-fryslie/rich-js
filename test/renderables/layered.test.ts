@@ -103,7 +103,7 @@ const times = Array.from({ length: 30 }, (_, i) => 11 + i * 37);
 /** Each cell of `segments` as the screen shows it, in the order they are drawn: blanks too, so two frames line up cell for cell. */
 function cellsOf(segments: readonly Segment[], depth: ColorDepth, theme: TerminalColors): { pair: Pair; word: boolean }[] {
   return segments.flatMap((segment) => {
-    const [pair] = drawnOf([new Segment("x", segment.style)], depth, theme, "element").pairs;
+    const [pair] = drawnOf([new Segment("x", segment.style)], depth, { terminal: theme, key: "element" }).pairs;
     // A strip's seam is no word's, so it has no pair: it is left out of every frame alike.
     return pair === undefined ? [] : [...segment.text].filter((ch) => ch !== "\n").map((ch) => ({ pair, word: ch !== " " }));
   });
@@ -289,15 +289,15 @@ describe("layered", () => {
 
   it("holds still where every layer does, and says so", () => {
     const composed = layered(turning, shimmering);
-    const animation = composed(drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.STANDARD, CATPPUCCIN_MOCHA), ColorDepth.STANDARD, CATPPUCCIN_MOCHA, "element"));
+    const animation = composed(drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.STANDARD, CATPPUCCIN_MOCHA), ColorDepth.STANDARD, { terminal: CATPPUCCIN_MOCHA, key: "element" }));
     expect(animation.validUntil(40)).toBe(Number.POSITIVE_INFINITY);
-    expect(composed(drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "element")).validUntil(40)).toBe(40);
+    expect(composed(drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR, { terminal: CATPPUCCIN_MOCHA, key: "element" })).validUntil(40)).toBe(40);
   });
 
   it("sleeps at every depth on an element with none of the colors its loops light", () => {
     const plain = element([new Style({})]);
     for (const depth of [ColorDepth.TRUECOLOR, ColorDepth.EIGHT_BIT]) {
-      const listed = drawnOf(drawn(plain, identity, 0, depth, CATPPUCCIN_MOCHA), depth, CATPPUCCIN_MOCHA, "element");
+      const listed = drawnOf(drawn(plain, identity, 0, depth, CATPPUCCIN_MOCHA), depth, { terminal: CATPPUCCIN_MOCHA, key: "element" });
       expect(layered(turning, shimmering, ramp)(listed).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     }
   });
@@ -306,17 +306,17 @@ describe("layered", () => {
     const words = element([new Style({ color: ColorSpec.parse("#a0c0e0") })]);
     const elsewhere = new Set(["#123456"]);
     const depth = ColorDepth.TRUECOLOR;
-    const listed = drawnOf(drawn(words, identity, 0, depth, CATPPUCCIN_MOCHA), depth, CATPPUCCIN_MOCHA, "element");
+    const listed = drawnOf(drawn(words, identity, 0, depth, CATPPUCCIN_MOCHA), depth, { terminal: CATPPUCCIN_MOCHA, key: "element" });
     const moving = Animation.continuous(() => new ColorRamp(EASES.linear, [{ at: 0, color: new ColorRgba(255, 30, 20) }, { at: 1, color: new ColorRgba(255, 200, 40) }]));
     expect(layered(onColors(pulse(EFFECT_CURVES.pulse, EFFECT_LIGHTS.sun, z), elsewhere))(listed).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     expect(gradient(moving, [...elsewhere])(listed).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     expect(confined(shimmering, {})(listed).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     const fill = "#123456";
-    const inked = (subject: Renderable): ReturnType<typeof drawnOf> => drawnOf(drawn(subject, identity, 0, depth, CATPPUCCIN_MOCHA), depth, CATPPUCCIN_MOCHA, "element");
+    const inked = (subject: Renderable): ReturnType<typeof drawnOf> => drawnOf(drawn(subject, identity, 0, depth, CATPPUCCIN_MOCHA), depth, { terminal: CATPPUCCIN_MOCHA, key: "element" });
     // A gradient paints inks, so a color it names as a ground, or under a blank that shows nothing, is nothing to it.
     expect(gradient(moving, [fill])(inked(element([new Style({ color: ColorSpec.parse("#ffffff"), bgcolor: ColorSpec.parse(fill) })]))).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     expect(gradient(moving, [fill])(inked(element([new Style({ color: ColorSpec.parse(fill) }), new Style({ color: ColorSpec.parse("#ffffff") })], "   "))).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
-    const unstyled = drawnOf(drawn(element([new Style({})]), identity, 0, depth, CATPPUCCIN_MOCHA), depth, CATPPUCCIN_MOCHA, "element");
+    const unstyled = drawnOf(drawn(element([new Style({})]), identity, 0, depth, CATPPUCCIN_MOCHA), depth, { terminal: CATPPUCCIN_MOCHA, key: "element" });
     expect(onColors(pulse(EFFECT_CURVES.pulse, EFFECT_LIGHTS.sun, z), new Set([unstyled.pairs[0]!.fg.hex]))(unstyled).validUntil(40)).toBe(Number.POSITIVE_INFINITY);
   });
 
@@ -324,7 +324,7 @@ describe("layered", () => {
     const fill = new ColorRgba(40, 90, 200);
     const blanks = element([new Style({ bgcolor: ColorSpec.fromRgba(fill) })], "   ");
     const depth = ColorDepth.TRUECOLOR;
-    const listed = drawnOf(drawn(blanks, identity, 0, depth, CATPPUCCIN_MOCHA), depth, CATPPUCCIN_MOCHA, "element");
+    const listed = drawnOf(drawn(blanks, identity, 0, depth, CATPPUCCIN_MOCHA), depth, { terminal: CATPPUCCIN_MOCHA, key: "element" });
     expect(listed.colors.size).toBe(0);
     const named = onColors(pulse(EFFECT_CURVES.pulse, EFFECT_LIGHTS.sun, z), new Set([fill.hex]));
     expect(layered(named)(listed).validUntil(40)).toBe(40);
@@ -543,7 +543,7 @@ describe("layered", () => {
   });
 
   it("reduced motion holds a composition at its first frame", () => {
-    const at = drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA, "element");
+    const at = drawnOf(drawn(element(words(2, 5)), identity, 0, ColorDepth.TRUECOLOR, CATPPUCCIN_MOCHA), ColorDepth.TRUECOLOR, { terminal: CATPPUCCIN_MOCHA, key: "element" });
     const still = layered(turning, shimmering)(at).reduced();
     expect(still.validUntil(40)).toBe(Number.POSITIVE_INFINITY);
     const look = { fg: new ColorRgba(200, 200, 200), bg: new ColorRgba(20, 20, 20), attributes: cellAttributes(Style.null()) };

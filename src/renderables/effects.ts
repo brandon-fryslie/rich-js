@@ -970,11 +970,9 @@ const STRAY_PERIODS = [211, 337] as const;
 /** How far a segment may stray from the shared turn at swing 1, in degrees: half a turn — fully apart. */
 const STRAY = 180;
 
-/** A region of cells the wheel turns as one segment: the color it is a region of, and its seed. */
-interface Region {
-  readonly hex: string;
-  readonly seed: number;
-}
+/** The element's own color a slot of `pair` shows, by hex: never the terminal's, whatever its hex (`Drawn.colors`). */
+const ownColor = (colors: ReadonlySet<string>, pair: Pair, side: Side): string | undefined =>
+  !pair.terminal[side] && colors.has(pair[side].hex) ? pair[side].hex : undefined;
 
 /**
  * The segments `drawn` draws, as the seed each color of each cell turns at: a
@@ -989,43 +987,61 @@ interface Region {
  * of a seam cell turns with the region of that color past the seam on
  * either side — a two-cell rail reads past its other cell — so a powerline
  * cap keeps the color of the cell it caps, a custom separator's handed cap
- * included. Any other cell's colors turn with the region covering it: a
+ * included. A seam's color no region beside it carries — a neighbour's edge
+ * the frame does not show — is a region of its own, the seam cells it
+ * colors. Any other cell's colors turn with the region covering it: a
  * letter in a neighbour's fill color is a word, not a cap.
  *
  * A region is named by its color and how many regions of that color start
- * before it, in the order the element draws them, never by its columns, and
- * its seed is the element's for that name (`Drawn.seed`). So a region that
- * grows along its row renames none, nor does one of another color appearing
- * or leaving, unless that joins two regions of one color into one or parts
- * one into two: two runs of a fill with nothing between them are one
- * segment. A region is renamed only when the count of its color's regions
- * starting before it changes — one appearing, leaving, joining or parting
- * before it, or, over more than one row, one growing up past the row it
- * starts on. A seam's color that no region beside the seam carries — a
- * neighbour's edge the frame does not show, handed at the seam's cell —
- * turns at its color's own seed, wherever it falls.
+ * before it, in the order the element draws them — a seam's own regions
+ * after every other — never by its columns, and its seed is the element's
+ * for that name (`Drawn.seed`). So a region that grows along its row renames
+ * none, nor does one of another color appearing or leaving, unless that
+ * joins two regions of one color into one or parts one into two: two runs
+ * of a fill with nothing between them are one segment. A region is renamed
+ * only when the count of its color's regions starting before it changes —
+ * one appearing, leaving, joining or parting before it, or, over more than
+ * one row, one growing up past the row it starts on.
+ *
+ * [LAW:single-enforcer] Every color of every listed cell is given its region
+ * here, once a frame, so a seed has one rule; a cell `Drawn.all` does not
+ * list has none, and asking for one is an error.
  */
 function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
   const { colors } = drawn;
   const at = (row: number, col: number): string => `${row}:${col}`;
-  // Every column a seam cell covers: what a seam's colors look past to the region beside the seam.
-  const seams = new Set<string>();
-  // The color a cell is a region of: its own ground, else on the terminal's ground its own ink, else none.
-  const regionColor = (cell: ListedCell): string | undefined => {
-    if (cell.seam) return undefined;
-    const own = (terminal: boolean, hex: string): string | undefined => (!terminal && colors.has(hex) ? hex : undefined);
-    return own(cell.pair.terminal.bg, cell.pair.bg.hex) ?? own(cell.pair.terminal.fg, cell.pair.fg.hex);
-  };
-  // Every column a region's cell covers, in walk order, indexed by where it is.
+  const listed = drawn.all();
+  // Every column a region covers and its color, indexed by both: a listed
+  // cell's first, in walk order, then a seam's colors that are regions of their own.
   const covered: { readonly row: number; readonly col: number; readonly hex: string }[] = [];
   const index = new Map<string, number>();
-  for (const cell of drawn.all()) {
-    const hex = regionColor(cell);
-    for (let col = cell.col; col < cell.col + cell.width; col++) {
-      if (cell.seam) seams.add(at(cell.row, col));
-      if (hex === undefined) continue;
-      index.set(at(cell.row, col), covered.length);
-      covered.push({ row: cell.row, col, hex });
+  const cover = ({ row, col, width }: ListedCell, hex: string): number => {
+    const first = covered.length;
+    for (let c = col; c < col + width; c++) {
+      index.set(`${at(row, c)} ${hex}`, covered.length);
+      covered.push({ row, col: c, hex });
+    }
+    return first;
+  };
+  // The covered column each color a handed cell is asked for turns with: a
+  // seam's by its place and the color, any other cell's by its place.
+  const seats = new Map<string, number>();
+  for (const cell of listed.filter(({ seam }) => !seam)) {
+    // The color a cell is a region of: its own ground, else on the terminal's ground its own ink.
+    const hex = ownColor(colors, cell.pair, "bg") ?? ownColor(colors, cell.pair, "fg");
+    if (hex !== undefined) seats.set(at(cell.row, cell.col), cover(cell, hex));
+  }
+  const seams = new Set(listed.filter(({ seam }) => seam).flatMap(({ row, col, width }) => Array.from({ length: width }, (_, i) => at(row, col + i))));
+  // The column past the seam from `col` in `step`'s direction: where the region a seam's color turns with lies.
+  const pastSeam = (row: number, col: number, step: -1 | 1): number => {
+    let past = col;
+    while (seams.has(at(row, past))) past += step;
+    return past;
+  };
+  for (const cell of listed.filter(({ seam }) => seam)) {
+    for (const hex of new Set(SIDES.flatMap((side) => ownColor(colors, cell.pair, side) ?? []))) {
+      const beside = [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + cell.width, 1)].map((col) => index.get(`${at(cell.row, col)} ${hex}`)).find((i) => i !== undefined);
+      seats.set(`${at(cell.row, cell.col)} ${hex}`, beside ?? cover(cell, hex));
     }
   }
   // Union-find over the covered columns: two of one color beside or above one another are one region.
@@ -1037,37 +1053,25 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
     }
     return i;
   };
-  const joinWith = (i: number, row: number, col: number): void => {
-    const j = index.get(at(row, col));
-    if (j !== undefined && covered[j]!.hex === covered[i]!.hex) parent[find(i)] = find(j);
-  };
-  covered.forEach(({ row, col }, i) => {
-    joinWith(i, row, col - 1);
-    joinWith(i, row - 1, col);
+  covered.forEach(({ row, col, hex }, i) => {
+    for (const j of [index.get(`${at(row, col - 1)} ${hex}`), index.get(`${at(row - 1, col)} ${hex}`)]) {
+      if (j !== undefined) parent[find(i)] = find(j);
+    }
   });
-  // Each region's name, given as its first cell is reached in walk order: its color, and how many of that color started before it.
+  // Each region's seed, named as its first column is reached: its color, and how many of that color started before it.
   const before = new Map<string, number>();
-  const regions = new Map<number, Region>();
+  const seeds = new Map<number, number>();
   covered.forEach(({ hex }, i) => {
     const root = find(i);
-    if (regions.has(root)) return;
+    if (seeds.has(root)) return;
     const nth = before.get(hex) ?? 0;
     before.set(hex, nth + 1);
-    regions.set(root, { hex, seed: drawn.seed(`${hex}:${nth}`) });
+    seeds.set(root, drawn.seed(`${hex}:${nth}`));
   });
-  const regionAt = (row: number, col: number): Region | undefined => {
-    const i = index.get(at(row, col));
-    return i === undefined ? undefined : regions.get(find(i));
-  };
-  // The region past the seam from `col` in `step`'s direction: what a seam's color turns with.
-  const pastSeam = (row: number, col: number, step: -1 | 1): Region | undefined => {
-    let past = col;
-    while (seams.has(at(row, past))) past += step;
-    return regionAt(row, past);
-  };
   return (cell, hex) => {
-    const beside = (cell.seam ? [pastSeam(cell.row, cell.col - 1, -1), pastSeam(cell.row, cell.col + cell.width, 1)] : []).find((region) => region?.hex === hex);
-    return (beside ?? regionAt(cell.row, cell.col))?.seed ?? drawn.seed(hex);
+    const seat = seats.get(cell.seam ? `${at(cell.row, cell.col)} ${hex}` : at(cell.row, cell.col));
+    if (seat === undefined) throw new Error(`wheel: the cell at row ${cell.row}, column ${cell.col} was handed in ${hex}, but Drawn.all lists no such cell`);
+    return seeds.get(find(seat))!;
   };
 }
 
@@ -1075,20 +1079,15 @@ function segmentsOf(drawn: Drawn): (cell: EffectCell, hex: string) => number {
  * The wheel, as the color of daylight going round: every hue turning the whole
  * way round once a period — far too slowly to be seen moving, so a glance
  * sees a steady palette and an hour's absence a different one — each
- * segment of the element at its own pace. Swing: how far the segments stray
- * from one another, 0–1, 1 being half a turn apart. A segment is a region
- * of adjacent cells of one color of the element's own, carried as their
- * ground or, on the terminal's ground, as their ink (`segmentsOf`), and it
- * keeps its own pace, not its color's: two regions of one fill turn apart,
- * and each color of the seam a separator drew between them turns with the
- * region of that color beside it, so a powerline cap keeps the color of the
- * cell it caps. An ink that is no fill turns with the ground it sits on, so
- * a cell's words and fill turn together. A segment's stray is slow noise at
- * its seed, at `STRAY_PERIODS` in time, so the row never shows one spread of
- * hues twice, and the seed names the segment rather than where it sits, so
- * its pace goes with it wherever a layout moves it. Only the stray reads the
- * seed: a seed in the shared turn would step a renamed segment by
- * `360·t·Δ/P`, without bound in `t`.
+ * segment of the element (`segmentsOf`) at its own pace. Swing: how far the
+ * segments stray from one another, 0–1, 1 being half a turn apart. A segment
+ * keeps its own pace, not its color's, so two regions of one fill turn
+ * apart, and the words on it and the seams beside it turn with it. A
+ * segment's stray is slow noise at its seed, at `STRAY_PERIODS` in time, so
+ * the row never shows one spread of hues twice, and the seed names the
+ * segment rather than where it sits, so its pace goes with it wherever a
+ * layout moves it. Only the stray reads the seed: a seed in the shared turn
+ * would step a renamed segment by `360·t·Δ/P`, without bound in `t`.
  * A color keeps its luminance as it turns (`hueTurned`), so every pair of
  * words reads at the contrast it rested at; at 256 colors a turned color
  * lands on a color the depth writes, one that keeps every pair of words it
@@ -1121,8 +1120,8 @@ export function wheel(curve: Curve, z: number): Effect {
   const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
-    // Whether a slot shows one of the element's colors: never the terminal's, whatever its hex.
-    const own = (supplied: boolean, color: ColorRgba): boolean => !supplied && colors.has(color.hex);
+    // Whether a slot shows one of the element's colors.
+    const own = (pair: Pair, side: Side): boolean => ownColor(colors, pair, side) !== undefined;
     // The color an own color is bounded with, under which its bounds are
     // kept: itself if a fill or beside no own color, else the ground beside
     // it. Where it turns is `segmentsOf`'s, not this.
@@ -1132,7 +1131,7 @@ export function wheel(curve: Curve, z: number): Effect {
     const bounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () =>
       turnedBounds(drawn.pairs, depth, (pair, side) => {
         const other = side === "fg" ? "bg" : "fg";
-        return own(pair.terminal[side], pair[side]) ? keyOf(pair[side], boundWith(pair[side], pair[other], own(pair.terminal[other], pair[other]))) : undefined;
+        return own(pair, side) ? keyOf(pair[side], boundWith(pair[side], pair[other], own(pair, other))) : undefined;
       }),
     );
     // 256 colors writes a turned color as one it has an index for; truecolor
@@ -1163,7 +1162,7 @@ export function wheel(curve: Curve, z: number): Effect {
       };
       return (shown, cell) => {
         const { pair } = cell;
-        const mine = { fg: own(pair.terminal.fg, pair.fg), bg: own(pair.terminal.bg, pair.bg) };
+        const mine = { fg: own(pair, "fg"), bg: own(pair, "bg") };
         const turn = (side: Side, other: Side): ColorRgba =>
           mine[side] ? write(shown[side], pair[side], boundWith(pair[side], pair[other], mine[other]), seedAt(cell, pair[side].hex)) : shown[side];
         return { ...shown, fg: turn("fg", "bg"), bg: turn("bg", "fg") };

@@ -11,7 +11,7 @@ import { Segment } from "../../src/core/segment.js";
 import { SEPARATOR_STYLES, Strip } from "../../src/core/strip.js";
 import { Style } from "../../src/core/style.js";
 import { RichText } from "../../src/core/text.js";
-import { Effected, cellAttributes, confined, drawnOf, type CellLook, type Effect, type EffectCell, type EffectFrame, type Pair } from "../../src/renderables/effect.js";
+import { Effected, cellAttributes, cellSeed, confined, drawnOf, type CellLook, type Effect, type EffectCell, type EffectFrame, type Pair } from "../../src/renderables/effect.js";
 import { blink } from "../../src/renderables/effects.js";
 import { FlexStrip } from "../../src/renderables/flexStrip.js";
 import { Group } from "../../src/renderables/group.js";
@@ -214,6 +214,14 @@ describe("Effected — positions and seeds", () => {
     for (const seed of seeds("strip", 0)) expect(seed >= 0 && seed < 1).toBe(true);
     expect(new Set(seeds("strip", 0)).size).toBe(4);
     expect(seeds("label", 0)).not.toEqual(seeds("strip", 0));
+  });
+
+  it("seeds a name an effect gives apart from every cell's and every other element's", () => {
+    const seed = (key: string): ((name: string) => number) => drawnOf([], ColorDepth.TRUECOLOR, { key }).seed;
+    expect(seed("k")("3:4")).toBe(seed("k")("3:4"));
+    expect(seed("k")("3:4")).not.toBe(cellSeed("k", 3, 4));
+    expect(seed("a:1")("2")).not.toBe(seed("a")("1:2"));
+    expect(cellSeed("a:1", 2, 3)).not.toBe(seed("a")("1:2:3"));
   });
 
   it("hands the effect its frame once, at t, before any cell of it", () => {
@@ -645,7 +653,7 @@ describe("confined — an effect on its owners' cells", () => {
 
   it("asks for the cells only when its effect does", () => {
     const asked: number[] = [];
-    const drawn = { ...drawnOf([], ColorDepth.TRUECOLOR, DEFAULT_TERMINAL_THEME, "element"), cells: () => (asked.push(1), []) };
+    const drawn = { ...drawnOf([], ColorDepth.TRUECOLOR, { terminal: DEFAULT_TERMINAL_THEME, key: "element" }), cells: () => (asked.push(1), []) };
     confined(() => Animation.constant<EffectFrame>((colors) => colors), {})(drawn).at(0);
     expect(asked).toHaveLength(0);
     confined((frame) => (frame.cells(), Animation.constant<EffectFrame>((colors) => colors)), {})(drawn).at(0);

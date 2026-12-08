@@ -74,7 +74,7 @@ import { drawnBy, shiftAnchor, type Anchor } from "../core/anchor.js";
 import { Animation, validityOf, placedRender, shownAt, type Reads, type Shown } from "../core/animation.js";
 import { cellLen, graphemes } from "../core/cells.js";
 import { ColorDepth, ColorSpec, resolveTerminal, SURFACE_BLACK, type ColorRgba, type TerminalColors } from "../core/color.js";
-import { fnv1a } from "../core/fnv1a.js";
+import { fnv1aUnit } from "../core/fnv1a.js";
 import { Measurement } from "../core/measure.js";
 import type { Measurable, Renderable, RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
@@ -528,22 +528,25 @@ export class Effected implements Animation<Renderable> {
 }
 
 /**
- * A cell's seed: FNV-1a of the element's key and the cell's position, scaled
- * into [0, 1). [LAW:one-source-of-truth] One rule for a color effect's seeds
- * and a glyph effect's, so one element under both twinkles from one seed.
+ * A cell's seed: the element's seed at the cell's position (`seedOf`).
+ * [LAW:one-source-of-truth] One rule for a color effect's seeds and a glyph
+ * effect's, so one element under both twinkles from one seed.
  */
 export function cellSeed(key: string, row: number, col: number): number {
-  return seedOf(key, `${row}:${col}`);
+  return seedOf(key, [row, col]);
 }
 
 /**
- * The seed of `name` in the element `key` names: FNV-1a of the two, scaled
+ * The seed of `place` in the element `key` names — a cell's row and column,
+ * or a name an effect gives through `Drawn.seed` — FNV-1a of the two scaled
  * into [0, 1). [LAW:one-source-of-truth] The one rule every seed an effect
- * reads is made by, a cell's and anything an effect names through
- * `Drawn.seed` alike, so each is the element's (`EffectedOptions.key`).
+ * reads is made by, so each is the element's (`EffectedOptions.key`).
+ * [LAW:types-are-the-program] Hashed as a JSON array, so no two (key, place)
+ * pairs share an input: no name is a cell's place, and no key's places are
+ * another key's.
  */
-function seedOf(key: string, name: string): number {
-  return Number.parseInt(fnv1a(`${key}:${name}`), 16) / 0x1_0000_0000;
+function seedOf(key: string, place: readonly [row: number, col: number] | readonly [name: string]): number {
+  return fnv1aUnit(JSON.stringify([key, ...place]));
 }
 
 /** `cell` as `Drawn.all` lists it, `width` columns wide, drawn in `pair`, `seam` if a separator drew it. */
@@ -756,7 +759,7 @@ function measured(looked: readonly Looked[], walked: () => readonly Walked[], de
     fills: new Set(own("bg")),
     depth,
     terminal,
-    seed: (name) => seedOf(key, name),
+    seed: (name) => seedOf(key, [name]),
   };
 }
 
@@ -788,13 +791,14 @@ export function confined(effect: Effect, ...owners: readonly object[]): Effect {
 }
 
 /**
- * What `segments`, drawn at `depth` on `terminal`, draw their words in, measured
- * as `Effected` measures its child for every frame, so `options.terminal` means
- * here what it means on a frame, and `key` names the element for its seeds as
- * `EffectedOptions.key` does. Measure an element's output under an effect to
- * read the contrast its words are left at.
+ * What `segments`, drawn at `depth` on `options.terminal` — the terminal the
+ * depth assumes where it is unset — draw their words in, measured as
+ * `Effected` measures its child for every frame, so `options.terminal` means
+ * here what it means on a frame, and `options.key` names the element for its
+ * seeds as `EffectedOptions.key` does. Measure an element's output under an
+ * effect to read the contrast its words are left at.
  */
-export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, terminal: TerminalColors | undefined, key: string): Drawn {
+export function drawnOf(segments: Iterable<Segment>, depth: ColorDepth, { key, terminal }: EffectedOptions & { readonly terminal?: TerminalColors }): Drawn {
   const on = resolveTerminal(terminal, depth);
   const looked = looks(segments, depth, on);
   return measured(looked, () => walk(looked), depth, on, key);

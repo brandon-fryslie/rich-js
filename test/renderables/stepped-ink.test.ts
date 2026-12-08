@@ -66,7 +66,7 @@ const lit = (subject: Renderable, t: number, depth: ColorDepth, theme: TerminalT
   render(new Effected(subject, signal, { key: "k" }).at(t), depth, theme);
 /** The one pair the word cells of `segments` draw, as the screen shows them at `depth`. */
 const pairOf = (segments: Segment[], depth: ColorDepth, theme: TerminalTheme): Pair => {
-  const { pairs } = drawnOf(segments, depth, theme, "element");
+  const { pairs } = drawnOf(segments, depth, { terminal: theme, key: "element" });
   expect(pairs).toHaveLength(1);
   return pairs[0]!;
 };

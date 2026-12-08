@@ -32,7 +32,7 @@ import { Style } from "./style.js";
 import { ColorDepth, ColorSpec, SURFACE_BLACK } from "./color.js";
 import { Oklch } from "./oklch.js";
 import { cellLen } from "./cells.js";
-import { fnv1a } from "./fnv1a.js";
+import { fnv1aUnit } from "./fnv1a.js";
 import { drawable, getStyle, isAscii, render, type Measurable, type Renderable, type RenderOptions } from "./protocol.js";
 
 // --- StyledRenderable ---
@@ -281,13 +281,12 @@ function* paintsIn(paint: Paint): Iterable<Paint> {
 }
 
 const glyphsOf = (cell: JoinCell): readonly string[] => (typeof cell.glyph === "string" ? [cell.glyph] : cell.glyph.oneOf);
-// An integer hash, so every engine picks the same member, scaled from its high
-// bits — FNV-1a's low bits barely mix — so the pick is in range by
-// construction. The part is in the key so a wrap's tail and lead, which share
-// an index, are picked independently.
+// A hash scaled into [0, 1) (`fnv1aUnit`), so every engine picks the same
+// member and the pick is in range by construction. The part is in the key so
+// a wrap's tail and lead, which share an index, are picked independently.
 const pickGlyph = (cell: JoinCell, part: Part, index: number, at: number): string => {
   const glyphs = glyphsOf(cell);
-  return glyphs[Math.floor((parseInt(fnv1a(`${part}:${index}:${at}`), 16) / 2 ** 32) * glyphs.length)]!;
+  return glyphs[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs.length)]!;
 };
 const cellWidth = (cell: JoinCell): number => cellLen(glyphsOf(cell)[0] ?? "");
 
