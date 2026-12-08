@@ -57,6 +57,7 @@ import {
   blink,
   dapple,
   dissolveOut,
+  capGaps,
   ember,
   fadeIn,
   light,
@@ -75,6 +76,7 @@ import {
   type LightLoopName,
   type LoopName,
 } from "../../src/renderables/effects.js";
+import { hash } from "../../src/core/noise.js";
 import { inFrame } from "./in-frame.js";
 import { textOn } from "../../src/themes/text-on.js";
 
@@ -469,8 +471,38 @@ describe("the loops move", () => {
     expect(Math.min(...still)).toBeLessThan(P / 2);
     expect(Math.max(...lit)).toBeGreaterThan(2 * P);
     // But never still for long, wherever the element sits: a bound the draws'
-    // odds broke at each of these before an empty run of slots was capped.
-    for (const z of [0, 1, 1.7, 2, 9.9]) expect(Math.max(...spells(z).still)).toBeLessThan(3 * P);
+    // odds broke at each of these before a gap of slots was capped (capGaps).
+    // Four empty half-period slots, the next pass's slot and the most it waits
+    // in it to set off come to under three periods.
+    for (const z of [0, 1, 1.7, 2, 9.9]) {
+      const { still: quiet } = spells(z);
+      expect(quiet.length).toBeGreaterThan(0);
+      expect(Math.max(...quiet)).toBeLessThan(3 * P);
+    }
+  });
+
+  describe("capGaps", () => {
+    // The slots from 0 to `n` that hold an event, as a string: `x` holds, `.` is empty.
+    const held = (drew: (j: number) => boolean, longest: number, n = 60): string =>
+      Array.from({ length: n }, (_, j) => (capGaps(drew, longest)(j) ? "x" : ".")).join("");
+
+    it("holds every slot that drew", () => {
+      expect(held(() => true, 4, 8)).toBe("xxxxxxxx");
+    });
+
+    it("holds every longest + 1th of a gap, counted from slot 0, and no other", () => {
+      expect(held(() => false, 4, 15)).toBe("....x....x....x");
+      expect(held((j) => j === 2, 2, 12)).toBe("..x..x..x..x");
+    });
+
+    it("never leaves more than longest slots in a row empty, and leaves a gap as empty as it drew up to there", () => {
+      // Draws as sparse as shimmer's deepest cloud: one slot in three.
+      const drew = (j: number): boolean => hash(j, 0.5) < 0.35;
+      const slots = held(drew, 4, 4000);
+      expect(Math.max(...slots.split("x").map((gap) => gap.length))).toBeLessThanOrEqual(4);
+      // A slot held without a draw only ends a gap of exactly four.
+      for (let j = 0; j < slots.length; j++) if (slots[j] === "x" && !drew(j)) expect(slots.slice(j - 4, j)).toBe("....");
+    });
   });
 
   it.each([

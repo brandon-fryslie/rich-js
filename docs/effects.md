@@ -135,7 +135,7 @@ for (const t of [0, 40, 80]) {
 
 A `gradient` or a `steppedInk` paints its ink over whatever is beneath it, so a light that should reach the letters goes after one.
 
-Where two lights fall on one cell, the one painted last tints it, so the order of the layers shows, but only between lights of different colors: two loops in one light draw alike stacked either way, to within rounding, as `LOOP_LIGHTS` explains. `shimmer` and `pulse` share `sun`. `tide` in the cool `moon`, `ember` in a deep orange `ember` and `dapple` in a green-gold `leaf` each cast a light no other loop does, so they are the ones to stack when the order should be seen.
+Where two lights fall on one cell, the one painted last tints it, so the order of the layers shows, but only between lights of different colors: two loops in one light draw alike stacked either way, to within rounding, as `LOOP_LIGHTS` explains. `LOOP_LIGHTS` names the light each loop casts, so stack two whose lights differ when the order should be seen.
 
 ```typescript
 import { EFFECT_CATALOGUE, Effected, RichText, Style, layered } from "@promptctl/rich-js";

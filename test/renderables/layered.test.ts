@@ -190,6 +190,11 @@ describe("layered", () => {
     const commute = (a: LoopName, b: LoopName): boolean => lights[a] !== undefined && lights[a] === lights[b];
     // What 8-bit rounding between layers can leave between two orders of one light, in OKLab; measured at half this.
     const ROUNDING = 0.01;
+    // A just-noticeable difference in OKLab, the unit effects.test.ts counts its step bar in: two orders
+    // of different lights must differ by at least one, so a person can see which way they were stacked.
+    const NOTICEABLE = 0.02;
+    // The effects-feel demo's pair, which must differ plainly: by a few just-noticeable steps.
+    const PLAIN = { pair: ["tide", "ember"], apart: 3 * NOTICEABLE } as const;
     const theme = CATPPUCCIN_MOCHA;
     const depth = ColorDepth.TRUECOLOR;
     // The effects-feel demo's subjects: a strip of every fill of a palette, lettered, and a dim status line.
@@ -211,13 +216,9 @@ describe("layered", () => {
     };
 
     it.each(pairs)("%s and %s", (a, b) => {
-      if (commute(a, b)) expect(apart(a, b)).toBeLessThan(ROUNDING);
-      else expect(apart(a, b)).toBeGreaterThan(ROUNDING);
-    });
-
-    it("tide and ember, the demo's pair, differ plainly: by a few just-noticeable steps", () => {
-      // A just-noticeable difference is about 0.02 in OKLab, the unit effects.test.ts counts its step bar in.
-      expect(apart("tide", "ember")).toBeGreaterThan(0.06);
+      const most = apart(a, b);
+      if (commute(a, b)) expect(most).toBeLessThan(ROUNDING);
+      else expect(most).toBeGreaterThan([a, b].every((loop) => PLAIN.pair.includes(loop as never)) ? PLAIN.apart : NOTICEABLE);
     });
   });
 

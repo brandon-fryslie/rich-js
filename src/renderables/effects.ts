@@ -540,30 +540,47 @@ function bounds(drawn: Drawn): { left: number; top: number; width: number; heigh
 
 /**
  * The events out at `t` of a loop that sets one off a slot, slots `slot`
- * seconds long from slot 0: `event(j)` for every slot `j` whose event, over
- * `lasts` slots after its slot began, may still be out, oldest first. Before
- * the first slot there are none.
+ * seconds long from slot 0: `event(j)` for every slot `j` whose event, out
+ * at most `longest` slots after its slot began, may still be out, oldest
+ * first. Before the first slot there are none.
  */
-function eventsOut<E>(t: number, slot: number, lasts: number, event: (j: number) => E): E[] {
+function eventsOut<E>(t: number, slot: number, longest: number, event: (j: number) => E): E[] {
   const last = Math.floor(t / slot);
-  const first = Math.max(0, Math.ceil(last - lasts));
+  const first = Math.max(0, Math.ceil(last - longest));
   return Array.from({ length: last - first + 1 }, (_, i) => event(first + i));
+}
+
+/**
+ * Whether slot `j` holds an event, from slot 0 on, when `drew(j)` says
+ * whether its draws gave it one: every slot that drew, and in a gap of slots
+ * that drew none, every `longest + 1`th, so no more than `longest` slots in a
+ * row are empty, by construction rather than by the odds of the draws, and
+ * the rest of a gap stays as empty as it drew. A gap counts from slot 0,
+ * before which there are none.
+ */
+export function capGaps(drew: (j: number) => boolean, longest: number): (j: number) => boolean {
+  return (j) => {
+    if (drew(j)) return true;
+    let gap = 1;
+    while (j - gap >= 0 && !drew(j - gap)) gap++;
+    return gap % (longest + 1) === 0;
+  };
 }
 
 /** How many draws one event may take from `draws`. */
 const DRAWS = 8;
 
 /**
- * Event `n`'s own draws for an element at `z`, each uniform in [0, 1): draw
- * `k`, under `DRAWS`, sits beside the event on `hash`'s first axis, and `z`
- * alone on its second. A draw told apart by a salt added to `z` is another
- * element's draw a whole number further along, which leaves two status lines
- * at z 0 and 1 moving as one.
+ * Event `n`'s own draws in the stream `key` names (an element's `z`, or one
+ * firefly's within it), each uniform in [0, 1): draw `k`, under `DRAWS`, sits
+ * beside the event on `hash`'s first axis and the stream on its second. A
+ * draw told apart by a salt added to the key would be another stream's draw,
+ * which leaves two status lines at z 0 and 1 moving as one.
  */
 const draws =
-  (n: number, z: number) =>
+  (n: number, key: number) =>
   (k: number): number =>
-    hash(n * DRAWS + k, z);
+    hash(n * DRAWS + k, key);
 
 /** A firefly's brightest flash, in turns: it kindles quicker than it fades, and the rest of its turn is dark. */
 const FLASH: SwellShape = [[0.24, 1], [0.6, 0]];
@@ -649,21 +666,20 @@ export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number)
     const SETS_OFF = 0.7;
     const LEAST = 0.51;
     const SPREAD = 0.4;
+    // How long a pass takes over a crossing `across` columns long, from the
+    // quickest (`spread` 0) to the slowest (1).
+    const crossing = (across: number, spread: number): number => ((P * across) / STRIDE) * (LEAST + SPREAD * spread);
     // Even under cloud about one slot in three draws a pass, a faint one, so a
-    // still spell lasts a period or so, the way a cloud's shadow does.
-    const drawn = (j: number): boolean => draws(j, z)(0) < 0.35 + 0.6 * sky(j);
-    // [LAW:types-are-the-program] And never long enough to read as the light
-    // gone out: a slot after `DRIEST` slots that drew none holds a pass however
-    // it drew, so no more than `DRIEST` slots in a row are empty, by
-    // construction rather than by the odds of the draws.
+    // still spell lasts a period or so, the way a cloud's shadow does, and
+    // never long enough to read as the light gone out: no more than `DRIEST`
+    // slots in a row are empty.
     const DRIEST = 4;
-    const present = (j: number): boolean => drawn(j) || Array.from({ length: DRIEST }, (_, k) => j - 1 - k).every((i) => !drawn(i));
+    const present = capGaps((j) => draws(j, z)(0) < 0.35 + 0.6 * sky(j), DRIEST);
     const pass = (j: number, t: number, across: number): { strength: number; centre: number } => {
       const clear = sky(j);
       const draw = draws(j, z);
       const strength = (present(j) ? 1 : 0) * (0.3 + 0.7 * clear * (0.6 + 0.4 * draw(1)));
-      const crossing = ((P * across) / STRIDE) * (LEAST + SPREAD * draw(2));
-      const q = clamp01((t - (j + SETS_OFF * draw(3)) * SLOT) / crossing);
+      const q = clamp01((t - (j + SETS_OFF * draw(3)) * SLOT) / crossing(across, draw(2)));
       // It drifts ahead and behind on slow noise, by nothing at either edge of
       // the element and never enough to turn it back.
       const centre = q * across - width + 0.06 * across * Math.sin(Math.PI * q) * noise(q, 2.7, j + z);
@@ -678,7 +694,7 @@ export function shimmer(curve: Curve, width: number, glow: ColorRgba, z: number)
       const across = wide + 2 * width;
       // Every pass that may still be on the element: one is off it by its
       // slowest crossing after it set off.
-      const passes = eventsOut(t, SLOT, SETS_OFF + ((LEAST + SPREAD) * P * across) / STRIDE / SLOT, (j) => pass(j, t, across));
+      const passes = eventsOut(t, SLOT, SETS_OFF + crossing(across, 1) / SLOT, (j) => pass(j, t, across));
       return (cell) => {
         const col = cell.col - left;
         // Where two passes overlap the brighter wins, so light never doubles up.
@@ -721,9 +737,11 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
     const PER = 8;
     const ROWS = 3;
     const HALO = 5;
-    // How far from home a flash may begin, and how far the brightest drifts while lit.
+    // How far from home a flash may begin, and how far the brightest drifts
+    // while lit: the brightest gliding furthest moves its halo's edge the
+    // most a frame, so the glide is what holds sparkle under the step bar.
     const HOP = 5;
-    const GLIDE = 5;
+    const GLIDE = 4;
     const TURN = curve.seconds;
     // How far from its slot's middle a firefly's light can reach a cell: its
     // home's jitter, a hop, a glide, its wander, and its halo; across rows,
@@ -790,8 +808,13 @@ export function sparkle(curve: Curve, glow: ColorRgba, z: number): Loop {
   });
 }
 
-/** How many columns a tide's edge ramps over, from lit behind its front to dark ahead of it. */
+/**
+ * How many columns a tide's edge ramps over, from lit behind its front to
+ * dark ahead of it: `SHORE_RAMP`, or `SHORE_SHARE` of a wave's reach where
+ * that is less, so a wave on a narrow element still lights the shore fully.
+ */
 const SHORE_RAMP = 16;
+const SHORE_SHARE = 0.5;
 
 /**
  * Tide, as moonlight on a shore. Swing: how far into `light` the water by
@@ -799,12 +822,13 @@ const SHORE_RAMP = 16;
  * the first column a frame lists (`Drawn.cells`), the shore, toward the
  * last, then draws back to the shore. Behind the front the cells are lit,
  * brightest by the shore; ahead of it they are dark; between, the edge is a
- * smooth ramp `SHORE_RAMP` columns wide. Each wave is an event of its own,
+ * smooth ramp (`SHORE_RAMP`). Each wave is an event of its own,
  * one to a slot of half a period, as shimmer's passes are: its own reach,
  * from a third of the element to nearly all of it, its own strength and its
  * own moment in its slot. A wave reaching `STRIDE` columns lasts a period,
  * so a wave reaching further lasts longer rather than running faster, and
- * the front moves at one pace on every element. A wave sets off and comes
+ * the front moves at one pace on every element; a wave whose ramp is
+ * narrowed moves slower by as much, so its edge crosses a cell no quicker. A wave sets off and comes
  * home at the shore, at rest, so nothing jumps between waves; where two
  * waves overlap the brighter wins, so light never doubles up. Before the
  * first wave the shore is dark.
@@ -815,24 +839,30 @@ export function tide(curve: Curve, glow: ColorRgba, z: number): Loop {
     const SLOT = P / 2;
     const SETS_OFF = 0.6;
     const [NEAREST, FURTHEST] = [0.33, 0.95];
+    // A wave reaching `reach` columns: the edge it ramps over, and how long
+    // it is out. Its front's quickest is `π · reach / life`, and the ramp's
+    // steepest slope is over `ramp`, so life grows as the ramp narrows and
+    // the edge crosses a cell at one pace however narrow.
+    const ramp = (reach: number): number => Math.min(SHORE_RAMP, SHORE_SHARE * reach);
+    const life = (reach: number): number => ((P * reach) / STRIDE) * (SHORE_RAMP / ramp(reach));
     // Wave `j` on an element `width` columns wide at `t`: how strong, how far
-    // it reaches, and where its front stands, in columns from the shore.
-    const wave = (j: number, t: number, width: number): { strength: number; reach: number; front: number } => {
+    // it reaches, its edge, and where its front stands, in columns from the shore.
+    const wave = (j: number, t: number, width: number): { strength: number; reach: number; edge: number; front: number } => {
       const draw = draws(j, z);
       const reach = width * (NEAREST + (FURTHEST - NEAREST) * draw(0));
       const strength = 0.55 + 0.45 * draw(1);
-      const s = clamp01((t - (j + SETS_OFF * draw(2)) * SLOT) / ((P * reach) / STRIDE));
-      return { strength, reach, front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
+      const s = clamp01((t - (j + SETS_OFF * draw(2)) * SLOT) / life(reach));
+      return { strength, reach, edge: ramp(reach), front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
     };
     return (t, drawn) => {
       const { left, width } = bounds(drawn);
-      // Every wave that may still be out: one is home by a period per
-      // `STRIDE` columns of its reach after it set off.
-      const waves = eventsOut(t, SLOT, SETS_OFF + (P * FURTHEST * width) / STRIDE / SLOT, (j) => wave(j, t, width));
+      // Every wave that may still be out: one is home by its life after it
+      // set off, and the furthest-reaching lives longest.
+      const waves = eventsOut(t, SLOT, SETS_OFF + life(FURTHEST * width) / SLOT, (j) => wave(j, t, width));
       return (cell) => {
         const x = cell.col - left + 0.5;
         let lit = 0;
-        for (const { strength, reach, front } of waves) lit = Math.max(lit, strength * (1 - (0.5 * x) / reach) * smoothstep(0, SHORE_RAMP, front - x));
+        for (const { strength, reach, edge, front } of waves) lit = Math.max(lit, strength * (1 - (0.5 * x) / reach) * smoothstep(0, edge, front - x));
         return lit;
       };
     };
@@ -855,8 +885,9 @@ export function ember(curve: Curve, glow: ColorRgba, z: number): Loop {
     return (t, drawn) => {
       const { left, top, width } = bounds(drawn);
       const kindled = smoothstep(0, P, t);
-      // The hot patch's half-width grows with the element, so on any element
-      // it crosses a cell no quicker however far along the row it wanders.
+      // The hot patch's half-width grows with the element as its wander does,
+      // so it crosses a cell no quicker on a wider one; below 27 columns it
+      // holds at 4 while the wander keeps shrinking, so there it crosses slower.
       const reach = Math.max(4, 0.15 * width);
       const centre = (width - 1) * clamp01(0.5 + 0.8 * noise(t / (2 * P), 4.1, 0.5 + z));
       return (cell) => {

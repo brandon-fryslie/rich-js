@@ -126,18 +126,19 @@ export interface ContrastSampling {
 /** What the demo measures with; `runDemo` takes another so a test need not draw every moment. */
 const CONTRAST: ContrastSampling = { periods: 8, samples: 60 };
 
+/** Two loops layered, the first under the second. */
+type Order = readonly [under: LoopName, over: LoopName];
+/** An order's name, and its row's label: its loops, under first. */
+type OrderName = `${LoopName} · ${LoopName}`;
+const orderName = ([under, over]: Order): OrderName => `${under} · ${over}`;
+
 /**
- * Two loops layered one way and then the other, each by its name as `[under,
- * over]`: the light painted last tints a cell both light, so the order shows.
- * Two loops casting lights of their own — tide's moon and ember's coals — are
- * where it shows plainest.
+ * Two loops layered one way and then the other: the light painted last tints
+ * a cell both light, so the order shows. Two loops casting lights of their
+ * own — tide's moon and ember's coals — are where it shows plainest.
  */
-const ORDERS = {
-  "tide · ember": ["tide", "ember"],
-  "ember · tide": ["ember", "tide"],
-} as const satisfies Record<string, readonly [under: LoopName, over: LoopName]>;
-type OrderName = keyof typeof ORDERS;
-const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
+const PAIR: Order = ["tide", "ember"];
+const ORDERS: readonly Order[] = [PAIR, [PAIR[1], PAIR[0]]];
 
 /** An element's name for `Effected`. No curve here reads a cell's seed: a subject's `z` keeps it apart. */
 const seedKey = (drawing: EffectName | OrderName, subject: Subject): string => `${drawing}:${subject.name}`;
@@ -208,7 +209,7 @@ interface Scene {
   /** The curves it was built with: the flags', at the magnitude on show. */
   readonly curves: Settings["curves"];
   /** `ORDERS`, each layered from this scene's own loops. */
-  readonly orders: Record<OrderName, (subject: DrawnSubject) => Effect>;
+  readonly orders: readonly { readonly order: Order; readonly effect: (subject: DrawnSubject) => Effect }[];
 }
 
 function scene(theme: TerminalTheme, drawnAt: RenderOptions, curves: Settings["curves"], sampling: ContrastSampling): Scene {
@@ -224,18 +225,17 @@ function scene(theme: TerminalTheme, drawnAt: RenderOptions, curves: Settings["c
   // subject — but a pulse, which breathes the subject's chosen elements, each
   // lit on its own (`pulsedOn`). Made once per scene: settling a loop's shares
   // is costly, and a transition is drawn at the time since it began.
-  const each = <Name extends EffectName | OrderName, Made>(names: readonly Name[], make: (name: Name, s: DrawnSubject) => Made) =>
-    Object.fromEntries(
-      names.map((name) => {
-        const built = new Map(subjects.map((s) => [s, make(name, s)]));
-        return [name, (s: DrawnSubject) => built.get(s)!];
-      }),
-    ) as Record<Name, (subject: DrawnSubject) => Made>;
+  const perSubject = <Made>(make: (s: DrawnSubject) => Made): ((subject: DrawnSubject) => Made) => {
+    const built = new Map(subjects.map((s) => [s, make(s)]));
+    return (s) => built.get(s)!;
+  };
+  const each = <Name extends EffectName, Made>(names: readonly Name[], make: (name: Name, s: DrawnSubject) => Made) =>
+    Object.fromEntries(names.map((name) => [name, perSubject((s) => make(name, s))])) as Record<Name, (subject: DrawnSubject) => Made>;
   const loops = each(LOOPS, (name, s) =>
     name === "pulse" ? pulsedOn(s, (z) => pulse(curves.pulse, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)) : EFFECT_CATALOGUE.loops[name](s, curves[name]),
   );
   const transitions = each(TRANSITIONS, (name, s) => EFFECT_CATALOGUE.transitions[name](s, curves[name]));
-  const orders = each(ORDER_NAMES, (name, s) => layered(...ORDERS[name].map((loop) => loops[loop](s))));
+  const orders = ORDERS.map((order) => ({ order, effect: perSubject((s) => layered(...order.map((loop) => loops[loop](s)))) }));
 
   // With no color drawn there is no contrast to read: every effect is the
   // identity, and every cell is the terminal's own ink on its own ground.
@@ -414,7 +414,7 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
         new RichText(""),
         ...LOOPS.flatMap((loop) => row(t, loop, contrast[loop], loops[loop])),
         new RichText(""),
-        ...ORDER_NAMES.flatMap((name) => drawnUnder(t, `${name.padEnd(13)} layered, ${ORDERS[name][1]} painted on top`, name, shown.orders[name])),
+        ...shown.orders.flatMap(({ order, effect }) => drawnUnder(t, `${orderName(order).padEnd(13)} layered, ${order[1]} painted on top`, orderName(order), effect)),
         new RichText(""),
         ...transitionRow(t - Math.max(began, fadePressed), "fade", "f"),
         ...transitionRow(t - Math.max(began, dissolvePressed), "dissolve", "d"),

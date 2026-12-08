@@ -92,14 +92,23 @@ export function fbm(x: number, y: number, z: number, octaves: number): number {
   return sum / total;
 }
 
+/** The fraction of a large sine of `x`: the classic shader hash, of one number. */
+function sineHash(x: number): number {
+  const y = Math.sin(x) * 43758.5453;
+  return y - Math.floor(y);
+}
+
 /**
  * A pseudo-random number in [0, 1) for the `n`th of something — a breath, a
- * gust — uncorrelated with the `n ± 1`th, where `noise` would make
- * neighbours alike. The classic shader hash: the fraction of a large sine.
+ * gust — in the stream `z` names, uncorrelated with the `n ± 1`th, where
+ * `noise` would make neighbours alike, and with any other stream's. The
+ * stream is hashed on its own before it meets `n`: the classic shader hash
+ * of `12.9898·n + 78.233·z` in one sine is a hash of one number, so every
+ * pair on one line of that sum collides, and streams a fixed step apart in
+ * `z` replay each other's numbers a fixed step along in `n`.
  */
 export function hash(n: number, z: number): number {
-  const x = Math.sin(n * 12.9898 + z * 78.233) * 43758.5453;
-  return x - Math.floor(x);
+  return sineHash(n * 12.9898 + sineHash(z * 78.233) * 4096);
 }
 
 /** Hermite smoothstep from `a` to `b`, clamped to [0, 1]. */
