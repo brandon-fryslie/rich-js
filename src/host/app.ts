@@ -255,8 +255,8 @@ class DrawingConsole extends Console {
   // the host has one send log whichever console draws on it now: a request
   // made from a log handler is heard after the rest of the frame it was
   // hearing.
-  protected override transmit(write: TerminalWrite): void {
-    this.road(write);
+  protected override transmit(decide: () => TerminalWrite): void {
+    this.road(decide);
   }
 }
 
@@ -695,7 +695,7 @@ export class App implements FrameHost {
     // terminal. Its close was decided with its raise, and it lasts for this
     // take alone. Elsewhere nothing reports a click, so nothing is left open.
     if (options.reportClicks === true && close.bytes !== undefined) this.take.make({ made: notification, undo: { send: close, idempotent: true } });
-    else this.console.send(decisionWrite(notification));
+    else this.console.send(() => decisionWrite(notification));
     return id;
   }
 

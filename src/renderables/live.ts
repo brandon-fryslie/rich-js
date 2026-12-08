@@ -110,7 +110,7 @@ export class Live implements FrameHost {
     // holds it with everything else the console wrote.
     // What the painter writes takes the console's road, so its send log hears
     // a frame and what the program prints around it in byte order.
-    const send: SendOutput = (write) => this._console.send(write);
+    const send: SendOutput = (decide) => this._console.send(decide);
     this._painter = this._console.isInteractive
       ? new SurfaceRenderer(options?.altScreen ? "alternate" : "inline", send, () => this._console.terminalFeatures)
       : new FinalFrameRenderer((frame) => this._console.print(linesOf(frame)), send, () => this._console.terminalFeatures);

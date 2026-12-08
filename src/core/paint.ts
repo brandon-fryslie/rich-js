@@ -443,7 +443,7 @@ export class SurfaceRenderer implements Renderer {
    * take, so what was sent and what was refused have one record.
    */
   settle<P extends keyof TerminalState>(wanted: Pick<TerminalState, P>): void {
-    this.send(this.state.commit(wanted));
+    this.send(() => this.state.commit(wanted));
   }
 
   /**
@@ -451,7 +451,7 @@ export class SurfaceRenderer implements Renderer {
    * passthrough: a tmux client that reattached shows none of it.
    */
   resend(): void {
-    this.send(this.state.resend());
+    this.send(() => this.state.resend());
   }
 
   /**
@@ -461,7 +461,7 @@ export class SurfaceRenderer implements Renderer {
    */
   take(): void {
     this.state.drop();
-    this.send(plainWrite(this.geometry.enter + HIDE_CURSOR));
+    this.send(() => plainWrite(this.geometry.enter + HIDE_CURSOR));
   }
 
   /**
@@ -476,8 +476,10 @@ export class SurfaceRenderer implements Renderer {
     try {
       const { rows: fit, caret } = fitted(frame(), screen);
       const rows = fit.map((row) => row.map((segment) => shownOn(segment, destination)));
-      const drawn = this.over(this.painted, rows, caret, screen, destination);
-      this.send(joined([this.paintWrite(SYNC_START + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]));
+      this.send(() => {
+        const drawn = this.over(this.painted, rows, caret, screen, destination);
+        return joined([this.paintWrite(SYNC_START + drawn.bytes + SYNC_END, drawn.painted), this.state.frame()]);
+      });
       return rows;
     } finally {
       this.state.drop();
@@ -550,7 +552,7 @@ export class SurfaceRenderer implements Renderer {
     const { rows, at, shaped } = this.painted;
     const shape = shaped === undefined ? "" : DEFAULT_SHAPE;
     const leave = RESET_STYLE + down(rows - 1 - at) + shape + SHOW_CURSOR + this.geometry.below(rows) + this.geometry.leave;
-    const errors = attemptEach([() => this.send(this.paintWrite(leave, UNPAINTED)), ...this.state.handBack().map((write) => () => this.send(write()))]);
+    const errors = attemptEach([() => this.send(() => this.paintWrite(leave, UNPAINTED)), ...this.state.handBack().map((decide) => () => this.send(decide))]);
     if (errors.length > 0) throw raised(errors, "SurfaceRenderer: the hand-back");
   }
 }
@@ -607,7 +609,7 @@ export class FinalFrameRenderer implements Renderer {
       const drawn = frame();
       // The one frame drawn, and so the one declaration made: logged as not
       // sent, whether or not the print of it got out.
-      const errors = attemptEach([() => this.print(drawn), () => this.send(this.state.frame())]);
+      const errors = attemptEach([() => this.print(drawn), () => this.send(() => this.state.frame())]);
       if (errors.length > 0) throw raised(errors, "FinalFrameRenderer: the hand-back");
     } finally {
       this.state.forget();

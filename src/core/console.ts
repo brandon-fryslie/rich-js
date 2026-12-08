@@ -60,7 +60,9 @@ export interface ConsoleSink {
  * everything the console writes has to go above. `around` returns the write
  * that takes the frame off the terminal, writes `text`, and paints the frame
  * back under it, with what the frame declares; the console sends it in one
- * piece.
+ * piece. `Live` is what claims one: a `TerminalWrite` is built only inside
+ * this library, so the seam between the console and its live display is not
+ * the package's.
  */
 export interface LiveRegion {
   around(text: string): TerminalWrite;
@@ -856,7 +858,7 @@ export class Console {
       throw new TypeError("Console.notify takes no buttons or click report: a click is heard only by an app, so those are App.notify's");
     }
     const { id, notification } = this.raise(title, body, options);
-    this.send(decisionWrite(notification));
+    this.send(() => decisionWrite(notification));
     return id;
   }
 
@@ -899,16 +901,17 @@ export class Console {
   }
 
   /**
-   * Sends `write` to this console's output: its bytes straight to the sink,
+   * Sends the write `decide` returns, decided as it is sent, to this
+   * console's output: its bytes straight to the sink,
    * then the decisions they carry to the send log, those that write nothing
    * included. A request goes out here, since it moves no cursor and a live
    * region would repaint its frame, and so does every frame a live display
    * paints, so the log hears the console's writes and the display's in the
    * order they went out. A render pass is refused one, as it is every write.
    */
-  send(write: TerminalWrite): void {
+  send(decide: () => TerminalWrite): void {
     refuseRenderWrite(this._madeIn);
-    this.transmit(write);
+    this.transmit(decide);
   }
 
   /**
@@ -917,12 +920,12 @@ export class Console {
    * on an output someone else owns takes that owner's road, so the output
    * keeps one log however many consoles draw on it in turn.
    */
-  protected transmit(write: TerminalWrite): void {
-    this._road(write);
+  protected transmit(decide: () => TerminalWrite): void {
+    this._road(decide);
   }
 
   private _request<A>(feature: TerminalFeature<A>, value: A): void {
-    this.send(decisionWrite(this._decide(feature, value)));
+    this.send(() => decisionWrite(this._decide(feature, value)));
   }
 
   // [LAW:one-source-of-truth] `RuleOptions` is `Rule`'s, not a restatement of
@@ -1033,6 +1036,6 @@ export class Console {
       this._capture.set(captured + text);
       return;
     }
-    this.transmit(this._liveRegion.get().around(text));
+    this.transmit(() => this._liveRegion.get().around(text));
   }
 }

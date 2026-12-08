@@ -128,7 +128,7 @@ export class ExitStack {
 
   /** Makes `lasting` and holds its record for the unwind, handing it to `hold` too, for a caller that undoes it early. */
   make(lasting: Lasting, hold: (made: Made) => void = () => {}): void {
-    this.output(
+    this.output(() =>
       makeLasting(lasting, (made) => {
         if (made.kind === "made") this.records.push(made.record);
         hold(made);
@@ -138,7 +138,7 @@ export class ExitStack {
 
   /** Sends `record`'s undo through this run's output: a change let go of before exit. */
   undo(record: Undo): void {
-    this.output(record.undo());
+    this.output(() => record.undo());
   }
 
   /**

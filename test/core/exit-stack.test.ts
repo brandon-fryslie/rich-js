@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { declareCapabilities, notSent, sendLog, sender, type TerminalFeatures, type TerminalSend } from "../../src/core/terminal-capabilities.js";
+import { declareCapabilities, decisionWrite, joined, notSent, sendLog, sender, type TerminalFeatures, type TerminalSend, type TerminalWrite } from "../../src/core/terminal-capabilities.js";
 import { ExitStack, makeLasting, type Lasting, type Made, type Undo } from "../../src/core/exit-stack.js";
 
 const sent = (feature: string, bytes: string): TerminalSend => ({ feature, bytes, reason: "test", wrapped: false });
@@ -44,7 +44,7 @@ function output(throwing: Set<string> = new Set()) {
 // What `lasting` made through `out` came to, if its write was completed.
 function made(out: ReturnType<typeof output>, lasting: Lasting): Made | undefined {
   let came: Made | undefined;
-  out.send(makeLasting(lasting, (outcome) => (came = outcome)));
+  out.send(() => makeLasting(lasting, (outcome) => (came = outcome)));
   return came;
 }
 
@@ -61,8 +61,8 @@ describe("a lasting change's record", () => {
     const out = output();
     const record = recordOf(made(out, pushed("P", "p")));
     expect(record.state).toBe("held");
-    out.send(record.undo());
-    out.send(record.undo());
+    out.send(() => record.undo());
+    out.send(() => record.undo());
     expect(record.state).toBe("undone");
     expect(out.written).toEqual(["P", "p"]);
     expect(out.logged).toEqual(["P", "p"]);
@@ -73,7 +73,7 @@ describe("a lasting change's record", () => {
     let held: Undo | undefined;
     const write = makeLasting(pushed("P", "p"), (outcome) => (held = recordOf(outcome)));
     expect(held).toBeUndefined();
-    out.send(write);
+    out.send(() => write);
     held!.undo();
     expect(held!.state).toBe("held");
     expect(out.written).toEqual(["P"]);
@@ -96,7 +96,7 @@ describe("a lasting change's record", () => {
   it("is handed to whoever holds it as the write ends, so a write that throws leaves it held by them, attempted", () => {
     const out = output(new Set(["P"]));
     let held: Undo | undefined;
-    expect(() => out.send(makeLasting(pushed("P", "p"), (outcome) => (held = recordOf(outcome))))).toThrow("write P");
+    expect(() => out.send(() => makeLasting(pushed("P", "p"), (outcome) => (held = recordOf(outcome))))).toThrow("write P");
     expect(held?.state).toBe("attempted");
     expect(out.logged).toEqual(["P?"]);
   });
@@ -112,9 +112,9 @@ describe("a lasting change's record", () => {
       // The make's write throws.
       const failingMake = output(new Set(["M"]));
       let record: Undo | undefined;
-      expect(() => failingMake.send(makeLasting(lasting("M", "u"), (outcome) => (record = recordOf(outcome))))).toThrow("write M");
-      failingMake.send(record!.undo());
-      failingMake.send(record!.undo());
+      expect(() => failingMake.send(() => makeLasting(lasting("M", "u"), (outcome) => (record = recordOf(outcome))))).toThrow("write M");
+      failingMake.send(() => record!.undo());
+      failingMake.send(() => record!.undo());
       expect(record!.state).toBe(settled);
       expect(failingMake.written).toEqual(afterwards);
       expect(failingMake.logged).toEqual(["M?", ...loggedAfterwards]);
@@ -123,15 +123,27 @@ describe("a lasting change's record", () => {
       const throwing = new Set(["u"]);
       const failingUndo = output(throwing);
       const kept = recordOf(made(failingUndo, lasting("M", "u")));
-      expect(() => failingUndo.send(kept.undo())).toThrow("write u");
+      expect(() => failingUndo.send(() => kept.undo())).toThrow("write u");
       expect(kept.state).toBe("attempted");
       throwing.clear();
-      failingUndo.send(kept.undo());
-      failingUndo.send(kept.undo());
+      failingUndo.send(() => kept.undo());
+      failingUndo.send(() => kept.undo());
       expect(kept.state).toBe(settled);
       expect(failingUndo.written).toEqual(["M", ...afterwards]);
       expect(failingUndo.logged).toEqual(["M", "u?", ...loggedAfterwards]);
     });
+  });
+});
+
+describe("a write", () => {
+  it("is built only by the library's constructors, so the send log never hears a decision its bytes do not carry", () => {
+    const pop = sent("pop", "p");
+    // @ts-expect-error a decision whose bytes are not the write's: logged as sent, never written
+    const forged: TerminalWrite = { bytes: "", decisions: [pop], completed: () => {} };
+    const out = output();
+    out.send(() => decisionWrite(pop));
+    expect(out.written).toEqual(["p"]);
+    expect(forged.decisions).toEqual([pop]);
   });
 });
 
@@ -149,7 +161,7 @@ describe("a send whose write throws", () => {
     );
     let thrown: unknown;
     try {
-      throwing(makeLasting(pushed("P", "p"), () => {}));
+      throwing(() => makeLasting(pushed("P", "p"), () => {}));
     } catch (error) {
       thrown = error;
     }
@@ -169,7 +181,7 @@ describe("the send log", () => {
         if (decided.feature === "a") throw thrown;
       }),
     );
-    expect(() => send({ bytes: "abc", decisions: [sent("a", "a"), sent("b", "b"), sent("c", "c")], completed: () => {} })).toThrow(thrown);
+    expect(() => send(() => joined([sent("a", "a"), sent("b", "b"), sent("c", "c")].map((decided) => decisionWrite(decided))))).toThrow(thrown);
     expect(heard).toEqual(["a", "b", "c"]);
   });
 
@@ -182,10 +194,10 @@ describe("the send log", () => {
         heard.push(decided.feature);
         // A handler that writes as it hears the first decision: the app's
         // hand-back, started from the log.
-        if (decided.feature === "a") send({ bytes: "X", decisions: [sent("x", "X")], completed: () => {} });
+        if (decided.feature === "a") send(() => decisionWrite(sent("x", "X")));
       }),
     );
-    send({ bytes: "ab", decisions: [sent("a", "a"), sent("b", "b")], completed: () => {} });
+    send(() => joined([decisionWrite(sent("a", "a")), decisionWrite(sent("b", "b"))]));
     expect(written).toEqual(["ab", "X"]);
     expect(heard).toEqual(["a", "b", "x"]);
   });
@@ -201,14 +213,14 @@ describe("the send log", () => {
         if (decided.feature === "x") throw thrown;
         if (decided.feature !== "a") return;
         try {
-          send({ bytes: "X", decisions: [sent("x", "X")], completed: () => {} });
+          send(() => decisionWrite(sent("x", "X")));
           nested = "returned";
         } catch {
           nested = "threw";
         }
       }),
     );
-    expect(() => send({ bytes: "ab", decisions: [sent("a", "a"), sent("b", "b")], completed: () => {} })).toThrow(thrown);
+    expect(() => send(() => joined([decisionWrite(sent("a", "a")), decisionWrite(sent("b", "b"))]))).toThrow(thrown);
     expect(nested).toBe("returned");
     expect(heard).toEqual(["a", "b", "x"]);
   });

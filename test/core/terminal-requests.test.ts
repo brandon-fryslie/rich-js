@@ -43,13 +43,13 @@ class HeardConsole extends Console {
 
   notifyHeard(title: string, body: string | undefined, options: AppNotifyOptions): string {
     const { id, notification, close } = this.raise(title, body, options);
-    this.send(decisionWrite(notification));
+    this.send(() => decisionWrite(notification));
     this.closes.set(id, close);
     return id;
   }
 
   withdrawHeard(id: string): void {
-    this.send(decisionWrite(this.closes.get(id)!));
+    this.send(() => decisionWrite(this.closes.get(id)!));
   }
 }
 
