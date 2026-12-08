@@ -454,6 +454,23 @@ describe("Traceback", () => {
     expect(collectText(new Traceback(error), { maxWidth: 80 })).toContain('  errors[0]:\n    NonError: "name required"\n');
   });
 
+  // A failed read of `errors` costs the report the members, never the error.
+  it("reports an error whose errors cannot be read as that error, saying what the read threw", () => {
+    const error = bare(new Error("boom"));
+    Object.defineProperty(error, "errors", { get() { throw new Error("no errors here"); } });
+    const strict = new Proxy(bare(new Error("strict")), {
+      get(target, key) {
+        if (!(key in target)) throw new Error(`no ${String(key)}`);
+        return Reflect.get(target, key);
+      },
+    });
+
+    const getter = collectText(new Traceback(error), { maxWidth: 80 });
+    expect(getter.startsWith("Error: boom\n")).toBe(true);
+    expect(getter).toContain('errors: reading them threw Error: no errors here');
+    expect(collectText(new Traceback(strict), { maxWidth: 80 }).startsWith("Error: strict\n")).toBe(true);
+  });
+
   it("reads no members off an error whose errors is not an array", () => {
     const error = bare(new Error("plain"));
     Object.assign(error, { errors: "not a list" });

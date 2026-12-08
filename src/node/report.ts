@@ -3,11 +3,12 @@
  * failure: the crash `installTraceback` reports, and the throw a host contains
  * from an exit handler. Internal to `src/node/`; no subpath reaches it.
  *
- * [LAW:single-enforcer] Both reports are formatted and written here, with the
- * options the last `installTraceback` call gave, so they read alike and reach
- * stderr under one policy.
+ * [LAW:single-enforcer] Both reports are formatted here, with the options the
+ * last `installTraceback` call gave, so they read alike; and both are written
+ * here, so a reader that stops reading gets the same from both. When each is
+ * written is its caller's: see the last paragraph.
  *
- * The policy is that a report waits for its reader. `writeReport` returns once
+ * The writer waits for its reader. `writeReport` returns once
  * fd 2 has taken every byte, so a live reader receives all of it whenever it
  * reads. A reader that stops reading holds the ending until something kills
  * the process. A deadline was the alternative and was refused: a pipe that is
@@ -112,10 +113,15 @@ export function writeAll(bytes: Uint8Array, write: WriteFrom): void {
       // a failure of stderr itself, the one channel a report could be made on,
       // and the ending this report is part of still has to happen. The rest
       // of the report is dropped.
-      if ((error as NodeJS.ErrnoException).code !== "EAGAIN") return;
+      if (errnoCode(error) !== "EAGAIN") return;
       pause(1);
     }
   }
+}
+
+/** The errno code a failed write threw, read without trusting it to be an object. */
+function errnoCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null ? (error as { readonly code?: unknown }).code : undefined;
 }
 
 /** Write `text` to fd 2 (`writeAll`). */

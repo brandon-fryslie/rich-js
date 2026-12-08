@@ -47,6 +47,13 @@ const endings: Record<string, () => void> = {
       throw new Error("thrown after the first frame");
     });
   },
+  // More stderr than a pipe holds, still queued when the program crashes.
+  flood: () => {
+    process.stderr.write(`${"NOISE ".repeat(40_000)}NOISE-END\n`);
+    setTimeout(() => {
+      throw new Error("thrown after the flood");
+    });
+  },
   reject: () => {
     void Promise.reject(new Error("rejected after the first frame"));
   },

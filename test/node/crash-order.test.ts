@@ -15,6 +15,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { text } from "node:stream/consumers";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, it, expect } from "vitest";
@@ -59,6 +60,19 @@ describe("App in a real node process", () => {
     const plain = decodeAnsi(report).plain;
     expect(plain.replaceAll("\n  ", "")).toContain(pathToFileURL(join(FIXTURES, "app-ending.ts")).href);
     expect(plain).not.toContain("    at ");
+  });
+
+  // On a pipe the program's own stderr writes are asynchronous, and a crash
+  // can come while they are still queued. The rich reporter waits for them,
+  // so its report follows all of the program's output, never lands inside it.
+  it("the rich reporter writes its report after the program's own stderr, on a pipe", async () => {
+    const app = launch(["flood", "traceback"], () => true, "pipe");
+    const stderr = decodeAnsi(await text(app.stderr)).plain;
+    const { code } = await app.ended;
+
+    expect(code).toBe(1);
+    expect(count(stderr, "NOISE ")).toBe(40_000);
+    expect(stderr.indexOf("thrown after the flood")).toBeGreaterThan(stderr.indexOf("NOISE-END"));
   });
 
   it("a terminating signal hands the terminal back and still terminates", async () => {

@@ -21,10 +21,10 @@ function errno(code: string): NodeJS.ErrnoException {
 }
 
 /** A fake fd that takes at most `chunk` bytes a write, answering each write from `answers` first. */
-function fd(chunk: number, answers: ("take" | NodeJS.ErrnoException)[] = []) {
+function fd(chunk: number, answers: ("take" | NodeJS.ErrnoException | null)[] = []) {
   const taken: number[] = [];
   const write: WriteFrom = (bytes, offset) => {
-    const answer = answers.shift() ?? "take";
+    const answer = answers.length > 0 ? answers.shift() : "take";
     if (answer !== "take") throw answer;
     const end = Math.min(bytes.length, offset + chunk);
     taken.push(...bytes.subarray(offset, end));
@@ -46,8 +46,8 @@ describe("writeAll", () => {
     expect(sink.taken()).toBe(BYTES.toString("utf8"));
   });
 
-  it.each(["EPIPE", "EBADF", "ENOSPC"])("drops the rest on %s and returns rather than throwing", (code) => {
-    const sink = fd(5, ["take", errno(code)]);
+  it.each([errno("EPIPE"), errno("EBADF"), errno("ENOSPC"), null])("drops the rest on %s and returns rather than throwing", (thrown) => {
+    const sink = fd(5, ["take", thrown]);
     expect(() => writeAll(BYTES, sink.write)).not.toThrow();
     expect(sink.taken()).toBe(BYTES.subarray(0, 5).toString("utf8"));
   });

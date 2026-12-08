@@ -65,16 +65,37 @@ interface Caught {
 }
 
 /**
- * An error's `errors`, read once: as many as any report could show, and how
- * many there are. The rest are counted, never read, so a group of a million
- * members costs the report what a group of `maxLength` does.
+ * An error's `errors`, read for at most `max` members, the most the report
+ * still has room for: those, and how many there are. The rest are counted,
+ * never read, so a group of a million members costs the report what a group
+ * of `max` does. A read that throws — a getter, a `Proxy` trap — is what the
+ * report shows in their place.
  */
-interface Members {
-  readonly shown: readonly unknown[];
-  readonly total: number;
-}
+type Members = (max: number) => MembersRead;
 
-const NO_MEMBERS: Members = { shown: [], total: 0 };
+type MembersRead =
+  | { readonly kind: "read"; readonly shown: readonly unknown[]; readonly total: number }
+  | { readonly kind: "threw"; readonly error: unknown };
+
+const NO_MEMBERS: Members = () => ({ kind: "read", shown: [], total: 0 });
+
+/**
+ * [LAW:single-enforcer] The one read of `errors`, apart from the reads that
+ * decide whether a value is an error at all: a throw here costs the report the
+ * members, never the error's own name, message and frames.
+ */
+function membersOf(record: object): Members {
+  return (max) => {
+    try {
+      const errors = (record as { readonly errors?: unknown }).errors;
+      return Array.isArray(errors)
+        ? { kind: "read", shown: errors.slice(0, max), total: errors.length }
+        : { kind: "read", shown: [], total: 0 };
+    } catch (error) {
+      return { kind: "threw", error };
+    }
+  };
+}
 
 /**
  * [LAW:parse-dont-validate] The checkpoint between whatever a `catch` caught —
@@ -129,17 +150,14 @@ interface Fields {
 function readFields(value: unknown): Fields | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   try {
-    const record = value as { name?: unknown; message?: unknown; stack?: unknown; errors?: unknown };
+    const record = value as { name?: unknown; message?: unknown; stack?: unknown };
     const stack = record.stack;
-    const errors = record.errors;
     return {
       name: record.name,
       hasMessage: "message" in record,
       message: record.message,
       stack: typeof stack === "string" ? stack : "",
-      members: Array.isArray(errors)
-        ? { shown: errors.slice(0, UNSEEN_DATA_BOUNDS.maxLength), total: errors.length }
-        : NO_MEMBERS,
+      members: membersOf(record),
     };
   } catch {
     return undefined;
@@ -292,17 +310,25 @@ export class Traceback implements Renderable {
   }
 }
 
-/**
- * A caught value as the report shows it: the value read, the members of it the
- * report shows, and how many it counts instead, cut for one of two reasons —
- * `length`, the report's budget of members ran out, or `depth`, the value sits
- * too many groups deep for its members to be shown.
- */
+/** A caught value as the report shows it: the value read, and its group. */
 interface Reported {
   readonly caught: Caught;
-  readonly members: readonly Member[];
-  readonly unshown: { readonly count: number; readonly cut: "length" | "depth" };
+  readonly group: Group;
 }
+
+/**
+ * The members the report shows, and how many it counts instead, cut for one
+ * of two reasons — `length`, the report's budget of members ran out, or
+ * `depth`, the value sits too many groups deep for its members to be shown —
+ * or the throw that reading them ended in.
+ */
+type Group =
+  | {
+      readonly kind: "read";
+      readonly members: readonly Member[];
+      readonly unshown: { readonly count: number; readonly cut: "length" | "depth" };
+    }
+  | { readonly kind: "threw"; readonly error: unknown };
 
 /** A member shown under its index in `errors`: its own report, or `[Circular]` when it is a group it sits inside. */
 type Member =
@@ -322,9 +348,10 @@ type Member =
 function reportedAs(value: unknown, lineage: readonly unknown[], budget: { left: number }): Reported {
   const caught = readCaught(value);
   const cut = lineage.length < UNSEEN_DATA_BOUNDS.maxDepth ? "length" : "depth";
-  const offered = cut === "length" ? caught.members.shown : [];
+  const read = caught.members(cut === "length" ? budget.left : 0);
+  if (read.kind === "threw") return { caught, group: read };
   const members: Member[] = [];
-  for (const [index, member] of offered.entries()) {
+  for (const [index, member] of read.shown.entries()) {
     if (budget.left === 0) break;
     budget.left -= 1;
     members.push(
@@ -333,7 +360,7 @@ function reportedAs(value: unknown, lineage: readonly unknown[], budget: { left:
         : { kind: "shown", index, reported: reportedAs(member, [...lineage, member], budget) },
     );
   }
-  return { caught, members, unshown: { count: caught.members.total - members.length, cut } };
+  return { caught, group: { kind: "read", members, unshown: { count: read.total - members.length, cut } } };
 }
 
 /** The options that hold for an error and every member it gathers. */
@@ -360,7 +387,7 @@ const MEMBER_MIN_WIDTH = 20;
 // members not shown — with a blank line between each two, so the spacing is
 // the same whichever of them a report has.
 function* report(reported: Reported, settings: Settings, options: RenderOptions): Iterable<Segment> {
-  const { caught, members, unshown } = reported;
+  const { caught, group } = reported;
   const header: Block = function* (options) {
     const text = new RichText("", { end: "" });
     text.append(caught.name, "traceback.exc_type");
@@ -405,7 +432,17 @@ function* report(reported: Reported, settings: Settings, options: RenderOptions)
   // An `AggregateError`'s members follow its frames, each a report of its own
   // set in under a label naming it as JavaScript does, `errors[i]` — Rich's
   // sub-exceptions of an exception group.
-  const memberBlocks = members.map((member): Block => function* (options) {
+  const groupBlocks = group.kind === "read" ? readGroupBlocks(group, settings) : [unreadGroupBlock(group.error)];
+
+  for (const [i, block] of [header, ...frameBlocks, ...groupBlocks].entries()) {
+    if (i > 0) yield Segment.line();
+    yield* block(options);
+  }
+}
+
+/** Each member shown, then the count of those that are not. */
+function readGroupBlocks(group: Extract<Group, { kind: "read" }>, settings: Settings): Block[] {
+  const memberBlocks = group.members.map((member): Block => function* (options) {
     const room = Math.max(0, options.maxWidth - MEMBER_MIN_WIDTH);
     yield* indented([(inner) => render(memberLabel(member), inner)], Math.min(2, room), options);
     if (member.kind === "shown") {
@@ -413,18 +450,25 @@ function* report(reported: Reported, settings: Settings, options: RenderOptions)
     }
   });
 
-  const count = unshown.count;
+  const { count, cut } = group.unshown;
   const countBlocks: Block[] = count > 0
     ? [(options) => indented([(inner) => render(new RichText(
-        unshown.cut === "length" ? `... ${count} more errors` : `... ${count} errors nested too deep to show`,
+        cut === "length" ? `... ${count} more errors` : `... ${count} errors nested too deep to show`,
         { style: "traceback.text", end: "" },
       ), inner)], 2, options)]
     : [];
+  return [...memberBlocks, ...countBlocks];
+}
 
-  for (const [i, block] of [header, ...frameBlocks, ...memberBlocks, ...countBlocks].entries()) {
-    if (i > 0) yield Segment.line();
-    yield* block(options);
-  }
+/** Where the members would be, what reading `errors` threw, laid out by `Pretty`. */
+function unreadGroupBlock(error: unknown): Block {
+  const thrown = prettyMessage(error);
+  return (options) => indented([(inner) => {
+    const label = new RichText("errors:", { style: "traceback.title", end: "" });
+    label.append(" reading them threw ", "traceback.text");
+    label.append(thrown({ ...inner, maxWidth: Math.max(1, inner.maxWidth - label.cellLength) }));
+    return render(label, inner);
+  }], 2, options);
 }
 
 function memberLabel(member: Member): RichText {
