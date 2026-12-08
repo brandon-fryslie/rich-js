@@ -1384,7 +1384,8 @@ export function wheel(curve: Curve, z: number): Effect {
   // first frame turns nothing and the second has turned only a frame's worth.
   const turned = (seed: number, t: number): number => (360 * t) / P + curve.swing * STRAY * ((stray(seed, t) - stray(seed, 0)) / 1.5);
   // A repeated turn of the same colour and bounds can share its result.
-  const settled = new WeakMemo<Memo<{ readonly bounds: ReadonlyMap<string, Bounds>; readonly turns: Memo<ColorRgba> }>, TerminalColors>();
+  const settled = new WeakMemo<Memo<ReadonlyMap<string, Bounds>>, TerminalColors>();
+  const regions = new WeakMemo<ReturnType<typeof segmentsOf>, Drawn>();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
     // Whether a slot shows one of the element's colors.
@@ -1400,14 +1401,14 @@ export function wheel(curve: Curve, z: number): Effect {
       const other = side === "fg" ? "bg" : "fg";
       return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : undefined;
     };
-    const { bounds, turns } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ bounds: turnedBounds(drawn.pairs, depth, boundsKey), turns: new Memo() }));
+    const bounds = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
     // Each pair's bounds key on each side, worked out once a pair: every cell of a segment is handed its one pair.
     const keys = new WeakMemo<Readonly<Record<Side, string | undefined>>, Pair>();
     // 256 colors writes a turned color as one it has an index for; truecolor
     // as one of the two either side of its luminance.
     const indexed = measuredIndexed(depth, terminal);
     // Where each cell's colors turn, read off the frame's listing once.
-    const seedAt = segmentsOf(drawn);
+    const seedAt = regions.get(drawn, segmentsOf);
     // The bounds are measured from the color the element drew; a layer
     // beneath may have lit it, so they travel with it, and a lit color
     // turns round its own luminance rather than snapping back unturned.
@@ -1430,8 +1431,7 @@ export function wheel(curve: Curve, z: number): Effect {
     };
     return Animation.continuous((t): EffectFrame => {
       // Every cell in a segment turns through the same angle this frame.
-      const angles = new Map<number, number>();
-      const angleAt = (seed: number): number => angles.get(seed) ?? angles.set(seed, turned(seed, t)).get(seed)!;
+      const regionsAtTime = new Map<number, { degrees: number; turns: Map<string, Map<string | number, ColorRgba>> }>();
       return (shown, cell) => {
         const { pair } = cell;
         const key = keys.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
@@ -1439,8 +1439,20 @@ export function wheel(curve: Curve, z: number): Effect {
         const turn = (side: Side): ColorRgba => {
           const bound = key[side];
           if (bound === undefined) return shown[side];
-          const degrees = angleAt(seedAt(cell, pair[side].hex));
-          return turns.get(`${bound}:${colorKey(shown[side])}:${degrees}`, () => choose(shown[side], pair[side], bound, degrees));
+          const seed = seedAt(cell, pair[side].hex);
+          let region = regionsAtTime.get(seed);
+          if (!region) {
+            region = { degrees: turned(seed, t), turns: new Map() };
+            regionsAtTime.set(seed, region);
+          }
+          let turns = region.turns.get(bound);
+          if (!turns) region.turns.set(bound, turns = new Map());
+          const rgb = colorKey(shown[side]);
+          const found = turns.get(rgb);
+          if (found) return found;
+          const result = choose(shown[side], pair[side], bound, region.degrees);
+          turns.set(rgb, result);
+          return result;
         };
         return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
