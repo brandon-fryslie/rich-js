@@ -4,15 +4,36 @@
     {
       "version": "pr-637",
       "ref": "refs/pull/637/merge",
-      "sha": "aa66ccd14155a20b73b4f2ae481ff7758ad05a33",
-      "timestamp": "2026-12-08T09:20:33.036Z",
+      "sha": "1d3475f1516e7c74355400a41b9cbe32a4bafd92",
+      "timestamp": "2026-12-08T09:23:35.578Z",
       "commits": [
         {
-          "sha": "aa66ccd14155a20b73b4f2ae481ff7758ad05a33",
+          "sha": "1d3475f1516e7c74355400a41b9cbe32a4bafd92",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:17:44Z",
-          "message": "Merge ee7d4fafc246a6d3a5e9979aba252b6334a3b522 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+          "timestamp": "2026-12-08T09:21:06Z",
+          "message": "Merge 7a001f5bf425bc39eb94a5211d1120dd2ef59500 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
+        },
+        {
+          "sha": "7a001f5bf425bc39eb94a5211d1120dd2ef59500",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:20:53-07:00",
+          "message": "Preserve the original rounded crossing at folded gamut boundaries\n"
+        },
+        {
+          "sha": "85e378655421915d61f7095aee034de8d2ba688a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:19:55-07:00",
+          "message": "Preserve the opaque-colour check on unchanged moves\n"
+        },
+        {
+          "sha": "ec532ff84be9e9f1bbcbfab7f84c4f34f1df4999",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:19:25-07:00",
+          "message": "Show how to reuse an effected view across frame times\n"
         },
         {
           "sha": "ee7d4fafc246a6d3a5e9979aba252b6334a3b522",
