@@ -186,14 +186,11 @@ export interface RenderOptions {
   onVisibility?: (renderable: Renderable, visibility: Visibility) => void;
   /**
    * Told of a layout validity interval the frame is in: when which cells exist, and
-   * where they sit, may next change — a hold no cell may carry, since a crop
-   * drops cells and a layout change out of view moves the rows in view. An
-   * animation placed in the view reports its own (`LAYOUT`, `./animation.ts`),
-   * whether or not it drew a cell — one not yet entered draws none — and one a
-   * container crops away is still reported. A look — when a cell will look
-   * different, an effect's frame or a caret's blink — rides only on its cells
-   * (`Style.validity`), so a crop that drops them drops it: content out of view
-   * changing how it looks wakes no host. It reaches whatever `frame` reaches, so a container that hands
+   * where they sit, may next change, which no crop may drop (`Reads`,
+   * `./animation.ts`, says why). An animation placed in the view tells its own
+   * (`LAYOUT`), whether or not it drew a cell — one not yet entered draws none —
+   * and so does a renderable of the caller's own whose cells may move. A paint
+   * change rides only on cells (`Style.validity`). It reaches whatever `frame` reaches, so a container that hands
    * its child the frame's time hands back the child's validity with no word about
    * either. [LAW:composability] Absent, nobody is listening. A measurement
    * (`measuring`) and a hidden render (`hiding`) tell too: what they find
@@ -203,7 +200,8 @@ export interface RenderOptions {
   /**
    * Told of the validity interval the element `key` names, drawn for a time on its own
    * clock, is in: an effect's frame, which alone knows, since the answer
-   * depends on what it drew. `t` is that clock's, not the frame's, so this cannot be `onValidity`:
+   * depends on what it drew. What is told here is a paint change, never a
+   * layout one: the layout question reads every report as never (`LAYOUT`). `t` is that clock's, not the frame's, so this cannot be `onValidity`:
    * the animation placed around the value carries the answer back through the
    * combinators that remapped the time (`Reads`, `./animation.ts`). It reaches
    * whatever `frame` reaches.

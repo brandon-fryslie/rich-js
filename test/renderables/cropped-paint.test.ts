@@ -1,32 +1,39 @@
 /**
- * A crop silences the looks it drops and keeps every layout change.
+ * A crop silences the paint changes it drops and keeps every layout change.
  *
- * A look — when a cell will look different — rides only on its cells, so
- * content cropped out of view that only changes how it looks wakes no host.
+ * A paint change — when a cell will look different — rides only on its cells,
+ * so content cropped out of view that only changes how it looks wakes no host.
  * A layout change — which cells exist, and where — is told to the frame from
  * wherever it was drawn, since out of view it still moves the rows in view.
- * Each kind of look is cropped three ways: by a `Viewport`, by a scroll slot,
+ * Each paint change is cropped three ways: by a `Viewport`, by a scroll slot,
  * and by a container written here that knows nothing of time, which must
- * behave exactly as the library's own. In view, each keeps its own rate.
+ * behave exactly as the library's own. In view, each keeps its own rate, and
+ * every value it takes draws the same cells, which is what declaring it
+ * paint-only claims.
  */
 
 import { describe, expect, it } from "vitest";
 import { createEngine } from "@promptctl/go-template-js";
 import { Animation } from "../../src/core/animation.js";
+import { cellLen } from "../../src/core/cells.js";
 import { ColorDepth } from "../../src/core/color.js";
 import { EASES } from "../../src/core/easing.js";
-import { render, type Renderable, type RenderOptions } from "../../src/core/protocol.js";
+import { render, type Measurable, type Renderable, type RenderOptions } from "../../src/core/protocol.js";
 import { Segment } from "../../src/core/segment.js";
 import { Style } from "../../src/core/style.js";
+import { Timeline } from "../../src/core/timeline.js";
 import { RichText } from "../../src/core/text.js";
 import { tween } from "../../src/core/tween.js";
 import { crossfade } from "../../src/renderables/change.js";
 import { Constrain } from "../../src/renderables/constrain.js";
 import { FrameSequence } from "../../src/renderables/frames.js";
+import { Effected } from "../../src/renderables/effect.js";
 import { dissolveOut, fadeIn } from "../../src/renderables/effects.js";
+import { GlyphEffected } from "../../src/renderables/glyph-effect.js";
+import { caseWave } from "../../src/renderables/glyph-effects.js";
 import { Group } from "../../src/renderables/group.js";
 import { lifecycle, throughColors } from "../../src/renderables/lifecycle.js";
-import { scroll } from "../../src/renderables/scroll.js";
+import { marquee, scroll } from "../../src/renderables/scroll.js";
 import { Spinner } from "../../src/renderables/spinner.js";
 import { Viewport } from "../../src/renderables/viewport.js";
 import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
@@ -55,38 +62,90 @@ const crops: readonly [string, (subject: Renderable) => Renderable][] = [
   ["a crop written outside rich-js", (subject) => firstRows(1, new Group(new RichText("still"), subject))],
 ];
 
+/** The next multiple of `step` after `t`: when something turning every `step` seconds from 0 next turns. */
+const nextStep = (step: number) => (t: number) => Math.floor(t / step + 1) * step;
+
+/** A text of `width` cells whose only motion is its red channel, declared paint-only. */
+const glowing = () => Animation.paintOnly(Animation.map(tween(0, 255, curve), (v) => new RichText("dot", { style: new Style({ color: `rgb(${Math.round(v)},0,0)` }) })));
+
 /**
- * Each look, when it next changes in view at `t`, and when a frame that crops
- * it away does: never, but for a lifecycle, whose arrival ends at 2 and is
- * taken as the one moment it may change which cells it draws.
+ * Each paint change, when it next changes in view at `t`, and when a frame
+ * that crops it away does: never, but for a lifecycle, whose arrival ends at
+ * 2 and whose exit, told at 1, is gone at 3, each the one moment it may
+ * change which cells it draws.
  */
-const looks: readonly [string, () => Renderable, (t: number) => number, number][] = [
-  ["a FrameSequence", () => new FrameSequence([{ text: new RichText("a"), seconds: 0.5 }, { text: new RichText("bb"), seconds: 0.5 }]), (t) => Math.floor(t * 2 + 1) / 2, NEVER],
-  ["a Spinner", () => new Spinner("line"), (t) => Math.floor(t / 0.13 + 1) * 0.13, NEVER],
-  ["a running Change", () => crossfade(curve).effect({ from: new RichText("old"), to: new RichText("new") }), (t) => t, NEVER],
+const paints: readonly [string, () => Renderable, (t: number) => number, (t: number) => number][] = [
+  ["a FrameSequence", () => new FrameSequence([{ text: new RichText("a"), seconds: 0.5 }, { text: new RichText("bb"), seconds: 0.5 }]), nextStep(0.5), () => NEVER],
+  ["a Spinner", () => new Spinner("line"), nextStep(0.13), () => NEVER],
+  // A spinner as a part: the declaration is read through every combinator it is placed in.
+  ["a Spinner inside a combinator", () => Animation.map(Animation.all([new Spinner("line"), Animation.constant("label")]), ([spinner]) => spinner), nextStep(0.13), () => NEVER],
+  ["a running Change", () => crossfade(curve).effect({ from: new RichText("an old line"), to: new RichText("new") }), (t) => t, () => NEVER],
+  // Played at three times its rate, a part's report is read back on the clock it was drawn on.
+  ["a running Change on a timeline at rate 3", () => Timeline.run(Timeline.play(0, 3), crossfade({ ...curve, seconds: 6 }).effect({ from: new RichText("old"), to: new RichText("new") })), (t) => t, () => NEVER],
+  ["an Effected", () => new Effected(new RichText("glow"), fadeIn(curve, 0).effect, { key: "glow" }), (t) => t, () => NEVER],
+  ["a GlyphEffected", () => new GlyphEffected(new RichText("word"), caseWave({ step: 0.5, width: 1 }, 0), { key: "word" }), nextStep(0.5), () => NEVER],
+  ["a tween mapped to coloured text, declared paint-only", glowing, (t) => t, () => NEVER],
+  ["a scroll's window moving", () => scroll(new RichText("a long line of text"), { width: 5, height: 1, col: tween(0, 10, curve) }), (t) => t, () => NEVER],
+  ["a marquee", () => marquee(new RichText("ticker"), { width: 5, step: 0.5 }), nextStep(0.5), () => NEVER],
+  ["a lifecycle fading in", () => lifecycle(new RichText("line"), { enter: throughColors(fadeIn(curve, 0)), exit: throughColors(dissolveOut(curve, 0)), key: "line" }, 0), (t) => t, () => 2],
   [
-    "a tween mapped to coloured text, declared a look",
-    () => Animation.looks(Animation.map(tween(0, 255, curve), (v) => new RichText("dot", { style: new Style({ color: `rgb(${Math.round(v)},0,0)` }) }))),
+    "a lifecycle fading in, then out once told to leave at 1",
+    () => lifecycle(new RichText("line"), { enter: throughColors(fadeIn(curve, 0)), exit: throughColors(dissolveOut(curve, 0)), key: "line" }, 0).leave(1),
     (t) => t,
-    NEVER,
+    (t) => (t < 1 ? 1 : 3),
   ],
-  ["a lifecycle fading in", () => lifecycle(new RichText("line"), { enter: throughColors(fadeIn(curve, 0)), exit: throughColors(dissolveOut(curve, 0)), key: "line" }, 0), (t) => t, 2],
 ];
 
 const TIMES = [0.25, 1 / 60, 1, 1.75];
 
-describe("a look cropped out of view wakes no host", () => {
-  for (const [what, made, inView, cropped] of looks) {
+/** What a frame's rows take: each row's cells. A paint change keeps it. */
+const geometry = (lines: readonly Segment[][]): number[] => lines.map((line) => cellLen(line.map((s) => s.text).join("")));
+
+describe("a paint change cropped out of view wakes no host", () => {
+  for (const [what, made, inView, cropped] of paints) {
     describe(what, () => {
       for (const [by, crop] of crops) {
         it(`cropped by ${by}, its frame says nothing changes on its account`, () => {
-          for (const t of TIMES) expect(drawnAt(crop(made()), t, OPTIONS).validUntil).toBe(cropped);
+          for (const t of TIMES) expect(drawnAt(crop(made()), t, OPTIONS).validUntil).toBe(cropped(t));
         });
       }
 
       it("in view, changes at its own rate", () => {
         for (const t of TIMES) expect(drawnAt(made(), t, OPTIONS).validUntil).toBeCloseTo(inView(t), 9);
       });
+
+      it("draws the same cells at every moment, which is what makes it a paint change", () => {
+        const shapes = TIMES.filter((t) => t < cropped(0)).map((t) => geometry(drawnAt(made(), t, OPTIONS).lines));
+        for (const shape of shapes) expect(shape).toEqual(shapes[0]);
+      });
+    });
+  }
+});
+
+describe("a renderable of the caller's own, cropped", () => {
+  // Four cells wide, as a scroll slot asks of what it windows.
+  const measure = () => ({ minimum: 4, maximum: 4 });
+  const stamped = (): Renderable & Measurable => ({
+    measure,
+    render: () => [new Segment("mine", new Style({ validity: { validFrom: Number.NEGATIVE_INFINITY, validUntil: 5 } })), Segment.line()],
+  });
+  const told = (): Renderable & Measurable => ({
+    measure,
+    render: (options) => {
+      options.onValidity?.({ validFrom: Number.NEGATIVE_INFINITY, validUntil: 5 });
+      return [new Segment("mine"), Segment.line()];
+    },
+  });
+
+  it("in view, wakes its host when its cells say, and when it tells", () => {
+    expect(drawnAt(stamped(), 1, OPTIONS).validUntil).toBe(5);
+    expect(drawnAt(told(), 1, OPTIONS).validUntil).toBe(5);
+  });
+
+  for (const [by, crop] of crops) {
+    it(`cropped by ${by}, a stamp alone is a paint change and is dropped with its cells; what it tells is kept`, () => {
+      expect(drawnAt(crop(stamped()), 1, OPTIONS).validUntil).toBe(NEVER);
+      expect(drawnAt(crop(told()), 1, OPTIONS).validUntil).toBe(5);
     });
   }
 });

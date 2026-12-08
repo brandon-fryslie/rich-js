@@ -66,12 +66,11 @@
  * variable, dot and function the value passes through, reporting it where
  * the output depends on it. `emitted` is where a template's cells take a
  * validity: every fragment the template emits, stamped with the validity intervals of the
- * marked values its action read, and the frame told them too: a fragment cropped out
- * of view that changes which cells it draws moves the ones in view, and none can be
- * shown not to — the engine hands an emission the marks of everything its action
- * read, and a template computes what it likes from a value, a comparison of a color
- * printing `true` or `false`. So a template's change is a layout change, never a look
- * (`Animation.looks`), and a crop does not silence it. `decided` is the route for a validity interval no cell
+ * marked values its action read, and the frame told them too, as layout changes
+ * (`Reads`, `../core/animation.ts`): the engine hands an emission the marks of
+ * everything its action read, and a template computes what it likes from a value, a
+ * comparison of a color printing `true` or `false`, so no mark can be shown to reach
+ * the cells as a paint change only. `decided` is the route for a validity interval no cell
  * can carry, told to the frame (`TemplateFrame.onValidity`): a mark an
  * `if`/`with`/`range` consumed, whichever arm it took, because the frame may
  * show cells for it later and must say when without a cell to say it on, as

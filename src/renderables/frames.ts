@@ -34,8 +34,7 @@
  * and one drawing slower than the frames turn can see that it is skipping
  * them. Nothing an animation's `at` returns carries a stamp of its own: the
  * stamp is put on where the frame's time is known. Every frame draws the
- * same cells (below), so a turn is a look (`Animation.looks`): its hold rides
- * only on those cells, and a sequence cropped out of view wakes no host.
+ * same cells (below), so a turn is a paint change (`Animation.paintOnly`).
  *
  * Every frame is drawn at one width, the widest frame's, each padded on the
  * right to it, so whatever sits beside the frames never moves as they turn;
@@ -47,7 +46,7 @@
  * children do.
  */
 
-import { Animation, placedRender, type Behavior, type Reads } from "../core/animation.js";
+import { Animation, placedRender, type Reads } from "../core/animation.js";
 import { stepSequence, type StepSequence } from "../core/easing.js";
 import type { RenderOptions } from "../core/protocol.js";
 import type { Segment } from "../core/segment.js";
@@ -68,8 +67,6 @@ export class FrameSequence implements Animation<RichText> {
   readonly width: number;
   // Each frame as it draws: a line fragment padded to `width`, made once.
   private readonly _shown: readonly RichText[];
-  // When the frame turns, declared a look: every frame is one line of `width` cells.
-  private readonly _turns: Behavior<number>;
 
   constructor(frames: readonly Frame[]) {
     this.stepSequence = stepSequence(frames.map((frame) => frame.seconds));
@@ -83,7 +80,6 @@ export class FrameSequence implements Animation<RichText> {
       text.overflow = "crop";
       return text.padRight(this.width - widths[i]!);
     });
-    this._turns = Animation.looks(this.stepSequence);
   }
 
   /**
@@ -96,18 +92,14 @@ export class FrameSequence implements Animation<RichText> {
     return this._shown[this.stepSequence.at(t)]!.copy();
   }
 
-  /**
-   * When the frame in progress at `t` gives way to the next: the step
-   * sequence's answer, its steps being the frames'. A look: every frame draws
-   * the same cells, so a layout never waits on it (`Animation.looks`).
-   */
+  /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames', each a paint change. */
   validUntil(t: number, moves?: Reads): number {
-    return this._turns.validUntil(t, moves);
+    return Animation.paintOnly(this.stepSequence).validUntil(t, moves);
   }
 
-  /** When the frame in progress at `t` began: the step sequence's answer, a look's. */
+  /** When the frame in progress at `t` began: the step sequence's answer, each step a paint change. */
   validFrom(t: number, moves?: Reads): number {
-    return this._turns.validFrom(t, moves);
+    return Animation.paintOnly(this.stepSequence).validFrom(t, moves);
   }
 
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */

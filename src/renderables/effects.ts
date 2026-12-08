@@ -801,7 +801,9 @@ export function transition<D, F>(seconds: number, effect: (drawn: D) => Animatio
       return Animation.of({
         at: (t: number) => moving.at(t),
         validUntil: (t: number, moves?: Reads): number => (ran.done(t) ? Number.POSITIVE_INFINITY : moving.validUntil(t, moves)),
-        // Done, the frame settled when the transition did; until then it is the effect's.
+        // Done, the frame settled when the transition did, a switch of the transition's own and no part's, so
+        // `moves` has no part to read; until then it is the effect's. A transition whose settling is a paint
+        // change says so around it (`Animation.paintOnly`, `./change.ts`).
         validFrom: (t: number, moves?: Reads) => (ran.done(t) ? schedule.validFrom(t) : moving.validFrom(t, moves)),
         // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
         reduced: () => Animation.cut(moving.at(0), moving.at(seconds)),

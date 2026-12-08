@@ -12,7 +12,9 @@
  *
  * The slot is what the window is. It measures as its width whatever the
  * content, and draws exactly its rows of its width at every offset — cropped
- * only to a narrower room it is given — so what sits beside it never moves.
+ * only to a narrower room it is given — so what sits beside it never moves,
+ * and a move of the offset is a paint change (`Animation.paintOnly`). What
+ * the content draws says its own layout changes.
  * An offset before or past the content shows blank cells rather than stopping
  * at an edge: that is what lets a marquee enter from the right and a slide-in
  * arrive from outside the slot.
@@ -61,7 +63,7 @@ export function scroll(content: Renderable, options: ScrollOptions): Animation<R
   for (const [name, n] of [["width", width], ["height", height]] as const) {
     if (!(Number.isInteger(n) && n > 0)) throw new RangeError(`scroll: ${name} must be a positive whole number of cells, got ${n}`);
   }
-  return Animation.map(Animation.all([col, row]), ([c, r]) => {
+  return Animation.map(Animation.paintOnly(Animation.all([col, row])), ([c, r]) => {
     const window: Window = { col: cells("col", c), row: cells("row", r), height };
     return new ScrollFrame("scroll", content, width, () => window);
   });
@@ -99,7 +101,7 @@ export function marquee(content: Renderable, options: MarqueeOptions): Animation
     validFrom: (t: number) => sequence.validFrom(t),
     reduced: () => Animation.constant(0),
   });
-  return Animation.map(stepped, (n) => new ScrollFrame("marquee", content, width, (drawn) => {
+  return Animation.map(Animation.paintOnly(stepped), (n) => new ScrollFrame("marquee", content, width, (drawn) => {
     const span = drawn.width + drawn.slot;
     return { col: ((((n + drawn.slot) % span) + span) % span) - drawn.slot, row: 0, height: drawn.rows };
   }));
@@ -165,9 +167,8 @@ class ScrollFrame implements Renderable, Measurable {
     const { col, row, height } = this.window({ width: natural, rows: lines.length, slot: width });
     const blank = Math.min(width, Math.max(0, -col));
     const start = Math.max(0, col);
-    // The cut drops the cells it does not show, and their looks' validity with them: a look out of the slot
-    // wakes no host. A change that moves the cells in the slot — a row above it entering — was told to the
-    // frame by whatever drew it (`RenderOptions.onValidity`), and no cut reaches a tell.
+    // The cut drops the cells it does not show, and their validity with them; a layout change among
+    // them was told to the frame by whatever drew it (`Reads`, `../core/animation.ts`).
     for (let r = 0; r < height; r++) {
       const line = lines[row + r] ?? [];
       const shown = Segment.divide(line, [start, start + width - blank])[1] ?? [];

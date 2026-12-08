@@ -47,7 +47,7 @@
  * timeline refuses it.
  */
 
-import { Animation, frameTimeOf, validityOf, shownAt, stampValidityFrame } from "../core/animation.js";
+import { Animation, frameTimeOf, validityOf, shownAt, stampValidityFrame, type Reads } from "../core/animation.js";
 import type { ValidityInterval } from "../core/style.js";
 import { Segment } from "../core/segment.js";
 import { Style, NULL_STYLE } from "../core/style.js";
@@ -211,14 +211,17 @@ export class Spinner implements Animation<Renderable & Measurable> {
    * output's to choose and the line spinner that stands in on an ASCII-only
    * output keeps its own interval. An early answer, on the output that draws
    * the other one, which the contract allows; the drawn cells carry the exact one.
+   * Each turn is a frame sequence's, a paint change, which `moves` reads
+   * (`Reads`). [LAW:composability] Forwarded, so a spinner inside any
+   * combinator answers as one placed on its own.
    */
-  validUntil(t: number): number {
-    return Math.min(this._named.played.validUntil(t), this._ascii.played.validUntil(t));
+  validUntil(t: number, moves?: Reads): number {
+    return Math.min(this._named.played.validUntil(t, moves), this._ascii.played.validUntil(t, moves));
   }
 
   /** When the spinner drawn at `t` began to be drawn: the later of its two sequences' answers, by the same argument. */
-  validFrom(t: number): number {
-    return Math.max(this._named.played.validFrom(t), this._ascii.played.validFrom(t));
+  validFrom(t: number, moves?: Reads): number {
+    return Math.max(this._named.played.validFrom(t, moves), this._ascii.played.validFrom(t, moves));
   }
 
   private *_render(frame: RichText, options: RenderOptions): Iterable<Segment> {

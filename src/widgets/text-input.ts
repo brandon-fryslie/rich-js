@@ -623,14 +623,13 @@ const CARET_BLINK: Animation<boolean> = Animation.map(stepSequence([0.5, 0.5]), 
  * from it before, so a timeline played backwards also finds the caret lit
  * just after a key. Each answer is the run the time falls in, bounded at
  * `from` where the runs meet — early where it must guess, never late. A
- * function of `from` alone, so the frame hands it its time (`placed`). A
- * look (`Animation.looks`): lit or not, it is the one cell, so a field
- * scrolled out of view does not wake its host to blink.
+ * function of `from` alone, so the frame hands it its time (`placed`).
+ * Paint-only: lit or not, it is the one cell.
  */
 function caretBlink(from: number): Animation<boolean> {
   const forward = Timeline.run(Timeline.play(from, 1), CARET_BLINK);
   const backward = Timeline.run(Timeline.play(from, -1), CARET_BLINK);
-  return Animation.looks(
+  return Animation.paintOnly(
     Animation.of({
       at: (t: number) => (t >= from ? forward : backward).at(t),
       validUntil: (t: number) => (t >= from ? forward.validUntil(t) : Math.min(backward.validUntil(t), from)),
