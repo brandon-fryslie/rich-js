@@ -4,15 +4,22 @@
     {
       "version": "pr-623",
       "ref": "refs/pull/623/merge",
-      "sha": "63f7422ed99782857612b4b56ed7598a03a73adb",
-      "timestamp": "2026-12-08T00:52:48.829Z",
+      "sha": "6deb668dc991c838ae049a5ad690cb912f8890ba",
+      "timestamp": "2026-12-08T01:02:00.668Z",
       "commits": [
         {
-          "sha": "63f7422ed99782857612b4b56ed7598a03a73adb",
+          "sha": "6deb668dc991c838ae049a5ad690cb912f8890ba",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:49:37Z",
-          "message": "Merge 69c27d996faca3f2c4a08051a1d7cffd6f59cf51 into cdeb75f1534672d4b5175eda2e4bd204f325f4da\n"
+          "timestamp": "2026-12-08T00:59:14Z",
+          "message": "Merge 2981e2dd7ffce10df44522e4b6cd8d0cde223ac9 into cdeb75f1534672d4b5175eda2e4bd204f325f4da\n"
+        },
+        {
+          "sha": "2981e2dd7ffce10df44522e4b6cd8d0cde223ac9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:58:59-07:00",
+          "message": "Review pass 2: run and suspend are async, show() is the one take-and-paint, release() owns quieting the clock and input; header names the painter's commits (fdj)\n"
         },
         {
           "sha": "69c27d996faca3f2c4a08051a1d7cffd6f59cf51",
