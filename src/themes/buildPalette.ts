@@ -1,5 +1,5 @@
 import { ColorRgba, blendRgb, contrastRatio, relativeLuminance } from "../core/color.js";
-import { ACCENT_KEYS, accentRules, heldAccentText, heldOn, ladder, lightness, textGrounds, type At, type Rule } from "./accent-family.js";
+import { ACCENT_KEYS, MUTED_BLEND, accentRules, heldAccentText, heldOn, ladder, lightness, textGrounds, type At, type Rule } from "./accent-family.js";
 import { alphaBlend, contrastFor, ensureContrastToward, shiftLightness } from "./colorMath.js";
 import { Palette, drawnOn, type BaseRole, type PaletteRole, type PaletteRoles } from "./palette.js";
 import { disabledInk, floorOn, groundRelativeHint, neutralText, textFloor, withAlpha, type NeutralIntent } from "./text-on.js";
@@ -19,7 +19,6 @@ export interface BaseColors {
   foreground: ColorRgba;
 }
 
-const MUTED_BLEND = 0.7;
 const SURFACE_LIFT = 0.05;
 const SURFACE_ACTIVE_LIFT = 0.06;
 const BORDER_BLUR_DROP = 0.025;

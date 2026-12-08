@@ -1,5 +1,6 @@
 import { ColorParseError, type ColorRgba, parseHexColor } from "../core/color.js";
 import type { Palette } from "./palette.js";
+import { harmonyHint } from "./harmony.js";
 import { groundRelativeHint } from "./text-on.js";
 
 /**
@@ -71,7 +72,7 @@ export function resolveColorRef(palette: Palette, ref: string): ColorRgba {
     throw new ColorRefError(
       ref,
       `no such variable in palette ${JSON.stringify(palette.name)}` +
-        (groundRelativeHint(trimmed) || suggest(palette, trimmed)),
+        (groundRelativeHint(trimmed) || harmonyHint(trimmed) || suggest(palette, trimmed)),
     );
   }
   return hit;

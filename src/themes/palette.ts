@@ -1,8 +1,10 @@
 import type { ColorRgba } from "../core/color.js";
 import { Memo } from "../core/memo.js";
-import { harmonyColor, parseHarmony } from "./harmony.js";
+import type { ACCENT_KEYS } from "./accent-family.js";
+import { harmonyColor, parseHarmony, type HarmonyRole, type NamedHarmonyRole } from "./harmony.js";
 
-export type AccentRole = "primary" | "secondary" | "accent" | "success" | "warning" | "error";
+/** [LAW:one-source-of-truth] Read off `ACCENT_KEYS`, so that list names every accent. */
+export type AccentRole = (typeof ACCENT_KEYS)[number];
 export type BaseRole = AccentRole | "background" | "foreground";
 export type ShadedRole = BaseRole | "panel" | "boost" | "surface" | "primary-background" | "secondary-background";
 export type Shade = `-${"darken" | "lighten"}-${1 | 2 | 3}`;
@@ -58,24 +60,6 @@ export type PaletteRole =
   | "scrollbar-background-hover"
   | "scrollbar-corner-color";
 
-/**
- * A harmony hue of an accent: the hue opposite it, the split complements 30°
- * either side of that (`split-1` the lower angle), or hue `n` of `count`
- * spread evenly across `spread` degrees centred on the complement — the
- * numbers integers written plainly, spread 0–360, 1 ≤ n ≤ count.
- */
-export type HarmonyHue = "complement" | "split-1" | "split-2" | `fan-${number}-${number}-${number}`;
-
-type Harmony = `${AccentRole}-${HarmonyHue}`;
-
-/**
- * A palette names a harmony hue of each accent with that accent's suffixes:
- * `primary-complement`, `secondary-split-1-lighten-2`, `accent-fan-90-4-2-muted`,
- * `text-error-split-2`. Not a `PaletteRole`: a palette answers these on demand
- * (`Palette.get`) rather than holding them, so `vars` stays the closed set.
- */
-export type HarmonyRole = Harmony | `${Harmony}${Shade}` | `${Harmony}-muted` | `text-${Harmony}`;
-
 /** A color for each role: what proves a palette complete. */
 export type PaletteRoles = Readonly<Record<PaletteRole, ColorRgba>>;
 
@@ -130,10 +114,9 @@ export class Palette {
    * The color `role` names: one of this palette's roles, or a harmony hue of
    * one of its accents (`HarmonyRole`), worked out from this palette's own
    * colors the first time it is asked for. `undefined` for any other name, a
-   * harmony name whose numbers are out of range (`primary-fan-90-4-5`)
-   * included.
+   * fan whose numbers are out of range (`primary-fan-90-4-5`) included.
    */
-  get(role: PaletteRole): ColorRgba;
+  get(role: PaletteRole | NamedHarmonyRole): ColorRgba;
   get(role: HarmonyRole): ColorRgba | undefined;
   get(role: string): ColorRgba | undefined;
   get(role: string): ColorRgba | undefined {

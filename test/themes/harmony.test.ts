@@ -12,11 +12,12 @@ import { paletteFuncs, richTextFuncs } from "../../src/template-bindings/index.j
 import { adjustPalette } from "../../src/themes/adjust.js";
 import { BASE_KEYS, PALETTE_ROLES, buildPalette, type BaseColors } from "../../src/themes/buildPalette.js";
 import { ColorRefError, resolveColorRef } from "../../src/themes/colorRef.js";
-import type { AccentRole, HarmonyRole, Palette } from "../../src/themes/palette.js";
+import { ACCENT_KEYS as ACCENTS } from "../../src/themes/accent-family.js";
+import type { HarmonyRole } from "../../src/themes/harmony.js";
+import type { AccentRole, Palette } from "../../src/themes/palette.js";
 import { getThemePalette, listThemePalettes } from "../../src/themes/registry.js";
 import { derivedFrom } from "./derived-palette.js";
 
-const ACCENTS = ["primary", "secondary", "accent", "success", "warning", "error"] as const;
 const SUFFIXES = ["-darken-1", "-darken-2", "-darken-3", "-lighten-1", "-lighten-2", "-lighten-3", "-muted"] as const;
 
 /** Each harmony hue and the turn the ticket's formula gives it, stated independently of the code. */
@@ -25,17 +26,18 @@ const TURNS: ReadonlyArray<readonly [string, number]> = [
   ["split-1", 150],
   ["split-2", 210],
   ["fan-0-1-1", 180],
-  ["fan-0-3-2", 180],
   ["fan-90-4-1", 135],
   ["fan-90-4-2", 165],
   ["fan-90-4-3", 195],
   ["fan-90-4-4", 225],
   ["fan-120-3-1", 120],
   ["fan-120-3-3", 240],
-  ["fan-360-5-1", 0],
-  ["fan-360-5-2", 90],
-  ["fan-360-5-5", 360],
+  ["fan-288-5-1", 36],
+  ["fan-288-5-5", 324],
+  ["fan-359-2-1", 0.5],
+  ["fan-359-2-2", 359.5],
   ["fan-7-1-1", 180],
+  ["fan-360-1-1", 180],
 ];
 
 const registry = listThemePalettes().map((name) => [`${name} (registry)`, getThemePalette(name)] as const);
@@ -96,9 +98,15 @@ describe("one fan's hues are distinct wherever the accent has chroma", () => {
   const cases = palettes.flatMap(([source, palette]) =>
     ACCENTS.filter((hue) => Oklch.fromRgba(palette.get(hue)).c > 0.02).map((hue) => ({ source, palette, hue })),
   );
-  it.each(cases)("$hue-fan-90-4-n in $source", ({ palette, hue }) => {
-    const fan = [1, 2, 3, 4].map((n) => palette.get(`${hue}-fan-90-4-${n}` as HarmonyRole)!.hex);
-    expect(new Set(fan).size).toBe(4);
+  // Fans whose hues stand far enough apart to survive 8-bit rounding: a fan's
+  // ends never meet, and none is the accent. (At spread 0 or 360 they would;
+  // those are misses, below.)
+  const fans = [[90, 4], [60, 3], [288, 5], [300, 6]] as const;
+  it.each(cases)("$hue's fans in $source", ({ palette, hue }) => {
+    for (const [spread, count] of fans) {
+      const fan = Array.from({ length: count }, (_, i) => palette.get(`${hue}-fan-${spread}-${count}-${i + 1}` as HarmonyRole)!.hex);
+      expect(new Set([...fan, palette.get(hue).hex]).size, `fan-${spread}-${count}`).toBe(count + 1);
+    }
   });
 });
 
@@ -147,7 +155,7 @@ describe("text on a harmony hue reads where text-primary is promised to", () => 
 });
 
 describe("every path a role name is resolved through answers a harmony name alike", () => {
-  const names = ["primary-complement", "secondary-split-1-lighten-2", "text-accent-fan-90-4-2", "error-fan-360-7-3-muted"];
+  const names = ["primary-complement", "secondary-split-1-lighten-2", "text-accent-fan-90-4-2", "error-fan-300-7-3-muted"];
   const cases = palettes.slice(0, 6).flatMap(([source, palette]) => names.map((name) => ({ source, palette, name })));
   it.each(cases)("$name in $source", ({ palette, name }) => {
     const hex = palette.get(name as HarmonyRole)!.hex;
@@ -183,6 +191,10 @@ describe("a name the formulas cannot answer is a miss on every path", () => {
     "primary-fan-90.5-4-2",
     "primary-fan-361-4-2",
     "primary-fan-90-0-1",
+    "primary-fan-360-2-1",
+    "primary-fan-360-5-5",
+    "primary-fan-0-3-1",
+    "primary-fan-361-1-1",
     "primary-fan-90-4-0",
     "primary-fan-90-4-5",
     "primary-fan-90-4",
@@ -199,15 +211,23 @@ describe("a name the formulas cannot answer is a miss on every path", () => {
     expect(() => resolveColorRef(palette, name)).toThrow(JSON.stringify(name));
     expect(() => evaluate(palette, `{{ color "${name}" }}`)).toThrow(JSON.stringify(name));
   });
+  it("one that reads as an attempt at a harmony name says what a harmony name is", () => {
+    for (const name of ["primary-fan-90-4-5", "text-accent-split-3", "error-complement-lighten-9"]) {
+      expect(() => resolveColorRef(palette, name), name).toThrow(/a harmony name is <accent>-complement, -split-1, -split-2 or -fan-<spread>-<count>-<n>/);
+    }
+    expect(() => resolveColorRef(palette, "primary-lighten-9")).not.toThrow(/harmony name/);
+  });
 });
 
 describe("HarmonyRole types a harmony name", () => {
-  it("admits the names and refuses an unknown accent", () => {
-    const names: HarmonyRole[] = ["primary-complement", "text-warning-split-2", "accent-fan-90-4-2-lighten-1", "error-split-1-muted"];
+  it("a named harmony hue is a colour; a fan, whose numbers may be out of range, may be undefined; an unknown accent is no name", () => {
+    const palette = getThemePalette("gruvbox");
+    const named: ColorRgba = palette.get("text-warning-split-2");
+    // @ts-expect-error — a fan's numbers are not checked by the type, so its colour may be undefined
+    const fan: ColorRgba = palette.get("accent-fan-90-4-2-lighten-1");
     // @ts-expect-error — teal is not an accent role
     const notOne: HarmonyRole = "teal-complement";
-    expect(names.map((name) => getThemePalette("gruvbox").get(name))).not.toContain(undefined);
-    expect(notOne).toBe("teal-complement");
+    void [named, fan, notOne];
   });
 });
 

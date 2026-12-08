@@ -13,14 +13,18 @@ import { textFloor } from "./text-on.js";
  *
  * Its own module, rather than `buildPalette`'s, because `Palette` answers
  * harmony names and so must reach these rules, while `buildPalette` builds
- * `Palette`s; [LAW:one-way-deps] both now depend downhill on this.
+ * `Palette`s at run time. [LAW:one-way-deps] At run time this depends on
+ * neither: it reads only role *types* from `palette.ts`, so `palette.ts →
+ * harmony.ts → here` closes no cycle.
  */
 
-const MUTED_BLEND = 0.7;
+/** Every accent role, the list `AccentRole` is read off. Here, below `palette.ts`, so `harmony.ts` reads it at import with no cycle. */
+export const ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"] as const;
+
+/** How far a `*-muted` role is blended toward its opposite base role. */
+export const MUTED_BLEND = 0.7;
 const TEXT_ALPHA = 0.66;
 const LADDER_STEP = 0.075;
-
-export const ACCENT_KEYS: readonly AccentRole[] = ["primary", "secondary", "accent", "success", "warning", "error"];
 
 /** A role's color in the palette being derived. */
 export type At = (role: PaletteRole) => ColorRgba;

@@ -132,7 +132,7 @@ A palette also answers names for the hues that harmonize with each of its accent
 
 - `<accent>-complement` — the hue opposite the accent
 - `<accent>-split-1`, `<accent>-split-2` — the split complements, 30° either side of the complement, `split-1` the lower angle
-- `<accent>-fan-<spread>-<count>-<n>` — `count` hues spread evenly across `spread` degrees, centred on the complement, `n` counted from 1. Each number is an integer written plainly. `spread` is 0–360, `count` at least 1, and `n` from 1 to `count`. A fan of one is the complement.
+- `<accent>-fan-<spread>-<count>-<n>` — `count` hues spread evenly across `spread` degrees, centred on the complement, `n` counted from 1. Each number is an integer written plainly, and `n` runs from 1 to `count`. A fan of one is the complement, at any `spread` up to 360. A fan of more than one spreads over more than 0° and less than 360°, so no two of its hues meet. `primary-fan-288-5-1` through `primary-fan-288-5-5` are five hues 72° apart, filling the wheel except the accent's own place.
 
 Each harmony hue is its accent turned round the OKLCH hue wheel, keeping the accent's lightness and chroma. Chroma is reduced only as far as sRGB requires, so the hue is the one the formula asks for. The complement and split pair are points on the fan: `primary-complement` is `primary-fan-0-1-1`, and the split pair is `primary-fan-60-2-1` and `primary-fan-60-2-2`. A grey accent has no hue to turn, so its harmony hues are that grey.
 
@@ -149,7 +149,7 @@ for (const name of names) {
 
 A harmony hue takes its accent's suffixes and derives them by the same rules: `-darken-1`…`-lighten-3`, `-muted`, and `text-`, which is held to read on its own muted form and on the palette's grounds as `text-primary` is. Examples are `primary-split-1-lighten-2`, `secondary-complement-muted` and `text-accent-fan-90-4-2`. `HarmonyRole` is the type naming them.
 
-A palette works these colours out when it is asked for them, and does not hold them. `vars` and `PALETTE_ROLES` stay the roles above, and the palette `adjustPalette` returns answers every harmony name from its own adjusted accents. The names reach every place a role name does: `palette.get`, `resolveColorRef`, and the [template](/template-bindings) `color` and `ramp`. A name the formulas cannot answer, such as `primary-split-3`, `primary-fan-90-4-5` or `primary-fan-90-04-2`, is not a role. `get` reads it as `undefined`, and `resolveColorRef` throws a `ColorRefError` naming it.
+A palette works these colours out when it is asked for them, and does not hold them. `vars` and `PALETTE_ROLES` stay the roles above, and the palette `adjustPalette` returns answers every harmony name from its own adjusted accents. The names reach every place a role name does: `palette.get`, `resolveColorRef`, and the [template](/template-bindings) `color` and `ramp`. A name the formulas cannot answer, such as `primary-split-3`, `primary-fan-90-4-5`, `primary-fan-360-2-1` or `primary-fan-90-04-2`, is not a role. `get` reads it as `undefined`, and `resolveColorRef` throws a `ColorRefError` naming it and saying what a harmony name may be. On the types: `get` on a named harmony hue such as `"primary-complement"` is a colour, and on a fan it is `ColorRgba | undefined`, since a fan's numbers are checked only when it runs.
 
 ## adjustPalette — a whole theme at once
 
