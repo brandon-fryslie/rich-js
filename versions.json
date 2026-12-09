@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-646",
-      "ref": "refs/pull/646/merge",
-      "sha": "7316782c2979df8910688d0f652b6917b94c8e64",
-      "timestamp": "2026-12-09T06:03:03.758Z",
-      "commits": [
-        {
-          "sha": "7316782c2979df8910688d0f652b6917b94c8e64",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T23:00:31-07:00",
-          "message": "Merge d2a8e87dfec7c3fae2bb80c21835deef7b0a64b0 into afd1baeaa7ed14015e136fc1c746017bad2093b5\n"
-        },
-        {
-          "sha": "d2a8e87dfec7c3fae2bb80c21835deef7b0a64b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T23:00:19-07:00",
-          "message": "chore: release rich-js 0.35.3\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "afd1baeaa7ed14015e136fc1c746017bad2093b5",
-      "timestamp": "2026-12-09T06:02:55.934Z",
+      "sha": "8b8e450352ac57d25318e8ae8e7bef4ca3f761d3",
+      "timestamp": "2026-12-09T06:20:25.663Z",
       "commits": [
         {
-          "sha": "afd1baeaa7ed14015e136fc1c746017bad2093b5",
+          "sha": "8b8e450352ac57d25318e8ae8e7bef4ca3f761d3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T23:00:03-07:00",
-          "message": "Prepare a drawing once: effects asked once, fresh segments under equal styles reused (rich-effect-cost-3fx7.hbt) (#645)\n\n* bench:effects: bench against a ten-row bar with no two rows alike, about five times the cells\n\n* An effect is asked once for a drawing, so no frame settles its shares, bounds or regions again (rich-effect-cost-3fx7.hbt)\n\n* A glyph effect is asked once for a drawing's cells, and a text once held in a cell is not measured again (rich-effect-cost-3fx7.hbt)\n\n* A drawing drawn afresh under equal styles is prepared once: its box frame may be renamed, never regrouped (rich-effect-cost-3fx7.hbt)"
+          "timestamp": "2026-12-08T23:17:35-07:00",
+          "message": "chore: release rich-js 0.35.3 (#646)"
         }
       ]
     },
