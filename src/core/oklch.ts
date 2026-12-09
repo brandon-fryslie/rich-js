@@ -387,12 +387,8 @@ export class Oklch {
     return Math.hypot(this.l - other.l, a - otherA, b - otherB);
   }
 
-  /**
-   * This color's OKLab a and b, kept with it: a color matched against a
-   * palette is measured against every entry, and each entry against every
-   * color it is matched with, so the trigonometry is paid once a color
-   * rather than once a comparison.
-   */
+  // A palette compares this colour with every candidate, reading the same
+  // Cartesian coordinates each time.
   readonly #lab: readonly [number, number];
 }
 
@@ -436,13 +432,13 @@ function linearRgb(l: number, C: number, cos: number, sin: number): { r: number;
 }
 
 /**
- * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
+ * The linear RGB at the largest chroma ≤ `c` inside sRGB.
  * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
  * precision, more than enough since the next step quantizes to 1/255.
  */
-function inGamutChroma(l: number, c: number, cos: number, sin: number): number {
+function gamutRgb(l: number, c: number, cos: number, sin: number): ReturnType<typeof linearRgb> {
   const direct = linearRgb(l, c, cos, sin);
-  if (inGamut(direct.r, direct.g, direct.b)) return c;
+  if (inGamut(direct.r, direct.g, direct.b)) return direct;
   let lo = 0;
   let hi = c;
   for (let i = 0; i < 24; i++) {
@@ -451,7 +447,7 @@ function inGamutChroma(l: number, c: number, cos: number, sin: number): number {
     if (inGamut(probe.r, probe.g, probe.b)) lo = mid;
     else hi = mid;
   }
-  return lo;
+  return linearRgb(l, lo, cos, sin);
 }
 
 /** Conversion along one hue at the requested lightness. */
@@ -466,11 +462,8 @@ function lineOf(c: number, h: number, alpha: number): (l: number) => ColorRgba {
     // flipping hue through a negative chroma. H needs no wrap — the cos/sin in
     // the conversion are periodic. [LAW:single-enforcer]
     const l = clamp01(lightness);
-    const { r, g, b } = linearRgb(l, inGamutChroma(l, Math.max(0, c), cos, sin), cos, sin);
-    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
-    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
-    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
-    return new ColorRgba(sR, sG, sB, alpha);
+    const { r, g, b } = gamutRgb(l, Math.max(0, c), cos, sin);
+    return new ColorRgba(byteOf(r), byteOf(g), byteOf(b), alpha);
   };
 }
 

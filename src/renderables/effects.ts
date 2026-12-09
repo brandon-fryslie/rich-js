@@ -112,7 +112,11 @@ export const strengthOf = (field: number): number => Math.round(clamp01(field) *
  * renderer draws through and a test measures through.
  */
 export function drawnColor(touch: ColorModifier, color: ColorRgba, field: number, share: number): ColorRgba {
-  const weight = share * strengthOf(field);
+  return litAt(touch, color, strengthOf(field), share);
+}
+
+function litAt(touch: ColorModifier, color: ColorRgba, level: number, share: number): ColorRgba {
+  const weight = share * level;
   return weight === 0 ? color : touch(color, weight);
 }
 
@@ -305,11 +309,13 @@ export function atShares(loop: Loop, share: (drawn: Drawn) => ReadonlyMap<string
     return Animation.continuous((t): EffectFrame => {
       const field = loop.field(t, drawn);
       return (look, cell) => {
-        const value = field(cell);
-        if (value === 0) return look;
+        const level = strengthOf(field(cell));
+        if (level === 0) return look;
         // [LAW:one-source-of-truth] A share belongs to the color the element drew; the touch falls on what is there now.
-        const moved = (side: Side): ColorRgba => drawnColor(loop.touch, look[side], value, cell.pair.terminal[side] ? 0 : (shared.get(cell.pair[side].hex) ?? 0));
-        return { ...look, fg: moved("fg"), bg: moved("bg") };
+        const { pair } = cell;
+        const fg = pair.terminal.fg ? look.fg : litAt(loop.touch, look.fg, level, shared.get(pair.fg.hex) ?? 0);
+        const bg = pair.terminal.bg ? look.bg : litAt(loop.touch, look.bg, level, shared.get(pair.bg.hex) ?? 0);
+        return fg === look.fg && bg === look.bg ? look : { ...look, fg, bg };
       };
     });
   };
@@ -445,12 +451,12 @@ const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
  * toward the other color; `Oklch.mix` goes round the hue circle instead, so
  * blue lit by gold would pass through cyan on the way.
  */
-function blend(from: Oklch, to: Oklch, w: number): Oklch {
+function blend(from: Oklch, to: Oklch, w: number, lightness = to.l): Oklch {
   if (!(w >= 0 && w <= 1)) throw new RangeError(`blend: w must be in [0, 1]; got ${w}`);
   const rad = Math.PI / 180;
   const a = (1 - w) * from.c * Math.cos(from.h * rad) + w * to.c * Math.cos(to.h * rad);
   const b = (1 - w) * from.c * Math.sin(from.h * rad) + w * to.c * Math.sin(to.h * rad);
-  return new Oklch((1 - w) * from.l + w * to.l, Math.hypot(a, b), Math.atan2(b, a) / rad, from.alpha);
+  return new Oklch((1 - w) * from.l + w * lightness, Math.hypot(a, b), Math.atan2(b, a) / rad, from.alpha);
 }
 
 /**
@@ -465,7 +471,7 @@ export function light(glow: ColorRgba): ColorModifier {
   const colors = new WeakMemo<Memo<ColorRgba, number>, ColorRgba>();
   return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
     const from = Oklch.fromRgba(color);
-    return blend(from, new Oklch(Math.max(from.l, to.l), to.c, to.h, to.alpha), w).toRgba();
+    return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
   });
 }
 

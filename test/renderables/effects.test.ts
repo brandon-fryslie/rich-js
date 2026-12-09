@@ -706,6 +706,17 @@ describe("the loops move", () => {
     }
   });
 
+  it("a prepared effect reads the current shares supplied by its caller", () => {
+    const shares = new Map([[ink.hex, 1]]);
+    const loop: Loop = { field: () => () => 1, touch: () => sun };
+    const animation = atShares(loop, () => shares)(NOTHING);
+    const cell = cells[0]!;
+    expect(animation.at(0)(colors, cell)).toEqual({ ...colors, fg: sun });
+    shares.delete(ink.hex);
+    shares.set(ground.hex, 1);
+    expect(animation.at(1)(colors, cell)).toEqual({ ...colors, bg: sun });
+  });
+
   it("onColors leaves a color not in its set alone", () => {
     // A beat starts at rest, so the turn is watched whole.
     const effect = on(atShares(pulse(curve(3, 0.2), sun, 0), () => new Map([[ground.hex, 1]])), NOTHING);
