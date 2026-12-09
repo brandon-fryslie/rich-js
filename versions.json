@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-644",
-      "ref": "refs/pull/644/merge",
-      "sha": "3db77b6c053b8f39153a00ccb039731ab1e9a2d7",
-      "timestamp": "2026-12-09T00:24:31.268Z",
-      "commits": [
-        {
-          "sha": "3db77b6c053b8f39153a00ccb039731ab1e9a2d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:21:18-07:00",
-          "message": "Merge 17962d8020a4cc703e8a2cad1c17daf8a7ef5a13 into ae67728cf32cd3295464fe948110b861364ec52c\n"
-        },
-        {
-          "sha": "17962d8020a4cc703e8a2cad1c17daf8a7ef5a13",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:21:07-07:00",
-          "message": "chore: release rich-js 0.35.2\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "ae67728cf32cd3295464fe948110b861364ec52c",
-      "timestamp": "2026-12-09T00:22:37.500Z",
+      "sha": "30e34658e640fbc79e372b5ed4cc289175aa2e34",
+      "timestamp": "2026-12-09T00:35:16.424Z",
       "commits": [
         {
-          "sha": "ae67728cf32cd3295464fe948110b861364ec52c",
+          "sha": "30e34658e640fbc79e372b5ed4cc289175aa2e34",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:19:45-07:00",
-          "message": "perf: reduce redundant conversions in layered color effects (#643)\n\n* Skip redundant color conversions and quantize each cell strength once\n\n* Keep palette distance and retained RGB lookups fast across cache eviction\n\n* Share the established identity-first color coordinate lookup with luminance sampling"
+          "timestamp": "2026-12-08T17:33:26-07:00",
+          "message": "chore: release rich-js 0.35.2 (#644)"
         }
       ]
     },
