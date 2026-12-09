@@ -101,6 +101,27 @@ describe("Effected — the identity effect", () => {
     }
   });
 
+  it("writes changed cells under this frame's box frame, though the preparation served the last one", () => {
+    let frame: object = {};
+    const child = {
+      render: () => {
+        frame = {};
+        const style = Style.parse("red").withBoxFrame(frame);
+        return [new Segment("ab", style), new Segment("cd", style)];
+      },
+    };
+    const asked = vi.fn(perColumn);
+    const layer = new Effected(child, asked, { key: "fixture" });
+    const draw = (t: number) => [...layer.at(t).render({ maxWidth: 20, colorSystem: ColorDepth.TRUECOLOR })];
+    draw(0);
+    const drawn = draw(1);
+    // The second frame was served by the first frame's preparation: the
+    // effect was asked once, yet every written segment names this frame's box.
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(drawn.length).toBeGreaterThan(1);
+    expect(new Set(drawn.map((segment) => segment.style?.boxFrame))).toEqual(new Set([frame]));
+  });
+
   it("leaves an unstyled cell unstyled though it saw the default colors", () => {
     const seen: CellLook[] = [];
     const segments = [...effected(fixed(new Segment("ab")), () => Animation.continuous(() => (c) => (seen.push(c), c))).render({ maxWidth: 10, terminal: THEME })];

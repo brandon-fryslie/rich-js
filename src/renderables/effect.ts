@@ -370,7 +370,12 @@ export class Recolored implements Renderable, Measurable {
 
   /** `segment`'s cells drawn in the looks the effect painted them. */
   private *_repainted(segment: Segment, look: Look, glyphs: readonly WalkedGlyph[], moved: readonly CellLook[], drawn: Drawn): Iterable<Segment> {
-    const { style: base, wire, slots, pair, attributes } = look;
+    // A preparation can serve a drawing drawn afresh under styles that
+    // differ only in what they name (the box frame, `meta`); the segment
+    // written is built on this frame's segment's own style, never on the
+    // prepared one's, so no frame is ever carried into a later frame's bars.
+    const { wire, slots, pair, attributes } = look;
+    const base = segment.style ?? look.style;
     // [LAW:one-source-of-truth] A run is cells the wire writes alike: each
     // cell is drawn at the output depth first and merged on the colors that
     // writes and on its attributes, so two truecolors landing on one index
@@ -445,7 +450,7 @@ export class Recolored implements Renderable, Measurable {
       const from = { fg: cell.pair.fg, bg: cell.pair.bg };
       return moved(from, returned(frame({ ...from, attributes }, handed(cell, this.key))));
     };
-    const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
+    const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, segment.style ?? look.style, depth);
     if (rederived === undefined) return segment;
     const { colors, style } = rederived;
     // [LAW:one-source-of-truth] Each slot is written as the depth writes what

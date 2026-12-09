@@ -132,9 +132,7 @@ export class Reglyphed implements Renderable, Measurable {
     const segments = retainedLayout(this.renderable, options);
     const asciiOnly = options.asciiOnly === true;
     const { placed, cells } = glyphDrawings.get(this.renderable, this.effect, segments, [this.key], () => placeGlyphs(segments, this.key));
-    const byAscii = glyphAnimations.get(cells, () => new Map<boolean, Animation<GlyphFrame>>());
-    let animation = byAscii.get(asciiOnly);
-    if (animation === undefined) byAscii.set(asciiOnly, animation = this.effect({ cells, asciiOnly }));
+    const animation = (asciiOnly ? glyphAnimationsAscii : glyphAnimations).get(cells, (placed) => this.effect({ cells: placed, asciiOnly }));
     const frame = shownAt(animation, this._t, options);
     const shown = showGlyphs(placed, frame.value, this.effect);
     options.onReads?.(this._t, this.key, validityOver(cells.length > 0, frame, this._t));
@@ -206,7 +204,8 @@ const glyphDrawings = new DrawingMemo<{
  * from the placed glyphs, so an effect that throws leaves them placed and
  * is asked again with those same cells.
  */
-const glyphAnimations = new WeakMemo<Map<boolean, Animation<GlyphFrame>>, readonly GlyphCell[]>();
+const glyphAnimations = new WeakMemo<Animation<GlyphFrame>, readonly GlyphCell[]>();
+const glyphAnimationsAscii = new WeakMemo<Animation<GlyphFrame>, readonly GlyphCell[]>();
 
 /** A glyph of what was drawn, and its cell as an effect is handed it; a line break has none. */
 type PlacedGlyph = { readonly glyph: string; readonly cell: GlyphCell | undefined };
