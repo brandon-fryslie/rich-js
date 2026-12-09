@@ -236,7 +236,10 @@ export type EffectFrame = (look: CellLook, cell: EffectCell) => CellLook;
  * For an element drawing `drawn`, the animation of what is done to its cells.
  * [LAW:types-are-the-program] Per-frame work is `at(t)`, so it runs once a
  * frame by the shape of the call, never by a cache asking whether this cell's
- * frame is the last one's.
+ * frame is the last one's. The effect itself is asked once for a drawing and
+ * the animation it answers serves every frame of that drawing, so what it
+ * settles may read only its `drawn`: time, and anything that changes while
+ * the drawing stands, enters through `at(t)`, never through a second asking.
  *
  * Its `validUntil` is when the frame next changes: a stepped effect its next
  * step's start, a transition `t` until it is done and `Infinity` after, a
@@ -274,6 +277,15 @@ interface ColorDrawing {
   readonly anyCell: boolean;
 }
 const colorDrawings = new WeakMemo<DrawingMemo<ColorDrawing>, TerminalColors>();
+
+/**
+ * The animation an effect made for a drawing, by the drawing: a frame at a
+ * new time reads `at(t)` on the one animation, and no frame makes the
+ * effect settle its shares, bounds or regions again. Kept apart from the
+ * prepared drawing, so an effect that throws leaves the drawing prepared
+ * and is asked again with that same drawing.
+ */
+const animations = new WeakMemo<Animation<EffectFrame>, Drawn>();
 
 /**
  * An `Effected` at `t`, or an element through an effect at a time an
@@ -323,7 +335,7 @@ export class Recolored implements Renderable, Measurable {
         cell && look ? handed(listedCell(cell, width, look.pair, look.seam), this.key) : undefined));
       return { walked, neighbours, drawn, anyCell, handedCells };
     });
-    const shown = shownAt(this.effect(prepared.drawn), this._t, options);
+    const shown = shownAt(animations.get(prepared.drawn, (drawn) => this.effect(drawn)), this._t, options);
     options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
     return this._recolored(current, prepared, shown.value);
   }
@@ -358,7 +370,12 @@ export class Recolored implements Renderable, Measurable {
 
   /** `segment`'s cells drawn in the looks the effect painted them. */
   private *_repainted(segment: Segment, look: Look, glyphs: readonly WalkedGlyph[], moved: readonly CellLook[], drawn: Drawn): Iterable<Segment> {
-    const { style: base, wire, slots, pair, attributes } = look;
+    // A preparation can serve a drawing drawn afresh under styles that
+    // differ only in what they name (the box frame, `meta`); the segment
+    // written is built on this frame's segment's own style, never on the
+    // prepared one's, so no frame is ever carried into a later frame's bars.
+    const { wire, slots, pair, attributes } = look;
+    const base = segment.style ?? look.style;
     // [LAW:one-source-of-truth] A run is cells the wire writes alike: each
     // cell is drawn at the output depth first and merged on the colors that
     // writes and on its attributes, so two truecolors landing on one index
@@ -433,7 +450,7 @@ export class Recolored implements Renderable, Measurable {
       const from = { fg: cell.pair.fg, bg: cell.pair.bg };
       return moved(from, returned(frame({ ...from, attributes }, handed(cell, this.key))));
     };
-    const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
+    const rederived = joined.rederived({ left: moveOf("left"), right: moveOf("right") }, segment.style ?? look.style, depth);
     if (rederived === undefined) return segment;
     const { colors, style } = rederived;
     // [LAW:one-source-of-truth] Each slot is written as the depth writes what

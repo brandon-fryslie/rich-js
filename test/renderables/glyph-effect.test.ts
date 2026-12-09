@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Animation } from "../../src/core/animation.js";
 import { cellLen } from "../../src/core/cells.js";
 import { ColorRgba } from "../../src/core/color.js";
@@ -40,6 +40,66 @@ describe("GlyphEffected — the identity effect", () => {
     expect(out.map((s) => s.text)).toEqual(["ab"]);
     expect(out[0]!.style?.bold).toBe(true);
     expect(Segment.validUntil(out)).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("GlyphEffected — asking the effect", () => {
+  it("asks once for a drawing's cells, and reads the one animation at each new time", () => {
+    const segment = new Segment("ab", Style.parse("bold"));
+    const askedAt: number[] = [];
+    const effect = vi.fn((_drawn: Parameters<GlyphEffect>[0]) =>
+      Animation.continuous((t) => {
+        askedAt.push(t);
+        return (cell: GlyphCell) => cell.glyph;
+      }));
+    const layer = new GlyphEffected(fixed(segment), effect, { key: "fixture" });
+    const draw = (t: number) => [...layer.at(t).render({ maxWidth: 10 })];
+    expect(draw(0).map((s) => s.text)).toEqual(["ab"]);
+    expect(draw(1).map((s) => s.text)).toEqual(["ab"]);
+    expect(effect.mock.calls).toHaveLength(1);
+    expect(askedAt).toEqual([0, 1]);
+    expect(effect.mock.calls[0]![0].cells.map((cell) => cell.glyph)).toEqual(["a", "b"]);
+  });
+
+  it("asks a throwing effect again with the cells it already placed", () => {
+    const segment = new Segment("ab", Style.parse("bold"));
+    let asks = 0;
+    const effect = vi.fn((drawn: Parameters<GlyphEffect>[0]) => {
+      asks += 1;
+      if (asks === 1) throw new Error("not settled");
+      return identity(drawn);
+    });
+    const layer = new GlyphEffected(fixed(segment), effect, { key: "fixture" });
+    const draw = (t: number) => [...layer.at(t).render({ maxWidth: 10 })];
+    expect(() => draw(0)).toThrow("not settled");
+    expect(draw(1).map((s) => s.text)).toEqual(["ab"]);
+    expect(effect.mock.calls).toHaveLength(2);
+    expect(effect.mock.calls[1]![0].cells).toBe(effect.mock.calls[0]![0].cells);
+  });
+
+  it("asks again for each drawing of whether the output draws ASCII alone", () => {
+    const segment = new Segment("ab", Style.parse("bold"));
+    const asked: boolean[] = [];
+    const effect = vi.fn((drawn: Parameters<GlyphEffect>[0]) => (asked.push(drawn.asciiOnly), identity(drawn)));
+    const layer = new GlyphEffected(fixed(segment), effect, { key: "fixture" });
+    for (const t of [0, 1]) [...layer.at(t).render({ maxWidth: 10 })];
+    for (const t of [2, 3]) [...layer.at(t).render({ maxWidth: 10, asciiOnly: true })];
+    for (const t of [4, 5]) [...layer.at(t).render({ maxWidth: 10 })];
+    expect(asked).toEqual([false, true]);
+    expect(effect.mock.calls).toHaveLength(2);
+  });
+
+  it("keeps two effects over one child apart: each is asked for its own animation", () => {
+    const segment = new Segment("ab", Style.parse("bold"));
+    const child = fixed(segment);
+    const blank = vi.fn((drawn: Parameters<GlyphEffect>[0]) => ((void drawn), Animation.constant<GlyphFrame>(() => " ")));
+    const layerA = new GlyphEffected(child, identity, { key: "fixture" });
+    const layerB = new GlyphEffected(child, blank, { key: "fixture" });
+    expect([...layerA.at(0).render({ maxWidth: 10 })].map((s) => s.text)).toEqual(["ab"]);
+    expect([...layerB.at(0).render({ maxWidth: 10 })].map((s) => s.text)).toEqual(["  "]);
+    expect([...layerA.at(1).render({ maxWidth: 10 })].map((s) => s.text)).toEqual(["ab"]);
+    expect([...layerB.at(1).render({ maxWidth: 10 })].map((s) => s.text)).toEqual(["  "]);
+    expect(blank.mock.calls).toHaveLength(1);
   });
 });
 
