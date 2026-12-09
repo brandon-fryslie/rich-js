@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-643",
+      "ref": "refs/pull/643/merge",
+      "sha": "791807e8c2be0eb5ba67b1ed448ce51d77b9bab3",
+      "timestamp": "2026-12-09T00:05:33.101Z",
+      "commits": [
+        {
+          "sha": "791807e8c2be0eb5ba67b1ed448ce51d77b9bab3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T17:02:44-07:00",
+          "message": "Merge 0e6968f070436d0fa9ad726eae26ae6877aceb00 into 1070b7ed89e736cb8de81e8687e66fe594be46f2\n"
+        },
+        {
+          "sha": "0e6968f070436d0fa9ad726eae26ae6877aceb00",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:34:34-07:00",
+          "message": "Share the established identity-first color coordinate lookup with luminance sampling\n"
+        },
+        {
+          "sha": "29813ac39b711005f945f173d17495560d716ce1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:32:04-07:00",
+          "message": "Keep palette distance and retained RGB lookups fast across cache eviction\n"
+        },
+        {
+          "sha": "6cb9284bbaf7795a17f70a5172a9b95c9118abc5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:25:54-07:00",
+          "message": "Skip redundant color conversions and quantize each cell strength once\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "1070b7ed89e736cb8de81e8687e66fe594be46f2",
