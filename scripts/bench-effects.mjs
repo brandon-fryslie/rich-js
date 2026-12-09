@@ -1,5 +1,6 @@
 /**
- * What an effect costs a moving frame: a fixed two-row bar, drawn one frame
+ * What an effect costs a moving frame: a fixed ten-row bar, about five
+ * times the two-row bar's cells and no two rows alike, drawn one frame
  * after another at 1/30 s steps under each catalogued effect, beside the same
  * bar drawn with none. `npm run bench:effects` builds and runs it; add
  * `-- <name>` to run one selection, and run it under `node --cpu-prof` for the
@@ -26,19 +27,48 @@ const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist
 const rich = await import(pathToFileURL(dist).href);
 const { renderMarkup, renderToString, Effected, GlyphEffected, Panel, EFFECT_CATALOGUE, GLYPH_EFFECT_CATALOGUE, GLYPH_DEFAULTS, layered, marchingAnts } = rich;
 
-// A status bar's segments: ink, fill, text.
+// A status bar's segments: ink, fill. The text is built per row below.
+// Five times the two-row bar's cells, made tougher than five copies of it:
+// no two rows are alike, so a settled colour or a walked row in one row
+// serves no other. Each row's numbers move by its place (one row's count
+// up, the next's down), one row leaves an eight-cell gap with no segment
+// over it, and one row carries sparkline items whose blocks alternate in
+// height between its segments.
 const SEGMENTS = [
-  ["#1e1e2e", "#89b4fa", " ~/code/rich-js "],
-  ["#1e1e2e", "#a6e3a1", "  master "],
-  ["#cdd6f4", "#313244", " ✚ 3 ● 2 "],
-  ["#1e1e2e", "#f9e2af", " opus 5.5 "],
-  ["#cdd6f4", "#45475a", " ctx 41% "],
-  ["#1e1e2e", "#f38ba8", " $2.17 "],
-  ["#cdd6f4", "#1e1e2e", " 01:23 "],
+  ["#1e1e2e", "#89b4fa"],
+  ["#1e1e2e", "#a6e3a1"],
+  ["#cdd6f4", "#313244"],
+  ["#1e1e2e", "#f9e2af"],
+  ["#cdd6f4", "#45475a"],
+  ["#1e1e2e", "#f38ba8"],
+  ["#cdd6f4", "#1e1e2e"],
 ];
-/** @param {number} shift */
-const row = (shift) => SEGMENTS.map(([ink, , text], i) => `[${ink} on ${SEGMENTS[(i + shift) % SEGMENTS.length]?.[1]}]${text}[/]`).join("");
-const bar = renderMarkup(`${row(0)}\n${row(3)}`);
+const BRANCHES = ["master", "bench-5x", "main", "effect-cost", "ve7-recovery", "layout-once", "window-color", "release-0.35", "candybar", "look-window"];
+const HEIGHTS = ["▁", "▃", "▅", "█", "▅", "▃", "▁"];
+/** Row `k`'s segment texts, its numbers bumped by its place, at the digit widths of the first row's. @param {number} k */
+const texts = (k) => [
+  k % 2 === 0 ? " ~/code/rich-js " : " ~/code/cc-candybar ",
+  `  ${BRANCHES[k]} `,
+  ` ✚ ${3 + (k % 3) - 1} ● ${2 - (k % 3) + 1} `,
+  k % 2 === 0 ? " opus 5.5 " : " haiku 5.5 ",
+  ` ctx ${41 + k}% `,
+  ` $${(2.17 + k * 0.03).toFixed(2)} `,
+  ` 01:${23 + k} `,
+];
+/**
+ * Row `k` as markup: segment `i` in the shifted fill, with row 4's gap
+ * (eight plain cells, no segment over them) and row 6's sparkline items
+ * alternating in height between its segments. @param {number} k
+ */
+const row = (k) => {
+  const parts = texts(k).map((text, i) => {
+    const segment = `[${SEGMENTS[i]?.[0]} on ${SEGMENTS[(i + k) % SEGMENTS.length]?.[1]}]${text}[/]`;
+    return k === 6 ? `${segment}[#cdd6f4 on #313244] ${HEIGHTS[i]} [/]` : segment;
+  });
+  if (k === 4) parts.splice(3, 0, "        ");
+  return parts.join("");
+};
+const bar = renderMarkup(Array.from({ length: 10 }, (_, k) => row(k)).join("\n"));
 
 const target = { z: 0.37 };
 const loops = EFFECT_CATALOGUE.loops;
