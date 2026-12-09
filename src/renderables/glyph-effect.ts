@@ -98,6 +98,9 @@ export interface DrawnGlyphs {
 /**
  * For an element drawing `drawn`, the animation of what is done to its
  * glyphs. Its `validUntil` is when the frame next changes, as an `Effect`'s is.
+ * As an `Effect` is, it is asked once for a drawing and the animation it
+ * answers serves every frame of that drawing, so what it settles may read
+ * only its `drawn`; time enters through `at(t)`.
  */
 export type GlyphEffect = (drawn: DrawnGlyphs) => Animation<GlyphFrame>;
 
@@ -129,7 +132,9 @@ export class Reglyphed implements Renderable, Measurable {
     const segments = retainedLayout(this.renderable, options);
     const asciiOnly = options.asciiOnly === true;
     const { placed, cells } = glyphDrawings.get(this.renderable, this.effect, segments, [this.key], () => placeGlyphs(segments, this.key));
-    const animation = this.effect({ cells, asciiOnly });
+    const byAscii = glyphAnimations.get(cells, () => new Map<boolean, Animation<GlyphFrame>>());
+    let animation = byAscii.get(asciiOnly);
+    if (animation === undefined) byAscii.set(asciiOnly, animation = this.effect({ cells, asciiOnly }));
     const frame = shownAt(animation, this._t, options);
     const shown = showGlyphs(placed, frame.value, this.effect);
     options.onReads?.(this._t, this.key, validityOver(cells.length > 0, frame, this._t));
@@ -192,6 +197,16 @@ const glyphDrawings = new DrawingMemo<{
   readonly placed: readonly (readonly PlacedGlyph[])[];
   readonly cells: readonly GlyphCell[];
 }>();
+
+/**
+ * The animation a glyph effect made for a set of cells, by the cells and by
+ * whether the output draws ASCII alone: a frame at a new time reads `at(t)`
+ * on the one animation, so what the effect settled over the cells — a
+ * marching ring's places, a scramble's order — is settled once. Kept apart
+ * from the placed glyphs, so an effect that throws leaves them placed and
+ * is asked again with those same cells.
+ */
+const glyphAnimations = new WeakMemo<Map<boolean, Animation<GlyphFrame>>, readonly GlyphCell[]>();
 
 /** A glyph of what was drawn, and its cell as an effect is handed it; a line break has none. */
 type PlacedGlyph = { readonly glyph: string; readonly cell: GlyphCell | undefined };
@@ -277,17 +292,25 @@ const BREAKS = pattern(/[\n\t]/);
 function shows(frame: GlyphFrame, cell: GlyphCell): string {
   const text = frame(cell);
   if (text === cell.glyph) return text;
-  const valid = isPrintableAscii(text)
-    ? text.length === cellLen(cell.glyph)
-    : cellLen(text) === cellLen(cell.glyph) && !BREAKS.test(text) && sanitized(text) === text;
-  if (!valid) {
-    throw new RangeError(
-      `a glyph effect turned ${JSON.stringify(cell.glyph)} at row ${cell.row}, column ${cell.col} into ${JSON.stringify(text)}: ` +
-        `it must be ${cellLen(cell.glyph)} cell(s) wide, with no line break or control character`,
-    );
-  }
-  return text;
+  // A looping effect draws the same few texts in a cell frame after frame,
+  // and a text once held to the contract in a cell holds in it: the cell's
+  // glyph, which its width is measured against, is the cell's own.
+  return checkedShown.get(cell, () => new Memo()).get(text, () => {
+    const valid = isPrintableAscii(text)
+      ? text.length === cellLen(cell.glyph)
+      : cellLen(text) === cellLen(cell.glyph) && !BREAKS.test(text) && sanitized(text) === text;
+    if (!valid) {
+      throw new RangeError(
+        `a glyph effect turned ${JSON.stringify(cell.glyph)} at row ${cell.row}, column ${cell.col} into ${JSON.stringify(text)}: ` +
+          `it must be ${cellLen(cell.glyph)} cell(s) wide, with no line break or control character`,
+      );
+    }
+    return text;
+  });
 }
+
+/** The texts already held to the contract in each cell, by the cell. */
+const checkedShown = new WeakMemo<Memo<string>, GlyphCell>();
 
 // A looping glyph effect repeatedly draws the same short strings at its seams.
 const seamCounts = new WeakMemo<Memo<number>, GlyphEffect>();
