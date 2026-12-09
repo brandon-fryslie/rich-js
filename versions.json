@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-645",
-      "ref": "refs/pull/645/merge",
-      "sha": "e1a05c900cba8b11bad9609063eba1bf79362a72",
-      "timestamp": "2026-12-09T05:45:17.597Z",
-      "commits": [
-        {
-          "sha": "e1a05c900cba8b11bad9609063eba1bf79362a72",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:42:59-07:00",
-          "message": "Merge 851ebc2d89059c8cc9f27e774ab735fc790eebd1 into 30e34658e640fbc79e372b5ed4cc289175aa2e34\n"
-        },
-        {
-          "sha": "851ebc2d89059c8cc9f27e774ab735fc790eebd1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:42:00-07:00",
-          "message": "A drawing drawn afresh under equal styles is prepared once: its box frame may be renamed, never regrouped (rich-effect-cost-3fx7.hbt)\n"
-        },
-        {
-          "sha": "ddacaa288c684cb047040b49118f564175fd1625",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:27:19-07:00",
-          "message": "A glyph effect is asked once for a drawing's cells, and a text once held in a cell is not measured again (rich-effect-cost-3fx7.hbt)\n"
-        },
-        {
-          "sha": "bd183f7075aacaf9175411244a0f071652e5e934",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:23:04-07:00",
-          "message": "An effect is asked once for a drawing, so no frame settles its shares, bounds or regions again (rich-effect-cost-3fx7.hbt)\n"
-        },
-        {
-          "sha": "b9b927a6716649e88384b68ceaa254b41239766b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:09:19-07:00",
-          "message": "bench:effects: bench against a ten-row bar with no two rows alike, about five times the cells\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "30e34658e640fbc79e372b5ed4cc289175aa2e34",
-      "timestamp": "2026-12-09T00:35:16.424Z",
+      "sha": "afd1baeaa7ed14015e136fc1c746017bad2093b5",
+      "timestamp": "2026-12-09T06:02:55.934Z",
       "commits": [
         {
-          "sha": "30e34658e640fbc79e372b5ed4cc289175aa2e34",
+          "sha": "afd1baeaa7ed14015e136fc1c746017bad2093b5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:33:26-07:00",
-          "message": "chore: release rich-js 0.35.2 (#644)"
+          "timestamp": "2026-12-08T23:00:03-07:00",
+          "message": "Prepare a drawing once: effects asked once, fresh segments under equal styles reused (rich-effect-cost-3fx7.hbt) (#645)\n\n* bench:effects: bench against a ten-row bar with no two rows alike, about five times the cells\n\n* An effect is asked once for a drawing, so no frame settles its shares, bounds or regions again (rich-effect-cost-3fx7.hbt)\n\n* A glyph effect is asked once for a drawing's cells, and a text once held in a cell is not measured again (rich-effect-cost-3fx7.hbt)\n\n* A drawing drawn afresh under equal styles is prepared once: its box frame may be renamed, never regrouped (rich-effect-cost-3fx7.hbt)"
         }
       ]
     },
