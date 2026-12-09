@@ -50,19 +50,47 @@ describe("Effected — the identity effect", () => {
   it("prepares identical child drawings once and prepares again when the child changes", () => {
     let current = new Segment("first", Style.parse("bold"));
     const child = { render: () => [current] };
-    const effect = vi.fn((drawing: Parameters<Effect>[0]) => identity(drawing));
+    const askedAt: number[] = [];
+    const effect = vi.fn((drawing: Parameters<Effect>[0]) => {
+      void drawing;
+      return Animation.continuous((t) => {
+        askedAt.push(t);
+        return (colors: CellLook) => colors;
+      });
+    });
     const layer = new Effected(child, effect, { key: "fixture" });
     const draw = (t: number) => [...layer.at(t).render({ maxWidth: 20 })][0];
     expect(draw(0)).toBe(current);
     current = new Segment(current.text, current.style);
     expect(draw(1)).toBe(current);
-    expect(effect.mock.calls[1]![0]).toBe(effect.mock.calls[0]![0]);
+    // The effect is made once for the drawing both frames drew: a second
+    // frame at a new time asks the one animation for its frame there.
+    expect(effect.mock.calls).toHaveLength(1);
+    expect(askedAt).toEqual([0, 1]);
     current = new Segment("next", current.style);
     expect(draw(2)).toBe(current);
     current = new Segment(current.text, Style.parse("reverse"));
     expect(draw(3)).toBe(current);
+    expect(effect.mock.calls).toHaveLength(3);
+    expect(effect.mock.calls[1]![0]).not.toBe(effect.mock.calls[0]![0]);
     expect(effect.mock.calls[2]![0]).not.toBe(effect.mock.calls[1]![0]);
-    expect(effect.mock.calls[3]![0]).not.toBe(effect.mock.calls[2]![0]);
+  });
+
+  it("asks a throwing effect again with the drawing it already prepared", () => {
+    const current = new Segment("first", Style.parse("bold"));
+    const child = { render: () => [current] };
+    let asks = 0;
+    const effect = vi.fn((drawing: Parameters<Effect>[0]) => {
+      asks += 1;
+      if (asks === 1) throw new Error("not settled");
+      return identity(drawing);
+    });
+    const layer = new Effected(child, effect, { key: "fixture" });
+    const draw = (t: number) => [...layer.at(t).render({ maxWidth: 20 })][0];
+    expect(() => draw(0)).toThrow("not settled");
+    expect(draw(1)).toBe(current);
+    expect(effect.mock.calls).toHaveLength(2);
+    expect(effect.mock.calls[1]![0]).toBe(effect.mock.calls[0]![0]);
   });
 
   it("draws byte-identical output", () => {

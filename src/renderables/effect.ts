@@ -236,7 +236,10 @@ export type EffectFrame = (look: CellLook, cell: EffectCell) => CellLook;
  * For an element drawing `drawn`, the animation of what is done to its cells.
  * [LAW:types-are-the-program] Per-frame work is `at(t)`, so it runs once a
  * frame by the shape of the call, never by a cache asking whether this cell's
- * frame is the last one's.
+ * frame is the last one's. The effect itself is asked once for a drawing and
+ * the animation it answers serves every frame of that drawing, so what it
+ * settles may read only its `drawn`: time, and anything that changes while
+ * the drawing stands, enters through `at(t)`, never through a second asking.
  *
  * Its `validUntil` is when the frame next changes: a stepped effect its next
  * step's start, a transition `t` until it is done and `Infinity` after, a
@@ -274,6 +277,15 @@ interface ColorDrawing {
   readonly anyCell: boolean;
 }
 const colorDrawings = new WeakMemo<DrawingMemo<ColorDrawing>, TerminalColors>();
+
+/**
+ * The animation an effect made for a drawing, by the drawing: a frame at a
+ * new time reads `at(t)` on the one animation, and no frame makes the
+ * effect settle its shares, bounds or regions again. Kept apart from the
+ * prepared drawing, so an effect that throws leaves the drawing prepared
+ * and is asked again with that same drawing.
+ */
+const animations = new WeakMemo<Animation<EffectFrame>, Drawn>();
 
 /**
  * An `Effected` at `t`, or an element through an effect at a time an
@@ -323,7 +335,7 @@ export class Recolored implements Renderable, Measurable {
         cell && look ? handed(listedCell(cell, width, look.pair, look.seam), this.key) : undefined));
       return { walked, neighbours, drawn, anyCell, handedCells };
     });
-    const shown = shownAt(this.effect(prepared.drawn), this._t, options);
+    const shown = shownAt(animations.get(prepared.drawn, (drawn) => this.effect(drawn)), this._t, options);
     options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
     return this._recolored(current, prepared, shown.value);
   }
