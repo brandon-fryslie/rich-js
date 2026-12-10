@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-647",
+      "ref": "refs/pull/647/merge",
+      "sha": "abd6be0572b7a44fb4c2a1f06fd15fb78021695d",
+      "timestamp": "2026-12-10T09:16:23.480Z",
+      "commits": [
+        {
+          "sha": "abd6be0572b7a44fb4c2a1f06fd15fb78021695d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T09:13:18Z",
+          "message": "Merge 5ba20e8f61068c5be24c46aac789549d4d75c1d8 into 8b8e450352ac57d25318e8ae8e7bef4ca3f761d3\n"
+        },
+        {
+          "sha": "5ba20e8f61068c5be24c46aac789549d4d75c1d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:13:12-07:00",
+          "message": "docs: keep clock deadlines independent of render validity\n"
+        },
+        {
+          "sha": "3b35724ecb170bc2046877d4389bdb384435bb0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:10:51-07:00",
+          "message": "fix: let terminal hosts own frame scheduling\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "8b8e450352ac57d25318e8ae8e7bef4ca3f761d3",
@@ -13,49 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T23:17:35-07:00",
           "message": "chore: release rich-js 0.35.3 (#646)"
-        }
-      ]
-    },
-    {
-      "version": "pr-634",
-      "ref": "refs/pull/634/merge",
-      "sha": "f4287b519ea67c06e110b26e8cbf107b1ac1d8ad",
-      "timestamp": "2026-12-08T09:04:49.397Z",
-      "commits": [
-        {
-          "sha": "f4287b519ea67c06e110b26e8cbf107b1ac1d8ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:02:05Z",
-          "message": "Merge 106e70cecd8ec47a8eb433a35c3b8aafc3d1de2f into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
-        },
-        {
-          "sha": "106e70cecd8ec47a8eb433a35c3b8aafc3d1de2f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:01:50-07:00",
-          "message": "Reproduce the missed wake before a cropped style argument fails\n"
-        },
-        {
-          "sha": "16c71f3a34f648294aeae01bf0bc2f31712eaf45",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:22:23-07:00",
-          "message": "Every slot role the template binding declares is checked against its function's body (rich-animation-27tq.pgm, review pass 2)\n"
-        },
-        {
-          "sha": "e3642d4de0a10d387467095599a9ac880c300672",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:04:10-07:00",
-          "message": "A color animated inside a frame or a glyph effect stays a paint change, and the docs say which marks the frame hears (rich-animation-27tq.pgm, review pass 1)\n"
-        },
-        {
-          "sha": "56ad535dc932c0e6bd07031709a40eb85a8eb2b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:51:05-07:00",
-          "message": "A template colour animation cropped out of view wakes no host (rich-animation-27tq.pgm)\n\ngo-template-js 0.15.0 lets a registration say an argument's mark reaches the\nresult without changing its text, and hands emitted that part as styleOnly.\nThe style functions declare their colour, spec and URL slots style and their\nchild content; withAnimation's emitted stamps every mark on the cells and tells\nthe frame only the rest, so fg (stepped ...) is a paint change a crop hides,\nwhile eq (stepped ...) and anything printed from the colour still wake the host.\n\nThe peer range and the devDependency move to 0.15.0 together.\n"
         }
       ]
     },
