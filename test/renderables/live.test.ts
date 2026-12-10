@@ -612,10 +612,7 @@ describe("Live refresh rate", () => {
     expect(chunks.join("")).toContain("t=0.5");
   });
 
-  // rich-animation-xi28.6rs: a Live draws each frame of what it shows, not a
-  // sample of them — it reads when the frame next changes off the frame it
-  // drew and wakes then, or at its rate, whichever is sooner.
-  it("draws each frame of a sequence whose steps are shorter than its interval, in order, none skipped", () => {
+  it("samples short sequence steps at the configured refresh rate", () => {
     const clock = fakeClock();
     const target = new Console({ width: 20, height: 5, colorSystem: null, forceTerminal: true, file: { write: () => {} } });
     const seq = new FrameSequence(["a", "b", "c"].map((glyph) => ({ text: new RichText(glyph), seconds: 0.1 })));
@@ -630,10 +627,8 @@ describe("Live refresh rate", () => {
     display.start();
     clock.advance(1);
     display.stop();
-    // The first frame at the rate, with nothing drawn yet to say sooner; then
-    // every frame start; last, the final frame `stop()` draws at the clock's now.
-    expect(drawn.map(({ t }) => t).map((t) => Math.round(t * 1000))).toEqual([250, 300, 400, 500, 600, 700, 800, 900, 1000, 1000]);
-    expect(drawn.slice(0, -1).map(({ frame }) => frame).join("")).toBe("cabcabcab");
+    expect(drawn.map(({ t }) => t)).toEqual([0.25, 0.5, 0.75, 1, 1]);
+    for (const { t, frame } of drawn) expect(frame).toBe(seq.at(t).plain);
     expect(clock.timers()).toBe(0);
   });
 
@@ -656,9 +651,7 @@ describe("Live refresh rate", () => {
   });
 
   // A frame costs time to draw. The next one is measured from the frame's
-  // own time, not from when the paint finished, so the rate holds however
-  // heavy the frame — and a change that fell due while it was painting is
-  // drawn at once, not a whole interval late.
+  // own time, so rendering does not extend the configured interval.
   it("holds its rate when a frame costs time to draw", () => {
     const clock = fakeClock();
     const target = new Console({ width: 20, height: 5, colorSystem: null, forceTerminal: true, file: { write: () => {} } });
@@ -677,29 +670,7 @@ describe("Live refresh rate", () => {
     display.stop();
   });
 
-  it("draws a change that fell due while the frame was being drawn at once", () => {
-    const clock = fakeClock();
-    const target = new Console({ width: 20, height: 5, colorSystem: null, forceTerminal: true, file: { write: () => {} } });
-    const times: number[] = [];
-    // A frame that changes 0.02 s after it is drawn and costs 0.025 s to draw.
-    const display = new Live(
-      framed((t) => {
-        times.push(t);
-        clock.elapse(0.025);
-        return { render: () => [new Segment("x", new Style({ validity: { validFrom: t, validUntil: t + 0.02 } }))] };
-      }),
-      { console: target, clock, refreshPerSecond: 4 },
-    );
-    display.start();
-    clock.advance(0.4);
-    // The first frame at the rate; from then on each frame as soon as the one before is drawn, never a rate interval apart.
-    expect(times[0]).toBe(0.25);
-    expect(times.length).toBeGreaterThan(5);
-    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeCloseTo(0.025, 9);
-    display.stop();
-  });
-
-  it("wakes for a change that comes before the rate's next frame, then returns to the rate", () => {
+  it("keeps polling at its configured cadence across a reported change", () => {
     const clock = fakeClock();
     const target = new Console({ width: 20, height: 5, colorSystem: null, forceTerminal: true, file: { write: () => {} } });
     const times: number[] = [];
@@ -714,7 +685,7 @@ describe("Live refresh rate", () => {
     );
     display.start();
     clock.advance(4);
-    expect(times).toEqual([1, 1.3, 2.3, 3.3]);
+    expect(times).toEqual([1, 2, 3, 4]);
     display.stop();
   });
 });
@@ -866,29 +837,14 @@ describe("Live on a timeline", () => {
     expect(drawn.at(-1)!.t).toBe(6);
   });
 
-  it.each([1, 60])("at %s fps, draws a held view's switch at the clock moment the timeline reaches it", (perSecond) => {
-    const clock = fakeClock();
-    const { display, drawn } = playing(switching(), perSecond, clock, Timeline.play(0, 2));
-    display.start();
-    clock.advance(3);
-    display.stop();
-    // The switch at 3 is host 1.5: drawn there, and nothing before it shows B.
-    const first = drawn.findIndex(({ text }) => text === "B");
-    expect(drawn[first]!.t).toBeCloseTo(3, 9);
-    expect(drawn.slice(0, first).every(({ text }) => text === "A")).toBe(true);
-  });
-
-  // An animation is a renderable, and a renderable view may read state the
-  // Live cannot see, so the auto-refresh polls it at the rate; a switch
-  // between two ticks is still drawn when it falls due.
-  it("at 1 fps wakes for a switch between two frames, and polls at the rate once the view holds for good", () => {
+  it("samples the new value on the next poll when a switch falls between frames", () => {
     const clock = fakeClock();
     const { display, drawn } = playing(switching(), 1, clock, Timeline.play(0, 2));
     display.start();
     clock.advance(3);
     expect(clock.timers()).toBe(1);
     display.stop();
-    expect(drawn.map(({ t, text }) => `${text}@${t}`)).toEqual(["A@2", "B@3", "B@5", "B@6"]);
+    expect(drawn.map(({ t, text }) => `${text}@${t}`)).toEqual(["A@2", "B@4", "B@6", "B@6"]);
   });
 
   // A view may read state the Live cannot see, so the auto-refresh polls it
@@ -964,20 +920,13 @@ describe("Live on a timeline", () => {
     display.stop();
   });
 
-  it("run backwards, shows the earlier value from the first moment under the switch, not a frame later", () => {
+  it("samples a sequence backwards at the configured cadence", () => {
     const clock = fakeClock();
     const { display, drawn } = playing(switching(), 1, clock, Timeline.seek(Timeline.play(0, -1), 0, 5.5));
     display.start();
     clock.advance(3);
     display.stop();
-    // The frames at the rate, at 4.5 and 3.5, say B began at the switch; time 3
-    // is host 2.5, sooner than the next tick, and A is drawn the first moment
-    // after it. A frame landing exactly on 3 would be drawn at the rate
-    // instead: there `validFrom(3) === 3`, which the Animation contract reads as moving.
-    const first = drawn.findIndex(({ text }) => text === "A");
-    expect(drawn.slice(0, first).map(({ t }) => t)).toEqual([4.5, 3.5]);
-    expect(drawn[first]!.t).toBeLessThan(3);
-    expect(drawn[first]!.t).toBeCloseTo(3, 9);
+    expect(drawn.map(({ t, text }) => `${text}@${t}`)).toEqual(["B@4.5", "B@3.5", "A@2.5", "A@2.5"]);
   });
 
   // A renderable mutated in place may change without saying so: pausing the

@@ -92,6 +92,7 @@ describe("rich-dash", () => {
     random.mockReturnValue(0);
     await later();
     clock.advance(3);
+    await later();
     const elapsed = [...host.output().replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").matchAll(/\d+:\d\d:\d\d/g)].map(([face]) => face);
     expect(elapsed.at(-1)).toBe("0:00:03");
 

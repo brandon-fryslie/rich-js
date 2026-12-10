@@ -1,8 +1,7 @@
 /**
  * Contract of `TextInput`'s caret blink: on the time the frame is drawn for
  * (`RenderOptions.frame`), restarted by the last key the field heard
- * (`WidgetKeyEvent.time`), and saying when it next flips so a host paints then and
- * not between.
+ * (`WidgetKeyEvent.time`), and sampled when the host requests a frame.
  *
  * The drawn caret is what a painter that cannot show the terminal's cursor
  * gets (`text-input-hardware-caret.test.ts` is the one that can).
@@ -29,6 +28,11 @@ import { fakeClock, type FakeClock } from "../core/fake-clock.js";
 const CARET = new Style({ reverse: true });
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function refresh(app: WidgetApp): Promise<void> {
+  app.refresh();
+  await tick();
+}
 
 interface Running {
   readonly app: WidgetApp;
@@ -75,54 +79,61 @@ describe("TextInput caret blink", () => {
   it.each([
     ["one tick a second", 1],
     ["sixty ticks a second", 1 / 60],
-  ])("is lit then dark on a half-second beat, sampled at %s", (_, step) => {
+  ])("is lit then dark on a half-second beat, sampled at %s", async (_, step) => {
     const { clock, lit, app } = start();
     // Half a sixtieth off the flips, so no sample sits on one at either rate.
     const offset = 1 / 120;
     clock.advance(offset);
     for (let t = offset; t < 4; t += step) {
+      await refresh(app);
       expect(lit(), `at ${t.toFixed(3)}s`).toBe(litAt(t));
       clock.advance(step);
     }
     app.stop();
   });
 
-  it.each([1, 1 / 60, 1 / 7])("paints once a flip whatever the hand moving the clock steps by (%s s)", (step) => {
+  it("a focused caret leaves the display idle as time advances", () => {
     const { clock, paints, app } = start();
     const first = paints();
-    for (let moved = 0; moved < 3 - 1e-9; moved += step) clock.advance(step);
-    // Flips at 0.5, 1, 1.5, 2, 2.5 and 3.
-    expect(paints() - first).toBe(6);
+    clock.advance(3);
+    expect(paints()).toBe(first);
+    expect(clock.timers()).toBe(0);
     app.stop();
   });
 
-  it("draws the same frame for the same time, at either rate", () => {
-    const sampled = (step: number): string[] => {
+  it("draws the same frame for the same time, at either rate", async () => {
+    const sampled = async (step: number): Promise<string[]> => {
       const { clock, app } = start();
       const frames: string[] = [];
+      clock.advance(1 / 120);
       for (let i = 0; i < 4; i++) {
         clock.advance(step === 1 ? 1 : 0);
         for (let k = 0; step !== 1 && k < 60; k++) clock.advance(step);
+        await refresh(app);
         frames.push(app.frame.map((line) => line.map((s) => `${s.text}${s.style?.reverse === true ? "*" : ""}`).join("")).join("\n"));
       }
       app.stop();
       return frames;
     };
-    expect(sampled(1 / 60)).toEqual(sampled(1));
+    expect(await sampled(1 / 60)).toEqual(await sampled(1));
   });
 
   it("is solid right after a key, the blink restarting from it", async () => {
     const { app, host, clock, lit } = start();
     clock.advance(0.7);
+    await refresh(app);
     expect(lit()).toBe(false);
     host.type("a");
     await tick();
     expect(lit()).toBe(true);
     clock.advance(0.45);
+    await refresh(app);
     expect(lit()).toBe(true);
     clock.advance(0.1);
+    await refresh(app);
     expect(lit()).toBe(false);
     clock.advance(0.5);
+    await refresh(app);
     expect(lit()).toBe(true);
     app.stop();
   });
@@ -130,6 +141,7 @@ describe("TextInput caret blink", () => {
   it("is not restarted, or repainted, by a key the field passes on", async () => {
     const { app, host, clock, lit, paints } = start();
     clock.advance(0.7);
+    await refresh(app);
     const before = paints();
     host.type("\x07"); // Ctrl+G: no binding in the field
     await tick();
@@ -141,6 +153,7 @@ describe("TextInput caret blink", () => {
   it("is solid right after a click places the cursor", async () => {
     const { app, host, clock, lit } = start();
     clock.advance(0.7);
+    await refresh(app);
     expect(lit()).toBe(false);
     host.type("\x1b[<0;3;1M");
     await tick();
@@ -157,6 +170,7 @@ describe("TextInput caret blink", () => {
     void app.run();
     const litIn = (row: number): boolean => app.frame[row]!.some((s) => s.style?.reverse === true);
     clock.advance(0.7);
+    await refresh(app);
     expect(litIn(0)).toBe(false);
     host.type("\t");
     await tick();
@@ -172,8 +186,10 @@ describe("TextInput caret blink", () => {
     host.type("a");
     await tick();
     clock.advance(0.2);
+    await refresh(app);
     expect(lit()).toBe(true);
     clock.advance(0.4);
+    await refresh(app);
     expect(lit()).toBe(false);
     app.stop();
   });
@@ -181,6 +197,7 @@ describe("TextInput caret blink", () => {
   it("holds still on a paused timeline, and leaves nothing waiting", async () => {
     const { app, clock, lit, paints } = start();
     clock.advance(0.6);
+    await refresh(app);
     expect(lit()).toBe(false);
     app.timeline = Timeline.pause(app.timeline, clock.now());
     await tick();
@@ -192,7 +209,7 @@ describe("TextInput caret blink", () => {
     app.stop();
   });
 
-  it("is solid under reduced motion, and wakes nothing", () => {
+  it("is solid under reduced motion while the app is idle", () => {
     const { app, clock, lit, paints } = start({ reducedMotion: true });
     const first = paints();
     expect(clock.timers()).toBe(0);
@@ -212,7 +229,7 @@ describe("TextInput caret blink", () => {
     app.stop();
   });
 
-  it("is not drawn, and wakes nothing, while the field is unfocused", () => {
+  it("a requested frame draws no caret while the field is unfocused", () => {
     const { app, clock, lit } = start({ focused: false });
     expect(lit()).toBe(false);
     expect(clock.timers()).toBe(0);
@@ -222,10 +239,12 @@ describe("TextInput caret blink", () => {
   it("blinks on the timeline in a renderable view too, so a pause holds it", async () => {
     const { app, clock, lit } = start({ view: "renderable" });
     clock.advance(0.6);
+    await refresh(app);
     expect(lit()).toBe(false);
     app.timeline = Timeline.pause(app.timeline, clock.now());
     await tick();
     clock.advance(0.5);
+    await refresh(app);
     expect(lit()).toBe(false);
     app.stop();
   });

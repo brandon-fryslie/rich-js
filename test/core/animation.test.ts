@@ -288,7 +288,7 @@ describe("Animation.repeat", () => {
     }
   });
 
-  it("run backwards on a timeline, wakes its host where the turn began", () => {
+  it("run backwards on a timeline, reports when the previous turn begins", () => {
     const repeated = turns(2);
     // At animation time 5 at host 0, running back a second a second: turn 2 until host 1.
     const backwards = Timeline.run(Timeline.seek(Timeline.play(0, -1), 0, 5), repeated);

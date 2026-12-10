@@ -47,6 +47,7 @@ import {
   SOLARIZED_LIGHT,
   ATOM_ONE_DARK,
   ColorDepth,
+  frameRate,
   type TerminalTheme,
 } from "@promptctl/rich-js";
 import {
@@ -673,13 +674,8 @@ const GLYPHS_TMPL =
 `{{- $muted := "dim" -}}
 {{ "deploying " | glyphs "typewriter" .since | bold }}{{ "watching " | glyphs "wave" 0 | style $muted }}{{ "resolved" | glyphs "scramble" .since | style $muted }}`;
 
-// Every four seconds the motion starts again: a moment computed from the
-// frame's time, so it says when it next changes, as the functions do.
-const cycle = (): { since: number } => {
-  const since = Math.floor(drawnIn.time / 4) * 4;
-  drawnIn.onValidity?.({ validFrom: since, validUntil: since + 4 });
-  return { since };
-};
+// Every four seconds the motion starts again, sampled at the requested frame time.
+const cycle = (): { since: number } => ({ since: Math.floor(drawnIn.time / 4) * 4 });
 
 const secMotion = makeSection("Motion — tween, loop and glyphs, from a moment the template names", [
   makeDemoRow("a tween, read through a ramp", TWEEN_TMPL, animatedEngine, cycle),
@@ -730,12 +726,12 @@ export function runDemo(host: TerminalHost): DemoHandle {
   // The section on show is the one the state names; its inputs are the only
   // ones on the frame, so they are the only ones focus moves among, and
   // switching sections moves focus to the new section's first.
+  const playbackRate = frameRate(30);
+  const sectionRate = () => ([secFrames, secMotion].includes(SECTIONS[state.sectionIdx]!) ? playbackRate : undefined);
   const app = new WidgetApp({
     host,
     surface: "alternate",
-    // The frames and motion sections say when what they draw changes, so the
-    // app paints them while they move and every other section when a key
-    // changes it.
+    rate: sectionRate(),
     view: () => new Group(appTitleItem, navHintItem, headerSpacer, SECTIONS[state.sectionIdx]!.view),
   });
 
@@ -750,8 +746,11 @@ export function runDemo(host: TerminalHost): DemoHandle {
   // the focused widget from also reacting to the same press.
   app.onKey((event) => {
     const n = SECTIONS.length;
-    if (event.key === "pageup")        { state.prev(n); event.stop(); }
-    else if (event.key === "pagedown") { state.next(n); event.stop(); }
+    if (event.key === "pageup") state.prev(n);
+    else if (event.key === "pagedown") state.next(n);
+    else return;
+    app.rate = sectionRate();
+    event.stop();
   }, { priority: "high" });
 
   return { stop: () => app.stop(), done: app.run() };

@@ -26,7 +26,7 @@ import {
   type Behavior,
 } from "../../src/index.js";
 import { measure, render } from "../../src/core/protocol.js";
-import { drawView } from "../../src/core/view.js";
+import { readFrameValidity } from "./in-frame.js";
 import type { ValidityInterval } from "../../src/core/style.js";
 import { CATPPUCCIN_MOCHA } from "../../src/themes/terminalThemes.js";
 import { inFrame } from "./in-frame.js";
@@ -88,7 +88,7 @@ describe("an effect held still at the output lets the host sleep, wherever it is
 
   it("a whole frame on a timeline says so to the host", () => {
     const view = Timeline.run(Timeline.play(0), color());
-    const { validUntil } = drawView(view, { now: 1, timeline: Timeline.play(0), epoch: 0 }, {}, reduced, (drawn, options) => [[...render(drawn, options)]]);
+    const { validUntil } = readFrameValidity(view, { now: 1, timeline: Timeline.play(0) }, {}, reduced, (drawn, options) => [[...render(drawn, options)]]);
     expect(validUntil).toBe(NEVER);
   });
 

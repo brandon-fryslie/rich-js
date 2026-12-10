@@ -138,12 +138,12 @@ export class WidgetApp implements FrameSource, FrameHost {
     this.app.timeline = timeline;
   }
 
-  /** How often the app paints while what it shows moves; setting it goes on at the new rate from the next frame, as `App.rate` does. */
+  /** The playback rate. Set it to request frames, or set undefined to stop periodic requests. */
   get rate(): FrameRate {
     return this.app.rate;
   }
 
-  set rate(rate: FrameRate) {
+  set rate(rate: FrameRate | undefined) {
     this.app.rate = rate;
   }
 

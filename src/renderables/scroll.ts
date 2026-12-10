@@ -85,7 +85,7 @@ export interface MarqueeOptions {
  * and the slot is as tall as the content, so every row of it crosses.
  *
  * It changes only on a step's boundary, whatever the content's width, so a
- * host sleeps between steps. Step 0 shows the content from its first column;
+ * sampled output holds between steps. Step 0 shows the content from its first column;
  * reduced, it holds there, the start in view.
  */
 export function marquee(content: Renderable, options: MarqueeOptions): Animation<Renderable> {

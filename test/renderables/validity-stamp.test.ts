@@ -9,7 +9,8 @@ import { Style } from "../../src/core/style.js";
 import { Segment } from "../../src/core/segment.js";
 import { RichText } from "../../src/core/text.js";
 import { Timeline } from "../../src/core/timeline.js";
-import { drawView, hostView } from "../../src/core/view.js";
+import { hostView } from "../../src/core/view.js";
+import { readFrameValidity } from "./in-frame.js";
 import { crossfade } from "../../src/renderables/change.js";
 import { dissolveOut, fadeIn, sampleAndHold } from "../../src/renderables/effects.js";
 import { drawnAt, inFrame } from "./in-frame.js";
@@ -17,10 +18,8 @@ import { Group } from "../../src/renderables/group.js";
 import { lifecycle, throughColors } from "../../src/renderables/lifecycle.js";
 import { Spinner } from "../../src/renderables/spinner.js";
 
-// [LAW:behavior-not-structure] What is asserted is what a host reads: the
-// moment a drawn frame says it next changes, on the host's clock — and that a
-// frame with no cells takes no row. Each wake is pinned exactly, so a
-// spurious early wake fails as surely as a late one.
+// [LAW:behavior-not-structure] Read the intervals provided to a caller
+// sampling the render protocol, and verify that empty frames take no rows.
 
 const OPTIONS: RenderOptions = { maxWidth: 40, colorSystem: ColorDepth.TRUECOLOR };
 const curve = { seconds: 2, ease: EASES.linear, swing: 1 };
@@ -28,8 +27,8 @@ const draw = (renderable: Renderable): Segment[] => [...render(renderable, OPTIO
 const lines = (renderable: Renderable): Segment[][] => Segment.splitLines(draw(renderable));
 const bytes = (segments: Segment[]): string => segmentsToString(segments, { colorSystem: ColorDepth.TRUECOLOR, hyperlinks: true, underlines: ALL_UNDERLINES, isTerminal: false, reducedMotion: false, textOrder: "plain" });
 /** What a renderable drawing what `view` makes for its frame's time, drawn at host time `t` on a playing timeline, says. */
-const wakes = (view: (t: number) => Renderable, t: number): number =>
-  drawView({ render: (options) => render(view(options.frame!.time), options) }, { now: t, epoch: 0, timeline: Timeline.play(0) }, {}, OPTIONS, (renderable, options) =>
+const validityUntil = (view: (t: number) => Renderable, t: number): number =>
+  readFrameValidity({ render: (options) => render(view(options.frame!.time), options) }, { now: t, timeline: Timeline.play(0) }, {}, OPTIONS, (renderable, options) =>
     Segment.splitLines([...render(renderable, options)]),
   ).validUntil;
 
@@ -37,7 +36,7 @@ describe("a frame hands what it draws the time it is drawn for", () => {
   // What a renderable drawing at the frame's time would read, captured as it draws.
   const handed = (view: Parameters<typeof hostView>[0], timeline: Timeline, host: number): number | undefined => {
     let seen: number | undefined;
-    drawView(hostView(view), { now: host, epoch: 0, timeline }, {}, OPTIONS, (renderable, options) => {
+    readFrameValidity(hostView(view), { now: host, timeline }, {}, OPTIONS, (renderable, options) => {
       seen = options.frame?.time;
       return lines(renderable);
     });
@@ -60,18 +59,18 @@ describe("a frame says when it changes on the host's clock", () => {
     const view = (t: number) => inFrame(Timeline.run(paused, moving), t);
     for (const t of [1, 1.5, 30]) {
       expect(Segment.validUntil(draw(view(t)))).toBe(Number.POSITIVE_INFINITY);
-      expect(wakes(view, t)).toBe(Number.POSITIVE_INFINITY);
+      expect(validityUntil(view, t)).toBe(Number.POSITIVE_INFINITY);
     }
   });
 
-  it("a lifecycle arriving through a stepped fade wakes on the steps, on the host's clock", () => {
+  it("a stepped lifecycle reports its validity through the mapped time", () => {
     const steps = stepSequence([0.25]);
     const life = lifecycle(new RichText("a line", { style: "cyan" }), { enter: throughColors(sampleAndHold(fadeIn(curve, 0), steps)), exit: throughColors(dissolveOut(curve, 0)), key: "line" }, 5);
     // The first host moment the time since entering reaches the step's edge.
     const edge = (local: number) => firstReaching(5 + local, (x) => x - 5 >= local);
     expect(Segment.validUntil(draw(inFrame(life, 5.1)))).toBe(edge(0.25));
     expect(Segment.validUntil(draw(inFrame(life, 5.3)))).toBe(edge(0.5));
-    expect(wakes((t) => inFrame(life, t), 5.1)).toBe(edge(0.25));
+    expect(validityUntil((t) => inFrame(life, t), 5.1)).toBe(edge(0.25));
     // Played at twice the rate, the steps come twice as often on the host's clock.
     const fast = Timeline.run(Timeline.play(0, 2), life);
     const said = Segment.validUntil(draw(inFrame(fast, 2.55)));
@@ -115,7 +114,7 @@ describe("a frame says when it changes on the host's clock", () => {
   it("a frame with no cells still says when it changes after the row before it is cropped", () => {
     const empty: Animation<Renderable> = Animation.of({ at: () => new Group(), validUntil: () => 3, validFrom: () => Number.NEGATIVE_INFINITY, reduced: () => Animation.constant<Renderable>(new Group()) });
     const wide = new RichText("x".repeat(30), { noWrap: true, overflow: "crop" });
-    const cropped = drawView(hostView(new Group(wide, empty)), { now: 0, epoch: 0, timeline: Timeline.play(0) }, {}, OPTIONS, (r, under) =>
+    const cropped = readFrameValidity(hostView(new Group(wide, empty)), { now: 0, timeline: Timeline.play(0) }, {}, OPTIONS, (r, under) =>
       Segment.splitAndCropLines(render(r, under), 5),
     );
     expect(cropped.validUntil).toBe(3);

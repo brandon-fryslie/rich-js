@@ -424,7 +424,7 @@ describe("an exit outside the hand-back's list", () => {
   it("a clock whose cancel throws still releases raw mode, stops the host and rejects run with it", async () => {
     const base = scriptedHost();
     const failed = new Error("cancel");
-    const app = new App({ host: base, surface: "alternate", clock: cancelThrows(fakeClock(0), failed), view: moving });
+    const app = new App({ host: base, surface: "alternate", clock: cancelThrows(fakeClock(0), failed), rate: frameRate(30), view: moving });
     const done = app.run();
     app.stop();
     await expect(done).rejects.toBe(failed);
@@ -432,11 +432,11 @@ describe("an exit outside the hand-back's list", () => {
     expect(base.started()).toBe(false);
   });
 
-  it("a clock that refuses the first frame's timer ends the app with that error", async () => {
+  it("a clock that refuses a requested playback timer ends the app with that error", async () => {
     const base = scriptedHost();
     const failed = new Error("no timers");
     const clock: Clock = { ...fakeClock(0), every: () => { throw failed; } };
-    const app = new App({ host: base, surface: "alternate", clock, view: moving });
+    const app = new App({ host: base, surface: "alternate", clock, rate: frameRate(30), view: moving });
     await expect(app.run()).rejects.toBe(failed);
     expect(base.raw()).toBe(false);
     expect(base.started()).toBe(false);

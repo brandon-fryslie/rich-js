@@ -1,15 +1,6 @@
-/**
- * A Viewport scrolled past an effect carries none of its frames' validity intervals to the frame.
- *
- * An effect changes how cells look, never which exist, so its next change is
- * seen only on its own cells: cropped away with them, it wakes no host. A
- * switch of what an animation shows may move the rows that do show, so it
- * still reaches the frame from wherever it was cropped. Each case is drawn as
- * a host draws it (`drawnAt`), at one frame a second and sixty.
- */
+/** A Viewport keeps validity metadata only for the effect cells it draws. */
 
 import { describe, expect, it } from "vitest";
-import { Animation } from "../../src/core/animation.js";
 import { ColorDepth } from "../../src/core/color.js";
 import type { Renderable, RenderOptions } from "../../src/core/protocol.js";
 import { RichText } from "../../src/core/text.js";
@@ -32,7 +23,7 @@ const still = (label: string): Renderable => new RichText(label);
 const tall = (n: number): Renderable => new Group(...Array.from({ length: n }, (_, i) => still(`row ${i}`)), blinking());
 
 describe("a crop drops the validity intervals of the looks it drops", () => {
-  it("a blink scrolled out of a Viewport sleeps; scrolled into it, wakes at its next half second", () => {
+  it("a blink carries its next half second only in view", () => {
     const viewport = new Viewport({ rows: 2 });
     const view = viewport.showing(tall(5));
     for (const t of TIMES) {
@@ -43,19 +34,5 @@ describe("a crop drops the validity intervals of the looks it drops", () => {
     for (const t of TIMES) {
       expect(drawnAt(view, t, OPTIONS).validUntil).toBe(Math.floor(t * 2 + 1) / 2);
     }
-  });
-
-  it("a switch of what shows still wakes the frame from out of view, since it may move the rows in view", () => {
-    const switching = Animation.of({
-      at: (t: number) => (t < 5 ? still("one") : new Group(still("one"), still("two"))),
-      validUntil: (t: number) => (t < 5 ? 5 : NEVER),
-      validFrom: (t: number) => (t < 5 ? Number.NEGATIVE_INFINITY : 5),
-      reduced: () => Animation.constant<Renderable>(still("one")),
-    });
-    const viewport = new Viewport({ rows: 1 });
-    const view = viewport.showing(new Group(switching, still("shown")));
-    viewport.scrollTo(1);
-    drawnAt(view, 0, OPTIONS);
-    for (const t of [0, 1, 1 / 60, 4]) expect(drawnAt(view, t, OPTIONS).validUntil).toBe(5);
   });
 });

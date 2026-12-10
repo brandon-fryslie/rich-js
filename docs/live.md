@@ -135,7 +135,7 @@ console.print(`[bold green]:check_mark: ${jobs.length} jobs done[/]`);
 
 The default refresh rate is 4 times per second. Tune it with `refreshPerSecond` — any positive, finite number, so `0.5` refreshes once every two seconds; anything else throws when the `Live` is constructed. `clock` is what the refresh waits on, `systemClock()` unless you pass a [`Clock`](/app#animating-at-a-frame-rate) of your own.
 
-The rate is how often `Live` draws on its own. A frame whose content says it changes sooner is drawn when it changes: after each frame `Live` reads [when what it drew next changes](/frames#when-the-frame-next-changes) off the frame itself and waits until then or until the rate's next frame, whichever comes first. So a `Live` at four frames a second still draws every frame of a `FrameSequence` held a tenth of a second each, and one showing a [spinner](/frames#spinners) turns it at the spinner's own interval, while a table mutated in place, which says nothing about when it changes, is drawn at the rate alone, and an effect that moves every frame is drawn at the rate and no faster. Or turn auto-refresh off and draw each frame yourself with `refresh()` — or with `update(newRenderable, { refresh: true })`. A frame is drawn only between `start()` and `stop()`; outside them `refresh()` draws nothing, because the screen is no longer `Live`'s:
+`Live` polls at that rate while it is started. Each poll samples the current view, including any animation. Choose a higher rate to see shorter animation steps. For caller-driven rendering, set `autoRefresh: false` and call `refresh()` or `update(newRenderable, { refresh: true })`. A refresh draws only while the display holds the terminal:
 
 ```typescript live
 const counter = new Panel("", { expand: false, borderStyle: "magenta" });
@@ -153,7 +153,7 @@ try {
 
 ## A view drawn for a time
 
-Nothing a `Live` draws reads a clock. Each frame is drawn for one time, in seconds on the `Live`'s clock, and every [animation](/animation) placed in the view, such as a [`Spinner`](/frames#spinners), a [`FrameSequence`](/frames) or an [effect](/effects), draws at that time, its cells saying when it next changes. To show the time itself, such as an elapsed time, map `Animation.time()` to what shows it. The same time draws the same bytes at four frames a second or sixty, and a `Live` on a hand-moved `Clock` draws the frames for that clock's time. A view can also be a function, asked for the renderable once per frame and handed nothing, which builds it from the program's state as it is then:
+Nothing a `Live` draws reads a clock. Each frame is drawn for one time, in seconds on the `Live`'s clock, and every [animation](/animation) placed in the view, such as a [`Spinner`](/frames#spinners), a [`FrameSequence`](/frames) or an [effect](/effects), draws at that time. To show the time itself, such as an elapsed time, map `Animation.time()` to what shows it. The same time draws the same bytes at four frames a second or sixty, and a `Live` on a hand-moved `Clock` draws the frames for that clock's time. A view can also be a function, asked for the renderable once per frame and handed nothing, which builds it from the program's state as it is then:
 
 ```typescript live
 import { Animation, Group, Live, RichText, Spinner } from "@promptctl/rich-js";
@@ -169,7 +169,7 @@ try {
 }
 ```
 
-A renderable passed instead is drawn as it is at each frame, and is never handed a `t`. An [`Animation`](/animation) of a renderable is the third kind of view: it says itself when what it draws changes, so a frame held until a switch is drawn at the switch, between two of the rate's frames. A renderable or a function may also change with state the `Live` cannot see, so the auto-refresh polls them at its rate, as Rich's does. An animation says everything it changes, so a tween is drawn every frame while it moves and not after it arrives. `update()` takes any of the three.
+A renderable passed directly, including an animation of renderables, is drawn at the same requested time. `update()` accepts either a renderable or a function that returns one.
 
 `t` is the time since the `Live` was made, read off its clock through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from then at the clock's pace unless the `timeline` option gives another. Setting `live.timeline` to a paused, sought, reversed or faster one draws one frame for its new time. Paused, every view is drawn at the held time. The auto-refresh still polls it at the rate, since a view may read state the `Live` cannot see, and the state it reads stays current; a placed animation draws its held frame each time.
 

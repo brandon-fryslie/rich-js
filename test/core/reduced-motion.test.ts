@@ -191,7 +191,7 @@ describe("a host under reduced motion", () => {
     }
   });
 
-  it("a view reduced still shows and drops content on time, and wakes for exactly that", () => {
+  it("a view reduced still shows and drops content on time, and reports the layout validity", () => {
     const life = lifecycle(new RichText("toast", { end: "" }), { enter: throughColors(fadeIn(curve, 0)), exit: throughColors(dissolveOut(curve, 0)), key: "toast" }, 2).leave(5);
     expect([1, 3, 6].map((t) => text(drawnAt(life, t, REDUCED)).trim())).toEqual(["", "toast", ""]);
     expect([1, 3, 8].map((t) => drawnAt(life, t, REDUCED).validUntil)).toEqual([2, 5, Number.POSITIVE_INFINITY]);
@@ -210,13 +210,13 @@ describe("a host under reduced motion", () => {
     expect(text(drawn)).toBe(text(drawnAt(builtForTheTime(8.9), 8.9, REDUCED)));
   });
 
-  it("a frame of no cells reduced says nothing, so a host holding it wakes for nothing", () => {
+  it("a reduced empty frame has unbounded validity", () => {
     const empty: Animation<Renderable> = Animation.of({ at: () => new Group(), validUntil: () => 3, validFrom: () => Number.NEGATIVE_INFINITY, reduced: () => Animation.constant<Renderable>(new Group()) });
     expect(drawnAt(empty, 0, REDUCED).validUntil).toBe(Number.POSITIVE_INFINITY);
     expect(drawnAt(empty, 0, FULL).validUntil).toBe(3);
   });
 
-  it.each([1, 60])("an App told once paints an animation view reduced, once and arming nothing, or at its rate beside a clock, every frame the reduced one at %s fps", (perSecond) => {
+  it.each([1, 60])("an App samples reduced motion on demand and during explicit playback at %s fps", (perSecond) => {
     const asked: string[] = [];
     const looping = Animation.continuous((t) => new RichText(`t=${t}`, { end: "" }));
     const view: Animation<Renderable> = Animation.of({
@@ -226,12 +226,12 @@ describe("a host under reduced motion", () => {
       reduced: () => (asked.push("reduced"), looping.reduced()),
     });
     const alone = fakeClock();
-    void new App({ host: scriptedHost(), surface: "alternate", clock: alone, rate: frameRate(perSecond), view, reducedMotion: true }).run();
+    void new App({ host: scriptedHost(), surface: "alternate", clock: alone, view, reducedMotion: true }).run();
     alone.advance(5);
     expect(asked).toEqual(["reduced"]);
     expect(alone.timers()).toBe(0);
 
-    // Beside a clock, which is information and moves reduced, the app paints at its rate.
+    // The application explicitly requests its playback cadence.
     asked.length = 0;
     const clocked = fakeClock();
     const clock = Animation.map(Animation.time(), (t) => new RichText(`${Math.floor(t)}s`));

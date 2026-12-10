@@ -86,7 +86,7 @@ The root renders at the terminal's width, with the terminal's rows as its [heigh
 
 ## Animating at a frame rate
 
-What moves in a view is an [`Animation`](/animation#placing-one) placed in it, and the frame it draws says when it next changes. The app paints at its `rate` while the frame says it moves. It wakes once when the frame says it holds until a moment, however soon that is and whatever the rate. It stops ticking when the frame says it never changes, and paints again only when asked. A stopped or suspended app never ticks. Nothing else decides whether the app ticks, so the view is never handed a time.
+By default, an `App` draws when it starts or resumes, when the terminal resizes, and when the application requests a frame with `refresh()` or changes the timeline. An [animation](/animation#placing-one) draws at the time of each requested frame. To request periodic playback, supply a `rate` when constructing the app or assign `app.rate`.
 
 Every animation is drawn at the frame's time: the app's `clock` read through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from when the app was made at the clock's pace unless the `timeline` option gives another. Setting `app.timeline` paints one frame for the new time, and a paused timeline leaves nothing ticking until it plays again. To show the time itself, map `Animation.time()` to what shows it:
 
@@ -103,9 +103,9 @@ const app = new App({
 });
 ```
 
-`frameRate` takes any positive, finite number of frames a second, so `frameRate(0.5)` paints once every two seconds; anything else throws. The rate is 30 frames a second unless you give one, and `app.rate` reads it and sets it: an animation under way goes on at the new rate from its next frame. Nothing the view draws reads a clock: an [effect](/effects) is drawn at the frame's time, so the same view runs at 30 frames a second and at one every two seconds.
+`frameRate` takes any positive, finite frames-per-second value. For example, `frameRate(0.5)` requests a frame every two seconds. Set `app.rate = undefined` to stop periodic requests. Reading `app.rate` with no rate configured returns the available default of 30 fps. A paused, suspended or stopped app has no playback timer.
 
-`clock` is what the app reads the time from and ticks on. `systemClock()` — the platform's monotonic clock and timers — is the default. Pass your own `Clock` in a test, with a `now()`, an `every(rate, tick)` and an `at(time, tick)` — one tick when the clock reads `time`, which a [`Live`](/live#auto-refresh) waits on until its frame next changes — whose time you move by hand, to count frames with no real timer.
+`clock` provides time and timers. It defaults to the platform's monotonic `systemClock()`. A test can supply a controllable `Clock` with `now()`, `every(rate, tick)` and `at(time, tick)`.
 
 ## Two surfaces
 
@@ -119,7 +119,7 @@ const app = new App({
 
 ## Reduced motion
 
-`reducedMotion: true` paints every animation placed in the view as its `reduced()` form, with its motion taken out, and wakes only when content changes. The time itself is not motion: a clock mapped from `Animation.time()` keeps the time, and the app paints it at its rate. It is the same switch as on a [`Console`](/console#reduced-motion); [Animation](/animation#reduced-motion) says what each kind is reduced to.
+`reducedMotion: true` paints every animation placed in the view as its `reduced()` form, with its motion taken out. The time itself is not motion: a clock mapped from `Animation.time()` keeps the time, and the app paints it at its rate. It is the same switch as on a [`Console`](/console#reduced-motion); [Animation](/animation#reduced-motion) says what each kind is reduced to.
 
 ## Style names and drawing options
 

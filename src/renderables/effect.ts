@@ -504,7 +504,7 @@ export class Recolored implements Renderable, Measurable {
  * never false. Placed, on its own or as a part of any combinator, it says
  * exactly: the frame's drawing told the effect's validity at that time and the
  * output's depth (`Reads`), so at a depth that shows no motion a loop says it
- * never changes there and the host sleeps.
+ * reports no change there.
  */
 export class Effected implements Animation<Renderable> {
   readonly key: string;

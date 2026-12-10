@@ -221,7 +221,7 @@ export interface StyleOptions {
   /**
    * The validity interval the style's cells are in, both ends or neither: a cell saying
    * only when it next changes would claim, by default, that it always was,
-   * and a timeline run backwards past its change would never wake for it.
+   * and a reverse timeline would read the wrong validity interval.
    * [LAW:types-are-the-program] Absent, the cells never change.
    */
   validity?: ValidityInterval;

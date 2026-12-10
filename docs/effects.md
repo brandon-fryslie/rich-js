@@ -229,7 +229,7 @@ To watch a gradient move on a rule and a panel border, run `npm run gradient-eff
 
 `sampleAndHold(effect, stepSequence)` samples any effect once a step: within a step it draws the frame at the step's start, and at each step's start it moves on. A `wheel` given a short curve and sampled once a second becomes a hue walk that turns a step at a time; sampled sixty times a second it still turns once a second, since the step sequence is seconds. At one redraw a second a step shorter than a second is skipped, as a frame is. The frame [next changes](/frames#when-the-frame-next-changes) at a step's start, the first one the sampled effect has moved by: an effect that moves every frame turns the sequence at the end of this step, one whose next step falls two steps on turns it there, and one that is done and says never leaves the sequence saying never.
 
-`sampleAndHold(transition, stepSequence)` steps a transition the same way, its schedule with it: `sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` fades in a quarter of a second at a time and is done at the first step that starts once the fade is, so an element [arriving](/animation#enter-and-exit-an-element-arriving-staying-and-leaving) through it wakes its host on the quarters, not every frame.
+`sampleAndHold(transition, stepSequence)` steps a transition the same way, its schedule with it: `sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` fades in a quarter of a second at a time and is done at the first step that starts once the fade is, so requested frames sample the fade at quarter-second steps.
 
 ```typescript
 import { EASES, EFFECT_CATALOGUE, Effected, RichText, Style, stepSequence, sampleAndHold } from "@promptctl/rich-js";

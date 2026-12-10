@@ -38,7 +38,7 @@
  *
  * Gone is a fact the host reads (`gone(t)`) to drop the element, and from then
  * the lifecycle draws nothing and never changes, so a host still holding it
- * wakes for nothing. Before it entered — asked by a timeline running
+ * reports no change. Before it entered — asked by a timeline running
  * backwards — it draws nothing too, but is not gone.
  */
 
@@ -160,7 +160,7 @@ function doneAt(half: Animation<Renderable>, start: number): number {
 /**
  * `half` over the element, asked where it ends on its own clock, or refused
  * by its `role` and the element's `key` when it never does. [LAW:no-silent-failure]
- * Kept, it would never arrive, or never be gone, and wake the host every frame
+ * Kept, it would never arrive or be gone, and would report continuous motion
  * for good; asked here, the refusal lands where the options were written and
  * not at the first `leave`. A half on a step sequence that never ends is refused by the
  * step sequence instead, where the walk asks it past what its steps resolve.
