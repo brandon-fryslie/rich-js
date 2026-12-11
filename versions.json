@@ -4,15 +4,22 @@
     {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
-      "sha": "08a7e359712beff35e1e1c3af2bdad8243b8b418",
-      "timestamp": "2026-12-11T12:02:35.955Z",
+      "sha": "dbf657a830d9bb390affe9eee0410a8d4092082c",
+      "timestamp": "2026-12-11T12:21:32.327Z",
       "commits": [
         {
-          "sha": "08a7e359712beff35e1e1c3af2bdad8243b8b418",
+          "sha": "dbf657a830d9bb390affe9eee0410a8d4092082c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T11:58:29Z",
-          "message": "Merge 464e5def70304e80ab370edfe54d6b587cd93514 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+          "timestamp": "2026-12-11T12:18:40Z",
+          "message": "Merge 050eed888c024cb89c85ebd10ec8e81c4316a087 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "050eed888c024cb89c85ebd10ec8e81c4316a087",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T05:18:35-07:00",
+          "message": "Exercise docs cache invalidation without rebuilding identical worker fixtures\n"
         },
         {
           "sha": "464e5def70304e80ab370edfe54d6b587cd93514",
