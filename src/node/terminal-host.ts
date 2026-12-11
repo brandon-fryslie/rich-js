@@ -46,8 +46,8 @@ import { formatReport, writeReport } from "./report.js";
  * to `process.stdin` / `process.stdout`.
  */
 interface NodeReadable {
-  on(event: "data", listener: (chunk: Buffer | string) => void): unknown;
-  off(event: "data", listener: (chunk: Buffer | string) => void): unknown;
+  on: (event: "data", listener: (chunk: Uint8Array | string) => void) => unknown;
+  off: (event: "data", listener: (chunk: Uint8Array | string) => void) => unknown;
   setRawMode?(raw: boolean): unknown;
   resume?(): unknown;
   pause?(): unknown;
@@ -62,8 +62,8 @@ interface NodeReadable {
 
 interface NodeWritable {
   write(chunk: string | Uint8Array): unknown;
-  on(event: "resize", listener: () => void): unknown;
-  off(event: "resize", listener: () => void): unknown;
+  on: (event: "resize", listener: () => void) => unknown;
+  off: (event: "resize", listener: () => void) => unknown;
   readonly columns?: number;
   readonly rows?: number;
   readonly isTTY?: boolean;
@@ -80,13 +80,16 @@ interface NodeWritable {
  * suspends it with. Tests pass an `EventEmitter` that records `kill`, because
  * the real one would stop the test runner.
  */
+type ProcessEvent = (typeof ENDINGS)[number] | (typeof TERMINATIONS)[number];
+type ProcessSignal = (typeof TERMINATIONS)[number] | "SIGTSTP";
+
 interface NodeProcess {
   readonly pid: number;
-  on(event: string, listener: () => void): unknown;
-  prependListener(event: string, listener: () => void): unknown;
-  off(event: string, listener: () => void): unknown;
-  listenerCount(event: string): number;
-  kill(pid: number, signal: NodeJS.Signals): unknown;
+  on: (event: ProcessEvent, listener: () => void) => unknown;
+  prependListener: (event: ProcessEvent, listener: () => void) => unknown;
+  off: (event: ProcessEvent, listener: () => void) => unknown;
+  listenerCount: (event: ProcessEvent) => number;
+  kill: (pid: number, signal: ProcessSignal) => unknown;
 }
 
 /**
@@ -100,7 +103,7 @@ interface NodeProcess {
 const ENDINGS = ["exit", "uncaughtExceptionMonitor"] as const;
 
 /** The signals that end a program from outside while it holds the terminal. */
-const TERMINATIONS = ["SIGINT", "SIGTERM", "SIGHUP"] as const satisfies readonly NodeJS.Signals[];
+const TERMINATIONS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 export interface NodeTerminalHostOptions {
   /**
@@ -137,13 +140,13 @@ export class NodeTerminalHost implements TerminalHost {
   readonly inputChunks: InputChunks;
   private readonly dataHandlers = new Set<DataHandler>();
   private readonly resizeHandlers = new Set<ResizeHandler>();
-  private dataListener: ((chunk: Buffer | string) => void) | undefined;
+  private dataListener: ((chunk: Uint8Array | string) => void) | undefined;
   private resizeListener: (() => void) | undefined;
   private rawModeRequested = false;
 
   constructor(options: NodeTerminalHostOptions = {}) {
-    this.stdin = options.stdin ?? (process.stdin as unknown as NodeReadable);
-    this.stdout = options.stdout ?? (process.stdout as unknown as NodeWritable);
+    this.stdin = options.stdin ?? process.stdin;
+    this.stdout = options.stdout ?? process.stdout;
     this.env = options.env ?? process.env;
     this.process = options.process ?? process;
     this.inputChunks = this.stdin.inputChunks ?? "split";
@@ -216,7 +219,7 @@ export class NodeTerminalHost implements TerminalHost {
     // "any subscribers?" instead of from per-call ref-counts scattered
     // through the runtime.
     if (!this.dataListener) {
-      this.dataListener = (chunk: Buffer | string) => {
+      this.dataListener = (chunk: Uint8Array | string) => {
         for (const h of this.dataHandlers) h(chunk);
       };
       this.stdin.on("data", this.dataListener);

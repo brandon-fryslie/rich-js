@@ -126,5 +126,5 @@ function errnoCode(error: unknown): unknown {
 
 /** Write `text` to fd 2 (`writeAll`). */
 export function writeReport(text: string): void {
-  writeAll(Buffer.from(text, "utf8"), (bytes, offset) => writeSync(2, bytes, offset));
+  writeAll(new TextEncoder().encode(text), (bytes, offset) => writeSync(2, bytes, offset));
 }

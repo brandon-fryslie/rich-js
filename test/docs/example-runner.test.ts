@@ -345,7 +345,14 @@ describe("a live block", () => {
   // A file past the entry points, an entry point the worker cannot run, and an entry point by its file.
   it.each(["../src/renderables/panel.js", "@promptctl/rich-js/node/save", "../src/index.js"])("refuses a block importing %s, which the library does not hold", async (specifier) => {
     const deep = `import * as m from "${specifier}";\nconsole.print(Object.keys(m));`;
-    await expect(run(page("# t", fence(deep, "ts live")))).rejects.toThrow(`fixture.md:3: a live example cannot import ${specifier}; it may import`);
+    await expect(run(page("# t", fence(deep, "ts live")))).rejects.toThrow(`fixture.md:3: a live example cannot import ${specifier};`);
+  });
+
+  it("names the worker diagnostics for an excluded public entry", async () => {
+    const block = 'import * as save from "@promptctl/rich-js/node/save"; console.print(Object.keys(save));';
+    await expect(run(page("# t", fence(block, "ts live")))).rejects.toThrow(
+      /cannot import @promptctl\/rich-js\/node\/save[\s\S]*src\/node\/save.ts:\d+:\d+:.*writeFileSync/,
+    );
   });
 
   it("runs a block reading import.meta.hot, which the card gives each file", async () => {

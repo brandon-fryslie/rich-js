@@ -45,6 +45,7 @@ import path from "node:path";
 import { ENTRY_BY_SPECIFIER, MAIN_BARREL, PACKAGE_MANIFEST, REPO_ROOT, listTypeScriptFiles, loadCompilerOptions } from "../../scripts/repo-facts.js";
 import { resolveAlias } from "../../scripts/resolve-alias.js";
 import { tscTransform } from "../../scripts/tsc-transform.js";
+import { WORKER_BUILTINS, workerEntryDiagnostics } from "./live-entries.js";
 import { EXAMPLE_TERMINAL, STATIC_RUN_LIMIT_MS } from "./example-terminal.js";
 import { drawOutput, undrawnEscape } from "./example-fragments.js";
 import { PLAIN_CARD, oneFile, programFiles, type CardData, type CardProgram } from "./example-card.js";
@@ -164,9 +165,6 @@ export class ExampleCompiler {
   }
 }
 
-/** What a program's `node:readline` is under the simulated process, so `nodeAsk` reads from its terminal. */
-const READLINE_STAND_IN = path.join(REPO_ROOT, "docs", ".vitepress", "node-readline.ts");
-
 /**
  * `source` as the one self-contained script `runInTerminal` takes: every
  * import inlined, this package's entry points resolved to `src/`, and every
@@ -184,7 +182,7 @@ export function bundleExample(source: string): Promise<string> {
  * (`iife`). A module `onLibrary` is a program for the live library to run
  * (`libraryImport`).
  */
-type BundleShape = { readonly format: "es"; readonly onLibrary?: boolean } | { readonly format: "iife"; readonly name: string };
+type BundleShape = { readonly format: "es"; readonly onLibrary?: LiveLibrary } | { readonly format: "iife"; readonly name: string };
 
 /**
  * What a bundle starts from: `source`, bundled as though it were the file
@@ -205,40 +203,6 @@ const generated = (source: string): Entry => ({ file: PROGRAM_FILE, source });
 /** A specifier naming a package, not a file. */
 const isPackage = (id: string): boolean => !id.startsWith(".") && !path.isAbsolute(id);
 
-/**
- * What a live block may import: every entry point of this package but the two
- * that need a part of Node the worker has no stand-in for (`node:fs` for
- * `save`, the process's crash hooks for `traceback`), named by source file so
- * the package's name stays in `package.json`, and the optional peers the entry
- * points import, which package.json's `peerDependencies` names.
- */
-const NO_STAND_IN: ReadonlySet<string> = entryFiles(["src/node/save.ts", "src/node/traceback.ts"]);
-
-/**
- * `files`, each the source file of an entry point. [LAW:no-silent-failure] One
- * that no `package.json` export resolves to would exempt nothing, and the
- * entry it meant to name would rejoin the live library unnoticed, so it is
- * refused when this module loads.
- */
-function entryFiles(files: readonly string[]): ReadonlySet<string> {
-  const entries = new Set(ENTRY_BY_SPECIFIER.values());
-  const stale = files.filter((file) => !entries.has(file));
-  if (stale.length > 0) {
-    throw new Error(`example-runner: NO_STAND_IN names ${stale.join(", ")}, which no package.json export resolves to`);
-  }
-  return new Set(files);
-}
-
-/** The entry points the live library holds, each by the file under `src/` it is. */
-const SPECIFIER_BY_ENTRY: ReadonlyMap<string, string> = new Map(
-  [...ENTRY_BY_SPECIFIER].filter(([, file]) => !NO_STAND_IN.has(file)).map(([specifier, file]) => [path.join(REPO_ROOT, file), specifier]),
-);
-
-const LIVE_LIBRARY_PACKAGES: readonly string[] = [
-  ...SPECIFIER_BY_ENTRY.values(),
-  ...Object.keys(PACKAGE_MANIFEST.peerDependencies ?? {}),
-].sort();
-
 const SRC_ROOT = path.join(REPO_ROOT, "src") + path.sep;
 
 /**
@@ -258,6 +222,7 @@ async function libraryImport<Resolved extends { readonly id: string }>(
   id: string,
   importer: string | undefined,
   resolve: () => Promise<Resolved | null>,
+  library: LiveLibrary,
 ): Promise<Resolved | { readonly id: string; readonly external: true } | null> {
   if (isPackage(id)) return { id, external: true };
   // Only an entry is imported by nothing, and an entry is no import.
@@ -265,12 +230,12 @@ async function libraryImport<Resolved extends { readonly id: string }>(
   // Unresolved, it is the build's own error, which names the import.
   const resolved = await resolve();
   if (resolved === null) return null;
-  const specifier = SPECIFIER_BY_ENTRY.get(resolved.id);
+  const specifier = library.specifierByFile.get(resolved.id);
   if (specifier !== undefined) return { id: specifier, external: true };
   if (resolved.id.startsWith(SRC_ROOT)) {
     throw new Error(
       `${path.relative(REPO_ROOT, importer)} imports ${path.relative(REPO_ROOT, resolved.id)}, which the live library does not hold; ` +
-        `a live program reaches the library only through ${[...SPECIFIER_BY_ENTRY.keys()].map((file) => path.relative(REPO_ROOT, file)).join(", ")}`,
+        `a live program reaches the library only through ${[...library.specifierByFile.keys()].map((file) => path.relative(REPO_ROOT, file)).join(", ")}`,
     );
   }
   return resolved;
@@ -311,7 +276,7 @@ async function bundle(entry: Entry, shape: BundleShape): Promise<Bundled> {
 }
 
 async function bundleOnce(entry: Entry, shape: BundleShape): Promise<Bundled> {
-  const onLibrary = shape.format === "es" && shape.onLibrary === true;
+  const onLibrary = shape.format === "es" ? shape.onLibrary : undefined;
   const result = await build({
     configFile: false,
     logLevel: "silent",
@@ -324,11 +289,10 @@ async function bundleOnce(entry: Entry, shape: BundleShape): Promise<Bundled> {
         name: "rich-docs-example-entry",
         enforce: "pre",
         resolveId(id, importer) {
-          return id === entry.file ? id
-            : onLibrary ? libraryImport(id, importer, () => this.resolve(id, importer, { skipSelf: true }))
-            : id === "node:readline" ? READLINE_STAND_IN
-            : ENTRY_BY_SPECIFIER.has(id) ? path.join(REPO_ROOT, ENTRY_BY_SPECIFIER.get(id)!)
-            : null;
+          if (id === entry.file) return id;
+          if (onLibrary !== undefined) return libraryImport(id, importer, () => this.resolve(id, importer, { skipSelf: true }), onLibrary);
+          const published = ENTRY_BY_SPECIFIER.get(id);
+          return WORKER_BUILTINS.get(id) ?? (published === undefined ? null : path.join(REPO_ROOT, published));
         },
         load: (id) => (id === entry.file ? entry.source : null),
       },
@@ -460,7 +424,7 @@ function stoppedAt(page: string, context: ExampleContext | null, chain: readonly
 
 /**
  * The library every live program runs on: each package in
- * `LIVE_LIBRARY_PACKAGES`, all its exports, bundled as one script that
+ * its import surface, all its exports, bundled as one script that
  * declares `LIBRARY_BINDING`, keyed by specifier. There is one for the site,
  * so a reader downloads it once however many live examples they open, and a
  * package the entry points share (mobx under widgets) is one instance however
@@ -473,6 +437,9 @@ function stoppedAt(page: string, context: ExampleContext | null, chain: readonly
  * function. A shared module would read the worker's global `process` instead.
  */
 export interface LiveLibrary {
+  readonly packages: readonly string[];
+  readonly specifierByFile: ReadonlyMap<string, string>;
+  readonly diagnostics: ReadonlyMap<string, readonly string[]>;
   readonly id: string;
   readonly script: string;
 }
@@ -604,14 +571,18 @@ export function liveLibraryOnce(): LibrarySource {
 }
 
 async function bundleLiveLibrary(): Promise<LiveLibrary> {
+  const diagnostics = new Map([...(await workerEntryDiagnostics())].filter(([, errors]) => errors.length > 0));
+  const admitted = [...ENTRY_BY_SPECIFIER].filter(([id]) => !diagnostics.has(id));
+  const specifierByFile = new Map(admitted.map(([id, file]) => [path.join(REPO_ROOT, file), id]));
+  const packages = [...admitted.map(([id]) => id), ...Object.keys(PACKAGE_MANIFEST.peerDependencies ?? {})].sort();
   const entry = [
-    ...LIVE_LIBRARY_PACKAGES.map((specifier, i) => `import * as m${i} from ${JSON.stringify(specifier)};`),
-    `export default { ${LIVE_LIBRARY_PACKAGES.map((specifier, i) => `${JSON.stringify(specifier)}: m${i}`).join(", ")} };`,
+    ...packages.map((specifier, i) => `import * as m${i} from ${JSON.stringify(specifier)};`),
+    `export default { ${packages.map((specifier, i) => `${JSON.stringify(specifier)}: m${i}`).join(", ")} };`,
   ].join("\n");
   const { code: script } = await bundle(generated(entry), { format: "iife", name: LIBRARY_BINDING }).catch((error: unknown) => {
     throw new Error(`the live examples' library did not bundle: ${String(error)}`, { cause: error });
   });
-  return { id: hash(script), script };
+  return { id: hash(script), script, packages, specifierByFile, diagnostics };
 }
 
 /** Whether `node` is an `import()` or `import.meta`, which a bundled program, run as a function body, cannot evaluate. */
@@ -627,9 +598,13 @@ const isModuleOnly = (node: ts.Node): boolean =>
  * [LAW:single-enforcer] A bundled live program (`bundleOnLibrary`) and a
  * program the browser compiles (`refuseUnrunnable`) are both held to it here.
  */
-export function refuseOffLibrary(at: string, specifier: string, clause: ts.ImportClause | undefined): void {
-  if (!LIVE_LIBRARY_PACKAGES.includes(specifier)) {
-    throw new Error(`${at}: a live example cannot import ${specifier}; it may import ${LIVE_LIBRARY_PACKAGES.join(", ")}`);
+function refuseOffLibrary(at: string, specifier: string, clause: ts.ImportClause | undefined, library: LiveLibrary): void {
+  if (!library.packages.includes(specifier)) {
+    const diagnostics = library.diagnostics.get(specifier);
+    const reason = diagnostics === undefined
+      ? `it may import ${library.packages.join(", ")}`
+      : `the worker check reported:\n${diagnostics.join("\n")}`;
+    throw new Error(`${at}: a live example cannot import ${specifier}; ${reason}`);
   }
   if (clause?.name !== undefined) throw new Error(`${at}: ${specifier} is imported by default, which the live library does not carry`);
 }
@@ -644,16 +619,16 @@ export function refuseOffLibrary(at: string, specifier: string, clause: ts.Impor
  * dropped the rest. A default import is read off the source, which is where it
  * says so. `at` names where a file of the program is written.
  */
-export function refuseUnrunnable(at: (file: string) => string, opens: string, program: CardProgram, library: string): void {
+export function refuseUnrunnable(at: (file: string) => string, opens: string, program: CardProgram, library: LiveLibrary): void {
   const files = programFiles(program);
-  const compiled = playgroundProgram(files, library);
+  const compiled = playgroundProgram(files, library.script);
   if (compiled.kind === "refused") {
     throw new Error(`${at(compiled.at.file)}: ${opens}, which the browser cannot run: ${compiled.report}\n${files.map((file) => file.source).join("\n")}`);
   }
   const names = new Set(files.map((file) => file.name));
   // [LAW:single-enforcer] One rule for a specifier however it is imported: a relative one is one of the program's files, any other one the live library holds.
   const refuseSpecifier = (name: string, specifier: string, clause: ts.ImportClause | undefined): void => {
-    if (!specifier.startsWith(".")) refuseOffLibrary(at(name), specifier, clause);
+    if (!specifier.startsWith(".")) refuseOffLibrary(at(name), specifier, clause, library);
     else if (!names.has(fileOf(specifier, name))) throw new Error(`${at(name)}: a live example cannot import ${specifier}; it may import its own files, ${[...names].join(", ")}`);
   };
   for (const { name, code } of compiled.modules) {
@@ -685,8 +660,8 @@ export function refuseUnrunnable(at: (file: string) => string, opens: string, pr
  * import, so a binding the program imports is always there. `at` is where the
  * program is written, for its errors.
  */
-async function bundleOnLibrary(at: string, entry: Entry): Promise<Bundled> {
-  const { code, modules } = await bundleOrThrow(at, entry, { format: "es", onLibrary: true });
+async function bundleOnLibrary(at: string, entry: Entry, library: LiveLibrary): Promise<Bundled> {
+  const { code, modules } = await bundleOrThrow(at, entry, { format: "es", onLibrary: library });
   const file = ts.createSourceFile("live.js", code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const refuse = (node: ts.Node): void => {
     if (isModuleOnly(node)) throw new Error(`${at}: a bundled live example cannot use \`${ts.isMetaProperty(node) ? "import.meta" : "import()"}\`, which only a module may`);
@@ -699,7 +674,7 @@ async function bundleOnLibrary(at: string, entry: Entry): Promise<Bundled> {
     if (!ts.isImportDeclaration(statement)) continue;
     const specifier = (statement.moduleSpecifier as ts.StringLiteral).text;
     const clause = statement.importClause;
-    refuseOffLibrary(at, specifier, clause);
+    refuseOffLibrary(at, specifier, clause, library);
     const from = `${LIBRARY_BINDING}[${JSON.stringify(specifier)}]`;
     const bindings = clause?.namedBindings;
     const key = (name: ts.ModuleExportName): string => (ts.isStringLiteral(name) ? JSON.stringify(name.text) : name.text);
@@ -724,9 +699,9 @@ export const SHOWCASE_FILE = path.join(REPO_ROOT, "examples", "showcase", "showc
 export const SHOWCASE_MODULE = `${LIVE_MODULE_PREFIX}showcase`;
 
 /** The showcase's own code, as a live program's block, and every file it was built from. */
-async function bundleShowcase(): Promise<Bundled> {
+async function bundleShowcase(library: LiveLibrary): Promise<Bundled> {
   const entry: Entry = { file: SHOWCASE_FILE, source: readFileSync(SHOWCASE_FILE, "utf-8") };
-  const { code, modules } = await bundleOnLibrary(path.relative(REPO_ROOT, SHOWCASE_FILE), entry);
+  const { code, modules } = await bundleOnLibrary(path.relative(REPO_ROOT, SHOWCASE_FILE), entry, library);
   return { code, modules: [SHOWCASE_FILE, ...modules] };
 }
 
@@ -827,7 +802,7 @@ export async function runPageExamples(
   const shared = await library();
   for (const [i, fence] of chain.entries()) await tryItPrints(fence, opened(fence), blocks[i]!, shared, world);
   for (const fence of tried.keys()) {
-    if (MARKERS[fence.marker].run === "browser") refuseUnrunnable(() => `docs/${page}:${fence.line}`, OPENS, opened(fence), shared.script);
+    if (MARKERS[fence.marker].run === "browser") refuseUnrunnable(() => `docs/${page}:${fence.line}`, OPENS, opened(fence), shared);
   }
   const playground = playgroundHref(page);
   const hashes = new Map<Fence, string>(await Promise.all([...tried.keys()].map(async (fence) => [fence, await encodeProgram(opened(fence))] as const)));
@@ -970,7 +945,8 @@ export function docsExamplesPlugin(stamp: () => string = sourceStamp): DocsExamp
         // Imported by the landing page's hero, not by a page this plugin
         // transforms, so only these watches re-run it in `docs:dev`: the
         // showcase's files for its block, and `src/` for the library.
-        const [showcase, shared] = await Promise.all([bundleShowcase(), libraryAt(stamp())()]);
+        const shared = await libraryAt(stamp())();
+        const showcase = await bundleShowcase(shared);
         [...showcase.modules, ...listTypeScriptFiles("src")].forEach((file) => this.addWatchFile(file));
         return liveModule(serveLibrary(shared), showcase.code);
       }

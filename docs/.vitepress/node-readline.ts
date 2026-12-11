@@ -78,7 +78,13 @@ function step(keys: string): Step {
   return key >= " " ? { kind: "type", key, length: key.length } : { kind: "skip", length: key.length };
 }
 
-export function createInterface({ input, output }: { input: KeyStream; output: TextSink }): Interface {
+export interface ReadLineOptions {
+  input: KeyStream;
+  output: TextSink;
+  terminal?: false;
+}
+
+export function createInterface({ input, output }: ReadLineOptions): Interface {
   const buffer = pending.get(input) ?? { keys: "", endedOnReturn: false, decoder: new TextDecoder() };
   pending.set(input, buffer);
   let listening: ((chunk: Chunk) => void) | null = null;

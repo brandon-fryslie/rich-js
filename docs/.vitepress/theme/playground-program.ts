@@ -15,7 +15,7 @@
  * names on it, and its exports into names set on `exports`. `require` reads a
  * published name, `@promptctl/rich-js/…`, from the live library, which holds
  * every entry point a live program may import and the optional peers they need
- * (`LIVE_LIBRARY_PACKAGES` in example-runner.ts), and a relative name from
+ * (see example-runner.ts), and a relative name from
  * the program's own files (`fileOf`), each run once, the first time it is
  * required, as Node runs a module.
  *

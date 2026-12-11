@@ -43,7 +43,7 @@ export const nodeAsk: PromptInput = (prompt, console) => {
       // whole `NodeJS.WritableStream`, and a console's target is only a
       // `ConsoleSink`. With `terminal: false` readline only ever calls its
       // `write`, whatever its `isTTY` says.
-      output: console.file as NodeJS.WritableStream,
+      output: console.file as readline.ReadLineOptions["output"],
       terminal: false,
     });
     rl.question("", (answer) => {
