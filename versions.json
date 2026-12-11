@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-647",
+      "ref": "refs/pull/647/merge",
+      "sha": "5e8a73dd87b97929a20a5d46f3eba4afc62bbdf2",
+      "timestamp": "2026-12-11T02:36:05.829Z",
+      "commits": [
+        {
+          "sha": "5e8a73dd87b97929a20a5d46f3eba4afc62bbdf2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T02:33:23Z",
+          "message": "Merge 67a6eded9a7496d00c6988b445cdb2a3927b97aa into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "67a6eded9a7496d00c6988b445cdb2a3927b97aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T19:33:17-07:00",
+          "message": "Fix playback reconfiguration and status spinner sampling\n"
+        },
+        {
+          "sha": "5ba20e8f61068c5be24c46aac789549d4d75c1d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:13:12-07:00",
+          "message": "docs: keep clock deadlines independent of render validity\n"
+        },
+        {
+          "sha": "3b35724ecb170bc2046877d4389bdb384435bb0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:10:51-07:00",
+          "message": "fix: let terminal hosts own frame scheduling\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "b6d75c63deea134cf2a35f131b3da550d474ac5c",
@@ -20,35 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-10T19:13:01-07:00",
           "message": "Check live docs entry points against the browser worker (#636)\n\n* Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n\n* Use the integration timeout for cold effects card setup"
-        }
-      ]
-    },
-    {
-      "version": "pr-647",
-      "ref": "refs/pull/647/merge",
-      "sha": "abd6be0572b7a44fb4c2a1f06fd15fb78021695d",
-      "timestamp": "2026-12-10T09:16:23.480Z",
-      "commits": [
-        {
-          "sha": "abd6be0572b7a44fb4c2a1f06fd15fb78021695d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T09:13:18Z",
-          "message": "Merge 5ba20e8f61068c5be24c46aac789549d4d75c1d8 into 8b8e450352ac57d25318e8ae8e7bef4ca3f761d3\n"
-        },
-        {
-          "sha": "5ba20e8f61068c5be24c46aac789549d4d75c1d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:13:12-07:00",
-          "message": "docs: keep clock deadlines independent of render validity\n"
-        },
-        {
-          "sha": "3b35724ecb170bc2046877d4389bdb384435bb0e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:10:51-07:00",
-          "message": "fix: let terminal hosts own frame scheduling\n"
         }
       ]
     }
