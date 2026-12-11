@@ -4,15 +4,22 @@
     {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
-      "sha": "3b7b87472f6d401c1172654426c06a6245557b1e",
-      "timestamp": "2026-12-11T03:53:02.395Z",
+      "sha": "f646fde6e7e40fdc23a8a36b33000081282b82cf",
+      "timestamp": "2026-12-11T07:26:03.052Z",
       "commits": [
         {
-          "sha": "3b7b87472f6d401c1172654426c06a6245557b1e",
+          "sha": "f646fde6e7e40fdc23a8a36b33000081282b82cf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T03:50:08Z",
-          "message": "Merge 9f5c831d6fd413c4ca4a8ed349ddb24f3a338f8b into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+          "timestamp": "2026-12-11T07:23:25Z",
+          "message": "Merge 2d33717c7c5c208482e694aca2fb5e0aaf4b5e2d into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "2d33717c7c5c208482e694aca2fb5e0aaf4b5e2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T00:23:19-07:00",
+          "message": "Keep frame ownership across synchronous clocks and failed waits\n"
         },
         {
           "sha": "9f5c831d6fd413c4ca4a8ed349ddb24f3a338f8b",
