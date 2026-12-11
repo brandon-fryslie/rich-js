@@ -45,7 +45,7 @@ function start(host: ScriptedHost, options: Partial<AppOptions> = {}, view: Rend
     if (send.feature === PALETTE.name || send.feature === PALETTE_POP.name) decided.push(send);
   };
   const terminalFeatures = { ...kitty, ...options.terminalFeatures, onSend };
-  const app = new App({ host, surface: "alternate", clock: fakeClock(0), view, terminal: PROGRAMS, ...options, terminalFeatures });
+  const app = new App({ host, surface: "alternate", view, terminal: PROGRAMS, ...options, terminalFeatures });
   return { app, decided, run: () => app.run() };
 }
 

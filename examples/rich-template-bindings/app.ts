@@ -47,7 +47,6 @@ import {
   SOLARIZED_LIGHT,
   ATOM_ONE_DARK,
   ColorDepth,
-  frameRate,
   type TerminalTheme,
 } from "@promptctl/rich-js";
 import {
@@ -149,9 +148,8 @@ function makeEngineDrawnAt(theme: TerminalTheme, depth: ColorDepth): Engine<Rich
 // preferences both, and every template it evaluates reads it — templates
 // compile once, so the frame is read when one is evaluated, never captured
 // when it is built.
-let drawnIn: TemplateFrame = { time: 0 };
 
-function makeAnimatedEngine(theme: TerminalTheme): Engine<RichText> {
+function makeAnimatedEngine(theme: TerminalTheme, frame: () => TemplateFrame): Engine<RichText> {
   return createEngine<RichText>(
     withAnimation(
       {
@@ -160,14 +158,14 @@ function makeAnimatedEngine(theme: TerminalTheme): Engine<RichText> {
         toString: (rt) => rt.plain,
         funcs: { ...richTextFuncs(), ...paletteFuncs(() => theme.palette) },
       },
-      () => drawnIn,
+      frame,
     ),
   );
 }
 
 const gruvboxEngine    = makeEngine(GRUVBOX);
 const gruvbox256Engine = makeEngineDrawnAt(GRUVBOX, ColorDepth.EIGHT_BIT);
-const animatedEngine   = makeAnimatedEngine(TOKYO_NIGHT);
+
 const tokyoEngine      = makeEngine(TOKYO_NIGHT);
 const gruvboxCalcEngine = makeCalculatorEngine(GRUVBOX);
 
@@ -207,15 +205,6 @@ class AppState {
   constructor() { makeAutoObservable(this); }
   prev(n: number): void { this.sectionIdx = (this.sectionIdx + n - 1) % n; }
   next(n: number): void { this.sectionIdx = (this.sectionIdx + 1) % n; }
-}
-
-// ─── Utilities ─────────────────────────────────────────────────────────────
-
-let _uid = 0;
-const uid = (p: string): string => `${p}-${_uid++}`;
-
-function makeSpacerItem(): StaticItem {
-  return new StaticItem({ id: uid("sp"), render: () => [new Segment("")] });
 }
 
 // ─── Template-atom wrap strategy ────────────────────────────────────────────
@@ -364,53 +353,10 @@ interface DemoRow {
   spacer: StaticItem;
 }
 
-// A row `reduced` is drawn as for a reader who wants no motion, as any
-// container asks it of what it holds: its frame says `reducedMotion`, and
-// every template in it is drawn reduced.
-function makeDemoRow(label: string, template: string, engine: Engine<RichText>, scope: () => unknown = () => ({}), reduced = false): DemoRow {
-  const input = new TextInput({
-    value: template,
-    id: uid("ti"),
-    multiline: true,
-    wrap: templateAtomWrap,
-    minRows: 1,
-    maxRows: 10,
-    scrollIndicator: "indices",
-  });
-  const combinedItem = new StaticItem({
-    id: uid("row"),
-    render: (opts) => {
-      const drawn = reduced ? { ...opts, reducedMotion: true } : opts;
-      drawnIn = templateFrame(drawn);
-      return buildRowSegments(input, label, engine, scope, drawn);
-    },
-  });
-
-  return { combinedItem, input, spacer: makeSpacerItem() };
-}
-
 // ─── Section ───────────────────────────────────────────────────────────────
 
 interface Section {
   view: Renderable;
-}
-
-function makeSection(title: string, rows: DemoRow[], extraVisibleItems: StaticItem[] = []): Section {
-  const headerItem = new StaticItem({
-    id: uid("hdr"),
-    render: (opts) => new Rule(new RichText(title, { style: cyanBoldStyle }), { style: cyanBoldStyle }).render(opts),
-  });
-  const headerSpacer  = makeSpacerItem();
-  const trailingSpacer = makeSpacerItem();
-
-  return {
-    view: new Group(
-      headerItem, headerSpacer,
-      ...rows.flatMap((r) => [r.combinedItem, r.spacer]),
-      ...extraVisibleItems,
-      trailingSpacer,
-    ),
-  };
 }
 
 // ─── Section definitions ───────────────────────────────────────────────────
@@ -443,29 +389,6 @@ const PUSH_TMPL =
   {{ " feat/measurements " | style $branch }} → {{ "tighten widget measure() contract" | fg $topic }}
   {{ "more" | style $linkfx | link "https://example.com/run/41" }}`;
 
-const pushRow = makeDemoRow("edit a $var → every use updates", PUSH_TMPL, tokyoEngine);
-
-const pushPanelItem = new StaticItem({
-  id: uid("push-panel"),
-  render: (opts) => {
-    const tmpl = pushRow.input.value;  // MobX subscription
-    const bodyRenderable: Renderable = { render: (o) => renderTemplate(tokyoEngine, tmpl, {}, o) };
-    const title = new RichText(" git push ", { style: cyanBoldStyle, end: "" });
-    return new Panel(bodyRenderable, { borderStyle: cyanBoldStyle, title, padding: [1, 2] }).render(opts);
-  },
-});
-
-const pushPanelLabel = new StaticItem({
-  id: uid("push-lbl"),
-  render: () => [new Segment("  composed into Panel", dimStyle)],
-});
-
-const secPush = makeSection(
-  "Push — pipes + reusable $style at scale",
-  [pushRow],
-  [pushPanelLabel, pushPanelItem],
-);
-
 // ─── §2 — Theme matrix (same notice, every theme) ──────────────────────────
 // One reusable `$bg` feeds both `contrastOn $bg` (pick readable ink for it)
 // and `bg $bg` (paint it) — edit it once, both shift consistently. That pairing
@@ -478,41 +401,6 @@ const NOTICE_TMPL =
 {{- $linkfx := "underline" -}}
 {{ " ⚠ HEADS UP " | fg (contrastOn $bg) | bg $bg }}  {{ "deploy paused" | fg (color "text-warning") | style $badge }}  {{ "30s ago" | dim }}
 {{ "  retries exhausted — " | fg (color "foreground-muted") }}{{ "see incident" | fg (color "text-accent") | style $linkfx | link "https://example.com/incident/8" }}`;
-
-const noticeRow = makeDemoRow("edit $bg → ink and bg both shift", NOTICE_TMPL, GALLERY_THEMES[0]![1]);
-
-const themeGridItem = new StaticItem({
-  id: uid("theme-grid"),
-  render: (opts) => {
-    const tmpl = noticeRow.input.value;
-    const swatchTmpl =
-      `{{ "██" | fg (color "primary") }}{{ "██" | fg (color "accent") }}{{ "██" | fg (color "success") }}{{ "██" | fg (color "warning") }}{{ "██" | fg (color "error") }}`;
-    // The notice is several lines; each sits in the notice column, under the
-    // theme's name and swatch rather than back at the left edge.
-    const noticeWidth = opts.maxWidth - 42;
-    const under = new Segment(" ".repeat(40));
-    return GALLERY_THEMES.flatMap(([name, engine]) => {
-      const head = [
-        new Segment(`  ${name.padEnd(22)}`, dimStyle),
-        ...Segment.adjustLineLength(renderTemplate(engine, swatchTmpl, {}, { ...opts, maxWidth: 14 }), 14),
-        new Segment("  "),
-      ];
-      const notice = Segment.splitLines(renderTemplate(engine, tmpl, {}, { ...opts, maxWidth: noticeWidth }));
-      // An emptied template still leaves the theme its row.
-      return (notice.length > 0 ? notice : [[]]).flatMap((line, row) => [
-        ...(row === 0 ? head : [under]),
-        ...Segment.adjustLineLength(line, noticeWidth),
-        new Segment("\n"),
-      ]);
-    });
-  },
-});
-
-const secThemeMatrix = makeSection(
-  "Theme matrix — same template, every theme",
-  [noticeRow],
-  [themeGridItem],
-);
 
 // ─── §3 — Ramps (lightness, mixing, the color-spec vocabulary) ────────────
 // The "value" axis of the binding. A ramp used to need one spec-grammar
@@ -548,14 +436,6 @@ const RAMP_STEPS =
 // darkened. One sink, every color that can mean something in a terminal.
 const RAMP_FORMS =
 `{{ "hex #ff6b6b" | fg "#ff6b6b" }}  ·  {{ "rgb(255,107,107)" | fg "rgb(255,107,107)" }}  ·  {{ "color(203)" | fg "color(203)" }}  ·  {{ "bright_blue" | fg "bright_blue" }}`;
-
-const secRamps = makeSection("Ramps — lightness · mixing · the fg color vocabulary", [
-  makeDemoRow("primary luminance (7-step)",  RAMP_LUM,   gruvboxEngine),
-  makeDemoRow("mix toward accent (× $bg)",   RAMP_MIX,   gruvboxEngine),
-  makeDemoRow("ramp, linear (OKLCH stops)",  RAMP_STOPS, gruvboxEngine),
-  makeDemoRow("ramp, step (threshold cascade)", RAMP_STEPS, gruvboxEngine),
-  makeDemoRow("hex / rgb() / color(N) / named", RAMP_FORMS, gruvboxEngine),
-]);
 
 // ─── §4 — Color values (compute → name → paint) ───────────────────────────
 //
@@ -608,14 +488,6 @@ const NO_PALETTE_TMPL =
 `{{- $base := "#8f5fd0" -}}
 {{ "  base  " | bg $base | fg (contrastOn $base) }}{{ "  darken 3  " | bg (darken $base 3) | fg (contrastOn (darken $base 3)) }}{{ "  hue +120  " | bg (shiftHue $base 120) | fg (contrastOn (shiftHue $base 120)) }}`;
 
-const secColorValues = makeSection("Color values — compute · name · paint", [
-  makeDemoRow("no sinks → colors print as hex", CALC_TMPL,     gruvboxCalcEngine),
-  makeDemoRow("the same, painted (contrastOn)",  SWATCH_TMPL,   gruvboxEngine),
-  makeDemoRow("contrastOn vs ensureContrast",        READABLE_TMPL, gruvboxEngine),
-  makeDemoRow("ensureContrastFunc at 256 colors",   READABLE_TMPL, gruvbox256Engine),
-  makeDemoRow("createRichTextEngine() — literals", NO_PALETTE_TMPL, themelessEngine),
-]);
-
 // ─── §5 — Frames (content on a step sequence) ──────────────────────────────
 //
 // `frames <seconds> <frame> …` draws the frame in progress at the moment the
@@ -642,12 +514,6 @@ const SIGNAL_TMPL =
 {{- $ink := ensureContrast (stepped 1 "#ff5555" 1 "#f1fa8c" 1 "#50fa7b") $bg 4.5 -}}
 {{ "effort " | dim }}{{ frames 1 "›" 1 "››" 1 "›››" | fg $ink | bg $bg | bold }}{{ " max" | dim }}`;
 
-const secFrames = makeSection("Frames — content stepped in seconds, drawn for the frame's time", [
-  makeDemoRow("one-second frames at one width", GAUGE_TMPL, animatedEngine),
-  makeDemoRow("steps are seconds, and may differ", STEP_TMPL, animatedEngine),
-  makeDemoRow("stepped color, kept readable", SIGNAL_TMPL, animatedEngine),
-]);
-
 // ─── §6 — Motion (tween, loop, glyphs) ─────────────────────────────────────
 //
 // `tween <seconds> <ease> <start> <from> <to>` is a number on its way to a
@@ -673,20 +539,8 @@ const GLYPHS_TMPL =
 `{{- $muted := "dim" -}}
 {{ "deploying " | glyphs "typewriter" .since | bold }}{{ "watching " | glyphs "wave" 0 | style $muted }}{{ "resolved" | glyphs "scramble" .since | style $muted }}`;
 
-// Every four seconds the motion starts again, sampled at the requested frame time.
-const cycle = (): { since: number } => ({ since: Math.floor(drawnIn.time / 4) * 4 });
-
-const secMotion = makeSection("Motion — tween, loop and glyphs, from a moment the template names", [
-  makeDemoRow("a tween, read through a ramp", TWEEN_TMPL, animatedEngine, cycle),
-  makeDemoRow("a ramp scrolling", SCROLL_TMPL, animatedEngine, cycle),
-  makeDemoRow("glyph effects on fragments", GLYPHS_TMPL, animatedEngine, cycle),
-  makeDemoRow("the tween, reduced motion", TWEEN_TMPL, animatedEngine, cycle, true),
-  makeDemoRow("the glyphs, reduced motion", GLYPHS_TMPL, animatedEngine, cycle, true),
-]);
 
 // ─── Section list ──────────────────────────────────────────────────────────
-
-const SECTIONS: Section[] = [secPush, secThemeMatrix, secRamps, secColorValues, secFrames, secMotion];
 
 const SECTION_NAMES = ["Push", "Theme Matrix", "Ramps", "Color Values", "Frames", "Motion"];
 
@@ -696,8 +550,6 @@ const navHintItem = new StaticItem({
   id: "nav-hint",
   render: () => [new Segment("  PgUp/PgDn: sections · Tab: focus · arrows/Ctrl+A·E·U·K: edit · Ctrl+C: exit", dimStyle)],
 });
-
-const headerSpacer = makeSpacerItem();
 
 // ─── Demo entry ────────────────────────────────────────────────────────────
 //
@@ -711,6 +563,160 @@ export interface DemoHandle {
 }
 
 export function runDemo(host: TerminalHost): DemoHandle {
+  let drawnIn: TemplateFrame = { time: 0 };
+
+  const animatedEngine = makeAnimatedEngine(TOKYO_NIGHT, () => drawnIn);
+
+  let nextId = 0;
+
+  const uid = (p: string): string => `${p}-${nextId++}`;
+
+  function makeSpacerItem(): StaticItem {
+    return new StaticItem({ id: uid("sp"), render: () => [new Segment("")] });
+  }
+
+  // A row `reduced` is drawn as for a reader who wants no motion, as any
+  // container asks it of what it holds: its frame says `reducedMotion`, and
+  // every template in it is drawn reduced.
+  function makeDemoRow(label: string, template: string, engine: Engine<RichText>, scope: () => unknown = () => ({}), reduced = false): DemoRow {
+    const input = new TextInput({
+      value: template,
+      id: uid("ti"),
+      multiline: true,
+      wrap: templateAtomWrap,
+      minRows: 1,
+      maxRows: 10,
+      scrollIndicator: "indices",
+    });
+    const combinedItem = new StaticItem({
+      id: uid("row"),
+      render: (opts) => {
+        const drawn = reduced ? { ...opts, reducedMotion: true } : opts;
+        drawnIn = templateFrame(drawn);
+        return buildRowSegments(input, label, engine, scope, drawn);
+      },
+    });
+
+    return { combinedItem, input, spacer: makeSpacerItem() };
+  }
+
+  function makeSection(title: string, rows: DemoRow[], extraVisibleItems: StaticItem[] = []): Section {
+    const headerItem = new StaticItem({
+      id: uid("hdr"),
+      render: (opts) => new Rule(new RichText(title, { style: cyanBoldStyle }), { style: cyanBoldStyle }).render(opts),
+    });
+    const headerSpacer  = makeSpacerItem();
+    const trailingSpacer = makeSpacerItem();
+
+    return {
+      view: new Group(
+        headerItem, headerSpacer,
+        ...rows.flatMap((r) => [r.combinedItem, r.spacer]),
+        ...extraVisibleItems,
+        trailingSpacer,
+      ),
+    };
+  }
+
+  const pushRow = makeDemoRow("edit a $var → every use updates", PUSH_TMPL, tokyoEngine);
+
+  const pushPanelItem = new StaticItem({
+    id: uid("push-panel"),
+    render: (opts) => {
+      const tmpl = pushRow.input.value;  // MobX subscription
+      const bodyRenderable: Renderable = { render: (o) => renderTemplate(tokyoEngine, tmpl, {}, o) };
+      const title = new RichText(" git push ", { style: cyanBoldStyle, end: "" });
+      return new Panel(bodyRenderable, { borderStyle: cyanBoldStyle, title, padding: [1, 2] }).render(opts);
+    },
+  });
+
+  const pushPanelLabel = new StaticItem({
+    id: uid("push-lbl"),
+    render: () => [new Segment("  composed into Panel", dimStyle)],
+  });
+
+  const secPush = makeSection(
+    "Push — pipes + reusable $style at scale",
+    [pushRow],
+    [pushPanelLabel, pushPanelItem],
+  );
+
+  const noticeRow = makeDemoRow("edit $bg → ink and bg both shift", NOTICE_TMPL, GALLERY_THEMES[0]![1]);
+
+  const themeGridItem = new StaticItem({
+    id: uid("theme-grid"),
+    render: (opts) => {
+      const tmpl = noticeRow.input.value;
+      const swatchTmpl =
+        `{{ "██" | fg (color "primary") }}{{ "██" | fg (color "accent") }}{{ "██" | fg (color "success") }}{{ "██" | fg (color "warning") }}{{ "██" | fg (color "error") }}`;
+      // The notice is several lines; each sits in the notice column, under the
+      // theme's name and swatch rather than back at the left edge.
+      const noticeWidth = opts.maxWidth - 42;
+      const under = new Segment(" ".repeat(40));
+      return GALLERY_THEMES.flatMap(([name, engine]) => {
+        const head = [
+          new Segment(`  ${name.padEnd(22)}`, dimStyle),
+          ...Segment.adjustLineLength(renderTemplate(engine, swatchTmpl, {}, { ...opts, maxWidth: 14 }), 14),
+          new Segment("  "),
+        ];
+        const notice = Segment.splitLines(renderTemplate(engine, tmpl, {}, { ...opts, maxWidth: noticeWidth }));
+        // An emptied template still leaves the theme its row.
+        return (notice.length > 0 ? notice : [[]]).flatMap((line, row) => [
+          ...(row === 0 ? head : [under]),
+          ...Segment.adjustLineLength(line, noticeWidth),
+          new Segment("\n"),
+        ]);
+      });
+    },
+  });
+
+  const secThemeMatrix = makeSection(
+    "Theme matrix — same template, every theme",
+    [noticeRow],
+    [themeGridItem],
+  );
+
+  const secRamps = makeSection("Ramps — lightness · mixing · the fg color vocabulary", [
+    makeDemoRow("primary luminance (7-step)",  RAMP_LUM,   gruvboxEngine),
+    makeDemoRow("mix toward accent (× $bg)",   RAMP_MIX,   gruvboxEngine),
+    makeDemoRow("ramp, linear (OKLCH stops)",  RAMP_STOPS, gruvboxEngine),
+    makeDemoRow("ramp, step (threshold cascade)", RAMP_STEPS, gruvboxEngine),
+    makeDemoRow("hex / rgb() / color(N) / named", RAMP_FORMS, gruvboxEngine),
+  ]);
+
+  const secColorValues = makeSection("Color values — compute · name · paint", [
+    makeDemoRow("no sinks → colors print as hex", CALC_TMPL,     gruvboxCalcEngine),
+    makeDemoRow("the same, painted (contrastOn)",  SWATCH_TMPL,   gruvboxEngine),
+    makeDemoRow("contrastOn vs ensureContrast",        READABLE_TMPL, gruvboxEngine),
+    makeDemoRow("ensureContrastFunc at 256 colors",   READABLE_TMPL, gruvbox256Engine),
+    makeDemoRow("createRichTextEngine() — literals", NO_PALETTE_TMPL, themelessEngine),
+  ]);
+
+  const secFrames = makeSection("Frames — content stepped in seconds, drawn for the frame's time", [
+    makeDemoRow("one-second frames at one width", GAUGE_TMPL, animatedEngine),
+    makeDemoRow("steps are seconds, and may differ", STEP_TMPL, animatedEngine),
+    makeDemoRow("stepped color, kept readable", SIGNAL_TMPL, animatedEngine),
+  ]);
+
+  // A completed one-shot can sleep until the start of the next four-second cycle.
+  const cycle = (): { since: number } => {
+    const since = Math.floor(drawnIn.time / 4) * 4;
+    drawnIn.onValidity?.({ validFrom: since, validUntil: since + 4 });
+    return { since };
+  };
+
+  const secMotion = makeSection("Motion — tween, loop and glyphs, from a moment the template names", [
+    makeDemoRow("a tween, read through a ramp", TWEEN_TMPL, animatedEngine, cycle),
+    makeDemoRow("a ramp scrolling", SCROLL_TMPL, animatedEngine, cycle),
+    makeDemoRow("glyph effects on fragments", GLYPHS_TMPL, animatedEngine, cycle),
+    makeDemoRow("the tween, reduced motion", TWEEN_TMPL, animatedEngine, cycle, true),
+    makeDemoRow("the glyphs, reduced motion", GLYPHS_TMPL, animatedEngine, cycle, true),
+  ]);
+
+  const sections: Section[] = [secPush, secThemeMatrix, secRamps, secColorValues, secFrames, secMotion];
+
+  const headerSpacer = makeSpacerItem();
+
   // The section on show is the one the state names; its inputs are the only
   // ones on the frame, so they are the only ones focus moves among, and
   // switching sections moves focus to the new section's first.
@@ -722,17 +728,14 @@ export function runDemo(host: TerminalHost): DemoHandle {
       const idx = state.sectionIdx;
       return [
         new Segment("  @promptctl/rich-js · Template Bindings", Style.parse("bold")),
-        new Segment(`   §${idx + 1}/${SECTIONS.length}: ${SECTION_NAMES[idx] ?? ""}`, cyanBoldStyle),
+        new Segment(`   §${idx + 1}/${sections.length}: ${SECTION_NAMES[idx] ?? ""}`, cyanBoldStyle),
       ];
     },
   });
-  const playbackRate = frameRate(30);
-  const sectionRate = () => ([secFrames, secMotion].includes(SECTIONS[state.sectionIdx]!) ? playbackRate : undefined);
   const app = new WidgetApp({
     host,
     surface: "alternate",
-    rate: sectionRate(),
-    view: () => new Group(appTitleItem, navHintItem, headerSpacer, SECTIONS[state.sectionIdx]!.view),
+    view: () => new Group(appTitleItem, navHintItem, headerSpacer, sections[state.sectionIdx]!.view),
   });
 
   // Section nav uses PageUp / PageDown rather than Ctrl+P/Ctrl+N — the latter
@@ -745,11 +748,10 @@ export function runDemo(host: TerminalHost): DemoHandle {
   // TextInput can't swallow the section-nav keys. Stopping the event keeps
   // the focused widget from also reacting to the same press.
   app.onKey((event) => {
-    const n = SECTIONS.length;
+    const n = sections.length;
     if (event.key === "pageup") state.prev(n);
     else if (event.key === "pagedown") state.next(n);
     else return;
-    app.rate = sectionRate();
     event.stop();
   }, { priority: "high" });
 

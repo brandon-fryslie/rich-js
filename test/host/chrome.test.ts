@@ -132,10 +132,11 @@ describe("a focused field's cursor", () => {
   it("takes the color its drawn cursor's cell would have, and the terminal's own back on hand-back", async () => {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const field = new TextInput({ value: "hello" });
-    const app = new WidgetApp({ host, surface: "alternate", clock: fakeClock(0), view: () => field });
+    const clock = fakeClock();
+    const app = new WidgetApp({ host, surface: "alternate", clock, view: () => field });
     const done = app.run();
     app.focusManager.focus(field);
-    await tick();
+    clock.advance(0);
     expect(host.output()).toMatch(/\x1b\]12;#[0-9a-f]{6}\x1b\\/);
     app.stop();
     await done;
@@ -145,10 +146,11 @@ describe("a focused field's cursor", () => {
   async function cursorBytes(cursorStyle: string): Promise<string> {
     const host = scriptedHost({ cols: 20, rows: 4 });
     const field = new TextInput({ value: "hello", cursorStyle: Style.parse(cursorStyle) });
-    const app = new WidgetApp({ host, surface: "alternate", clock: fakeClock(0), view: () => field });
+    const clock = fakeClock();
+    const app = new WidgetApp({ host, surface: "alternate", clock, view: () => field });
     const done = app.run();
     app.focusManager.focus(field);
-    await tick();
+    clock.advance(0);
     const shown = host.output();
     app.stop();
     await done;

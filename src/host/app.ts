@@ -52,7 +52,7 @@
  * — a focused field in a `WidgetApp` included — can swallow them.
  */
 
-import { systemClock, type Clock, type FrameRate } from "../core/clock.js";
+import { frameRate, frameRequests, type FrameRequests, systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.js";
 import { attemptEach } from "../core/attempt.js";
 import { raised } from "../core/attempt-all.js";
@@ -68,7 +68,7 @@ import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } fr
 import { refuseRenderWrite } from "../core/state.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
-import { frameNow, hostView, type HostTime, type View } from "../core/view.js";
+import { drawView, frameNow, hostView, nextFrame, type FrameSays, type HostTime, type View } from "../core/view.js";
 import { hostEnvironment } from "./host-environment.js";
 import { InputParser, keyName, parseKeyName, type KeyboardProtocol, type KeyEvent, type TerminalMouseEvent, type TerminalReply } from "./input.js";
 import type { TerminalHost } from "./terminal-host.js";
@@ -121,10 +121,11 @@ export interface AppOptions extends DrawOptions {
    */
   readonly timeline?: Timeline;
   /**
-   * Request periodic frames at this rate while the timeline plays. Leave it
-   * unset for an app driven by frame requests such as `refresh()` and resize.
+   * Maximum animation samples per second. Defaults to 30.
    */
   readonly rate?: FrameRate;
+  /** Set false to step animation using explicit frame requests. */
+  readonly autoRefresh?: boolean;
   /**
    * The keys that stop the app, by `keyName`, heard before any `onKey`
    * handler. `["ctrl+c"]` unless given; `[]` leaves every key to the program.
@@ -271,9 +272,12 @@ export class App implements FrameHost {
   private readonly view: Renderable;
   private readonly _clock: Clock;
   private _timeline: Timeline;
-  private _rate: FrameRate | undefined;
-  // The timer painting frames, and the rate it was started at.
-  private ticking: { readonly rate: FrameRate; readonly stop: Unsubscribe } | null = null;
+  private _rate: FrameRate;
+  private readonly autoRefresh: boolean;
+  private readonly frames: FrameRequests;
+  // A rate change must preserve an explicit request, even for a still frame.
+  private invalidated = false;
+  private lastSample?: FrameSays;
   // [LAW:one-source-of-truth] The host is the console's whole environment:
   // its size, the colors the program says it has, where bytes go. Every frame
   // renders with this console's options, drawn against the palette while the
@@ -312,7 +316,7 @@ export class App implements FrameHost {
   private readonly keyboard: KeyboardProtocol;
   private _frame: readonly (readonly Segment[])[] = [];
   private readonly painter: SurfaceRenderer;
-  private refreshQueued = false;
+
   private subscriptions: Unsubscribe[] = [];
   private readonly paintHandlers = new Set<(frame: readonly (readonly Segment[])[]) => void>();
   private readonly keyHandlers = new Set<(press: KeyEvent) => void>();
@@ -342,7 +346,9 @@ export class App implements FrameHost {
     this.view = hostView(options.view);
     this._clock = options.clock ?? systemClock();
     this._timeline = options.timeline ?? Timeline.play(this._clock.now());
-    this._rate = options.rate;
+    this._rate = options.rate ?? frameRate(30);
+    this.autoRefresh = options.autoRefresh !== false;
+    this.frames = frameRequests(this._clock, (time) => this.paint(time), (error) => this.fail(error));
     this.keyboard = options.keyboard ?? "legacy";
     this.quitKeys = new Set((options.quitKeys ?? DEFAULT_QUIT_KEYS).map(parseKeyName));
     this.drawing = drawOptions(options);
@@ -491,20 +497,24 @@ export class App implements FrameHost {
   set timeline(timeline: Timeline) {
     refuseRenderWrite(undefined);
     this._timeline = timeline;
-    this.tick();
     this.refresh();
   }
 
-  /** The caller's configured cadence. Undefined keeps playback caller-driven. */
-  get rate(): FrameRate | undefined {
+  /** Maximum cadence used for animation, including nested widgets. */
+  get rate(): FrameRate {
     return this._rate;
   }
 
-  /** Request periodic frames at this rate, or pass undefined to stop playback timers. */
-  set rate(rate: FrameRate | undefined) {
+  set rate(rate: FrameRate) {
     refuseRenderWrite(undefined);
     this._rate = rate;
-    this.tick();
+    if (this._phase === "running" && this.lastSample && this.autoRefresh && !this.invalidated) {
+      try {
+        this.frames.schedule(nextFrame(this.lastSample, rate));
+      } catch (error) {
+        this.fail(error);
+      }
+    }
   }
 
   /** The rows on screen now, as painted: what a pointer event lands on. */
@@ -600,17 +610,13 @@ export class App implements FrameHost {
    * for as long as it ran.
    */
   refresh(): void {
-    if (this.refreshQueued) return;
-    this.refreshQueued = true;
-    setTimeout(() => {
-      // A frame painted since it was asked for — a tick — drew every change
-      // made before it, so there is nothing left to paint.
-      if (!this.refreshQueued) return;
-      this.refreshQueued = false;
-      // [LAW:types-are-the-program] Only a running app holds the terminal; a
-      // suspended one repaints when it resumes, and a stopped one never does.
-      if (this._phase === "running") this.paint();
-    });
+    if (this._phase !== "running") return;
+    this.invalidated = true;
+    try {
+      this.frames.request(this._clock.now());
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   /**
@@ -649,8 +655,8 @@ export class App implements FrameHost {
   private show(): void {
     try {
       this.enter();
-      this.paint();
-      this.tick();
+      this.frames.cancel();
+      this.paint(this._clock.now());
     } catch (error) {
       this.end("stopped", [error]);
     }
@@ -939,7 +945,7 @@ export class App implements FrameHost {
     const asking = this.asking;
     return [
       // The clock stops as the phase now says, and what is half-read belongs to no one.
-      () => this.stopTicking(),
+      () => this.frames.cancel(),
       () => this.input.reset(),
       () => asking?.finish("left"),
       // [LAW:dataflow-not-control-flow] Every lasting change the take made is
@@ -1030,42 +1036,20 @@ export class App implements FrameHost {
     }
   }
 
-  // [LAW:single-enforcer] The app phase, timeline and caller's rate own the
-  // one playback timer. Rendering a frame does not change that request.
-  private tick(): void {
-    const rate = this._phase === "running" && this._timeline.playing ? this._rate : undefined;
-    if (this.ticking?.rate.perSecond === rate?.perSecond) return;
-
-    try {
-      this.stopTicking();
-      if (rate !== undefined) this.ticking = { rate, stop: this._clock.every(rate, () => this.paint()) };
-    } catch (error) {
-      this.fail(error);
-    }
-  }
-
-  private stopTicking(): void {
-    // [LAW:no-ambient-temporal-coupling] Consume the cancellation once, including
-    // when a clock throws and the resulting hand-back reaches this step again.
-    const timer = this.ticking;
-    this.ticking = null;
-    timer?.stop();
-  }
-
   // [LAW:no-silent-failure] A frame that throws ends the app with that
   // error: the terminal is handed back, and `run` rejects with it.
-  private paint(): void {
+  private paint(time: number): void {
     if (this._phase !== "running") return;
     try {
-      this.draw();
+      this.draw(time);
     } catch (error) {
       this.fail(error);
     }
   }
 
-  private draw(): void {
+  private draw(time: number): void {
     // This frame draws every change made before it, a queued refresh's included.
-    this.refreshQueued = false;
+    this.invalidated = false;
     const options = this.console.options;
     const height = this.painter.height(options.height.rows);
     this.painter.declare({ kind: "pointer", shape: this.pointer });
@@ -1078,15 +1062,18 @@ export class App implements FrameHost {
       height,
       caret: this.painter.caret(this.console.destination),
       declare: this.painter.declare,
-      frame: this.frameNow(),
     };
-    const lines = fitHeight(Segment.splitLines(render(this.view, frameOptions)).slice(0, height.rows), height);
+    const drawn = drawView(this.view, { now: time, timeline: this._timeline }, this, frameOptions, (view, under) =>
+      fitHeight(Segment.splitLines(render(view, under)).slice(0, height.rows), height),
+    );
     // [LAW:single-enforcer] The phase says who holds the terminal: a view, a
     // measurement or a style error that stopped, failed or suspended the app
     // handed it back mid-frame, and the frame drawn for it is not painted.
     if (this._phase !== "running") return;
-    const frame = this.painter.paint(() => lines, { rows: height.rows, cols: options.maxWidth }, this.console.destination);
+    const frame = this.painter.paint(() => drawn.lines, { rows: height.rows, cols: options.maxWidth }, this.console.destination);
     this._frame = frame;
+    this.lastSample = { t: drawn.t, validUntil: drawn.validUntil };
+    if (this.autoRefresh && this._phase === "running") this.frames.request(nextFrame(drawn, this._rate));
     this.hear(this.paintHandlers, frame);
   }
 }

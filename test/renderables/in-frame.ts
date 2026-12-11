@@ -6,13 +6,10 @@
  * placed animation draws it through.
  */
 
-import type { Animation } from "../../src/core/animation.js";
 import { Measurement } from "../../src/core/measure.js";
 import { render, type FrameHost, type Measurable, type Renderable, type RenderOptions } from "../../src/core/protocol.js";
-import { Segment } from "../../src/core/segment.js";
-import { intersection, NEVER_CHANGES, type ValidityInterval } from "../../src/core/style.js";
 import { Timeline } from "../../src/core/timeline.js";
-import { frameNow, hostView, type HostTime, type View } from "../../src/core/view.js";
+import { drawView, type DrawnView, type View } from "../../src/core/view.js";
 
 /**
  * A host standing still at 0: what a fixture that is timed on its host — a
@@ -32,10 +29,10 @@ export function inFrame(renderable: Renderable, t: number): Renderable & Measura
  * `view` drawn by a host on `timeline` (playing from 0 unless given), at host
  * time `t`: the lines, and when the frame says it next changes — what its
  * cells carry and what it was told no cell carries (`RenderOptions.onValidity`) —
- * collected here as an explicit client of the render protocol.
+ * read by `drawView`, the one place a host reads it.
  */
 export function drawnAt(view: View, t: number, options: RenderOptions, timeline: Timeline = Timeline.play(0)): DrawnView {
-  return readFrameValidity(hostView(view), { now: t, timeline }, {}, options, (r, under) => Segment.splitLines(render(r, under)));
+  return drawView(view, { now: t, timeline }, {}, options);
 }
 
 /**
@@ -49,54 +46,4 @@ export function firstChange(draw: (t: number) => string): number {
   const rest = draw(0);
   for (let t = 0.25; t <= 60; t += 0.25) if (draw(t) !== rest) return t;
   throw new Error("draws the same at every moment of a minute");
-}
-
-/** What a frame drawn at host time `t` says about when it changes. */
-interface FrameSays {
-  /** The host time the frame was drawn at. */
-  readonly t: number;
-  /** The first host moment, never before `t`, at which the frame may stop showing this: `t` while it moves, `Infinity` once it never will. */
-  readonly validUntil: number;
-}
-
-/** A frame drawn from a view: its lines, and what it says. */
-interface DrawnView extends FrameSays {
-  readonly lines: Segment[][];
-}
-
-/** The validity interval of the frame `lines` draw, told `told` besides: the intersection of its cells' validity intervals and it. */
-const frameValidity = (lines: Segment[][], told: ValidityInterval): ValidityInterval =>
-  lines.reduce((validity, row) => intersection(validity, { validFrom: Segment.validFrom(row), validUntil: Segment.validUntil(row) }), told);
-
-/**
- * `view` drawn by `drawnBy` at `time` under `options`, its lines shaped by
- * `draw` — the host's own render under those options, with its height and
- * overflow — and when the frame changes on the host's clock: the validity interval its
- * cells say, carried back through the timeline. [LAW:one-source-of-truth]
- * `options` is the one place the frame reads the reader's preference for
- * motion, handed on to `draw` with the frame (`frameNow`): the time it is
- * drawn for and `drawnBy`, the host whose time that is.
- */
-export function readFrameValidity(
-  view: Renderable,
-  time: HostTime,
-  drawnBy: object,
-  options: RenderOptions,
-  draw: (renderable: Renderable, options: RenderOptions) => Segment[][],
-): DrawnView {
-  const { now: host, timeline } = time;
-  let told = NEVER_CHANGES;
-  const onValidity = (validity: ValidityInterval): void => {
-    told = intersection(told, validity);
-  };
-  // Made before the render opens: the one time the frame has.
-  const frame = frameNow(drawnBy, time);
-  // Its rows are filled where they meet the screen (`paint.ts`), as a printed line's are by the print.
-  const lines = draw(view, { ...options, frame, onValidity });
-  const validity = frameValidity(lines, told);
-  // The frame as the sample of the view it is, on the timeline's clock; the
-  // timeline says when the host's clock leaves its validity interval.
-  const sample: Animation<Segment[][]> = { at: () => lines, validUntil: () => validity.validUntil, validFrom: () => validity.validFrom, reduced: () => sample };
-  const validUntil = Timeline.run(timeline, sample).validUntil(host);
-  return { t: host, lines, validUntil };
 }

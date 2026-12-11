@@ -60,9 +60,9 @@ for (const t of [0, 1, 2]) {
 }
 ```
 
-A placed sequence annotates its cells with the sampled frame's validity interval. Callers can inspect it with `Segment.validUntil`. `at(t)` returns the frame value on its own. The host's requested cadence determines which sequence steps are shown.
+Placed, the sequence stamps every cell of the frame it draws with that moment, on its `Style`, where it rides up through any container the frame sits in, as a cell's anchor does, and writes no byte. Whoever holds the composed frame reads the soonest off it with `Segment.validUntil`, and with what it was told through the render options' `onValidity` of validity intervals no cell carries, so a host knows when to draw again without asking each container what it holds. An [effect](/effects) stamps its frame the same way. Every frame is drawn at one width, so a turn changes how cells look and never which exist: a sequence cropped out of view wakes no host ([out of view](/animation#out-of-view)). `at(t)` alone is the frame and no stamp, for every animation: the time an animation is asked for may be one a [timeline](/animation#playback-a-timeline) or a lifecycle mapped from the host's, and a stamp made there would be on a clock the host cannot read.
 
-At one frame per second the host samples only some steps of the quarter-second sequence above. A higher frame rate samples more of them. Both draw the same sequence value whenever they request the same time.
+A host that draws once a second can read from the answers alone that it is skipping frames: at each `t` the quarters above change at `t + 0.25`, before its next draw at `t + 1`, while the chevrons change exactly at it. A host drawing sixty times a second sees the next change never come before its next frame. A [`Live`](/live#auto-refresh) reads the answer off every frame it draws and wakes then, so it draws each frame of a sequence rather than a sample of them.
 
 ## Spinners
 

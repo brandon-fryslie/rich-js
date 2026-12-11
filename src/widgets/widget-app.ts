@@ -138,12 +138,12 @@ export class WidgetApp implements FrameSource, FrameHost {
     this.app.timeline = timeline;
   }
 
-  /** The playback rate. Set it to request frames, or set undefined to stop periodic requests. */
-  get rate(): FrameRate | undefined {
+  /** Maximum animation cadence, forwarded to the terminal host. */
+  get rate(): FrameRate {
     return this.app.rate;
   }
 
-  set rate(rate: FrameRate | undefined) {
+  set rate(rate: FrameRate) {
     this.app.rate = rate;
   }
 

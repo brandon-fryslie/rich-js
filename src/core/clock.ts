@@ -40,6 +40,11 @@ export interface FrameRate {
 // fastest.
 const LONGEST_INTERVAL = (2 ** 31 - 1) / 1000;
 
+// Request presentation shortly before a deadline so a timer firing just
+// after a display refresh does not cost another full refresh. The callback
+// timestamp decides eligibility on displays of any frequency.
+const PRESENTATION_LEAD = 1 / 60;
+
 /**
  * `perSecond` as a `FrameRate`; anything but a positive, finite number throws,
  * and so does a rate whose frames are further apart than a timer can wait —
@@ -55,6 +60,9 @@ export function frameRate(perSecond: number): FrameRate {
 }
 
 export interface Clock {
+  /** Call paint once at a future presentation opportunity, unless canceled.
+   * Its timestamp is monotonic seconds on the same time origin as now(). */
+  requestFrame?(paint: (time: number) => void): Unsubscribe;
   /** The time now, in seconds, on this clock's own timeline, which never runs backwards. */
   now(): number;
   /** Call `tick` once a frame at `rate` until the returned function is called. */
@@ -71,8 +79,20 @@ export interface Clock {
 /** The platform's monotonic clock and its timers. */
 export function systemClock(): Clock {
   const now = (): number => performance.now() / 1000;
+  // Browser presentation and performance.now() share a time origin. Terminal
+  // clocks present directly from their deadline timer.
+  const platform: typeof globalThis & {
+    requestAnimationFrame?: (paint: (milliseconds: number) => void) => number;
+    cancelAnimationFrame?: (id: number) => void;
+  } = globalThis;
   return {
     now,
+    requestFrame: typeof platform.requestAnimationFrame === "function" && typeof platform.cancelAnimationFrame === "function"
+      ? (paint) => {
+        const id = platform.requestAnimationFrame!((milliseconds) => paint(milliseconds / 1000));
+        return () => platform.cancelAnimationFrame!(id);
+      }
+      : undefined,
     every: (rate, tick) => {
       const timer = setInterval(tick, rate.interval * 1000);
       return () => clearInterval(timer);
@@ -96,6 +116,70 @@ export function systemClock(): Clock {
       };
       arm();
       return () => clearTimeout(timer);
+    },
+  };
+}
+
+/** One pending presentation per host. A wake for a distant change sleeps on
+ * the clock before asking the browser to present. [LAW:single-enforcer] */
+export interface FrameRequests {
+  /** Keep the earliest request, so an input burst cannot postpone a paint. */
+  request(due: number): void;
+  /** Replace the last frame's prediction after sampling or changing cadence. */
+  schedule(due: number): void;
+  cancel(): void;
+}
+
+/** The host owns these requests just as it owns the timers of its clock. */
+export function frameRequests(clock: Clock, paint: (time: number) => void, fail: (error: unknown) => void): FrameRequests {
+  const present = clock.requestFrame?.bind(clock);
+  let pending: { readonly due: number; stop: Unsubscribe } | undefined;
+  const cancel = (): void => {
+    const old = pending;
+    pending = undefined;
+    old?.stop();
+  };
+  const schedule = (due: number): void => {
+    const old = pending;
+    if (due === (old?.due ?? Infinity)) return;
+    if (due === Infinity) return cancel();
+    const next = { due, stop: () => {} };
+    const deliver = (time: number): void => {
+      if (pending !== next) return;
+      pending = undefined;
+      paint(time);
+    };
+    const onFrame = (time: number): void => {
+      if (pending !== next) return;
+      // The browser timestamps a rendering opportunity before running its
+      // callbacks. A timer can become due after that timestamp was sampled.
+      if (time >= due) deliver(time);
+      else waitForPresentation();
+    };
+    const waitForPresentation = (): void => {
+      if (pending !== next) return;
+      if (!present) return deliver(clock.now());
+      try {
+        next.stop = present(onFrame);
+      } catch (error) {
+        pending = undefined;
+        fail(error);
+      }
+    };
+    const wake = present ? due - PRESENTATION_LEAD : due;
+    next.stop = present && wake <= clock.now()
+      ? present(onFrame)
+      : clock.at(wake, waitForPresentation);
+    // Arm before retiring the old wait. Even a cancellation that throws
+    // cannot deliver a stale frame, and the new wait remains owned.
+    pending = next;
+    old?.stop();
+  };
+  return {
+    schedule,
+    cancel,
+    request(due) {
+      if (due < (pending?.due ?? Infinity)) schedule(due);
     },
   };
 }

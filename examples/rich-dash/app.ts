@@ -85,7 +85,7 @@ export function run(host: TerminalHost, caps: DashboardCapabilities): Running {
   // as `run` lasts, and a step moves the widgets only while the app is
   // running, so a suspended dashboard stands still and the app's phase is
   // the one thing that says so.
-  const app = new App({ host, surface: "alternate", view: layout, clock: caps.clock });
+  const app = new App({ host, surface: "alternate", view: layout, clock: caps.clock, autoRefresh: false });
   // The widgets are made for the app that draws them — the build pane's
   // Progress is timed on its frames — and the app draws nothing until `run`.
   const panes = bindPanes(layout, buildWidgets(caps, app));

@@ -39,9 +39,7 @@ function frame(renderable: Renderable, height: number, options: LiveOptions): st
   const { console, out } = sized(height);
   const live = new Live(renderable, { console, autoRefresh: false, ...options });
   live.start();
-  const before = out().length;
-  live.refresh();
-  return painted(out().slice(before));
+  return painted(out().slice(out().indexOf("\x1b[?2026h")));
 }
 
 /** A paint's rows: what is between its synchronized-output pair, after any move home. */

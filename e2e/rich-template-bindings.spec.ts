@@ -37,7 +37,13 @@ test("every section fits in the card", async ({ page }) => {
   for (const [i, name] of SECTIONS.entries()) {
     if (i > 0) await page.keyboard.press("PageDown");
     await expect.poll(() => screen(page), LOADED).toContain(name);
+    if (name === "Frames —") {
+      const first = await screen(page);
+      await expect.poll(() => screen(page), LOADED).not.toBe(first);
+    }
     const rows = await cardRows(page);
     expect(rows.at(-1)!.trim(), `${name} reaches the card's last row`).toBe("");
   }
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => screen(page), LOADED).toContain(SECTIONS[0]);
 });

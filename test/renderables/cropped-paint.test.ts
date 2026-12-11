@@ -1,6 +1,15 @@
 /**
- * Cropping samples the layout for each requested frame. Separate validity
- * assertions exercise the metadata visible to callers that opt to read it.
+ * A crop silences the paint changes it drops and keeps every layout change.
+ *
+ * A paint change — when a cell will look different — rides only on its cells,
+ * so content cropped out of view that only changes how it looks wakes no host.
+ * A layout change — which cells exist, and where — is told to the frame from
+ * wherever it was drawn, since out of view it still moves the rows in view.
+ * Each paint change is cropped three ways: by a `Viewport`, by a scroll slot,
+ * and by a container written here that knows nothing of time, which must
+ * behave exactly as the library's own. In view, each keeps its own rate, and
+ * every value it takes draws the same cells, which is what declaring it
+ * paint-only claims.
  */
 
 import { describe, expect, it } from "vitest";
@@ -15,7 +24,6 @@ import { Style } from "../../src/core/style.js";
 import { Timeline } from "../../src/core/timeline.js";
 import { RichText } from "../../src/core/text.js";
 import { tween } from "../../src/core/tween.js";
-import { App } from "../../src/host/app.js";
 import { crossfade } from "../../src/renderables/change.js";
 import { Constrain } from "../../src/renderables/constrain.js";
 import { FrameSequence } from "../../src/renderables/frames.js";
@@ -30,8 +38,6 @@ import { Spinner } from "../../src/renderables/spinner.js";
 import { Viewport } from "../../src/renderables/viewport.js";
 import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
 import { drawnAt } from "./in-frame.js";
-import { fakeClock } from "../core/fake-clock.js";
-import { scriptedHost } from "../host/scripted-host.js";
 
 const OPTIONS: RenderOptions = { maxWidth: 30, colorSystem: ColorDepth.TRUECOLOR };
 const NEVER = Number.POSITIVE_INFINITY;
@@ -95,7 +101,7 @@ const TIMES = [0.25, 1 / 60, 1, 1.75];
 /** What a frame's rows take: each row's cells. A paint change keeps it. */
 const geometry = (lines: readonly Segment[][]): number[] => lines.map((line) => cellLen(line.map((s) => s.text).join("")));
 
-describe("a crop drops metadata carried by the cells it removes", () => {
+describe("a paint change cropped out of view wakes no host", () => {
   for (const [what, made, inView, cropped] of paints) {
     describe(what, () => {
       for (const [by, crop] of crops) {
@@ -123,7 +129,7 @@ describe("a Change settling is a paint change too", () => {
     ["a Change on a timeline at rate 3", () => Timeline.run(Timeline.play(0, 3), crossfade({ ...curve, seconds: 6 }).effect({ from: new RichText("old"), to: new RichText("new") }))],
   ];
   for (const [what, made] of changes) {
-    it(`${what}: cropped, its settling carries no cell validity, run either way; in view, it holds once settled; its cells stay put`, () => {
+    it(`${what}: cropped, its settling wakes no host, run either way; in view, it holds once settled; its cells stay put`, () => {
       // Run backwards from past the settle, a host reads the frame's `validFrom` as when it next changes.
       const backwards = Timeline.play(0, -1);
       for (const [, crop] of crops) {
@@ -151,7 +157,7 @@ describe("a renderable of the caller's own, cropped", () => {
     },
   });
 
-  it("in view, a metadata reader sees both cell stamps and reported validity", () => {
+  it("in view, wakes its host when its cells say, and when it tells", () => {
     expect(drawnAt(stamped(), 1, OPTIONS).validUntil).toBe(5);
     expect(drawnAt(told(), 1, OPTIONS).validUntil).toBe(5);
   });
@@ -164,7 +170,22 @@ describe("a renderable of the caller's own, cropped", () => {
   }
 });
 
-describe("a crop uses the layout of the requested template frame", () => {
+describe("a layout change out of view still wakes the host", () => {
+  /** Draws nothing until 5, then a row: out of view, it moves every row under it. */
+  const appearing = Animation.of({
+    at: (t: number): Renderable => (t < 5 ? new Group() : new RichText("new row")),
+    validUntil: (t: number) => (t < 5 ? 5 : NEVER),
+    validFrom: (t: number) => (t < 5 ? Number.NEGATIVE_INFINITY : 5),
+    reduced: () => Animation.constant<Renderable>(new Group()),
+  });
+
+  for (const [by, crop] of crops) {
+    it(`cropped by ${by}`, () => {
+      // The appearing row sits under the one shown, so a crop to one row never shows it.
+      for (const t of [0, 1, 4.5]) expect(drawnAt(crop(appearing), t, OPTIONS).validUntil).toBe(5);
+    });
+  }
+
   // A template, as a renderable drawn in the frame it is handed.
   let drawnIn: TemplateFrame = { time: 0 };
   const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
@@ -175,43 +196,19 @@ describe("a crop uses the layout of the requested template frame", () => {
     },
   });
 
-  it("an invalid animated style in a cropped template is handled only on a requested frame", async () => {
-    const template = templated('{{ fg (printf "color(%.0f)" (tween 2 "linear" 0 250 260)) "x" }}\n');
-    const clock = fakeClock();
-    let view = firstRows(1, new Group(new RichText("after"), template));
-    let paints = 0;
-    const app = new App({ host: scriptedHost({ cols: 12, rows: 5 }), surface: "alternate", clock, view: () => view });
-    app.onPaint(() => paints++);
-    const running = app.run();
-    const before = paints;
-    const row = () => app.frame[0]!.map((cell) => cell.text).join("").trimEnd();
-    expect(row()).toBe("after");
-
-    clock.advance(1.5);
-    expect(paints).toBe(before);
-    expect(clock.timers()).toBe(0);
-    expect(row()).toBe("after");
-
-    view = template;
-    app.refresh();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(paints).toBe(before + 1);
-    expect(row()).toMatch(/^\[error:/);
-    app.stop();
-    await running;
-  });
-
-  it("a scroll slot shows the text at its offset after a number grows", () => {
+  it("a number left of a scroll slot that grows moves the text in the slot, and the frame says when", () => {
     const counting = templated(`{{ tween 10.0 "linear" 0.0 0.0 1000.0 | printf "%.0f" }} VISIBLE`);
     // A template measures nothing, so it is given the width it draws at.
     const slot = scroll(new Constrain(counting, 20), { width: 6, height: 1, col: Animation.constant(4) });
     const at0 = drawnAt(slot, 0, OPTIONS);
+    // The tween moves every frame, so the frame drawn at 0 says it changes at once.
+    expect(at0.validUntil).toBe(0);
     expect(at0.lines.map((line) => line.map((s) => s.text).join(""))).toEqual(["SIBLE "]);
     // At 1 the count is 100, three digits wide, and the slot shows what that pushed into it.
     expect(drawnAt(slot, 1, OPTIONS).lines.map((line) => line.map((s) => s.text).join(""))).toEqual(["VISIBL"]);
   });
 
-  it("a viewport samples the new layout after a line above its window wraps", () => {
+  it("a template line above a Viewport's window that wraps to more rows wakes the host when it does", () => {
     // Twelve cells wide, the line is one row at 0 and wraps to two once the count is wide.
     const growing = templated(`{{ tween 10.0 "linear" 0.0 0.0 100000000.0 | printf "%.0f" }} words here\n`);
     const view = new Viewport({ rows: 1 });
@@ -221,6 +218,8 @@ describe("a crop uses the layout of the requested template frame", () => {
     drawnAt(shown, 0, narrow); // the scroll takes at the next frame
     const at0 = drawnAt(shown, 0, narrow);
     expect(at0.lines.map((line) => line.map((s) => s.text).join("").trimEnd())).toEqual(["b"]);
+    // The line above the window is moving, so the frame says it changes at once.
+    expect(at0.validUntil).toBe(0);
     // And at 0.5 it has wrapped: the row the window is at is now `a`.
     expect(drawnAt(shown, 0.5, narrow).lines.map((line) => line.map((s) => s.text).join("").trimEnd())).toEqual(["a"]);
   });

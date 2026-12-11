@@ -140,7 +140,8 @@ export { tween } from "./core/tween.js";
 export { Timeline } from "./core/timeline.js";
 // What a host — a Live, an App — draws: a renderable, a renderable for a
 // time, or an animation of one, which says when what it draws changes.
-export type { View } from "./core/view.js";
+export { drawView } from "./core/view.js";
+export type { DrawnView, HostTime, View } from "./core/view.js";
 // The time source and timer whoever draws frames is handed, and the one
 // parser of the rate it ticks at.
 export { frameRate, systemClock } from "./core/clock.js";

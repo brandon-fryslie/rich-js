@@ -10,8 +10,7 @@ import { Segment } from "../../src/core/segment.js";
 import { RichText } from "../../src/core/text.js";
 import { Timeline } from "../../src/core/timeline.js";
 import { tween } from "../../src/core/tween.js";
-import { hostView } from "../../src/core/view.js";
-import { readFrameValidity } from "./in-frame.js";
+import { drawView, hostView } from "../../src/core/view.js";
 import { Constrain } from "../../src/renderables/constrain.js";
 import { drawnAt, inFrame } from "./in-frame.js";
 import { Group } from "../../src/renderables/group.js";
@@ -175,7 +174,7 @@ describe("scroll", () => {
   describe("placed in a function view, on a nested timeline", () => {
     const host = Timeline.play(0);
     const drawn = (timeline: Timeline, animation: Animation<Renderable>, t: number) =>
-      readFrameValidity(hostView(() => new Group(Timeline.run(timeline, animation))), { now: t, timeline: host }, {}, OPTIONS, (r, options) => Segment.splitLines(draw(r, options)));
+      drawView(hostView(() => new Group(Timeline.run(timeline, animation))), { now: t, timeline: host }, {}, OPTIONS, (r, options) => Segment.splitLines(draw(r, options)));
     const slide = scroll(LINE, { width: 6, height: 1, col: tween(-6, 0, { seconds: 2, ease: EASES.linear }) });
 
     it("at twice the speed, a slide-in says it moves until the host moment it arrives, and never after", () => {
@@ -184,7 +183,7 @@ describe("scroll", () => {
       expect(drawn(fast, slide, 1).validUntil).toBe(Number.POSITIVE_INFINITY);
     });
 
-    it("reports an unbounded validity interval while paused", () => {
+    it("paused mid-slide, says it never changes, so the host does not wake for it", () => {
       const paused = Timeline.pause(Timeline.play(0), 1);
       for (const t of [1, 5]) expect(drawn(paused, slide, t).validUntil).toBe(Number.POSITIVE_INFINITY);
     });

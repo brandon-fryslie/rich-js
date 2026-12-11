@@ -1,6 +1,18 @@
 /**
- * Placed animations render at the requested frame time in custom and
- * built-in containers, including under reverse playback and reduced motion.
+ * An animation is placed like any renderable and draws at the frame's time.
+ *
+ * The proof that the one way to write an animation needs nothing from the
+ * container it sits in: `Box` below is declared here, not imported from
+ * rich-js, and draws its children through their own `render`, as a
+ * third-party container would. An animation and an effect placed in it are
+ * drawn by an `App` on a fake clock and draw at the frame's time, wake the
+ * app at the soonest change, sleep where nothing can move, hold under a
+ * paused timeline and reduce under reduced motion — and the library's own
+ * containers give the same frames and the same wakes, with no edit made to
+ * any of them for animations.
+ *
+ * [LAW:behavior-not-structure] What is asserted is what the app paints and
+ * when: the bytes it writes, at the clock moments it writes them.
  */
 
 import { describe, expect, it } from "vitest";
@@ -66,6 +78,7 @@ class Rows implements Renderable {
   }
 }
 
+const SYNC_START = "\x1b[?2026h";
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const linear = (seconds: number) => ({ seconds, ease: EASES.linear });
 const curve = { seconds: 2, ease: EASES.linear, swing: 1 };
@@ -96,13 +109,19 @@ interface Run {
 }
 
 /** `view` run by an app on a fake clock at `perSecond`, on `env`'s terminal. */
-function run(view: Renderable, options: { perSecond?: number; seconds: number; env?: Record<string, string>; timeline?: Timeline; reducedMotion?: boolean }): Run {
+function run(view: Renderable, options: { perSecond: number; seconds: number; env?: Record<string, string>; timeline?: Timeline; reducedMotion?: boolean }): Run {
   const clock = fakeClock();
   const paints: number[] = [];
   const base = scriptedHost({ cols: 40, rows: 10 });
-  const host = { ...base, env: options.env ?? base.env };
-  const app = new App({ host, surface: "alternate", clock, rate: options.perSecond === undefined ? undefined : frameRate(options.perSecond), view, timeline: options.timeline, reducedMotion: options.reducedMotion });
-  app.onPaint(() => paints.push(clock.now()));
+  const host = {
+    ...base,
+    env: options.env ?? base.env,
+    write(data: string | Uint8Array) {
+      if (String(data).includes(SYNC_START)) paints.push(clock.now());
+      base.write(data);
+    },
+  };
+  const app = new App({ host, surface: "alternate", clock, rate: frameRate(options.perSecond), view, timeline: options.timeline, reducedMotion: options.reducedMotion });
   void app.run();
   clock.advance(options.seconds);
   const text = () => app.frame.map((line) => line.map((s) => s.text).join("")).join("\n");
@@ -131,20 +150,23 @@ const CONTAINERS: readonly [string, (child: Renderable) => Renderable][] = [
 ];
 
 describe("an animation placed in a container written by the user", () => {
-  it("samples the count at the times explicit playback requests", () => {
-    const { app, paints, text } = run(new Box(counting()), { perSecond: 10, seconds: 3 });
+  it("draws at the frame's time, wakes the app every frame while it moves, and sleeps once it arrives", () => {
+    const { paints, text, timers } = run(new Box(counting()), { perSecond: 10, seconds: 3 });
     expect(text()).toContain("n=10.0");
+    // Painted at the start, at the rate while the count moves, and never after it arrives at 2.
     expect(paints[0]).toBe(0);
-    expect(paints.at(-1)).toBeCloseTo(3, 9);
-    expect(paints).toHaveLength(31);
-    app.stop();
+    expect(paints.at(-1)).toBeCloseTo(2, 9);
+    expect(paints.length).toBeGreaterThanOrEqual(20);
+    expect(timers()).toBe(0);
   });
 
-  it.each([TRUECOLOR, SIXTEEN])("keeps an effect idle without playback at terminal depth %j", (env) => {
-    const { app, paints, timers } = run(new Box(ramped()), { seconds: 1, env });
-    expect(paints).toEqual([0]);
-    expect(timers()).toBe(0);
-    app.stop();
+  it("an effect moves at every frame where its colors can, and sleeps at sixteen colors where they cannot", () => {
+    const moving = run(new Box(ramped()), { perSecond: 10, seconds: 1, env: TRUECOLOR });
+    expect(moving.paints.length).toBeGreaterThanOrEqual(10);
+    expect(moving.timers()).toBe(1);
+    const still = run(new Box(ramped()), { perSecond: 10, seconds: 1, env: SIXTEEN });
+    expect(still.paints).toEqual([0]);
+    expect(still.timers()).toBe(0);
   });
 
   it("holds under a paused timeline: one paint at the held time, nothing armed", () => {
@@ -155,23 +177,29 @@ describe("an animation placed in a container written by the user", () => {
   });
 
   it("draws reduced under reduced motion: the count cut to where it arrives, nothing armed", () => {
-    const { paints, text, timers } = run(new Box(counting(), ramped()), { seconds: 2, env: TRUECOLOR, reducedMotion: true });
+    const { paints, text, timers } = run(new Box(counting(), ramped()), { perSecond: 10, seconds: 2, env: TRUECOLOR, reducedMotion: true });
     expect(paints).toEqual([0]);
     expect(text()).toContain("n=10.0");
     expect(timers()).toBe(0);
   });
 
-  it("samples the count running backwards after it arrived", async () => {
+  it("run backwards after it arrived, wakes the app where the count ended and draws it running back", async () => {
     const clock = fakeClock();
-    const host = scriptedHost({ cols: 40, rows: 4 });
+    const paints: number[] = [];
+    const base = scriptedHost({ cols: 40, rows: 4 });
+    const host = { ...base, write: (data: string | Uint8Array) => (String(data).includes(SYNC_START) && paints.push(clock.now()), base.write(data)) };
     const app = new App({ host, surface: "alternate", clock, rate: frameRate(10), view: new Box(counting()) });
     void app.run();
     clock.advance(5);
     expect(app.frame[0]!.map((s) => s.text).join("")).toContain("n=10.0");
+    const arrived = paints.length;
     // At 5 s on the timeline, from clock 5, running backwards: the count ended at 2, reached at clock 8.
     app.timeline = Timeline.withRate(app.timeline, clock.now(), -1);
     await tick();
     clock.advance(3.5);
+    const woken = paints.slice(arrived + 1);
+    expect(woken[0]).toBeGreaterThan(8 - 1e-9);
+    expect(woken[0]).toBeCloseTo(8, 9);
     expect(app.frame[0]!.map((s) => s.text).join("")).toMatch(/n=[0-9]\.[0-9]/);
     expect(app.frame[0]!.map((s) => s.text).join("")).not.toContain("n=10.0");
     app.stop();
@@ -182,8 +210,8 @@ describe("an animation placed in a container written by the user", () => {
     const contained = run(contain(counting()), { perSecond: 10, seconds: 3 });
     expect(contained.paints).toEqual(box.paints);
     expect(contained.text()).toContain("n=10.0");
-    box.app.stop();
-    contained.app.stop();
+    const effected = run(contain(ramped()), { perSecond: 10, seconds: 1, env: SIXTEEN });
+    expect(effected.paints).toEqual([0]);
   });
 });
 
@@ -206,48 +234,49 @@ describe("an animation placed showing nothing", () => {
     }],
   ];
 
-  it.each(rowsOf)("in a %s, takes no extra row before entering and appears on a later requested frame", async (_, contain) => {
+  it.each(rowsOf)("in a %s, takes the rows static nothing takes until it enters, and wakes the app when it does", (_, contain) => {
     // Drawn with no height to fill, so a row the container pads to a region cannot hide a row it was handed.
     const rows = (child: Renderable): string[] => drawnAt(contain(child), 0.5, { maxWidth: 40 }).lines.map((line) => line.map((s) => s.text).join(""));
     expect(rows(entering())).toEqual(rows(new Group()));
-    const placed = run(contain(entering()), { seconds: 1.5 });
+    const placed = run(contain(entering()), { perSecond: 10, seconds: 0.5 });
     expect(placed.paints).toEqual([0]);
-    placed.app.refresh();
-    await tick();
+    placed.clock.advance(1);
+    expect(placed.paints[1]).toBeCloseTo(1, 9);
     expect(placed.text()).toContain("toast");
     placed.app.stop();
   });
 });
 
 describe("what a placed animation draws inside another animation's frame", () => {
-  it("draws at the requested frame's time inside a sequence", () => {
+  it("draws at the frame's time, and its stamp is read on the host's clock", () => {
     // A count over 10 s, inside the second part of a sequence that switches at 2.
     const inner = Animation.map(tween(0, 10, linear(10)), (v) => new RichText(`n=${v.toFixed(1)}`, { end: "" }));
     const outer = Animation.sequence(Animation.constant<Renderable>(new RichText("first", { end: "" })), 2, Animation.constant<Renderable>(new Panel(inner)));
     const { app, paints, text } = run(new Box(outer), { perSecond: 10, seconds: 3 });
     // The frame's 3, never the part's 1.
     expect(text()).toContain("n=3.0");
-    // The requested cadence continues through the switch.
+    // The count moves, and says so on the host's clock: a paint every frame through the switch and on.
     expect(paints.filter((at) => at > 2).length).toBeGreaterThanOrEqual(9);
     app.stop();
   });
 
-  it("a reverse scroll recomputes its cropped layout only when the app requests a frame", async () => {
+  it("a scroll whose content gained a row above the window at 3, run backwards past 3, wakes the host there and shifts back", () => {
     const entering = Animation.sequence(Animation.constant<Renderable>(new Group()), 3, Animation.constant<Renderable>(new RichText("new")));
     const content = new Group(entering, new RichText("a"), new RichText("b"));
     const window = scroll(content, { width: 6, height: 1, row: Animation.constant(1) });
-    const { app, clock, paints, text, timers } = run(new Box(window), { seconds: 0, timeline: Timeline.seek(Timeline.play(0, -1), 0, 5) });
-    expect(text().trim()).toBe("a");
-
+    const clock = fakeClock();
+    const paints: number[] = [];
+    const base = scriptedHost({ cols: 20, rows: 3 });
+    const host = { ...base, write: (data: string | Uint8Array) => (String(data).includes(SYNC_START) && paints.push(clock.now()), base.write(data)) };
+    const shown = () => app.frame[0]!.map((s) => s.text).join("").trim();
+    const app = new App({ host, surface: "alternate", clock, rate: frameRate(10), view: new Box(window), timeline: Timeline.seek(Timeline.play(0, -1), 0, 5) });
+    void app.run();
+    expect(shown()).toBe("a");
     clock.advance(3);
-    expect(paints).toEqual([0]);
-    expect(timers()).toBe(0);
-    expect(text().trim()).toBe("a");
-
-    app.refresh();
-    await tick();
-    expect(paints).toEqual([0, 3]);
-    expect(text().trim()).toBe("b");
+    // Timeline 3 is clock 2: the row left there, and the window shows the row that was second again.
+    expect(paints.length).toBe(2);
+    expect(paints[1]).toBeCloseTo(2, 9);
+    expect(shown()).toBe("b");
     app.stop();
   });
 });

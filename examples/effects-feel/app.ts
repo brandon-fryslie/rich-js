@@ -21,7 +21,6 @@
 
 import {
   render,
-  Animation,
   ATOM_ONE_DARK,
   ATOM_ONE_LIGHT,
   CATPPUCCIN_FRAPPE,
@@ -72,7 +71,6 @@ import {
   type TransitionName,
 } from "../../src/index.js";
 import { App, hostEnvironment, keyName, type TerminalHost } from "../../src/host/index.js";
-import { frameClock } from "../_capabilities/frame-clock.js";
 import { LOOPS, STEP, TRANSITIONS, depthDrawn, type EffectName } from "./vocabulary.js";
 import type { NamedCurve, Settings } from "./settings.js";
 import { drawnSubject, paletteRgba, pulsedOn, stripSubject, textSubject, type DrawnSubject, type Subject } from "./subjects.js";
@@ -345,14 +343,9 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   }
   const { curves } = settings;
 
-  // [LAW:no-ambient-temporal-coupling] The app owns the frames and hands each
-  // its number; the pace turns it into the demo's time, and a replay starts
-  // at the demo time it was asked at. One cycle is the longest loop's period:
-  // by then every loop has shown a full pass and both transitions have
-  // settled. The system clock is read for one thing only: how long a slice
-  // of contrast measuring has held the event loop.
+  // The effect editor's playback counts steps, including at very low FPS,
+  // independently of the input and resize frames that present its state.
   const clock = systemClock();
-  const frames = frameClock(clock);
 
   // The scene on show — a theme at a magnitude — its contrast measured
   // between the frames: a frame is never held for it, and a scene chosen
@@ -371,7 +364,7 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   const cycle = Math.max(...LOOPS.map((loop) => curves[loop].seconds), curves.fade.seconds, curves.dissolve.seconds);
   let rate = 1;
   let fps: FrameRate = frameRate(settings.fps);
-  const pace = new Pace(frames.now(), STEP * rate, cycle);
+  const pace = new Pace(0, STEP * rate, cycle);
   // When each transition was last replayed by its key.
   let fadePressed = 0;
   let dissolvePressed = 0;
@@ -397,9 +390,10 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
     return row(t, name, status, (s) => made(s).effect);
   };
 
-  // The frame number is the app's time: its clock counts frames. Each
-  // transition runs from the later of its cycle's start and its key.
-  const view = Animation.map(Animation.time(), (frame): Renderable => {
+  // Each simulation tick advances the curve by one step. An input or
+  // resize can present the same step again.
+  let frame = 0;
+  const view = (): Renderable => {
     const { t, cycle: nth, began } = pace.at(frame);
     const { theme, loops, contrast } = shown;
     return drawnOn(theme, new Padding(
@@ -422,15 +416,22 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
       [1, 2],
       { style: Style.fromColor(shown.ink, shown.paper) },
     ));
-  });
+  };
 
-  const app = new App({ host, surface: "alternate", view, clock: frames, rate: fps });
+  const app = new App({ host, surface: "alternate", view, clock, autoRefresh: false });
+  const nextStep = (): void => {
+    if (app.phase === "running") {
+      frame++;
+      app.refresh();
+    }
+  };
+  let stopSteps = clock.every(fps, nextStep);
 
   // [LAW:dataflow-not-control-flow] Each key is a row in this table; a key
   // not in it does nothing.
   const replay = (): number => {
     app.refresh();
-    return pace.now(frames.now());
+    return pace.now(frame);
   };
   const theme = (step: number): void => {
     at = (at + step + THEMES.length) % THEMES.length;
@@ -450,16 +451,17 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
     const beyond = step > 0 ? FPS_STEPS.find((f) => f > fps.perSecond) : [...FPS_STEPS].reverse().find((f) => f < fps.perSecond);
     if (beyond === undefined) return;
     fps = frameRate(beyond);
-    app.rate = fps;
+    stopSteps();
+    stopSteps = clock.every(fps, nextStep);
     app.refresh();
   };
   const scaleRate = (by: number): void => {
     rate = Math.min(Math.max(rate * by, RATE_RANGE[0]), RATE_RANGE[1]);
-    pace.set(frames.now(), STEP * rate);
+    pace.set(frame, STEP * rate);
     app.refresh();
   };
   const pause = (): void => {
-    pace.toggle(frames.now());
+    pace.toggle(frame);
     app.refresh();
   };
   const keys: Record<string, () => void> = {
@@ -481,6 +483,9 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   };
   app.onKey((press) => keys[keyName(press)]?.());
 
-  const done = app.run().finally(stopMeasuring);
+  const done = app.run().finally(() => {
+    stopSteps();
+    stopMeasuring();
+  });
   return { done };
 }

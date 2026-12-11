@@ -50,14 +50,14 @@ try {
   for (const job of jobs) {
     await runJob(job);
     table.addRow(job.name, "[green]done[/green]");
-    // The next poll shows the new row.
+    // The next poll includes this row.
   }
 } finally {
   live.stop();
 }
 ```
 
-Each poll draws the table as it stands. Call `live.refresh()` after `addRow()` to display the change immediately.
+The first frame appears at startup. The default auto-refresh picks up in-place mutations at its next poll.
 
 ## Replacing the renderable
 
@@ -133,9 +133,9 @@ console.print(`[bold green]:check_mark: ${jobs.length} jobs done[/]`);
 
 ## Auto-refresh
 
-The default refresh rate is 4 times per second. `refreshPerSecond` accepts the same range as [`frameRate`](/app#animating-at-a-frame-rate), so `0.5` refreshes once every two seconds. An unsupported rate throws when the `Live` is constructed. The refresh timer uses `systemClock()` unless you provide a `clock`.
+Interactive `Live` draws its initial content immediately. By default it polls for in-place changes four times per second. Set `refreshPerSecond` to change that cadence. Between polls, discrete changes such as spinner steps also request a frame at their own boundary, limited to 60 animation samples per second. Continuously changing content is sampled at the polling rate.
 
-`Live` polls at that rate while it is started. Each poll samples the current view, including any animation. Choose a higher rate to see shorter animation steps. For caller-driven rendering, set `autoRefresh: false` and call `refresh()` or `update(newRenderable, { refresh: true })`. A refresh draws only while the display holds the terminal:
+Use `autoRefresh: "animation"` for content that describes when it changes. Its animations play while they move, and settled or paused content sleeps. Replacing its view with `update(view)` requests a frame. Use `autoRefresh: false` to present subsequent changes with `refresh()` or `update(view, { refresh: true })`. Files and pipes receive the final frame at stop and arm no presentation timers. All modes use the supplied [clock](/app#animating-at-a-frame-rate).
 
 ```typescript live
 const counter = new Panel("", { expand: false, borderStyle: "magenta" });
@@ -153,7 +153,7 @@ try {
 
 ## A view drawn for a time
 
-Nothing a `Live` draws reads a clock. Each frame is drawn for one time, in seconds on the `Live`'s clock, and every [animation](/animation) placed in the view, such as a [`Spinner`](/frames#spinners), a [`FrameSequence`](/frames) or an [effect](/effects), draws at that time. To show the time itself, such as an elapsed time, map `Animation.time()` to what shows it. The same time draws the same bytes at four frames a second or sixty, and a `Live` on a hand-moved `Clock` draws the frames for that clock's time. A view can also be a function, asked for the renderable once per frame and handed nothing, which builds it from the program's state as it is then:
+Nothing a `Live` draws reads a clock. Each frame is drawn for one time, in seconds on the `Live`'s clock, and every [animation](/animation) placed in the view, such as a [`Spinner`](/frames#spinners), a [`FrameSequence`](/frames) or an [effect](/effects), draws at that time, its cells saying when it next changes. To show the time itself, such as an elapsed time, map `Animation.time()` to what shows it. The same time draws the same bytes at four frames a second or sixty, and a `Live` on a hand-moved `Clock` draws the frames for that clock's time. A view can also be a function, asked for the renderable once per frame and handed nothing, which builds it from the program's state as it is then:
 
 ```typescript live
 import { Animation, Group, Live, RichText, Spinner } from "@promptctl/rich-js";
@@ -169,13 +169,13 @@ try {
 }
 ```
 
-A renderable passed directly, including an animation of renderables, is drawn at the same requested time. `update()` accepts either a renderable or a function that returns one.
+A renderable passed instead is drawn as it is at each frame, and is never handed a `t`. An [`Animation`](/animation) of a renderable is the third kind of view: it says itself when what it draws changes, so a frame held until a switch is drawn at the switch, between two of the rate's frames. A renderable or a function may also change with state the `Live` cannot see, so the auto-refresh polls them at its rate, as Rich's does. In animation-only mode a tween stops requesting frames when it arrives. `update()` takes any of the three.
 
 `t` is the time since the `Live` was made, read off its clock through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from then at the clock's pace unless the `timeline` option gives another. Setting `live.timeline` to a paused, sought, reversed or faster one draws one frame for its new time. Paused, every view is drawn at the held time. The auto-refresh still polls it at the rate, since a view may read state the `Live` cannot see, and the state it reads stays current; a placed animation draws its held frame each time.
 
 ## When a frame fails to render
 
-`Live` renders each frame in full before it writes anything, so a renderable whose `render` throws leaves the last good frame on the terminal, and the error goes to whoever called `refresh()`. The renderable stays installed, so every later frame, the timer's included, fails the same way until `update` replaces it. If the auto-refresh timer is what called it, there is no caller: `Live` stops, shows the cursor and leaves the alternate screen, then lets the error go on uncaught; after that `refresh()` draws nothing and `stop()` has nothing left to do. If the final frame `stop()` draws throws, `stop()` hands the terminal back the same way and then rethrows.
+`Live` renders each frame in full before it writes anything, so a renderable whose `render` throws leaves the last good frame on the terminal, and the error goes to whoever called `refresh()`. A failed manual refresh cancels its pending wake. Repair or replace the view and call `refresh()` to resume. If the auto-refresh timer is what called it, there is no caller: `Live` stops, shows the cursor and leaves the alternate screen, then lets the error go on uncaught; after that `refresh()` draws nothing and `stop()` has nothing left to do. If the final frame `stop()` draws throws, `stop()` hands the terminal back the same way and then rethrows.
 
 ## Vertical overflow
 

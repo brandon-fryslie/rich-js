@@ -362,7 +362,7 @@ describe("terminalColors", () => {
     host.type("\x1b]10;rgb:0/0/0\x1b\\\x1b]11;rgb:f/f/f\x1b\\" + DA1_REPLY);
     app.terminal = (await colors)!;
     const before = host.output().length;
-    await asked();
+    clock.advance(0);
     expect(host.output().slice(before)).toContain("#ffffff");
   });
 });

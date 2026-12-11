@@ -1087,7 +1087,7 @@ export function transition<D, F>(seconds: number, effect: (drawn: D) => Animatio
  *
  * A transition steps the same way, its schedule with it, so a fade-in on a
  * step sequence arrives a step at a time and is done at the first step that starts
- * after it was. Requested frames sample an arriving element at those steps.
+ * after it was: an element arriving through it wakes its host on the steps.
  */
 export function sampleAndHold(effect: Effect, stepSequence: StepSequence): Effect;
 export function sampleAndHold<E extends (drawn: never) => Animation<unknown>>(transition: Transition<E>, stepSequence: StepSequence): Transition<E>;

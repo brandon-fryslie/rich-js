@@ -185,9 +185,16 @@ export interface RenderOptions {
    */
   onVisibility?: (renderable: Renderable, visibility: Visibility) => void;
   /**
-   * Optional listener for layout validity reports, including from a render
-   * or measurement that produces no cells. Paint validity travels on
-   * `Style.validity`. Reports describe the sampled frame.
+   * Told of a layout validity interval the frame is in: when which cells exist, and
+   * where they sit, may next change, which no crop may drop (`Reads`,
+   * `./animation.ts`, says why). An animation placed in the view tells its own
+   * (`LAYOUT`), whether or not it drew a cell — one not yet entered draws none —
+   * and so does a renderable of the caller's own whose cells may move. A paint
+   * change rides only on cells (`Style.validity`). It reaches whatever `frame` reaches, so a container that hands
+   * its child the frame's time hands back the child's validity with no word about
+   * either. [LAW:composability] Absent, nobody is listening. A measurement
+   * (`measuring`) and a hidden render (`hiding`) tell too: what they find
+   * decides the frame's layout, so when it changes, the frame may.
    */
   onValidity?: (validity: ValidityInterval) => void;
   /**
@@ -588,9 +595,18 @@ export function captureRender(element: Renderable, options: RenderOptions): { se
 
 /**
  * Where a hidden renderable is drawn, and the options it is drawn under: what
- * it draws is dropped and its visibility is reported as hidden. A caller
- * can still receive layout validity through `onValidity`. A hidden render
- * commits no effects, so a Viewport retains its last visible scroll state.
+ * it draws is dropped, and everything it draws is reported hidden, whatever
+ * width it hands it. What it tells of its validity (`onValidity`) still reaches the
+ * frame: an element not yet entered is hidden at no width, and must say when it
+ * enters and takes some. A motion hidden at no width therefore wakes its host
+ * for frames that look the same: when it next takes room is not a moment its
+ * validity can name, and an early answer costs a frame where a late one hides the
+ * element. An effect is not such a motion: it cannot give itself room, so
+ * however it moves, a hidden one reports it never changes, and whatever gives it
+ * room wakes the host. It commits nothing, as a measurement commits nothing —
+ * its effects (`afterPass`) are learned at a width nobody sees, so a
+ * `Viewport` it shows content through keeps the scroll the last frame shown
+ * left it.
  *
  * [LAW:parse-dont-validate] It is drawn at no column, 0, whatever width under
  * one its container worked out: `drawsNothing` reads a negative or NaN width

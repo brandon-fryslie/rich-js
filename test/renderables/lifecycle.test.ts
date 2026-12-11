@@ -288,7 +288,7 @@ describe("a lifecycle through halves written by hand", () => {
     expect(life.gone(2.5)).toBe(true);
   });
 
-  it("tells the validity intervals the half carries: a stepped arrival has the step's validity interval", () => {
+  it("tells the validity intervals the half carries: an arrival stepped on a step sequence wakes the host on the steps", () => {
     const stepped: Half = (element, key) => Animation.sampleAndHold(slidIn(4)(element, key), stepSequence([0.25]));
     const life = lifecycle(line, { enter: stepped, exit: slidOut(4), key: "hand" }, 1);
     expect(life.validUntil(1.1)).toBe(1.25);

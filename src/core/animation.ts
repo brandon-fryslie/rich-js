@@ -30,7 +30,8 @@
  * when it starts, a transition to its new state, a stagger has everyone arrived, and an element is
  * there from when it entered until it is told to leave. Terminals have no
  * `prefers-reduced-motion`, so a host is told (`reducedMotion`,
- * `./protocol.ts`), and under it draws every animation's reduced form. It is the one place the preference is
+ * `./protocol.ts`), and under it draws every animation's reduced form, which
+ * wakes it only where content changes. It is the one place the preference is
  * honoured for every kind at once, because every kind is this type, and each
  * combinator says its reduced form so a built animation answers it too.
  * [LAW:types-are-the-program] It is an animation and not a value because
@@ -100,10 +101,12 @@ import { intersection, NEVER_CHANGES, Style, type ValidityInterval } from "./sty
  * (`Style.validity`). Asked under `LAYOUT`, every paint change read as never,
  * it answers when which cells it draws, and where, may next change.
  *
- * [LAW:single-enforcer] Paint validity travels with the cells. Layout
- * validity can be reported to a caller through `RenderOptions.onValidity`,
- * including when the render produces no cells. A crop affects the sampled
- * output without requesting another frame.
+ * [LAW:single-enforcer] Why two answers, and where each goes, is said here and
+ * nowhere else: a crop drops cells, so a paint change out of view rides only
+ * on its cells and wakes no host; a layout change out of view still moves the
+ * rows in view, so `placed` tells it to the frame (`RenderOptions.onValidity`),
+ * which no crop can drop. No crop does anything to get either right, so a
+ * container written outside the library crops exactly as `Viewport` does.
  */
 export type Reads = (t: number, key: ReadsKey) => ValidityInterval | undefined;
 
@@ -402,7 +405,8 @@ export const Animation = {
    * cells in the same places — a sequence of frames padded to one width, a
    * caret's blink, a tween mapped to the color of one fixed text — so a
    * change of it is a paint change (`Reads`): in view it changes exactly when
-   * `animation` does. Cropping a cell drops its paint validity with it.
+   * `animation` does, and out of view it wakes no host. Undeclared, a change
+   * is taken to be a layout change, early and never late.
    * [LAW:types-are-the-program] The declaration is a value, read under
    * `PAINT`, so it holds wherever the animation is placed, on its own or as a
    * part of any combinator. A declaration that is false, values that draw
@@ -514,7 +518,7 @@ export const Animation = {
    * integer, so a timeline run back past 0 is in turn −1. Within a turn the
    * value next changes when the turn's does or at the next turn, whichever is
    * sooner, and became what it is when the turn's did or at this turn's start,
-   * whichever is later. In reverse, that interval identifies the turn's start.
+   * whichever is later: run backwards, a host wakes where the turn began.
    * Reduced, each turn is reduced and the turns kept, so a turn showing
    * something new still shows it on time and a one-shot inside cuts to its
    * end there. Nothing is walked through: a call reads only its turn.

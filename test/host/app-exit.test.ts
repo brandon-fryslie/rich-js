@@ -192,11 +192,13 @@ describe("an exit asked from inside a frame", () => {
   it("a stop from a view with an outstanding click report hands the terminal back, and run resolves", async () => {
     const host = scriptedHost();
     let stopOn = 0;
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), ...KITTY, view: counted((n) => n === stopOn && app.stop()) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === stopOn && app.stop()) });
     const done = app.run();
     const id = app.notify("Done", undefined, { reportClicks: true });
     stopOn = 2;
     app.refresh();
+    clock.advance(0);
     await done;
     expect(host.output()).toContain(`${ESC}]99;i=${id}:p=close;${ST}`);
     expect(host.raw()).toBe(false);
@@ -207,9 +209,11 @@ describe("an exit asked from inside a frame", () => {
 
   it("a stop from a view paints nothing after the hand-back", async () => {
     const host = scriptedHost();
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && app.stop()) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, view: counted((n) => n === 2 && app.stop()) });
     const done = app.run();
     app.refresh();
+    clock.advance(0);
     await done;
     expect(host.output()).toContain(ALT_OFF);
     expect(host.output()).not.toContain("FRAME 2");
@@ -218,9 +222,11 @@ describe("an exit asked from inside a frame", () => {
   it("a failure from a view rejects run with it, and its frame is not painted", async () => {
     const host = scriptedHost();
     const failed = new Error("from the view");
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && app.fail(failed)) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, view: counted((n) => n === 2 && app.fail(failed)) });
     const done = app.run();
     app.refresh();
+    clock.advance(0);
     await expect(done).rejects.toBe(failed);
     expect(host.raw()).toBe(false);
     expect(host.output()).not.toContain("FRAME 2");
@@ -230,11 +236,13 @@ describe("an exit asked from inside a frame", () => {
     const host = scriptedHost();
     let suspended: Promise<void> | undefined;
     let suspendOn = 0;
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), ...KITTY, view: counted((n) => n === suspendOn && (suspended = app.suspend())) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === suspendOn && (suspended = app.suspend())) });
     const done = app.run();
     const id = app.notify("Done", undefined, { reportClicks: true });
     suspendOn = 2;
     app.refresh();
+    clock.advance(0);
     await nextTask();
     expect(host.suspends()).toBe(1);
     expect(host.raw()).toBe(false);
@@ -249,9 +257,11 @@ describe("an exit asked from inside a frame", () => {
 
   it("the program ending from a view hands the terminal back and paints nothing after it", async () => {
     const host = scriptedHost();
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && host.exit()) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, view: counted((n) => n === 2 && host.exit()) });
     void app.run();
     app.refresh();
+    clock.advance(0);
     await nextTask();
     expect(app.phase).toBe("stopped");
     expect(host.raw()).toBe(false);
@@ -280,9 +290,11 @@ describe("an exit asked from inside a frame", () => {
     ["notify", (app) => void app.notify("x")],
   ])("%s, set from a view, is refused as a write in a render pass", async (_, write) => {
     const host = scriptedHost();
-    const app: App = new App({ host, surface: "alternate", clock: fakeClock(0), view: counted((n) => n === 2 && write(app)) });
+    const clock = fakeClock();
+    const app: App = new App({ host, surface: "alternate", clock, view: counted((n) => n === 2 && write(app)) });
     const done = app.run();
     app.refresh();
+    clock.advance(0);
     await expect(done).rejects.toBeInstanceOf(RenderWriteError);
     expect(host.raw()).toBe(false);
   });
@@ -436,7 +448,7 @@ describe("an exit outside the hand-back's list", () => {
   it("a clock that refuses a requested playback timer ends the app with that error", async () => {
     const base = scriptedHost();
     const failed = new Error("no timers");
-    const clock: Clock = { ...fakeClock(0), every: () => { throw failed; } };
+    const clock: Clock = { ...fakeClock(0), at: () => { throw failed; } };
     const app = new App({ host: base, surface: "alternate", clock, rate: frameRate(30), view: moving });
     await expect(app.run()).rejects.toBe(failed);
     expect(base.raw()).toBe(false);
@@ -446,7 +458,12 @@ describe("an exit outside the hand-back's list", () => {
   it.each(["resume", "set rate"])("hands back the terminal if %s cannot start playback", async (request) => {
     const host = scriptedHost();
     const failed = new Error("no timers");
-    const clock: Clock = { ...fakeClock(), every: () => { throw failed; } };
+    const base = fakeClock();
+    let refuse = false;
+    const clock: Clock = { ...base, at: (time, tick) => {
+      if (refuse) throw failed;
+      return base.at(time, tick);
+    } };
     const paused = request === "resume";
     const app = new App({
       host, surface: "alternate", clock, view: moving,
@@ -454,14 +471,15 @@ describe("an exit outside the hand-back's list", () => {
       rate: paused ? frameRate(30) : undefined,
     });
     const done = app.run();
+    refuse = true;
     if (paused) app.timeline = Timeline.play(0);
-    else app.rate = frameRate(30);
+    else app.rate = frameRate(10);
     await expect(done).rejects.toBe(failed);
     expect(host.raw()).toBe(false);
     expect(host.started()).toBe(false);
   });
 
-  it("hands back the terminal if disabling playback cannot cancel the timer", async () => {
+  it("hands back the terminal if changing cadence cannot cancel the timer", async () => {
     const host = scriptedHost();
     const failed = new Error("cancel");
     const clock = fakeClock();
@@ -471,8 +489,9 @@ describe("an exit outside the hand-back's list", () => {
       return moving;
     } });
     const done = app.run();
-    app.rate = undefined;
-    await expect(done).rejects.toBe(failed);
+    app.rate = frameRate(20);
+    // The replaced timer and its replacement each report their own cancellation.
+    await expect(done).rejects.toMatchObject({ errors: [failed, failed] });
     expect(host.raw()).toBe(false);
     expect(host.started()).toBe(false);
     clock.advance(1);
@@ -526,10 +545,12 @@ describe("an exit outside the hand-back's list", () => {
         base.write(data);
       },
     });
-    const app = new App({ host, surface: "alternate", clock: fakeClock(0), view: new RichText("hi") });
+    const clock = fakeClock();
+    const app = new App({ host, surface: "alternate", clock, view: new RichText("hi") });
     const done = app.run();
     broken = true;
     base.resize({ cols: 30, rows: 5 });
+    clock.advance(0);
     // The resend's error first, then the hand-back's own writes to the broken output.
     const error = await done.then(() => undefined, (thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(AggregateError);
@@ -798,10 +819,11 @@ describe("a suspend asked where an exit can follow", () => {
     const host = scriptedHost();
     let suspended: Promise<void> | undefined;
     let n = 0;
+    const clock = fakeClock();
     const app: App = new App({
       host,
       surface: "alternate",
-      clock: fakeClock(0),
+      clock,
       ...ITERM2,
       view: {
         render(options: RenderOptions) {
@@ -816,6 +838,7 @@ describe("a suspend asked where an exit can follow", () => {
     });
     const done = app.run();
     app.refresh();
+    clock.advance(0);
     await nextTask();
     expect(host.suspends()).toBe(1);
     const handedBack = host.output().length;

@@ -39,7 +39,7 @@ interface Preferences {
 /** What one app hands the next: where the animation is, how often it paints, and which widget has focus. */
 interface Carried {
   readonly timeline: Timeline;
-  readonly rate: FrameRate | undefined;
+  readonly rate: FrameRate;
   readonly focused: InteractiveWidget | null;
 }
 
@@ -88,7 +88,7 @@ async function session(host: TerminalHost, clock: Clock, c: Controls, preference
         row(end(0), c.scrub, end(WINDOW)),
         Animation.map(Animation.time(), (t) =>
           new RichText(
-            [`t = ${seconds(t)}`, playing, preferences.depth, app.rate ? `${app.rate.perSecond} fps` : "manual frames", preferences.reducedMotion ? "motion reduced" : "full motion"].join("  ·  "),
+            [`t = ${seconds(t)}`, playing, preferences.depth, `${app.rate.perSecond} fps`, preferences.reducedMotion ? "motion reduced" : "full motion"].join("  ·  "),
             { style: TEXT },
           ),
         ),
@@ -128,7 +128,7 @@ async function session(host: TerminalHost, clock: Clock, c: Controls, preference
     c.motion.onSubmit(rebuild((p) => ({ ...p, reducedMotion: !p.reducedMotion }))),
     c.depth.onSubmit(rebuild((p) => ({ ...p, depth: nextDepth(p.depth) }))),
     c.fps.onSubmit(() => {
-      const next = RATES[(RATES.findIndex((rate) => rate === app.rate?.perSecond) + 1) % RATES.length]!;
+      const next = RATES[(RATES.findIndex((rate) => rate === app.rate.perSecond) + 1) % RATES.length]!;
       app.rate = frameRate(next);
       app.refresh();
     }),

@@ -118,7 +118,7 @@ To move every item but one, name all the others in one call: `confined(onColors(
 
 ### Several at once
 
-`layered(...effects)` is one effect built from several, placed wherever an `Effect` goes, so `Effected` and `confined` take it unchanged. Each layer moves what the last one left, later layers on top, and when the frame next changes is when the soonest layer's does.
+`layered(...effects)` is one effect built from several, placed wherever an `Effect` goes, so `Effected` and `confined` take it unchanged. Each layer moves what the last one left, later layers on top, and when the frame next changes is when the soonest layer's does, so a composition of loops that hold still lets the host sleep.
 
 ```typescript
 import { EFFECT_CATALOGUE, Effected, RichText, Style, layered } from "@promptctl/rich-js";
@@ -171,7 +171,7 @@ console.print([10, 29.9, 30].map((t) => `${t}s: ${leaving.done(t) ? "gone" : "le
 
 Both blend toward the background of the [terminal the frame is drawn on](/console#the-terminal-a-frame-is-drawn-on): the library never asks the terminal what that is.
 
-A transition's frame [changes](/frames#when-the-frame-next-changes) every frame until it is done and never after: the [animation](/animation) its effect returns answers `validUntil` with `t` before `done` and `Infinity` from it.
+A transition's frame [changes](/frames#when-the-frame-next-changes) every frame until it is done and never after: the [animation](/animation) its effect returns answers `validUntil` with `t` before `done` and `Infinity` from it, so a host drawing the element can stop waking for it without asking `done` itself.
 
 The bytes can stop changing a little before `done`. Near its end, an ease that flattens out, such as the default `ease-in-out`, moves a cell by less than one step of a color channel, so nothing new is written. In truecolor that is within about a second on an element of several cells. An element of one cell takes the whole duration over its change, so its flat tail is longer. Below truecolor a color is written as the nearest one the depth has, and the last change lands when the curve passes halfway between the last two of them. That depends on the colors, and at 256 colors a fade can finish visibly several seconds early. `done` is when the curve ends, not when the bytes stop.
 
@@ -229,7 +229,7 @@ To watch a gradient move on a rule and a panel border, run `npm run gradient-eff
 
 `sampleAndHold(effect, stepSequence)` samples any effect once a step: within a step it draws the frame at the step's start, and at each step's start it moves on. A `wheel` given a short curve and sampled once a second becomes a hue walk that turns a step at a time; sampled sixty times a second it still turns once a second, since the step sequence is seconds. At one redraw a second a step shorter than a second is skipped, as a frame is. The frame [next changes](/frames#when-the-frame-next-changes) at a step's start, the first one the sampled effect has moved by: an effect that moves every frame turns the sequence at the end of this step, one whose next step falls two steps on turns it there, and one that is done and says never leaves the sequence saying never.
 
-`sampleAndHold(transition, stepSequence)` steps a transition the same way, its schedule with it: `sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` fades in a quarter of a second at a time and is done at the first step that starts once the fade is, so requested frames sample the fade at quarter-second steps.
+`sampleAndHold(transition, stepSequence)` steps a transition the same way, its schedule with it: `sampleAndHold(fadeIn(curve, 0), stepSequence([0.25]))` fades in a quarter of a second at a time and is done at the first step that starts once the fade is, so an element [arriving](/animation#enter-and-exit-an-element-arriving-staying-and-leaving) through it wakes its host on the quarters, not every frame.
 
 ```typescript
 import { EASES, EFFECT_CATALOGUE, Effected, RichText, Style, stepSequence, sampleAndHold } from "@promptctl/rich-js";
@@ -248,7 +248,7 @@ An effect changes colors and attributes, never glyphs. To type, scramble or rain
 
 ### An attribute on a step sequence
 
-An effect moves a cell's attributes the way it moves its colors, by returning a look with them changed. `blink` is the one ready-made shape: given an attribute and two durations in seconds, `off` then `on`, it leaves every cell as drawn for `off` and sets the attribute for `on`, round and round. Off, its frame is the identity, so those frames are byte for byte what the element drew. Each requested frame samples the current step. `ATTRIBUTE_DEFAULTS` holds its two specs, and `EFFECT_CATALOGUE.attributes` makes them by name: `blink`, the words hidden (`conceal`) half of each second as a terminal's own blink does, and `boldPulse`, bold for the last three tenths of each second.
+An effect moves a cell's attributes the way it moves its colors, by returning a look with them changed. `blink` is the one ready-made shape: given an attribute and two durations in seconds, `off` then `on`, it leaves every cell as drawn for `off` and sets the attribute for `on`, round and round. Off, its frame is the identity, so those frames are byte for byte what the element drew; it changes only when its step sequence does, so a host draws it twice a pass and rests between. `ATTRIBUTE_DEFAULTS` holds its two specs, and `EFFECT_CATALOGUE.attributes` makes them by name: `blink`, the words hidden (`conceal`) half of each second as a terminal's own blink does, and `boldPulse`, bold for the last three tenths of each second.
 
 ```typescript
 import { ColorDepth, DEFAULT_TERMINAL_THEME, EFFECT_CATALOGUE, Effected, RichText, renderToString } from "@promptctl/rich-js";
@@ -266,7 +266,7 @@ No effect is handed a seam painted from the items beside it, so it keeps the att
 
 ## Writing an effect
 
-`Effected` is any renderable under an effect over time: an [animation](/animation#placing-one) whose value at `t` is the element with its cells' looks — colors and attributes — passed through the effect at that moment. Placed in a view, it draws at the frame's time and stamps its cells with exactly when the effect's frame next changes at the output's depth. A loop whose output holds still at sixteen colors can report that longer validity interval. Here it is drawn at one moment, `.at(t)`:
+`Effected` is any renderable under an effect over time: an [animation](/animation#placing-one) whose value at `t` is the element with its cells' looks — colors and attributes — passed through the effect at that moment. Placed in a view, it draws at the frame's time and stamps its cells with exactly when the effect's frame next changes at the output's depth, so a loop that cannot move at sixteen colors lets the host sleep. Here it is drawn at one moment, `.at(t)`:
 
 ```typescript
 import { Animation, ColorRgba, ColorRamp, EASES, Effected, WrapMode, RichText, type Effect } from "@promptctl/rich-js";

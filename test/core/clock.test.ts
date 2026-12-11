@@ -100,3 +100,20 @@ describe("systemClock().at", () => {
     expect(() => clock.at(Number.POSITIVE_INFINITY, () => {})).toThrow(RangeError);
   });
 });
+
+it("adapts native animation frames to clock seconds and cancels their handles", () => {
+  let callback: ((milliseconds: number) => void) | undefined;
+  const cancel = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (paint: typeof callback) => { callback = paint; return 7; });
+  vi.stubGlobal("cancelAnimationFrame", cancel);
+  try {
+    const painted = vi.fn();
+    const stop = systemClock().requestFrame!(painted);
+    callback!(1234);
+    expect(painted).toHaveBeenCalledWith(1.234);
+    stop();
+    expect(cancel).toHaveBeenCalledWith(7);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
