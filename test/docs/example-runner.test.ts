@@ -573,7 +573,7 @@ describe("the plugin", () => {
   // VitePress builds server then client, and both pass every page through the
   // transform. A page whose output differs on every run shows whether it ran twice.
   it("runs a page once per source, and again when the source changes", { timeout: 60_000 }, async () => {
-    const plugin = docsExamplesPlugin();
+    const plugin = docsExamplesPlugin(undefined, () => library);
     const id = path.join(REPO_ROOT, "docs", "fixture-runs-once.md");
     const markdown = fence("console.print(String(Math.random()));");
     const first = await plugin.transform(markdown, id);
@@ -583,13 +583,24 @@ describe("the plugin", () => {
 
   it("runs a page again when src/ changes under it", { timeout: 60_000 }, async () => {
     let edits = 0;
-    const plugin = docsExamplesPlugin(() => String(edits));
+    const requested: number[] = [];
+    // The stamp changes while the fixture's library bytes stay identical.
+    // Observe the library requested for each revision and run the real page
+    // against the suite's shared bundle.
+    const plugin = docsExamplesPlugin(() => String(edits), () => {
+      const revision = edits;
+      return () => {
+        requested.push(revision);
+        return library();
+      };
+    });
     const id = path.join(REPO_ROOT, "docs", "fixture-src-edit.md");
     const markdown = fence("console.print(String(Math.random()));");
     const first = await plugin.transform(markdown, id);
     expect(await plugin.transform(markdown, id)).toEqual(first);
     edits += 1;
     expect(await plugin.transform(markdown, id)).not.toEqual(first);
+    expect(requested).toEqual([0, 1]);
   });
 
   it("serves the cards the live library, under the module its id names, and nothing under an id it did not serve", { timeout: 60_000 }, async () => {
