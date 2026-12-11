@@ -4,15 +4,22 @@
     {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
-      "sha": "5e8a73dd87b97929a20a5d46f3eba4afc62bbdf2",
-      "timestamp": "2026-12-11T02:36:05.829Z",
+      "sha": "3b7b87472f6d401c1172654426c06a6245557b1e",
+      "timestamp": "2026-12-11T03:53:02.395Z",
       "commits": [
         {
-          "sha": "5e8a73dd87b97929a20a5d46f3eba4afc62bbdf2",
+          "sha": "3b7b87472f6d401c1172654426c06a6245557b1e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T02:33:23Z",
-          "message": "Merge 67a6eded9a7496d00c6988b445cdb2a3927b97aa into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+          "timestamp": "2026-12-11T03:50:08Z",
+          "message": "Merge 9f5c831d6fd413c4ca4a8ed349ddb24f3a338f8b into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "9f5c831d6fd413c4ca4a8ed349ddb24f3a338f8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T20:50:02-07:00",
+          "message": "Schedule animation from rendered frames on the host clock\n"
         },
         {
           "sha": "67a6eded9a7496d00c6988b445cdb2a3927b97aa",
