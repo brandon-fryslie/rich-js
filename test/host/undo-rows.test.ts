@@ -146,7 +146,7 @@ const EXITS: Record<string, (app: TestApp, host: ScriptedHost, done: Promise<voi
   "a stop asked from inside the view": async (app, _, done) => {
     app.stopInView = true;
     app.refresh();
-    await done;
+    await expect(done).rejects.toBeInstanceOf(RenderWriteError);
   },
   "a failure": async (app, _, done) => {
     app.fail(new Error("boom"));

@@ -11,11 +11,12 @@
  *
  * [LAW:effects-at-boundaries] The clock is a capability passed in, like the
  * `TerminalHost`: a test hands over a clock whose time it moves by hand and
- * counts frames with no real timer, and nothing it starts can outlive the
- * thing that started it. `systemClock` is the one place the library reads the
- * platform's clock and timers, and it reads them only when called.
+ * counts frames with no real timer. Retired frame requests cannot paint.
+ * `systemClock` adapts the platform clock and timers here, reading the
+ * platform only when called.
  */
 
+import { attemptAll, raised } from "./attempt-all.js";
 import type { Unsubscribe } from "./subscription.js";
 
 declare const parsed: unique symbol;
@@ -133,53 +134,99 @@ export interface FrameRequests {
 /** The host owns these requests just as it owns the timers of its clock. */
 export function frameRequests(clock: Clock, paint: (time: number) => void, fail: (error: unknown) => void): FrameRequests {
   const present = clock.requestFrame?.bind(clock);
-  let pending: { readonly due: number; stop: Unsubscribe } | undefined;
+  interface Wait {
+    readonly due: number;
+    stop?: Unsubscribe;
+  }
+  let pending: Wait | undefined;
+  // An obsolete callback has already lost ownership. Its cancellation error
+  // belongs to cleanup. Retain the first such error until cancel(), with
+  // bounded storage even if a long-running clock fails every cancellation.
+  let retirementError: unknown[] = [];
+  const retire = (wait: Wait | undefined): void => {
+    if (!wait?.stop) return;
+    const errors = attemptAll([wait.stop]);
+    if (!retirementError.length) retirementError = errors;
+  };
   const cancel = (): void => {
     const old = pending;
     pending = undefined;
-    old?.stop();
+    const errors = retirementError;
+    retirementError = [];
+    if (old?.stop) errors.push(...attemptAll([old.stop]));
+    if (errors.length) throw raised(errors, "frame requests");
   };
-  const schedule = (due: number): void => {
+
+  const abort = (error: unknown): void => fail(raised([error, ...attemptAll([cancel])], "frame requests"));
+  const now = (): number | undefined => {
+    try {
+      const time = clock.now();
+      if (!Number.isFinite(time)) throw new RangeError(`invalid clock time: ${time}`);
+      return time;
+    } catch (error) {
+      abort(error);
+      return undefined;
+    }
+  };
+  // Each stage has its own identity, including the timer that hands off to
+  // presentation. A clock may call back before returning its cancel handle.
+  const arm = <T>(due: number, register: (deliver: (value: T) => void) => Unsubscribe, receive: (value: T, inline: boolean) => void): void => {
     const old = pending;
-    if (due === (old?.due ?? Infinity)) return;
-    if (due === Infinity) return cancel();
-    const next = { due, stop: () => {} };
-    const deliver = (time: number): void => {
-      if (pending !== next) return;
+    const wait: Wait = { due };
+    pending = wait;
+    const deliver = (value: T, inline: boolean): void => {
+      if (pending !== wait) return;
       pending = undefined;
-      paint(time);
+      receive(value, inline);
     };
-    const onFrame = (time: number): void => {
-      if (pending !== next) return;
-      // The browser timestamps a rendering opportunity before running its
-      // callbacks. A timer can become due after that timestamp was sampled.
-      if (time >= due) deliver(time);
-      else waitForPresentation();
-    };
-    const waitForPresentation = (): void => {
-      if (pending !== next) return;
-      if (!present) return deliver(clock.now());
-      try {
-        next.stop = present(onFrame);
-      } catch (error) {
-        pending = undefined;
-        fail(error);
-      }
-    };
-    const wake = present ? due - PRESENTATION_LEAD : due;
-    next.stop = present && wake <= clock.now()
-      ? present(onFrame)
-      : clock.at(wake, waitForPresentation);
-    // Arm before retiring the old wait. Even a cancellation that throws
-    // cannot deliver a stale frame, and the new wait remains owned.
-    pending = next;
-    old?.stop();
+    try {
+      wait.stop = register((value) => {
+        // Finish registration before entering host code. In particular a
+        // synchronous callback followed by a throw never publishes a frame.
+        if (wait.stop) deliver(value, false);
+        else queueMicrotask(() => deliver(value, true));
+      });
+    } catch (error) {
+      if (pending === wait) pending = undefined;
+      retire(old);
+      return abort(error);
+    }
+    if (pending !== wait) retire(wait);
+    retire(old);
   };
-  return {
-    schedule,
-    cancel,
-    request(due) {
-      if (due < (pending?.due ?? Infinity)) schedule(due);
-    },
+
+  const schedule = (due: number, earliest: boolean): void => {
+    if (due !== Infinity && !Number.isFinite(due)) return abort(new RangeError(`invalid frame deadline: ${due}`));
+    const current = pending?.due ?? Infinity;
+    if (due === current || (earliest && due > current)) return;
+    if (due === Infinity) {
+      const old = pending;
+      pending = undefined;
+      return retire(old);
+    }
+    if (!present) {
+      return arm<void>(due, (tick) => clock.at(due, tick), () => {
+        const time = now();
+        if (time !== undefined) paint(time);
+      });
+    }
+    const onFrame = (time: number, inline: boolean): void => {
+      if (!Number.isFinite(time)) return abort(new RangeError(`invalid frame timestamp: ${time}`));
+      // A browser timestamps the rendering opportunity before the callback.
+      if (time >= due) return paint(time);
+      if (!inline) return waitForPresentation();
+      // A manual presentation source can return the same early timestamp
+      // until someone advances its clock. Yield to that clock before retrying.
+      const current = now();
+      if (current !== undefined) sleepUntil(current < due ? due : current + PRESENTATION_LEAD);
+    };
+    const waitForPresentation = (): void => arm(due, present, onFrame);
+    const sleepUntil = (wake: number): void => arm<void>(due, (tick) => clock.at(wake, tick), waitForPresentation);
+    const time = now();
+    if (time === undefined) return;
+    const wake = due - PRESENTATION_LEAD;
+    if (wake <= time) waitForPresentation();
+    else sleepUntil(wake);
   };
+  return { cancel, schedule: (due) => schedule(due, false), request: (due) => schedule(due, true) };
 }

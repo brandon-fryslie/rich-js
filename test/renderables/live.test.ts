@@ -151,13 +151,14 @@ describe("a Live presentation failure", () => {
     expect(() => display.refresh()).toThrow(RenderFailed);
     expect(clock.timers()).toBe(0);
     clock.advance(10);
-    display.update(new RichText("repaired"), { refresh: true });
+    display.update(new RichText("repaired"));
+    clock.advance(0.25);
     expect(out()).toContain("repaired");
     expect(clock.timers()).toBe(1);
     display.stop();
   });
 
-  it("keeps the previous wake when its replacement cannot be armed", () => {
+  it("hands back the region and retires the previous wake when replacement fails", () => {
     const clock = fakeClock();
     let refuse = false;
     const { live: display, out } = live({ clock: { ...clock, at(time, paint) {
@@ -168,13 +169,87 @@ describe("a Live presentation failure", () => {
     clock.advance(0.1);
     refuse = true;
     expect(() => display.refresh()).toThrow("cannot arm");
-    expect(clock.timers()).toBe(1);
+    expect(clock.timers()).toBe(0);
+    expect(out()).toContain(SHOW_CURSOR);
+    const stopped = out();
     display.update(new RichText("recovered"));
+    clock.advance(1);
+    expect(out()).toBe(stopped);
     refuse = false;
-    clock.advance(0.15);
+    display.start();
     expect(out()).toContain("recovered");
     display.stop();
     expect(clock.timers()).toBe(0);
+  });
+
+  it("keeps a successful refresh when stopping the previous wake throws", () => {
+    const clock = fakeClock();
+    const failed = new Error("obsolete timer could not be canceled");
+    const { live: display, out } = live({ clock: { ...clock, at(time, tick) {
+      const stop = clock.at(time, tick);
+      return time === 0.25 ? () => { throw failed; } : stop;
+    } } });
+    display.start();
+    clock.advance(0.1);
+    display.refresh();
+    const refreshed = out();
+    clock.advance(0.15);
+    expect(out()).toBe(refreshed);
+    display.update(new RichText("new frame"));
+    clock.advance(0.1);
+    expect(out()).toContain("new frame");
+    expect(() => display.stop()).toThrow(failed);
+    expect(out()).toContain(SHOW_CURSOR);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("honors the configured animation cadence for continuously changing content", () => {
+    const clock = fakeClock();
+    const { live: display } = live({ clock, autoRefresh: "animation", refreshPerSecond: 4 });
+    const times: number[] = [];
+    display.update(Animation.map(Animation.time(), (t) => { times.push(t); return new RichText("moving"); }));
+    display.start();
+    clock.advance(0.75);
+    expect(times).toEqual([0, 0.25, 0.5, 0.75]);
+    display.stop();
+  });
+
+  it("rejects invalid frame validity, restores the terminal and leaves no wake", () => {
+    const clock = fakeClock();
+    const { live: display, out } = live({ clock });
+    display.start();
+    display.update({ render(options) {
+      options.onValidity?.({ validFrom: -Infinity, validUntil: NaN });
+      return [];
+    } });
+    expect(() => display.refresh()).toThrow(/invalid frame deadline/);
+    expect(out()).toContain(SHOW_CURSOR);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("keeps ownership through a final write that reenters the lifecycle", () => {
+    const clock = fakeClock();
+    let reenter = false;
+    const display: Live = new Live(new RichText("first"), {
+      clock,
+      console: new Console({ forceTerminal: true, file: { write() {
+        if (reenter) {
+          reenter = false;
+          display.stop();
+          display.start();
+          display.refresh();
+        }
+      } } }),
+    });
+    display.start();
+    display.update(new RichText("last"));
+    reenter = true;
+    display.stop();
+    expect(reenter).toBe(false);
+    expect(clock.timers()).toBe(0);
+    display.start();
+    expect(clock.timers()).toBe(1);
+    display.stop();
   });
 
   it("returns the region after startup fails, including a stop attempted during render", () => {

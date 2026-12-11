@@ -77,26 +77,17 @@ export function run(host: TerminalHost, caps: DashboardCapabilities): Running {
   }
 
   const layout = buildLayout(LAYOUT);
-  // [LAW:no-ambient-temporal-coupling] The widgets are the program's state —
-  // live readings of the system and a simulated build, not values of the
-  // time — so the program steps them once a frame on the clock it is given,
-  // puts what they show in their cells, and asks for a repaint; the view is
-  // the layout as it stands. The program holds one stepping timer for as long
-  // as `run` lasts, and a step moves the widgets only while the app is
-  // running, so a suspended dashboard stands still and the app's phase is
-  // the one thing that says so.
-  const app = new App({ host, surface: "alternate", view: layout, clock: caps.clock, autoRefresh: false });
-  // The widgets are made for the app that draws them — the build pane's
-  // Progress is timed on its frames — and the app draws nothing until `run`.
-  const panes = bindPanes(layout, buildWidgets(caps, app));
+  // Sample real readings and advance the simulated build once per host tick.
+  // An input or resize can redraw those readings between ticks.
+  const app = new App({
+    host, surface: "alternate", view: layout, clock: caps.clock, rate: frameRate(FPS),
+    onTick() {
+      for (const pane of panes) pane.state = pane.widget.tick(pane.state);
+      draw(panes);
+    },
+  });
+  const panes: Pane[] = bindPanes(layout, buildWidgets(caps, app));
   draw(panes);
-  const step = (): void => {
-    if (app.phase !== "running") return;
-    for (const pane of panes) pane.state = pane.widget.tick(pane.state);
-    draw(panes);
-    app.refresh();
-  };
-  const stepping = caps.clock.every(frameRate(FPS), step);
 
   app.onKey((press) => {
     switch (KEYS[keyName(press)]) {
@@ -109,6 +100,5 @@ export function run(host: TerminalHost, caps: DashboardCapabilities): Running {
     }
   });
 
-  // The dashboard steps for as long as it runs, and stops on every way `run` settles.
-  return { done: app.run().finally(stepping), stop: () => app.stop() };
+  return { done: app.run(), stop: () => app.stop() };
 }

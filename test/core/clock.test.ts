@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { frameRate, systemClock } from "../../src/core/clock.js";
+import { fakeClock } from "./fake-clock.js";
+import { frameRequests, frameRate, systemClock, type Clock } from "../../src/core/clock.js";
 
 describe("frameRate", () => {
   it.each([30, 1, 0.5, 12.5])("takes %s frames a second, with the interval between them", (perSecond) => {
@@ -116,4 +117,68 @@ it("adapts native animation frames to clock seconds and cancels their handles", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe("frame requests on injected clocks", () => {
+  it.each(["timer", "presentation"])("delivers synchronous %s registrations once and accepts subsequent requests", async (kind) => {
+    const clock: Clock = {
+      ...systemClock(), now: () => 3,
+      at: (_due, fire) => { fire(); return () => {}; },
+      requestFrame: kind === "presentation" ? (fire) => { fire(3); return () => {}; } : undefined,
+    };
+    const times: number[] = [];
+    const frames = frameRequests(clock, (t) => times.push(t), (error) => { throw error; });
+    frames.request(2);
+    frames.request(2);
+    await Promise.resolve();
+    frames.request(3);
+    await Promise.resolve();
+    expect(times).toEqual([3, 3]);
+  });
+
+  it("waits on the injected clock after an early synchronous presentation", async () => {
+    const clock = fakeClock();
+    const paint = vi.fn();
+    const frames = frameRequests({
+      ...clock, requestFrame: (fire) => { fire(clock.now()); return () => {}; },
+    }, paint, (error) => { throw error; });
+    frames.request(0.01);
+    await Promise.resolve();
+    expect(clock.timers()).toBe(1);
+    expect(paint).not.toHaveBeenCalled();
+    clock.advance(0.01);
+    await Promise.resolve();
+    expect(paint.mock.calls).toEqual([[0.01]]);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it.each(["timer", "presentation"])("suppresses a %s callback delivered before registration throws", async (kind) => {
+    const failed = new Error("registration failed");
+    const fail = vi.fn();
+    const paint = vi.fn();
+    const clock: Clock = {
+      ...systemClock(), now: () => 1,
+      at: (_due, fire) => { fire(); throw failed; },
+      requestFrame: kind === "presentation" ? (fire) => { fire(1); throw failed; } : undefined,
+    };
+    frameRequests(clock, paint, fail).request(1);
+    expect(fail.mock.calls).toEqual([[failed]]);
+    await Promise.resolve();
+    expect(paint).not.toHaveBeenCalled();
+  });
+
+  it("routes a failed timer-to-presentation handoff to the host once", () => {
+    const failed = new Error("display disconnected");
+    let wake!: () => void;
+    const fail = vi.fn();
+    const frames = frameRequests({
+      ...systemClock(), now: () => 0,
+      at: (_due, tick) => { wake = tick; return () => {}; },
+      requestFrame: () => { throw failed; },
+    }, vi.fn(), fail);
+    frames.schedule(1);
+    wake();
+    wake();
+    expect(fail.mock.calls).toEqual([[failed]]);
+  });
 });

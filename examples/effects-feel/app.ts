@@ -53,7 +53,6 @@ import {
   frameRate,
   systemClock,
   type Clock,
-  type FrameRate,
   type Unsubscribe,
   type Effect,
   type Renderable,
@@ -363,7 +362,6 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   show();
   const cycle = Math.max(...LOOPS.map((loop) => curves[loop].seconds), curves.fade.seconds, curves.dissolve.seconds);
   let rate = 1;
-  let fps: FrameRate = frameRate(settings.fps);
   const pace = new Pace(0, STEP * rate, cycle);
   // When each transition was last replayed by its key.
   let fadePressed = 0;
@@ -399,7 +397,7 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
     return drawnOn(theme, new Padding(
       new Group(
         new RichText(
-          `effects feel · ${fps.perSecond} fps · rate ×${rate}${pace.paused ? " (paused)" : ""} · magnitude ×${magnitude} · ${settings.depth} · ${theme.palette.name} (${theme.palette.dark ? "dark" : "light"}) · cycle ${nth + 1} · frame ${pace.framesIn(frame)} of ${pace.frames}`,
+          `effects feel · ${app.rate.perSecond} fps · rate ×${rate}${pace.paused ? " (paused)" : ""} · magnitude ×${magnitude} · ${settings.depth} · ${theme.palette.name} (${theme.palette.dark ? "dark" : "light"}) · cycle ${nth + 1} · frame ${pace.framesIn(frame)} of ${pace.frames}`,
           { style: shown.heading, noWrap: true },
         ),
         new RichText("f fade-in · d dissolve · n/p theme · </> fps · -/+ rate · space pauses · [/] magnitude · q quits", { style: shown.quiet, noWrap: true }),
@@ -418,14 +416,10 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
     ));
   };
 
-  const app = new App({ host, surface: "alternate", view, clock, autoRefresh: false });
-  const nextStep = (): void => {
-    if (app.phase === "running") {
-      frame++;
-      app.refresh();
-    }
-  };
-  let stopSteps = clock.every(fps, nextStep);
+  const app: App = new App({
+    host, surface: "alternate", view, clock, rate: frameRate(settings.fps),
+    onTick() { frame++; },
+  });
 
   // [LAW:dataflow-not-control-flow] Each key is a row in this table; a key
   // not in it does nothing.
@@ -448,11 +442,9 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   const stepFps = (step: number): void => {
     // The next step beyond the current rate in the direction pressed, so a
     // rate between two steps reaches both of its neighbours.
-    const beyond = step > 0 ? FPS_STEPS.find((f) => f > fps.perSecond) : [...FPS_STEPS].reverse().find((f) => f < fps.perSecond);
+    const beyond = step > 0 ? FPS_STEPS.find((f) => f > app.rate.perSecond) : [...FPS_STEPS].reverse().find((f) => f < app.rate.perSecond);
     if (beyond === undefined) return;
-    fps = frameRate(beyond);
-    stopSteps();
-    stopSteps = clock.every(fps, nextStep);
+    app.rate = frameRate(beyond);
     app.refresh();
   };
   const scaleRate = (by: number): void => {
@@ -483,9 +475,6 @@ export function runDemo(host: TerminalHost, settings: Settings, sampling: Contra
   };
   app.onKey((press) => keys[keyName(press)]?.());
 
-  const done = app.run().finally(() => {
-    stopSteps();
-    stopMeasuring();
-  });
+  const done = app.run().finally(() => stopMeasuring());
   return { done };
 }

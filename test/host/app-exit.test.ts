@@ -2,9 +2,8 @@
  * Contract of an app's exit: whatever a step of the hand-back throws, every
  * other step still runs, the terminal is released, and what was thrown
  * reaches `run`'s caller (or, as the program ends, the host's exit handler)
- * after the release, not in place of it. An exit asked from inside a frame —
- * a view, an `onPaint` handler — hands the terminal back, and the frame that
- * asked is not painted after it.
+ * after the release. A view cannot stop or suspend the app during render.
+ * A post-render exit hands the terminal back before another frame paints.
  *
  * [LAW:behavior-not-structure] Driven through an `App` on a scripted host,
  * with a host method made to throw where a real terminal's could (a write to
@@ -189,11 +188,11 @@ describe("an exit undo that throws", () => {
 });
 
 describe("an exit asked from inside a frame", () => {
-  it("a stop from a view with an outstanding click report hands the terminal back, and run resolves", async () => {
+  it("a stop after the render pass with an outstanding click report hands the terminal back, and run resolves", async () => {
     const host = scriptedHost();
     let stopOn = 0;
     const clock = fakeClock();
-    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === stopOn && app.stop()) });
+    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === stopOn && afterPass(() => app.stop())) });
     const done = app.run();
     const id = app.notify("Done", undefined, { reportClicks: true });
     stopOn = 2;
@@ -204,18 +203,6 @@ describe("an exit asked from inside a frame", () => {
     expect(host.raw()).toBe(false);
     expect(host.started()).toBe(false);
     expect(host.output()).toContain("FRAME 1");
-    expect(host.output()).not.toContain("FRAME 2");
-  });
-
-  it("a stop from a view paints nothing after the hand-back", async () => {
-    const host = scriptedHost();
-    const clock = fakeClock();
-    const app: App = new App({ host, surface: "alternate", clock, view: counted((n) => n === 2 && app.stop()) });
-    const done = app.run();
-    app.refresh();
-    clock.advance(0);
-    await done;
-    expect(host.output()).toContain(ALT_OFF);
     expect(host.output()).not.toContain("FRAME 2");
   });
 
@@ -232,12 +219,12 @@ describe("an exit asked from inside a frame", () => {
     expect(host.output()).not.toContain("FRAME 2");
   });
 
-  it("a suspend from a view hands the terminal back, its click reports withdrawn, and the resume repaints", async () => {
+  it("a suspend after the render pass hands the terminal back, its click reports withdrawn, and the resume repaints", async () => {
     const host = scriptedHost();
     let suspended: Promise<void> | undefined;
     let suspendOn = 0;
     const clock = fakeClock();
-    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === suspendOn && (suspended = app.suspend())) });
+    const app: App = new App({ host, surface: "alternate", clock, ...KITTY, view: counted((n) => n === suspendOn && afterPass(() => { suspended = app.suspend(); })) });
     const done = app.run();
     const id = app.notify("Done", undefined, { reportClicks: true });
     suspendOn = 2;
@@ -280,6 +267,8 @@ describe("an exit asked from inside a frame", () => {
   });
 
   it.each<[string, (app: App) => void]>([
+    ["stop", (app) => app.stop()],
+    ["suspend", (app) => void app.suspend()],
     ["terminal", (app) => (app.terminal = app.terminal)],
     ["terminalFeatures", (app) => (app.terminalFeatures = app.terminalFeatures)],
     ["timeline", (app) => (app.timeline = app.timeline)],
@@ -296,7 +285,9 @@ describe("an exit asked from inside a frame", () => {
     app.refresh();
     clock.advance(0);
     await expect(done).rejects.toBeInstanceOf(RenderWriteError);
+    expect(host.suspends()).toBe(0);
     expect(host.raw()).toBe(false);
+    expect(host.output()).not.toContain("FRAME 2");
   });
 });
 
@@ -479,7 +470,7 @@ describe("an exit outside the hand-back's list", () => {
     expect(host.started()).toBe(false);
   });
 
-  it("hands back the terminal if changing cadence cannot cancel the timer", async () => {
+  it("continues at the new cadence if obsolete cancellation throws, and reports it at hand-back", async () => {
     const host = scriptedHost();
     const failed = new Error("cancel");
     const clock = fakeClock();
@@ -490,15 +481,19 @@ describe("an exit outside the hand-back's list", () => {
     } });
     const done = app.run();
     app.rate = frameRate(20);
-    // The replaced timer and its replacement each report their own cancellation.
+    expect(app.phase).toBe("running");
+    clock.advance(0.1);
+    expect(samples).toBe(3);
+    app.stop();
+    // Retired and current timer cancellation failures surface at hand-back.
     await expect(done).rejects.toMatchObject({ errors: [failed, failed] });
     expect(host.raw()).toBe(false);
     expect(host.started()).toBe(false);
     clock.advance(1);
-    expect(samples).toBe(1);
+    expect(samples).toBe(3);
   });
 
-  it("a view that stops the app and then throws rejects run with what it threw, never throwing out of run", async () => {
+  it("a post-render callback that stops the app and then throws rejects run with what it threw, never throwing out of run", async () => {
     const host = scriptedHost();
     const failed = new Error("after the stop");
     const app: App = new App({
@@ -506,8 +501,11 @@ describe("an exit outside the hand-back's list", () => {
       surface: "alternate",
       clock: fakeClock(0),
       view: () => {
-        app.stop();
-        throw failed;
+        afterPass(() => {
+          app.stop();
+          throw failed;
+        });
+        return new RichText("stopping");
       },
     });
     let ran: Promise<void> | undefined;
@@ -815,7 +813,7 @@ describe("a suspend asked where an exit can follow", () => {
     expect(host.started()).toBe(false);
   });
 
-  it("from a view, what its frame declares after it is not committed with the resumed frame", async () => {
+  it("a suspension after the render pass discards later declarations from that frame", async () => {
     const host = scriptedHost();
     let suspended: Promise<void> | undefined;
     let n = 0;
@@ -829,7 +827,7 @@ describe("a suspend asked where an exit can follow", () => {
         render(options: RenderOptions) {
           n += 1;
           if (n === 2) {
-            suspended = app.suspend();
+            afterPass(() => { suspended = app.suspend(); });
             afterPass(() => options.declare?.({ kind: "progress", share: { completed: 1, total: 4 } }));
           }
           return [new Segment(`FRAME ${n}`)];

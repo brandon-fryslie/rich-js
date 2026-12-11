@@ -124,7 +124,9 @@ export interface AppOptions extends DrawOptions {
    * Maximum animation samples per second. Defaults to 30.
    */
   readonly rate?: FrameRate;
-  /** Set false to step animation using explicit frame requests. */
+  /** Step application state before drawing at `rate`. Input and resize can repaint between steps. */
+  readonly onTick?: (time: number) => void;
+  /** Set false to skip automatic samples of time-dependent content. */
   readonly autoRefresh?: boolean;
   /**
    * The keys that stop the app, by `keyName`, heard before any `onKey`
@@ -274,6 +276,8 @@ export class App implements FrameHost {
   private _timeline: Timeline;
   private _rate: FrameRate;
   private readonly autoRefresh: boolean;
+  private readonly onTick?: (time: number) => void;
+  private lastTick = 0;
   private readonly frames: FrameRequests;
   // A rate change must preserve an explicit request, even for a still frame.
   private invalidated = false;
@@ -347,6 +351,7 @@ export class App implements FrameHost {
     this._clock = options.clock ?? systemClock();
     this._timeline = options.timeline ?? Timeline.play(this._clock.now());
     this._rate = options.rate ?? frameRate(30);
+    this.onTick = options.onTick;
     this.autoRefresh = options.autoRefresh !== false;
     this.frames = frameRequests(this._clock, (time) => this.paint(time), (error) => this.fail(error));
     this.keyboard = options.keyboard ?? "legacy";
@@ -508,9 +513,9 @@ export class App implements FrameHost {
   set rate(rate: FrameRate) {
     refuseRenderWrite(undefined);
     this._rate = rate;
-    if (this._phase === "running" && this.lastSample && this.autoRefresh && !this.invalidated) {
+    if (this._phase === "running" && this.lastSample && !this.invalidated) {
       try {
-        this.frames.schedule(nextFrame(this.lastSample, rate));
+        this.frames.schedule(this.deadline(this.lastSample));
       } catch (error) {
         this.fail(error);
       }
@@ -601,13 +606,11 @@ export class App implements FrameHost {
   }
 
   /**
-   * Paint a new frame from the view, once, in a later task: every change made
-   * before then lands in the one frame.
+   * Request one presentation on the host clock. Changes made before it
+   * runs are drawn together.
    *
-   * [LAW:no-ambient-temporal-coupling] A task, not a microtask. Input is read
-   * between tasks, so a view whose every frame asks for another still hears
-   * its keys — Ctrl+C included — where a microtask chain would starve them
-   * for as long as it ran.
+   * The system clock yields to the event loop between frames so even a view
+   * requesting another frame on every draw can receive input.
    */
   refresh(): void {
     if (this._phase !== "running") return;
@@ -622,11 +625,15 @@ export class App implements FrameHost {
   /**
    * Hand the terminal to whatever launched the program, and take it back and
    * repaint when that resumes it. What sends the app here is the app's own —
-   * in raw mode Ctrl+Z arrives as a key.
+   * in raw mode Ctrl+Z arrives as a key. Calling during render or measure
+   * throws synchronously so the pass can unwind before hand-back.
    */
-  // Async, as `run` is: what the hand-back, the host's suspend or the resume
-  // throws after the app has ended rejects the promise.
-  async suspend(): Promise<void> {
+  suspend(): Promise<void> {
+    refuseRenderWrite(undefined);
+    return this.suspendHost();
+  }
+
+  private async suspendHost(): Promise<void> {
     if (this._phase !== "running") return;
     this._phase = "suspended";
     // Handed back now, before anything waits: whoever suspends reads a
@@ -656,7 +663,8 @@ export class App implements FrameHost {
     try {
       this.enter();
       this.frames.cancel();
-      this.paint(this._clock.now());
+      this.lastTick = this._clock.now();
+      this.paint(this.lastTick);
     } catch (error) {
       this.end("stopped", [error]);
     }
@@ -834,6 +842,7 @@ export class App implements FrameHost {
 
   /** Hand the terminal back for good; `run` resolves. */
   stop(): void {
+    refuseRenderWrite(undefined);
     this.end("stopped", []);
   }
 
@@ -1047,9 +1056,20 @@ export class App implements FrameHost {
     }
   }
 
+  private deadline(sample: FrameSays): number {
+    const animation = this.autoRefresh ? nextFrame(sample, this._rate) : Infinity;
+    const tick = this.onTick ? this.lastTick + this._rate.interval : Infinity;
+    return Math.min(animation, tick);
+  }
+
   private draw(time: number): void {
     // This frame draws every change made before it, a queued refresh's included.
     this.invalidated = false;
+    if (this.onTick && time >= this.lastTick + this._rate.interval) {
+      this.lastTick = time;
+      this.onTick(time);
+      if (this._phase !== "running") return;
+    }
     const options = this.console.options;
     const height = this.painter.height(options.height.rows);
     this.painter.declare({ kind: "pointer", shape: this.pointer });
@@ -1066,14 +1086,13 @@ export class App implements FrameHost {
     const drawn = drawView(this.view, { now: time, timeline: this._timeline }, this, frameOptions, (view, under) =>
       fitHeight(Segment.splitLines(render(view, under)).slice(0, height.rows), height),
     );
-    // [LAW:single-enforcer] The phase says who holds the terminal: a view, a
-    // measurement or a style error that stopped, failed or suspended the app
-    // handed it back mid-frame, and the frame drawn for it is not painted.
+    // [LAW:single-enforcer] The phase says who holds the terminal: an external exit or explicit
+    // failure can hand it back while the view is being sampled.
     if (this._phase !== "running") return;
     const frame = this.painter.paint(() => drawn.lines, { rows: height.rows, cols: options.maxWidth }, this.console.destination);
     this._frame = frame;
     this.lastSample = { t: drawn.t, validUntil: drawn.validUntil };
-    if (this.autoRefresh && this._phase === "running") this.frames.request(nextFrame(drawn, this._rate));
+    if (this._phase === "running") this.frames.request(this.deadline(drawn));
     this.hear(this.paintHandlers, frame);
   }
 }

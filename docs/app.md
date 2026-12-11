@@ -90,6 +90,8 @@ Place an [animation](/animation#placing-one) anywhere in the view. The app draws
 
 `rate` caps automatic animation samples and defaults to 30 fps. If several changes fall inside one interval, the next frame shows the current animation time. To drive the presentation yourself, set `autoRefresh: false` and call `app.refresh()` when a sample is wanted. Refresh requests coalesce. Resize, resume and timeline changes still request a frame in manual mode.
 
+For a simulation or a dashboard that samples external state, pass `onTick(time)` to `App`. The host runs it before drawing a due frame at `rate`, with time in seconds on the host clock. Input can redraw the current state between ticks. A late presentation advances one step, and suspending the app pauses the ticks until it resumes. An explicit tick handler continues to receive ticks when automatic sampling of the view is disabled.
+
 Every animation is drawn at the frame's time: the app's `clock` read through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from when the app was made at the clock's pace unless the `timeline` option gives another. Setting `app.timeline` paints one frame for the new time, and a paused timeline leaves nothing ticking until it plays again. To show the time itself, map `Animation.time()` to what shows it:
 
 ```ts silent
@@ -189,7 +191,7 @@ A handler registered with the host's `onExit` runs once, synchronously, as the p
 
 Every step of the hand-back is tried, even when one before it throws — a write to a stdout whose reader has gone, say — so raw mode is turned off and the host is stopped whatever happened first. What was thrown is raised once all of it has run: `run()` rejects with it, or, when more than one step threw, with an `AggregateError` holding each, the view's or `fail`'s error first. When the program is ending under the app, the app's own exit handler throws it, and the node host reports it as above. Taking the terminal is held to the same rule: a take, a first frame or a resume that throws ends the app with that error, and `run()` rejects with it rather than throwing.
 
-Any of these exits can be asked from inside a frame: a view that calls `stop()`, `fail()` or `suspend()` hands the terminal back there and then, and the frame it was drawing is not painted. An `onPaint` handler that stops the app is the last one called. What the app shows is another matter: setting `timeline`, `rate`, `terminal`, `terminalFeatures`, `pointerShape` or `chrome`, or calling `notify`, while a frame is drawn — from your `view` function, say — throws, as React refuses a state update in render, and fails the app.
+Call `stop()` or `suspend()` from input handlers, between frames, or after presentation in `onPaint`. Calling either during render or measure throws `RenderWriteError` synchronously. An uncaught render error rejects `run()` after the terminal is handed back. A view can also fail the app explicitly with `fail(error)`. An `onPaint` handler that stops the app is the last one called.
 
 ## Lasting changes
 

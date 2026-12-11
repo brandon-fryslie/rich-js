@@ -135,7 +135,7 @@ console.print(`[bold green]:check_mark: ${jobs.length} jobs done[/]`);
 
 Interactive `Live` draws its initial content immediately. By default it polls for in-place changes four times per second. Set `refreshPerSecond` to change that cadence. Between polls, discrete changes such as spinner steps also request a frame at their own boundary, limited to 60 animation samples per second. Continuously changing content is sampled at the polling rate.
 
-Use `autoRefresh: "animation"` for content that describes when it changes. Its animations play while they move, and settled or paused content sleeps. Replacing its view with `update(view)` requests a frame. Use `autoRefresh: false` to present subsequent changes with `refresh()` or `update(view, { refresh: true })`. Files and pipes receive the final frame at stop and arm no presentation timers. All modes use the supplied [clock](/app#animating-at-a-frame-rate).
+Use `autoRefresh: "animation"` for content that describes when it changes. In this mode `refreshPerSecond` caps animation samples (60 fps by default). Its animations play while they move, and settled or paused content sleeps. Replacing its view with `update(view)` requests a frame. Use `autoRefresh: false` to present subsequent changes with `refresh()` or `update(view, { refresh: true })`. Files and pipes receive the final frame at stop and arm no presentation timers. All modes use the supplied [clock](/app#animating-at-a-frame-rate).
 
 ```typescript live
 const counter = new Panel("", { expand: false, borderStyle: "magenta" });

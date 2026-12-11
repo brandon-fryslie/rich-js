@@ -903,6 +903,39 @@ describe("host presentation requests", () => {
     app.stop();
   });
 
+  it("rejects invalid frame validity and hands the terminal back", async () => {
+    const clock = fakeClock();
+    const host = scriptedHost();
+    const app = new App({ host, surface: "inline", clock, view: {
+      render(options) {
+        options.onValidity?.({ validFrom: -Infinity, validUntil: NaN });
+        return [];
+      },
+    } });
+    await expect(app.run()).rejects.toThrow(/invalid frame deadline/);
+    expect(host.raw()).toBe(false);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("steps application state once per due frame and preserves the deadline across extra paints", async () => {
+    const clock = fakeClock();
+    const ticks: number[] = [];
+    const app = new App({ host: scriptedHost(), surface: "inline", clock, rate: frameRate(4),
+      onTick: (time) => ticks.push(time), view: text("dashboard"),
+    });
+    const done = app.run();
+    clock.advance(0.2);
+    app.refresh();
+    clock.advance(0.3);
+    expect(ticks).toEqual([0.25, 0.5]);
+    app.rate = frameRate(2);
+    clock.advance(0.5);
+    expect(ticks).toEqual([0.25, 0.5, 1]);
+    app.stop();
+    await done;
+    expect(clock.timers()).toBe(0);
+  });
+
   it("uses native presentation directly during motion and rejects an early timestamp", () => {
     const clock = fakeClock();
     const times: number[] = [];
