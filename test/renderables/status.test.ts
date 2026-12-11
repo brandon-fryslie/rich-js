@@ -50,6 +50,19 @@ describe("Status", () => {
     expect(drawn).toEqual(dots.slice(1, 5));
   });
 
+  it.each([3, -3])("keeps the star2 spinner moving at speed %s", (speed) => {
+    const writes: string[] = [];
+    const clock = fakeClock();
+    const console = new Console({ file: { write: (s: string) => void writes.push(s) }, width: 30, forceTerminal: true, colorSystem: null });
+    const status = new Status("working", { console, clock, spinner: "star2", speed });
+    status.start();
+    clock.advance(0.8);
+    status.stop();
+    const glyphs = [...writes.join("").matchAll(/([+x*]) working/g)].map((match) => match[1]);
+    expect(new Set(glyphs)).toEqual(new Set(SPINNERS["star2"]!.frames));
+    expect(clock.timers()).toBe(0);
+  });
+
   it("draws a message assigned while it runs", () => {
     const chunks: string[] = [];
     const file = { write: (data: string) => (chunks.push(data), true) } as NodeJS.WritableStream;

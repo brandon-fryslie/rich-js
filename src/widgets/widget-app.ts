@@ -139,7 +139,7 @@ export class WidgetApp implements FrameSource, FrameHost {
   }
 
   /** The playback rate. Set it to request frames, or set undefined to stop periodic requests. */
-  get rate(): FrameRate {
+  get rate(): FrameRate | undefined {
     return this.app.rate;
   }
 

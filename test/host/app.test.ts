@@ -481,10 +481,12 @@ describe("App frame clock", () => {
     expect(rows(target)[0]).toBe("t=2");
     expect(clock.timers()).toBe(0);
 
+    const manual = target.rate;
+    expect(manual).toBeUndefined();
     target.rate = frameRate(1);
     clock.advance(1);
     expect(rows(target)[0]).toBe("t=3");
-    target.rate = undefined;
+    target.rate = manual;
     clock.advance(1);
     expect(rows(target)[0]).toBe("t=3");
     expect(clock.timers()).toBe(0);
@@ -558,6 +560,20 @@ describe("App frame clock", () => {
 // rich-animation-42lg.04v: an app draws its view at the time its timeline
 // maps the clock to, at the requested cadence.
 describe("App on a timeline", () => {
+  it.each([
+    ["renderable", (probe: Renderable) => probe, Timeline.pause(Timeline.play(0), 1), 1],
+    ["function", (probe: Renderable) => () => probe, Timeline.play(2), 5],
+    ["animation", (probe: Renderable) => Animation.constant(probe), Timeline.play(2, 2), 10],
+    ["paused function", (probe: Renderable) => () => probe, Timeline.pause(Timeline.play(0), 1), 1],
+  ] as const)("hands the timeline time to a %s view", async (_, view, timeline, expected) => {
+    const probe: Renderable = { render: ({ frame }) => [new Segment(String(frame?.time))] };
+    const target = new App({ host: scriptedHost(), surface: "alternate", clock: fakeClock(7), view: view(probe), timeline });
+    const done = target.run();
+    expect(rows(target)[0]).toBe(String(expected));
+    target.stop();
+    await done;
+  });
+
   /** An app on `clock` at `perSecond` drawing `animation`, and every value it was drawn with, at the time it was drawn for. */
   function playing(animation: Animation<number>, perSecond: number, clock: FakeClock, timeline?: Timeline): { target: App; drawn: { t: number; value: number }[] } {
     const drawn: { t: number; value: number }[] = [];

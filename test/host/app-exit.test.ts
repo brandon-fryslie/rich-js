@@ -20,6 +20,7 @@ import { RichText } from "../../src/core/text.js";
 import { RenderWriteError } from "../../src/core/state.js";
 import { declareCapabilities, type TerminalSend } from "../../src/core/terminal-capabilities.js";
 import { frameRate, type Clock } from "../../src/core/clock.js";
+import { Timeline } from "../../src/core/timeline.js";
 import { Animation } from "../../src/core/animation.js";
 import { Segment } from "../../src/core/segment.js";
 import { afterPass, type RenderOptions } from "../../src/core/protocol.js";
@@ -440,6 +441,42 @@ describe("an exit outside the hand-back's list", () => {
     await expect(app.run()).rejects.toBe(failed);
     expect(base.raw()).toBe(false);
     expect(base.started()).toBe(false);
+  });
+
+  it.each(["resume", "set rate"])("hands back the terminal if %s cannot start playback", async (request) => {
+    const host = scriptedHost();
+    const failed = new Error("no timers");
+    const clock: Clock = { ...fakeClock(), every: () => { throw failed; } };
+    const paused = request === "resume";
+    const app = new App({
+      host, surface: "alternate", clock, view: moving,
+      timeline: paused ? Timeline.pause(Timeline.play(0), 0) : Timeline.play(0),
+      rate: paused ? frameRate(30) : undefined,
+    });
+    const done = app.run();
+    if (paused) app.timeline = Timeline.play(0);
+    else app.rate = frameRate(30);
+    await expect(done).rejects.toBe(failed);
+    expect(host.raw()).toBe(false);
+    expect(host.started()).toBe(false);
+  });
+
+  it("hands back the terminal if disabling playback cannot cancel the timer", async () => {
+    const host = scriptedHost();
+    const failed = new Error("cancel");
+    const clock = fakeClock();
+    let samples = 0;
+    const app = new App({ host, surface: "alternate", clock: cancelThrows(clock, failed), rate: frameRate(10), view: () => {
+      samples++;
+      return moving;
+    } });
+    const done = app.run();
+    app.rate = undefined;
+    await expect(done).rejects.toBe(failed);
+    expect(host.raw()).toBe(false);
+    expect(host.started()).toBe(false);
+    clock.advance(1);
+    expect(samples).toBe(1);
   });
 
   it("a view that stops the app and then throws rejects run with what it threw, never throwing out of run", async () => {

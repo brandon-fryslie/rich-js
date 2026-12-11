@@ -50,14 +50,14 @@ try {
   for (const job of jobs) {
     await runJob(job);
     table.addRow(job.name, "[green]done[/green]");
-    // table mutation triggers a refresh automatically
+    // The next poll shows the new row.
   }
 } finally {
   live.stop();
 }
 ```
 
-The live region re-renders whenever the renderable is mutated (or on the auto-refresh timer).
+Each poll draws the table as it stands. Call `live.refresh()` after `addRow()` to display the change immediately.
 
 ## Replacing the renderable
 
@@ -133,7 +133,7 @@ console.print(`[bold green]:check_mark: ${jobs.length} jobs done[/]`);
 
 ## Auto-refresh
 
-The default refresh rate is 4 times per second. Tune it with `refreshPerSecond` — any positive, finite number, so `0.5` refreshes once every two seconds; anything else throws when the `Live` is constructed. `clock` is what the refresh waits on, `systemClock()` unless you pass a [`Clock`](/app#animating-at-a-frame-rate) of your own.
+The default refresh rate is 4 times per second. `refreshPerSecond` accepts the same range as [`frameRate`](/app#animating-at-a-frame-rate), so `0.5` refreshes once every two seconds. An unsupported rate throws when the `Live` is constructed. The refresh timer uses `systemClock()` unless you provide a `clock`.
 
 `Live` polls at that rate while it is started. Each poll samples the current view, including any animation. Choose a higher rate to see shorter animation steps. For caller-driven rendering, set `autoRefresh: false` and call `refresh()` or `update(newRenderable, { refresh: true })`. A refresh draws only while the display holds the terminal:
 

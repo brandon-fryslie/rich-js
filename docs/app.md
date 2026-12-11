@@ -103,7 +103,7 @@ const app = new App({
 });
 ```
 
-`frameRate` takes any positive, finite frames-per-second value. For example, `frameRate(0.5)` requests a frame every two seconds. Set `app.rate = undefined` to stop periodic requests. Reading `app.rate` with no rate configured returns the available default of 30 fps. A paused, suspended or stopped app has no playback timer.
+`frameRate` accepts a positive, finite number of frames per second with at most 2,147,483,647 milliseconds (about 24.85 days) between frames. For example, `frameRate(0.5)` requests a frame every two seconds. `app.rate` returns the configured rate, including `undefined` for manual playback. You can save it, temporarily set a different rate, and restore the saved value. Pausing or suspending the app stops its timer and preserves the configured rate for resume.
 
 `clock` provides time and timers. It defaults to the platform's monotonic `systemClock()`. A test can supply a controllable `Clock` with `now()`, `every(rate, tick)` and `at(time, tick)`.
 

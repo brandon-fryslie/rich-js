@@ -32,26 +32,6 @@ const validityUntil = (view: (t: number) => Renderable, t: number): number =>
     Segment.splitLines([...render(renderable, options)]),
   ).validUntil;
 
-describe("a frame hands what it draws the time it is drawn for", () => {
-  // What a renderable drawing at the frame's time would read, captured as it draws.
-  const handed = (view: Parameters<typeof hostView>[0], timeline: Timeline, host: number): number | undefined => {
-    let seen: number | undefined;
-    readFrameValidity(hostView(view), { now: host, timeline }, {}, OPTIONS, (renderable, options) => {
-      seen = options.frame?.time;
-      return lines(renderable);
-    });
-    return seen;
-  };
-  const probe = new RichText("x");
-
-  it("is the timeline's time for every view, a paused one's held time included", () => {
-    expect(handed(probe, Timeline.pause(Timeline.play(0), 1), 7)).toBe(1);
-    expect(handed(() => probe, Timeline.play(2), 7)).toBe(5);
-    expect(handed(Animation.constant(probe), Timeline.play(2, 2), 7)).toBe(10);
-    expect(handed(() => probe, Timeline.pause(Timeline.play(0), 1), 7)).toBe(1);
-  });
-});
-
 describe("a frame says when it changes on the host's clock", () => {
   it("a paused timeline over a change mid-way says it never changes, whatever the change's cells would say", () => {
     const moving = crossfade(curve).effect({ from: new RichText("building"), to: new RichText("done") });

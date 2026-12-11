@@ -66,7 +66,6 @@ class Rows implements Renderable {
   }
 }
 
-const SYNC_START = "\x1b[?2026h";
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const linear = (seconds: number) => ({ seconds, ease: EASES.linear });
 const curve = { seconds: 2, ease: EASES.linear, swing: 1 };
@@ -101,15 +100,9 @@ function run(view: Renderable, options: { perSecond?: number; seconds: number; e
   const clock = fakeClock();
   const paints: number[] = [];
   const base = scriptedHost({ cols: 40, rows: 10 });
-  const host = {
-    ...base,
-    env: options.env ?? base.env,
-    write(data: string | Uint8Array) {
-      if (String(data).includes(SYNC_START)) paints.push(clock.now());
-      base.write(data);
-    },
-  };
+  const host = { ...base, env: options.env ?? base.env };
   const app = new App({ host, surface: "alternate", clock, rate: options.perSecond === undefined ? undefined : frameRate(options.perSecond), view, timeline: options.timeline, reducedMotion: options.reducedMotion });
+  app.onPaint(() => paints.push(clock.now()));
   void app.run();
   clock.advance(options.seconds);
   const text = () => app.frame.map((line) => line.map((s) => s.text).join("")).join("\n");
@@ -170,9 +163,7 @@ describe("an animation placed in a container written by the user", () => {
 
   it("samples the count running backwards after it arrived", async () => {
     const clock = fakeClock();
-    const paints: number[] = [];
-    const base = scriptedHost({ cols: 40, rows: 4 });
-    const host = { ...base, write: (data: string | Uint8Array) => (String(data).includes(SYNC_START) && paints.push(clock.now()), base.write(data)) };
+    const host = scriptedHost({ cols: 40, rows: 4 });
     const app = new App({ host, surface: "alternate", clock, rate: frameRate(10), view: new Box(counting()) });
     void app.run();
     clock.advance(5);

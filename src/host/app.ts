@@ -52,7 +52,7 @@
  * — a focused field in a `WidgetApp` included — can swallow them.
  */
 
-import { frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
+import { systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { ColorDepth, resolveTerminal, type TerminalColors } from "../core/color.js";
 import { attemptEach } from "../core/attempt.js";
 import { raised } from "../core/attempt-all.js";
@@ -141,7 +141,6 @@ export interface AppOptions extends DrawOptions {
   readonly keyboard?: KeyboardProtocol;
 }
 
-const DEFAULT_RATE = frameRate(30);
 const DEFAULT_QUIT_KEYS: readonly string[] = ["ctrl+c"];
 
 // Button presses, motion and the wheel, in the SGR encoding: coordinates as
@@ -496,9 +495,9 @@ export class App implements FrameHost {
     this.refresh();
   }
 
-  /** The requested rate, or the default rate available to start playback. */
-  get rate(): FrameRate {
-    return this._rate ?? DEFAULT_RATE;
+  /** The caller's configured cadence. Undefined keeps playback caller-driven. */
+  get rate(): FrameRate | undefined {
+    return this._rate;
   }
 
   /** Request periodic frames at this rate, or pass undefined to stop playback timers. */
@@ -940,7 +939,7 @@ export class App implements FrameHost {
     const asking = this.asking;
     return [
       // The clock stops as the phase now says, and what is half-read belongs to no one.
-      () => this.tick(),
+      () => this.stopTicking(),
       () => this.input.reset(),
       () => asking?.finish("left"),
       // [LAW:dataflow-not-control-flow] Every lasting change the take made is
@@ -1037,14 +1036,26 @@ export class App implements FrameHost {
     const rate = this._phase === "running" && this._timeline.playing ? this._rate : undefined;
     if (this.ticking?.rate.perSecond === rate?.perSecond) return;
 
-    this.ticking?.stop();
+    try {
+      this.stopTicking();
+      if (rate !== undefined) this.ticking = { rate, stop: this._clock.every(rate, () => this.paint()) };
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  private stopTicking(): void {
+    // [LAW:no-ambient-temporal-coupling] Consume the cancellation once, including
+    // when a clock throws and the resulting hand-back reaches this step again.
+    const timer = this.ticking;
     this.ticking = null;
-    if (rate !== undefined) this.ticking = { rate, stop: this._clock.every(rate, () => this.paint()) };
+    timer?.stop();
   }
 
   // [LAW:no-silent-failure] A frame that throws ends the app with that
   // error: the terminal is handed back, and `run` rejects with it.
   private paint(): void {
+    if (this._phase !== "running") return;
     try {
       this.draw();
     } catch (error) {

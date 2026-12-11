@@ -46,7 +46,7 @@ const LIVE_ENDED = "Live: the display";
 export interface LiveOptions {
   /**
    * How often auto-refresh polls the view, in frames a second.
-   * Positive and finite, including fractional rates. Defaults to 4.
+   * Accepts the range supported by `frameRate`, including fractional rates. Defaults to 4.
    */
   refreshPerSecond?: number;
   /** What the auto-refresh waits on. The platform's, unless given. */

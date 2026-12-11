@@ -12,6 +12,7 @@ import type { Clock } from "../core/clock.js";
 import type { Style } from "../core/style.js";
 import type { RichText } from "../core/text.js";
 import { Console } from "../core/console.js";
+import { LINE_SPINNER } from "../core/spinnerData.js";
 import { Spinner } from "./spinner.js";
 import { Live } from "./live.js";
 
@@ -36,11 +37,16 @@ export class Status {
       speed: options?.speed,
       style: options?.spinnerStyle ?? "status.spinner",
     });
+    // [LAW:no-ambient-temporal-coupling] Status owns the poll for its spinner
+    // and label. Sample fast enough for either the named or ASCII sequence,
+    // bounded by the platform timer's millisecond resolution.
+    const frameMs = Math.min(this._spinner.interval, LINE_SPINNER.interval) / Math.abs(this._spinner.speed);
+    const labelRate = 12.5;
     this._live = new Live(this._spinner, {
       console: this._console,
       clock: options?.clock,
       transient: true,
-      refreshPerSecond: 12.5,
+      refreshPerSecond: this._console.destination.reducedMotion ? labelRate : Math.max(labelRate, 1000 / Math.max(1, frameMs)),
     });
   }
 

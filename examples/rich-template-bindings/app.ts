@@ -208,7 +208,6 @@ class AppState {
   prev(n: number): void { this.sectionIdx = (this.sectionIdx + n - 1) % n; }
   next(n: number): void { this.sectionIdx = (this.sectionIdx + 1) % n; }
 }
-const state = new AppState();
 
 // ─── Utilities ─────────────────────────────────────────────────────────────
 
@@ -693,17 +692,6 @@ const SECTION_NAMES = ["Push", "Theme Matrix", "Ramps", "Color Values", "Frames"
 
 // ─── Always-visible header ─────────────────────────────────────────────────
 
-const appTitleItem = new StaticItem({
-  id: "app-title",
-  render: () => {
-    const idx = state.sectionIdx;
-    return [
-      new Segment("  @promptctl/rich-js · Template Bindings", Style.parse("bold")),
-      new Segment(`   §${idx + 1}/${SECTIONS.length}: ${SECTION_NAMES[idx] ?? ""}`, cyanBoldStyle),
-    ];
-  },
-});
-
 const navHintItem = new StaticItem({
   id: "nav-hint",
   render: () => [new Segment("  PgUp/PgDn: sections · Tab: focus · arrows/Ctrl+A·E·U·K: edit · Ctrl+C: exit", dimStyle)],
@@ -726,6 +714,18 @@ export function runDemo(host: TerminalHost): DemoHandle {
   // The section on show is the one the state names; its inputs are the only
   // ones on the frame, so they are the only ones focus moves among, and
   // switching sections moves focus to the new section's first.
+  // [LAW:no-shared-mutable-globals] Each running terminal owns its navigation and playback.
+  const state = new AppState();
+  const appTitleItem = new StaticItem({
+    id: "app-title",
+    render: () => {
+      const idx = state.sectionIdx;
+      return [
+        new Segment("  @promptctl/rich-js · Template Bindings", Style.parse("bold")),
+        new Segment(`   §${idx + 1}/${SECTIONS.length}: ${SECTION_NAMES[idx] ?? ""}`, cyanBoldStyle),
+      ];
+    },
+  });
   const playbackRate = frameRate(30);
   const sectionRate = () => ([secFrames, secMotion].includes(SECTIONS[state.sectionIdx]!) ? playbackRate : undefined);
   const app = new WidgetApp({
