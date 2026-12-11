@@ -77,6 +77,7 @@ export const guideSidebar: SidebarGroup[] = [
       { text: 'Progress Bars', link: '/progress' },
       { text: 'Live Display', link: '/live' },
       { text: 'Animation', link: '/animation' },
+      { text: 'Frame scheduling lab', link: '/frame-scheduling' },
       { text: 'Easing & Phases', link: '/easing' },
       { text: 'Frames', link: '/frames' },
       { text: 'Effects', link: '/effects' },

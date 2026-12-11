@@ -86,6 +86,8 @@ The root renders at the terminal's width, with the terminal's rows as its [heigh
 
 ## Animating at a frame rate
 
+Compare adaptive, polling, tick-driven and manual rendering in the [frame scheduling lab](/frame-scheduling).
+
 Place an [animation](/animation#placing-one) anywhere in the view. The app draws the first frame on startup, then uses the visible cells and layout to determine when another frame is needed. A spinner in a panel advances on its own. A focused software caret wakes at its next blink. An element scheduled to enter later can request that wake even while it occupies no cells. Once everything holds still, the app leaves no animation request pending.
 
 `rate` caps automatic animation samples and defaults to 30 fps. If several changes fall inside one interval, the next frame shows the current animation time. To drive the presentation yourself, set `autoRefresh: false` and call `app.refresh()` when a sample is wanted. Refresh requests coalesce. Resize, resume and timeline changes still request a frame in manual mode.
