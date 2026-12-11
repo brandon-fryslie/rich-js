@@ -1,4 +1,2 @@
 User-agent: *
 Disallow: /rich-js/pr-647/
-Disallow: /rich-js/pr-636/
-Disallow: /rich-js/pr-607/

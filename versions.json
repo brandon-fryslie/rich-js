@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "b6d75c63deea134cf2a35f131b3da550d474ac5c",
+      "timestamp": "2026-12-11T02:17:27.912Z",
+      "commits": [
+        {
+          "sha": "b6d75c63deea134cf2a35f131b3da550d474ac5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T19:13:41-07:00",
+          "message": "CLAUDE.md: performance is a count of work, never a clock; load tests are banned (#607)"
+        },
+        {
+          "sha": "8969812e51fa3d7eaa01a39f2f61b3708841b742",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T19:13:01-07:00",
+          "message": "Check live docs entry points against the browser worker (#636)\n\n* Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n\n* Use the integration timeout for cold effects card setup"
+        }
+      ]
+    },
+    {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
       "sha": "abd6be0572b7a44fb4c2a1f06fd15fb78021695d",
@@ -27,72 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-10T02:10:51-07:00",
           "message": "fix: let terminal hosts own frame scheduling\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "8b8e450352ac57d25318e8ae8e7bef4ca3f761d3",
-      "timestamp": "2026-12-09T06:20:25.663Z",
-      "commits": [
-        {
-          "sha": "8b8e450352ac57d25318e8ae8e7bef4ca3f761d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T23:17:35-07:00",
-          "message": "chore: release rich-js 0.35.3 (#646)"
-        }
-      ]
-    },
-    {
-      "version": "pr-636",
-      "ref": "refs/pull/636/merge",
-      "sha": "61ba3c33904ba541b9e4c75bf16aadb8c4310424",
-      "timestamp": "2026-12-08T08:48:45.501Z",
-      "commits": [
-        {
-          "sha": "61ba3c33904ba541b9e4c75bf16aadb8c4310424",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:46:01Z",
-          "message": "Merge 258d238cfce22d0ce8b94455943d5393aa826c54 into 62fbed15db0aecf2b37241e2980024e49f52b617\n"
-        },
-        {
-          "sha": "258d238cfce22d0ce8b94455943d5393aa826c54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:45:46-07:00",
-          "message": "Use the integration timeout for cold effects card setup\n"
-        },
-        {
-          "sha": "6cbae08dab7783d0811ae54c9ad2e445c05fc135",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:41:51-07:00",
-          "message": "Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-607",
-      "ref": "refs/pull/607/merge",
-      "sha": "0554855882ad15edb6bfa9c12c598d1c1b6179a0",
-      "timestamp": "2026-11-08T13:27:21.164Z",
-      "commits": [
-        {
-          "sha": "0554855882ad15edb6bfa9c12c598d1c1b6179a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-08T06:25:03-07:00",
-          "message": "Merge f3900088d2074a0dc9651711f1ad7c166c38329b into 450cef48ae894c0ed570c071e032d152737bcdef\n"
-        },
-        {
-          "sha": "f3900088d2074a0dc9651711f1ad7c166c38329b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-11-08T06:24:52-07:00",
-          "message": "CLAUDE.md: performance is a count of work, never a clock; load tests are banned\n"
         }
       ]
     }
