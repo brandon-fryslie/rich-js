@@ -12,7 +12,7 @@ import { data as cards } from './effects-playground.data.ts'
 
 Each card below runs the library's [effects](/effects) on a powerline strip and a line of text. The code is the effect's own, cut from `src/renderables/effects.ts` along with everything it uses there, so the code you see is the code the library runs.
 
-The sliders under the code are the named numbers in it: each effect's `CURVE`, the constants it is built from, and how it plays. Moving a slider edits that number in the code, and the program runs the edit in place, as it does when you type: the clock carries on from the frame it had reached, so you see the change on the effect as it plays. Reset puts both back.
+Click or drag a colored field below the preview to change its level. Hold Option (Alt) to drag at one-tenth speed or click once to nudge one step toward the pointer. Tab to a field to see its value and explanation, then use the arrow keys to adjust it. Drag `CURVE.ease` to step through the named curves. Each change edits the running program in place. Reset restores its original settings.
 
 A curve's `seconds` are curve time. Each frame moves curve time by `STEP`, whatever `FPS` is, so `FPS` sets only how often a frame comes. The terminal shows every color exactly as the effect draws it, so a cell fading into the background really does lose its contrast.
 

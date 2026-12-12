@@ -233,56 +233,102 @@
   color: var(--vp-c-text-3);
 }
 
-/* A card's sliders (theme/CardSliders.ts), between its code and its output:
- * each value's name, its slider and a box to type it in, two to a row where
- * the card is wide enough. */
-.vp-doc .rich-sliders {
+/* Keep the animated strip in view while the controls below it are in use. */
+.rich-effect-controls > .rich-example-output {
+  position: sticky;
+  top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 48px);
+  z-index: 3;
+  background: var(--vp-c-bg);
+}
+.rich-sliders {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 4px 24px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 10px;
   border-top: 1px solid var(--vp-c-divider);
 }
-
-.vp-doc .rich-sliders-control {
+.rich-field-group {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.rich-field-group-name {
+  flex: 0 0 4.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+}
+.rich-field-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rich-field {
+  --tone: #478cd3;
+  position: relative;
+  max-width: 100%;
+  min-width: min(9ch, 100%);
+  font: 600 11px/1.25 var(--vp-font-family-mono);
+}
+.rich-field:nth-child(5n+2) { --tone: #ac76cc; }
+.rich-field:nth-child(5n+3) { --tone: #429b87; }
+.rich-field:nth-child(5n+4) { --tone: #d69340; }
+.rich-field:nth-child(5n) { --tone: #cf7590; }
+.rich-field-bar {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 72px;
-  gap: 8px;
-  align-items: center;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  line-height: 24px;
+  place-items: center;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  min-height: 29px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--tone) 54%, var(--vp-c-divider));
+  border-radius: 5px;
+  background: linear-gradient(to right,
+    color-mix(in srgb, var(--tone) 48%, var(--vp-c-bg)) var(--fill),
+    color-mix(in srgb, var(--tone) 9%, var(--vp-c-bg)) var(--fill));
 }
-
-.vp-doc .rich-slider-help {
-  grid-column: 1 / -1;
-  font: 0.8rem/1.4 var(--vp-font-family-base);
-  color: var(--vp-c-text-2);
-  margin-bottom: 0.5rem;
+.rich-field-bar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
-
-.vp-doc .rich-sliders-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--vp-c-text-2);
+.rich-field-bar span { grid-area: 1 / 1; pointer-events: none; }
+.rich-field-value { visibility: hidden; }
+.rich-field:focus-within .rich-field-bar {
+  outline: 2px solid var(--vp-c-text-1);
+  outline-offset: 1px;
 }
-
-.vp-doc .rich-sliders-control select {
-  grid-column: span 2;
+.rich-field:focus-within .rich-field-name { visibility: hidden; }
+.rich-field:focus-within .rich-field-value { visibility: visible; }
+.rich-field-help {
+  display: none;
+  margin-top: 4px;
+  inline-size: 0;
 }
-
-.vp-doc .rich-sliders-control select,
-.vp-doc .rich-sliders-control input[type='number'] {
-  padding: 0 4px;
+.rich-field-detail {
+  width: min(224px, 100cqw);
+  padding: 6px 8px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 4px;
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg-soft);
+  font: 12px/1.35 var(--vp-font-family-base);
+  overflow-wrap: anywhere;
 }
-
-.vp-doc .rich-sliders-control input[type='range'] {
-  accent-color: var(--vp-c-brand-1);
+.rich-field-help strong, .rich-field-help span { display: block; }
+.rich-field-help strong { margin-bottom: 3px; font-size: 11px; }
+.rich-field:focus-within .rich-field-help { display: block; }
+@media (max-width: 600px) {
+  .rich-field-group { display: block; }
+  .rich-field-group-name { display: block; margin-bottom: 2px; }
+  .rich-field-bar { min-height: 32px; }
 }
 
 .vp-doc .rich-example-reset {

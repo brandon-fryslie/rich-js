@@ -984,9 +984,10 @@ function openCardView(
       h("div", { class: "rich-example rich-example-card", ref: root }, [
         ...core.withFiles(h("div", { key: "editor", class: "rich-example-editor", ref: host, ...core.panel() })),
         core.failures(),
-        core.sliders(),
         core.editedLine(),
-        core.output(beside()),
+        options.sliders
+          ? h("div", { class: "rich-effect-controls" }, [core.output(beside()), core.sliders()])
+          : core.output(beside()),
       ]),
   };
 }
