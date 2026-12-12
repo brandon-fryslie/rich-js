@@ -19,6 +19,8 @@ A demo is a Node program, and its page runs that same program. Its entry is `mai
 
 To run these in your own terminal instead, see the [Demos section of the README](https://github.com/brandon-fryslie/rich-js#demos) — it gives the npm script for each demo and a line on what it shows.
 
+For a side-by-side experiment with recorded frame times, open the [frame scheduling lab](/frame-scheduling).
+
 <div class="rich-demo-grid">
   <a
     v-for="demo in demos"

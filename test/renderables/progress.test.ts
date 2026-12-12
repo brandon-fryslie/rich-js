@@ -780,7 +780,6 @@ describe("a Progress is timed on the host that draws it (rich-animation-42lg.1t6
     const host = { reads: 0, time: frameTime, frameNow() { host.reads++; return { time: host.time, host }; } };
     return host;
   };
-  const later = () => new Promise((resolve) => setTimeout(resolve));
   const rowsOf = (frame: readonly (readonly Segment[])[]): string => frame.map((row) => row.map((segment) => segment.text).join("")).join("\n");
 
   it("draws a frame at the frame's time, reading nothing else", () => {
@@ -932,19 +931,19 @@ describe("a Progress is timed on the host that draws it (rich-animation-42lg.1t6
     progress = timed(app);
     progress.addTask("first");
     void app.run();
-    await later();
+    clock.advance(0);
     clock.advance(2);
     app.timeline = Timeline.pause(app.timeline, clock.now());
-    await later();
+    clock.advance(0);
     progress.addTask("second");
     app.refresh();
-    await later();
+    clock.advance(0);
     const held = rowsOf(app.frame);
     expect(held).toMatch(/first +0:00:02/);
     expect(held).toMatch(/second +0:00:00/);
     clock.advance(10);
     app.refresh();
-    await later();
+    clock.advance(0);
     expect(rowsOf(app.frame)).toBe(held);
     app.stop();
   });
@@ -968,10 +967,10 @@ describe("a Progress is timed on the host that draws it (rich-animation-42lg.1t6
     progress = timed(app);
     progress.addTask("job");
     void app.run();
-    await later();
+    clock.advance(0);
     clock.advance(3);
     app.refresh();
-    await later();
+    clock.advance(0);
     expect(rowsOf(app.frame)).toContain("job 0:00:03");
     app.stop();
   });

@@ -100,22 +100,22 @@ describe("askTerminalIdentity", () => {
 
 describe("an App whose features are learned while it runs", () => {
   const ESC = "\x1b";
-  const later = () => new Promise((resolve) => setTimeout(resolve));
 
   async function learning(session: ProbeSession, setUp: (app: App) => void): Promise<{ before: string; after: string }> {
     const host = replayHost(session);
     let progress: Progress | undefined;
-    const app = new App({ host, surface: "inline", clock: fakeClock(0), view: () => progress! });
+    const clock = fakeClock();
+    const app = new App({ host, surface: "inline", clock, view: () => progress! });
     progress = new Progress({ drawnBy: app });
     progress.addTask("x", { total: undefined });
     setUp(app);
     const done = app.run();
-    await later();
+    clock.advance(0);
     const before = host.output();
     const learned = await askTerminalIdentity(app);
     expect(learned?.capabilities.terminal.evidence).toBe("identified");
     app.terminalFeatures = learned!;
-    await later();
+    clock.advance(0);
     const after = host.output().slice(before.length);
     app.stop();
     await done;
@@ -139,17 +139,17 @@ describe("an App whose features are learned while it runs", () => {
 
 describe("an App whose learned features decide as the old ones did", () => {
   const ESC = "\x1b";
-  const later = () => new Promise((resolve) => setTimeout(resolve));
 
   async function swapped(session: ProbeSession, setUp: (app: App) => void): Promise<{ app: App; before: string; after: string }> {
     const host = replayHost(session);
-    const app = new App({ host, surface: "inline", clock: fakeClock(0), view: () => new RichText("x") });
+    const clock = fakeClock();
+    const app = new App({ host, surface: "inline", clock, view: () => new RichText("x") });
     setUp(app);
     const done = app.run();
-    await later();
+    clock.advance(0);
     const before = host.output();
     app.terminalFeatures = (await askTerminalIdentity(app))!;
-    await later();
+    clock.advance(0);
     const after = host.output().slice(before.length);
     app.stop();
     await done;

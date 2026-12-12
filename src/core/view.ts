@@ -1,43 +1,10 @@
 /**
- * View — what a host draws, and the frame it draws from it at a host time on
- * its timeline: the lines, and what they say about when they change.
- *
- * A host — a `Live`, an `App` — reads its clock once a frame and draws its
- * view for that moment. The view is a renderable, drawn as it is now (a
- * table mutated in place between frames), at the time the host's `Timeline`
- * (`./timeline.ts`) maps its clock to, written on the frame
- * (`RenderOptions.frame`): every animation placed anywhere inside it draws
- * at that time and stamps its cells with when it changes, on that clock
- * (`placedRender`, `./animation.ts`). A program may hand a function for one
- * instead, asked each frame so a view of its state is built from the state
- * as it is then. It is handed no time, and `hostView` makes it the
- * renderable it stands for, so a host holds one shape of view and draws it
- * one way. [LAW:one-type-per-behavior]
- *
- * So a view says when it changes only through what it draws: what moves in
- * it is an animation placed there — `Animation.continuous` for a value
- * computed from the time — and never a time handed to the program.
- * [LAW:one-source-of-truth] Pausing, reversing, scrubbing and speeding up
- * what a host shows are changes to one value the host holds and not to
- * anything it draws. What the drawn frame says about when it changes is on
- * the timeline's clock, and `drawView` carries it back onto the host's by
- * running the frame through the same timeline: the frame is a sample held
- * for the intersection of its cells' validity intervals (`Segment.validFrom`,
- * `Segment.validUntil`) and the validity intervals it was told that no cell carries
- * (`RenderOptions.onValidity`), and `Timeline.run` is the one place a validity interval is
- * mapped onto host time, forwards, backwards or paused.
- *
- * What a host does with that is its own policy, and it reads it off the
- * `DrawnView`. A view may also change without saying so — it reads state
- * the host cannot see — so a host that polls for such a change, a `Live`'s
- * auto-refresh, polls every frame.
- *
- * Tier 7 of `src/core/`: `./animation.ts`'s `Animation`, `./timeline.ts`,
- * `./segment.ts`, `./protocol.ts` and `./style.ts`'s validity intervals, nothing else.
- * [LAW:one-way-deps]
+ * The presentation host shapes a view to its output and receives the visible
+ * lines and their next change on its clock. Layout reports also contribute
+ * when an element currently has no cells. [LAW:one-source-of-truth]
  */
 
-import type { Animation } from "./animation.js";
+import type { FrameRate } from "./clock.js";
 import { activePass, render, type HostFrame, type Renderable, type RenderOptions } from "./protocol.js";
 import { Segment } from "./segment.js";
 import { intersection, NEVER_CHANGES, type ValidityInterval } from "./style.js";
@@ -59,29 +26,10 @@ const asked = (view: () => Renderable) => ({
   render: (options: RenderOptions): Iterable<Segment> => render(view(), options),
 });
 
-/**
- * A host's time, its clock read once: `now` on that clock; `epoch`, the
- * moment on it the host began; and `timeline`, the map every view is drawn
- * through. Handed none, a host's timeline starts as `Timeline.play(epoch)`,
- * so a frame is drawn for the seconds since `epoch` until the timeline is
- * paused, sought, re-rated or replaced.
- */
+/** One reading of the host clock and its map to animation time. */
 export interface HostTime {
   readonly now: number;
-  readonly epoch: number;
   readonly timeline: Timeline;
-}
-
-/**
- * The time a frame drawn at `time` is drawn for, on the clock its cells are
- * stamped on: the time the timeline maps `now` to. [LAW:single-enforcer]
- * `frameNow` puts it on the frame `drawView` draws and on the one a host
- * hands out between frames (`frameNow`) — what a key is stamped with — so a
- * moment a widget keeps and the frame it is compared against are on one
- * clock.
- */
-export function frameTime(time: HostTime): number {
-  return Timeline.at(time.timeline, time.now);
 }
 
 /** A host's frame was asked for during a render or measure. */
@@ -106,7 +54,7 @@ export class RenderClockError extends Error {
  */
 export function frameNow(host: object, time: HostTime): HostFrame {
   if (activePass() !== undefined) throw new RenderClockError();
-  return { time: frameTime(time), host };
+  return { time: Timeline.at(time.timeline, time.now), host };
 }
 
 /** What a frame drawn at host time `t` says about when it changes. */
@@ -122,13 +70,6 @@ export interface DrawnView extends FrameSays {
   readonly lines: Segment[][];
 }
 
-/** What a frame not yet drawn at host time `t` says: nothing. */
-export const undrawn = (t: number): FrameSays => ({ t, validUntil: Number.POSITIVE_INFINITY });
-
-/** The validity interval of the frame `lines` draw, told `told` besides: the intersection of its cells' validity intervals and it. */
-const frameValidity = (lines: Segment[][], told: ValidityInterval): ValidityInterval =>
-  lines.reduce((validity, row) => intersection(validity, { validFrom: Segment.validFrom(row), validUntil: Segment.validUntil(row) }), told);
-
 /**
  * `view` drawn by `drawnBy` at `time` under `options`, its lines shaped by
  * `draw` — the host's own render under those options, with its height and
@@ -139,25 +80,36 @@ const frameValidity = (lines: Segment[][], told: ValidityInterval): ValidityInte
  * drawn for and `drawnBy`, the host whose time that is.
  */
 export function drawView(
-  view: Renderable,
+  view: View,
   time: HostTime,
   drawnBy: object,
   options: RenderOptions,
-  draw: (renderable: Renderable, options: RenderOptions) => Segment[][],
+  draw: (renderable: Renderable, options: RenderOptions) => Segment[][] = (r, under) => Segment.splitLines(render(r, under)),
 ): DrawnView {
   const { now: host, timeline } = time;
   let told = NEVER_CHANGES;
   const onValidity = (validity: ValidityInterval): void => {
     told = intersection(told, validity);
+    options.onValidity?.(validity);
   };
   // Made before the render opens: the one time the frame has.
   const frame = frameNow(drawnBy, time);
   // Its rows are filled where they meet the screen (`paint.ts`), as a printed line's are by the print.
-  const lines = draw(view, { ...options, frame, onValidity });
-  const validity = frameValidity(lines, told);
-  // The frame as the sample of the view it is, on the timeline's clock; the
-  // timeline says when the host's clock leaves its validity interval.
-  const sample: Animation<Segment[][]> = { at: () => lines, validUntil: () => validity.validUntil, validFrom: () => validity.validFrom, reduced: () => sample };
-  const validUntil = Timeline.run(timeline, sample).validUntil(host);
+  const lines = draw(hostView(view), { ...options, frame, onValidity });
+  // The timeline reads only the edge it is approaching. A paused frame
+  // inspects no rows, and a playing frame scans each visible cell once.
+  const validUntil = Timeline.nextChange(timeline, host, {
+    get validUntil() {
+      return lines.reduce((end, row) => Math.min(end, Segment.validUntil(row)), told.validUntil);
+    },
+    get validFrom() {
+      return lines.reduce((start, row) => Math.max(start, Segment.validFrom(row)), told.validFrom);
+    },
+  });
   return { t: host, lines, validUntil };
+}
+
+/** Earliest animation sample a host needs, bounded by its presentation rate. */
+export function nextFrame({ t, validUntil }: FrameSays, rate: FrameRate): number {
+  return Math.max(t + rate.interval, validUntil);
 }

@@ -52,6 +52,7 @@
  */
 
 import { Animation, type Reads, type Behavior } from "./animation.js";
+import type { ValidityInterval } from "./style.js";
 import { firstReaching } from "./easing.js";
 
 /**
@@ -102,10 +103,28 @@ function anchored(timeline: Timeline, host: number, time: number, rate: number):
   return timeline.playing ? { playing: true, origin, time, rate } : { playing: false, time, rate };
 }
 
-/** `animation` asked at the time `playing` maps each host time to, saying on host time when it changes. */
-function played<T>(animation: Behavior<T>, { origin, time, rate }: Timeline & { playing: true }): Animation<T> {
-  const mapped = (host: number): number => time + rate * (host - origin);
-  const forward = rate > 0;
+type Playing = Timeline & { playing: true };
+
+const mappedTime = ({ time, rate, origin }: Playing, host: number): number => time + rate * (host - origin);
+
+/** First representable host time on the far side of a half-open animation edge. */
+function hostOf(timeline: Playing, edge: number): number {
+  const { origin, time, rate } = timeline;
+  const sum = origin + (edge - time) / rate;
+  if (!Number.isFinite(sum)) return sum;
+  return firstReaching(sum, (host) => {
+    const at = mappedTime(timeline, host);
+    return rate > 0 ? at >= edge : at < edge;
+  });
+}
+
+function nextChange(timeline: Playing, host: number, at: number, edge: number): number {
+  return edge === at ? host : Math.max(host, hostOf(timeline, edge));
+}
+
+/** An animation sampled on the host clock through its playing timeline. */
+function played<T>(animation: Behavior<T>, timeline: Playing): Animation<T> {
+  const forward = timeline.rate > 0;
   // Forwards, the host next sees the animation's own next change, and the
   // value began when the animation says it did; backwards, it next sees a
   // change where the value began, and the value began where the animation
@@ -113,30 +132,21 @@ function played<T>(animation: Behavior<T>, { origin, time, rate }: Timeline & { 
   // an edge is at it going up and strictly under it coming down.
   const ahead = forward ? (t: number, moves?: Reads) => animation.validUntil(t, moves) : (t: number, moves?: Reads) => animation.validFrom(t, moves);
   const behind = forward ? (t: number, moves?: Reads) => animation.validFrom(t, moves) : (t: number, moves?: Reads) => animation.validUntil(t, moves);
-  const past = forward ? (t: number, edge: number) => t >= edge : (t: number, edge: number) => t < edge;
-  // The first host moment the map carries past `edge`, an animation time.
-  // An edge at infinity, or one so far off at this rate that no host float
-  // reaches it, is never reached, forwards or backwards: the sum's own sign
-  // says which, as a host moment past either end of the host's clock.
-  const hostOf = (edge: number): number => {
-    const sum = origin + (edge - time) / rate;
-    return Number.isFinite(sum) ? firstReaching(sum, (host) => past(mapped(host), edge)) : sum;
-  };
   return Animation.of({
-    at: (host: number) => animation.at(mapped(hostTime(host))),
+    at: (host: number) => animation.at(Timeline.at(timeline, host)),
     validUntil(host: number, moves?: Reads) {
       const h = hostTime(host);
-      const t = mapped(h);
+      const t = mappedTime(timeline, h);
       const edge = ahead(t, moves);
-      return edge === t ? h : Math.max(h, hostOf(edge));
+      return nextChange(timeline, h, t, edge);
     },
     validFrom(host: number, moves?: Reads) {
       const h = hostTime(host);
-      const t = mapped(h);
+      const t = mappedTime(timeline, h);
       const edge = behind(t, moves);
-      return edge === t ? h : Math.min(h, hostOf(edge));
+      return edge === t ? h : Math.min(h, hostOf(timeline, edge));
     },
-    reduced: () => played(animation.reduced(), { playing: true, origin, time, rate }),
+    reduced: () => played(animation.reduced(), timeline),
   });
 }
 
@@ -149,7 +159,14 @@ export const Timeline = {
   /** The animation time at host time `host`. */
   at(timeline: Timeline, host: number): number {
     const h = hostTime(host);
-    return timeline.playing ? timeline.time + timeline.rate * (h - timeline.origin) : timeline.time;
+    return timeline.playing ? mappedTime(timeline, h) : timeline.time;
+  },
+
+  /** First host time at which a sample with this animation-time validity may change. */
+  nextChange(timeline: Timeline, host: number, validity: ValidityInterval): number {
+    const at = Timeline.at(timeline, host);
+    if (!timeline.playing) return Infinity;
+    return nextChange(timeline, host, at, timeline.rate > 0 ? validity.validUntil : validity.validFrom);
   },
 
   /** `timeline` held at the animation time it maps `host` to. Pausing a paused timeline holds the same time. */

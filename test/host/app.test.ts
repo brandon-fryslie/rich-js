@@ -443,7 +443,7 @@ describe("App frame clock", () => {
 
     moves = true;
     target.refresh();
-    await tick();
+    clock.advance(0);
 
     expect(times).toEqual([1]);
     clock.advance(2);
@@ -456,8 +456,8 @@ describe("App frame clock", () => {
     void target.run();
 
     target.refresh();
-    clock.advance(0.1);
-    await tick();
+    target.refresh();
+    clock.advance(0);
 
     // The first frame, then the tick that drew the refresh.
     expect(times).toHaveLength(2);
@@ -477,13 +477,13 @@ describe("App frame clock", () => {
 
     moves = true;
     target.refresh();
-    await tick();
+    clock.advance(0);
     clock.advance(1);
     expect(times).toHaveLength(1 + 10);
 
     moves = false;
     target.refresh();
-    await tick();
+    clock.advance(0);
     clock.advance(1);
     expect(times).toHaveLength(1 + 10);
     expect(clock.timers()).toBe(0);
@@ -615,7 +615,7 @@ describe("App on a timeline", () => {
     const before = drawn.length;
 
     target.timeline = Timeline.pause(target.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     expect(drawn).toHaveLength(before + 1);
     expect(drawn.at(-1)).toEqual({ t: 0.5, value: 5 });
     expect(clock.timers()).toBe(0);
@@ -623,7 +623,7 @@ describe("App on a timeline", () => {
     expect(drawn).toHaveLength(before + 1);
 
     target.timeline = Timeline.resume(target.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     expect(drawn.at(-1)).toEqual({ t: 0.5, value: 5 });
     clock.advance(1);
     expect(drawn.at(-1)!.value).toBe(10);
@@ -636,7 +636,7 @@ describe("App on a timeline", () => {
     void target.run();
     expect(drawn).toEqual([{ t: 0, value: 0 }]);
     target.timeline = Timeline.seek(target.timeline, clock.now(), 0.25);
-    await tick();
+    clock.advance(0);
     clock.advance(2);
     expect(drawn).toEqual([
       { t: 0, value: 0 },
@@ -651,14 +651,14 @@ describe("App on a timeline", () => {
     void target.run();
     clock.advance(1);
     target.timeline = Timeline.pause(target.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     const held = drawn.length;
     clock.advance(3);
     expect(drawn).toHaveLength(held);
     expect(clock.timers()).toBe(0);
 
     target.timeline = Timeline.resume(target.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     clock.advance(1);
     expect(drawn.length).toBeGreaterThanOrEqual(held + perSecond);
   });
@@ -675,13 +675,13 @@ describe("App on a timeline", () => {
         return [new Segment("x", new Style({ validity: { validFrom: whole, validUntil: whole + 1 } }))];
       },
     };
-    const target = new App({ host: scriptedHost(), surface: "alternate", clock, rate: frameRate(1), view: stamped, timeline: Timeline.play(100, 2) });
+    const target = new App({ host: scriptedHost(), surface: "alternate", clock, rate: frameRate(30), view: stamped, timeline: Timeline.play(100, 2) });
     void target.run();
     clock.advance(2.5);
     // Drawn at 100, then each half second, where the timeline at twice the clock's pace reaches the next whole second.
     expect(draws).toBe(6);
     target.timeline = Timeline.pause(target.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     clock.advance(2);
     // The frame the pause paints, and nothing after: paused, nothing on the timeline changes.
     expect(draws).toBe(7);
@@ -880,5 +880,112 @@ describe("App and the wheel", () => {
     host.type(DOWN);
     await expect(run).rejects.toThrow("wheel");
     expect(host.passed()).toEqual([]);
+  });
+});
+
+describe("host presentation requests", () => {
+  it("steps a moving view on explicit requests with the default rate readable", () => {
+    const clock = fakeClock();
+    const times: number[] = [];
+    const app = new App({ host: scriptedHost(), surface: "inline", clock, autoRefresh: false,
+      view: Animation.map(Animation.time(), (time) => { times.push(time); return text("step"); }),
+    });
+    void app.run();
+    expect(app.rate.perSecond).toBe(30);
+    clock.advance(5);
+    expect(times).toEqual([0]);
+    app.refresh();
+    app.refresh();
+    expect(clock.timers()).toBe(1);
+    clock.advance(0);
+    expect(times).toEqual([0, 5]);
+    expect(clock.timers()).toBe(0);
+    app.stop();
+  });
+
+  it("rejects invalid frame validity and hands the terminal back", async () => {
+    const clock = fakeClock();
+    const host = scriptedHost();
+    const app = new App({ host, surface: "inline", clock, view: {
+      render(options) {
+        options.onValidity?.({ validFrom: -Infinity, validUntil: NaN });
+        return [];
+      },
+    } });
+    await expect(app.run()).rejects.toThrow(/invalid frame deadline/);
+    expect(host.raw()).toBe(false);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("steps application state once per due frame and preserves the deadline across extra paints", async () => {
+    const clock = fakeClock();
+    const ticks: number[] = [];
+    const app = new App({ host: scriptedHost(), surface: "inline", clock, rate: frameRate(4),
+      onTick: (time) => ticks.push(time), view: text("dashboard"),
+    });
+    const done = app.run();
+    clock.advance(0.2);
+    app.refresh();
+    clock.advance(0.3);
+    expect(ticks).toEqual([0.25, 0.5]);
+    app.rate = frameRate(2);
+    clock.advance(0.5);
+    expect(ticks).toEqual([0.25, 0.5, 1]);
+    app.stop();
+    await done;
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("uses native presentation directly during motion and rejects an early timestamp", () => {
+    const clock = fakeClock();
+    const times: number[] = [];
+    let present: ((time: number) => void) | undefined;
+    const presentNow = (): void => {
+      const callback = present!;
+      present = undefined;
+      callback(clock.now());
+    };
+    const app = new App({ host: scriptedHost(), surface: "inline", rate: frameRate(60),
+      clock: { ...clock, requestFrame(paint) { present = paint; return () => { present = undefined; }; } },
+      view: Animation.map(Animation.time(), (time) => { times.push(time); return text("frame"); }),
+    });
+    void app.run();
+    expect(clock.timers()).toBe(0);
+    clock.advance(0.01);
+    presentNow();
+    expect(times).toEqual([0]);
+    clock.advance(0.01);
+    presentNow();
+    expect(times).toEqual([0, 0.02]);
+    app.stop();
+    expect(present).toBeUndefined();
+  });
+
+  it("waits for one browser presentation, samples its timestamp, and cancels on stop", () => {
+    const clock = fakeClock();
+    const paints: number[] = [];
+    const callbacks = new Set<(time: number) => void>();
+    const app = new App({ host: scriptedHost(), surface: "inline",
+      clock: { ...clock, requestFrame(paint) { callbacks.add(paint); return () => { callbacks.delete(paint); }; } },
+      view: Animation.map(Animation.time(), (time) => { paints.push(time); return text("frame"); }),
+    });
+    void app.run();
+    clock.advance(0.05);
+    app.refresh();
+    app.refresh();
+    expect(paints).toEqual([0]);
+    expect(callbacks.size).toBe(1);
+    const [present] = callbacks;
+    callbacks.clear();
+    present!(0.04);
+    expect(paints).toEqual([0, 0.04]);
+    clock.advance(1);
+    const [stale] = callbacks;
+    expect(callbacks.size).toBe(1);
+    app.stop();
+    expect(callbacks.size).toBe(0);
+    stale!(2);
+    expect(paints).toEqual([0, 0.04]);
+    expect(clock.timers()).toBe(0);
   });
 });

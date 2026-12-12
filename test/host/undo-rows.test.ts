@@ -89,7 +89,7 @@ function start(host: ScriptedHost, options: Partial<AppOptions> = {}): { app: Te
       return new RichText("hi").render(renderOptions);
     },
   };
-  const app: TestApp = new TestApp({ host, surface: "alternate", clock: fakeClock(0), view, terminalFeatures: kitty, ...options });
+  const app: TestApp = new TestApp({ host, surface: "alternate", view, terminalFeatures: kitty, ...options });
   const done = app.run();
   return { app, done };
 }
@@ -146,7 +146,7 @@ const EXITS: Record<string, (app: TestApp, host: ScriptedHost, done: Promise<voi
   "a stop asked from inside the view": async (app, _, done) => {
     app.stopInView = true;
     app.refresh();
-    await done;
+    await expect(done).rejects.toBeInstanceOf(RenderWriteError);
   },
   "a failure": async (app, _, done) => {
     app.fail(new Error("boom"));
@@ -218,7 +218,7 @@ describe("every lasting change an app makes", () => {
         return new RichText("hi").render(options);
       },
     };
-    const app = new TestApp({ host, surface: "alternate", clock: fakeClock(0), view, terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
+    const app = new TestApp({ host, surface: "alternate", view, terminalFeatures: { capabilities: declareCapabilities([], "iterm2") } });
     const done = app.run();
     // Refused on iTerm2, so decided again below, after the change made next.
     app.setPalette(PALETTE_COLORS);

@@ -53,6 +53,7 @@ async function playground(size = { cols: 120, rows: 40 }, env: Env = { TERM: "xt
   });
   const screen = async (): Promise<string[]> => {
     await painted();
+    clock.advance(0);
     if (failure !== undefined) throw failure;
     const out = host.output();
     await new Promise<void>((resolve) => term.write(out.slice(fed), resolve));
@@ -64,6 +65,7 @@ async function playground(size = { cols: 120, rows: 40 }, env: Env = { TERM: "xt
     host.type(`\x1b[<0;${col + 1};${row + 1}M`);
     host.type(`\x1b[<0;${col + 1};${row + 1}m`);
     await painted();
+    clock.advance(0);
   };
   const shown: Playground = {
     clock,
@@ -141,10 +143,9 @@ describe("animation playground", () => {
     await p.click("seek 999 990 s");
     expect(await p.time()).toBe(999_990);
     await titled();
-    // The seek fell half a second after a frame, so every frame after it is
-    // drawn half a second past a whole one, where a beat is mid-phase.
+    // The seek presents a frame and the next animation interval starts there.
     await p.advance(25);
-    expect(await p.time()).toBe(1_000_014.5);
+    expect(await p.time()).toBe(1_000_015);
     await titled();
   });
 

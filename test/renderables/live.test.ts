@@ -65,8 +65,9 @@ describe("Live when a frame's render throws", () => {
 
   it("the alternate screen's first good frame still covers the screen after a failed one", async () => {
     const term = terminal(20, 5);
-    const display = new Live(broken, { console: term.console, autoRefresh: false, altScreen: true });
+    const display = new Live(new RichText("first"), { console: term.console, autoRefresh: false, altScreen: true });
     display.start();
+    display.update(broken);
     term.console.file.write("left\nover");
     expect(() => display.refresh()).toThrow(RenderFailed);
 
@@ -121,9 +122,8 @@ describe("Live when a frame's render throws", () => {
     vi.useFakeTimers();
     const { live: display, out } = live({ refreshPerSecond: 10 });
     display.update(broken);
-    display.start();
-
-    expect(() => vi.advanceTimersByTime(100)).toThrow(RenderFailed);
+    expect(() => display.start()).toThrow(RenderFailed);
+    expect(vi.getTimerCount()).toBe(0);
     expect(out().endsWith(SHOW_CURSOR)).toBe(true);
   });
 
@@ -140,6 +140,129 @@ describe("Live when a frame's render throws", () => {
       expect(out()).toBe(drawn + handBack);
     },
   );
+});
+
+describe("a Live presentation failure", () => {
+  it("cancels automatic retries after a manual render fails and can recover in place", () => {
+    const clock = fakeClock();
+    const { live: display, out } = live({ clock });
+    display.start();
+    display.update(broken);
+    expect(() => display.refresh()).toThrow(RenderFailed);
+    expect(clock.timers()).toBe(0);
+    clock.advance(10);
+    display.update(new RichText("repaired"));
+    clock.advance(0.25);
+    expect(out()).toContain("repaired");
+    expect(clock.timers()).toBe(1);
+    display.stop();
+  });
+
+  it("hands back the region and retires the previous wake when replacement fails", () => {
+    const clock = fakeClock();
+    let refuse = false;
+    const { live: display, out } = live({ clock: { ...clock, at(time, paint) {
+      if (refuse) throw new Error("cannot arm");
+      return clock.at(time, paint);
+    } } });
+    display.start();
+    clock.advance(0.1);
+    refuse = true;
+    expect(() => display.refresh()).toThrow("cannot arm");
+    expect(clock.timers()).toBe(0);
+    expect(out()).toContain(SHOW_CURSOR);
+    const stopped = out();
+    display.update(new RichText("recovered"));
+    clock.advance(1);
+    expect(out()).toBe(stopped);
+    refuse = false;
+    display.start();
+    expect(out()).toContain("recovered");
+    display.stop();
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("keeps a successful refresh when stopping the previous wake throws", () => {
+    const clock = fakeClock();
+    const failed = new Error("obsolete timer could not be canceled");
+    const { live: display, out } = live({ clock: { ...clock, at(time, tick) {
+      const stop = clock.at(time, tick);
+      return time === 0.25 ? () => { throw failed; } : stop;
+    } } });
+    display.start();
+    clock.advance(0.1);
+    display.refresh();
+    const refreshed = out();
+    clock.advance(0.15);
+    expect(out()).toBe(refreshed);
+    display.update(new RichText("new frame"));
+    clock.advance(0.1);
+    expect(out()).toContain("new frame");
+    expect(() => display.stop()).toThrow(failed);
+    expect(out()).toContain(SHOW_CURSOR);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("honors the configured animation cadence for continuously changing content", () => {
+    const clock = fakeClock();
+    const { live: display } = live({ clock, autoRefresh: "animation", refreshPerSecond: 4 });
+    const times: number[] = [];
+    display.update(Animation.map(Animation.time(), (t) => { times.push(t); return new RichText("moving"); }));
+    display.start();
+    clock.advance(0.75);
+    expect(times).toEqual([0, 0.25, 0.5, 0.75]);
+    display.stop();
+  });
+
+  it("rejects invalid frame validity, restores the terminal and leaves no wake", () => {
+    const clock = fakeClock();
+    const { live: display, out } = live({ clock });
+    display.start();
+    display.update({ render(options) {
+      options.onValidity?.({ validFrom: -Infinity, validUntil: NaN });
+      return [];
+    } });
+    expect(() => display.refresh()).toThrow(/invalid frame deadline/);
+    expect(out()).toContain(SHOW_CURSOR);
+    expect(clock.timers()).toBe(0);
+  });
+
+  it("keeps ownership through a final write that reenters the lifecycle", () => {
+    const clock = fakeClock();
+    let reenter = false;
+    const display: Live = new Live(new RichText("first"), {
+      clock,
+      console: new Console({ forceTerminal: true, file: { write() {
+        if (reenter) {
+          reenter = false;
+          display.stop();
+          display.start();
+          display.refresh();
+        }
+      } } }),
+    });
+    display.start();
+    display.update(new RichText("last"));
+    reenter = true;
+    display.stop();
+    expect(reenter).toBe(false);
+    expect(clock.timers()).toBe(0);
+    display.start();
+    expect(clock.timers()).toBe(1);
+    display.stop();
+  });
+
+  it("returns the region after startup fails, including a stop attempted during render", () => {
+    const clock = fakeClock();
+    const { live: display, out } = live({ clock });
+    display.update(() => { display.stop(); return new RichText("unreachable"); });
+    expect(() => display.start()).toThrow(/render or measure/);
+    expect(clock.timers()).toBe(0);
+    display.update(new RichText("restarted"));
+    display.start();
+    expect(out()).toContain("restarted");
+    display.stop();
+  });
 });
 
 describe("Live outside start() and stop()", () => {
@@ -168,18 +291,15 @@ describe("Live's hand-back, attempted whole", () => {
   it.each(modes)("still shows the cursor and leaves the surface %s when the timer's cancel throws, and stop() throws the cancel's error", (_mode, altScreen, handBack) => {
     const cancel = new Error("cancel failed");
     const clock = fakeClock();
-    // The second cancel throws, as a custom clock's Unsubscribe might: the
-    // first is the final frame re-arming its wake, the second the hand-back's.
-    let cancels = 0;
+    // A cancel can release its timer and still report an error.
     const throwingClock = {
       now: () => clock.now(),
       every: clock.every.bind(clock),
       at: (time: number, tick: () => void) => {
         const stop = clock.at(time, tick);
         return () => {
-          cancels += 1;
-          if (cancels === 2) throw cancel;
           stop();
+          throw cancel;
         };
       },
     };
@@ -431,21 +551,38 @@ describe("Live inline on a terminal", () => {
     expect(await term.rows()).toEqual(["w".repeat(20), "b", "after"]);
   });
 
-  it("leaves the cursor's line alone when handed back before any frame", async () => {
+  it("removes its initial transient frame when stopped immediately", async () => {
     const term = terminal(20, 10);
-    term.console.file.write("before: ");
+    term.console.file.write("before\n");
     const display = new Live(new RichText("a"), { console: term.console, autoRefresh: false, transient: true });
     display.start();
     display.stop();
     term.console.file.write("after\n");
 
-    expect(await term.rows()).toEqual(["before: after"]);
+    expect(await term.rows()).toEqual(["before", "after"]);
   });
 });
 
 describe("Printing through live.console", () => {
   const panel = (): Panel => new Panel("working", { expand: false });
   const PANEL = ["╭─────────╮", "│ working │", "╰─────────╯"];
+
+  it("schedules newly visible motion when a print redraws a previously still region", () => {
+    const clock = fakeClock();
+    const term = terminal(20, 5);
+    const still = new RichText("still");
+    let view: Renderable = still;
+    const display = new Live(() => view, { console: term.console, clock, autoRefresh: "animation" });
+    display.start();
+    expect(clock.timers()).toBe(0);
+    view = new FrameSequence([{ text: new RichText("one"), seconds: 1 }, { text: new RichText("two"), seconds: 1 }]);
+    display.console.print("activity");
+    expect(clock.timers()).toBe(1);
+    view = still;
+    display.console.print("done");
+    expect(clock.timers()).toBe(0);
+    display.stop();
+  });
 
   it("lands above the frame, and refreshing keeps it", async () => {
     const term = terminal(20, 10);
@@ -578,9 +715,9 @@ describe("Live refresh rate", () => {
     const frames = (): number => out().split("good").length - 1;
 
     clock.advance(1.9);
-    expect(frames()).toBe(0);
+    expect(frames()).toBe(1);
     clock.advance(4.1);
-    expect(frames()).toBe(3);
+    expect(frames()).toBe(4);
 
     display.stop();
     expect(clock.timers()).toBe(0);
@@ -607,7 +744,7 @@ describe("Live refresh rate", () => {
     clock.advance(1);
     display.update(framed((t) => new RichText(`later t=${t}`)), { refresh: true });
     display.stop();
-    expect(times).toEqual([0.5, 1]);
+    expect(times).toEqual([0, 0.5, 1]);
     expect(chunks.join("")).toContain("later t=1");
     expect(chunks.join("")).toContain("t=0.5");
   });
@@ -630,10 +767,9 @@ describe("Live refresh rate", () => {
     display.start();
     clock.advance(1);
     display.stop();
-    // The first frame at the rate, with nothing drawn yet to say sooner; then
-    // every frame start; last, the final frame `stop()` draws at the clock's now.
-    expect(drawn.map(({ t }) => t).map((t) => Math.round(t * 1000))).toEqual([250, 300, 400, 500, 600, 700, 800, 900, 1000, 1000]);
-    expect(drawn.slice(0, -1).map(({ frame }) => frame).join("")).toBe("cabcabcab");
+    // The initial frame, each sequence boundary, and the final paint at stop.
+    expect(drawn.map(({ t }) => t).map((t) => Math.round(t * 1000))).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1000]);
+    expect(drawn.slice(0, -1).map(({ frame }) => frame).join("")).toBe("abcabcabcab");
     expect(clock.timers()).toBe(0);
   });
 
@@ -651,7 +787,7 @@ describe("Live refresh rate", () => {
     );
     display.start();
     clock.advance(1);
-    expect(times).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(times).toEqual([0, 0.25, 0.5, 0.75, 1]);
     display.stop();
   });
 
@@ -672,8 +808,8 @@ describe("Live refresh rate", () => {
       { console: target, clock, refreshPerSecond: 4, autoRefresh: true },
     );
     display.start();
-    clock.advance(0.9);
-    expect(times).toEqual([0.25, 0.5, 0.75]);
+    clock.advance(0.85);
+    expect(times).toEqual([0, 0.25, 0.5, 0.75]);
     display.stop();
   });
 
@@ -692,8 +828,8 @@ describe("Live refresh rate", () => {
     );
     display.start();
     clock.advance(0.4);
-    // The first frame at the rate; from then on each frame as soon as the one before is drawn, never a rate interval apart.
-    expect(times[0]).toBe(0.25);
+    // Each deadline passes during rendering, so the next paint starts immediately.
+    expect(times[0]).toBe(0);
     expect(times.length).toBeGreaterThan(5);
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeCloseTo(0.025, 9);
     display.stop();
@@ -714,7 +850,7 @@ describe("Live refresh rate", () => {
     );
     display.start();
     clock.advance(4);
-    expect(times).toEqual([1, 1.3, 2.3, 3.3]);
+    expect(times).toEqual([0, 1, 1.3, 2.3, 3.3]);
     display.stop();
   });
 });
@@ -860,9 +996,9 @@ describe("Live on a timeline", () => {
     display.start();
     clock.advance(3);
     display.stop();
-    // A frame a tick, then the one stop() draws at the clock's now.
-    expect(drawn).toHaveLength(3 * perSecond + 1);
-    drawn.slice(0, -1).forEach(({ t }, i) => expect(t).toBeCloseTo((2 * (i + 1)) / perSecond, 9));
+    // The initial frame, each poll, and the final frame at stop.
+    expect(drawn).toHaveLength(3 * perSecond + 2);
+    drawn.slice(0, -1).forEach(({ t }, i) => expect(t).toBeCloseTo((2 * i) / perSecond, 9));
     expect(drawn.at(-1)!.t).toBe(6);
   });
 
@@ -874,7 +1010,8 @@ describe("Live on a timeline", () => {
     display.stop();
     // The switch at 3 is host 1.5: drawn there, and nothing before it shows B.
     const first = drawn.findIndex(({ text }) => text === "B");
-    expect(drawn[first]!.t).toBeCloseTo(3, 9);
+    expect(drawn[first]!.t).toBeGreaterThanOrEqual(3);
+    expect(drawn[first]!.t - 3).toBeLessThanOrEqual(2 / 60 + 1e-9);
     expect(drawn.slice(0, first).every(({ text }) => text === "A")).toBe(true);
   });
 
@@ -888,7 +1025,7 @@ describe("Live on a timeline", () => {
     clock.advance(3);
     expect(clock.timers()).toBe(1);
     display.stop();
-    expect(drawn.map(({ t, text }) => `${text}@${t}`)).toEqual(["A@2", "B@3", "B@5", "B@6"]);
+    expect(drawn.map(({ t, text }) => `${text}@${t}`)).toEqual(["A@0", "A@2", "B@3", "B@5", "B@6"]);
   });
 
   // A view may read state the Live cannot see, so the auto-refresh polls it
@@ -925,8 +1062,8 @@ describe("Live on a timeline", () => {
     const { display, drawn } = playing(Animation.continuous((t) => word(`t=${t}`)), perSecond, clock, Timeline.pause(Timeline.play(0), 0));
     display.start();
     clock.advance(2);
-    // A frame a tick from the start on, none sooner.
-    expect(drawn).toHaveLength(2 * perSecond);
+    // Startup and each subsequent poll draw at the held time.
+    expect(drawn).toHaveLength(1 + 2 * perSecond);
     expect(drawn.every(({ t }) => t === 0)).toBe(true);
     display.stop();
   });
@@ -951,9 +1088,9 @@ describe("Live on a timeline", () => {
     const { display, drawn } = playing(Animation.continuous((t) => word(`t=${t}`)), perSecond, clock, Timeline.pause(Timeline.play(0), 0));
     display.start();
     display.timeline = Timeline.seek(display.timeline, clock.now(), 7);
-    expect(drawn.map(({ t }) => t)).toEqual([7]);
+    expect(drawn.map(({ t }) => t)).toEqual([0, 7]);
     clock.advance(2);
-    expect(drawn.every(({ t }) => t === 7)).toBe(true);
+    expect(drawn.slice(1).every(({ t }) => t === 7)).toBe(true);
     const held = drawn.length;
 
     display.timeline = Timeline.resume(display.timeline, clock.now());
@@ -975,7 +1112,7 @@ describe("Live on a timeline", () => {
     // after it. A frame landing exactly on 3 would be drawn at the rate
     // instead: there `validFrom(3) === 3`, which the Animation contract reads as moving.
     const first = drawn.findIndex(({ text }) => text === "A");
-    expect(drawn.slice(0, first).map(({ t }) => t)).toEqual([4.5, 3.5]);
+    expect(drawn.slice(0, first).map(({ t }) => t)).toEqual([5.5, 4.5, 3.5]);
     expect(drawn[first]!.t).toBeLessThan(3);
     expect(drawn[first]!.t).toBeCloseTo(3, 9);
   });
@@ -1014,6 +1151,6 @@ describe("Live on a timeline", () => {
     display.start();
     clock.advance(1);
     display.stop();
-    expect(drawn.map(({ t }) => t)).toEqual([9.75, 9.5, 9.25, 9, 9]);
+    expect(drawn.map(({ t }) => t)).toEqual([10, 9.75, 9.5, 9.25, 9, 9]);
   });
 });

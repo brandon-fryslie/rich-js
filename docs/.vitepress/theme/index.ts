@@ -11,9 +11,9 @@ const RichShowcase = defineAsyncComponent(() => import('./RichShowcase.js'))
 
 export default {
   extends: DefaultTheme,
-  // The landing page's hero shows rich-js running, under its text and buttons.
-  // `home-hero-after` is filled only by the home layout, so no other page draws it.
-  Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-after': () => h(RichShowcase) }),
+  // The landing page's hero shows rich-js running, beside its text and buttons.
+  // `home-hero-image` is filled only by the home layout, so no other page draws it.
+  Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-image': () => h(RichShowcase) }),
   enhanceApp({ app }) {
     if (inBrowser) trackDevicePixelRatio(document.documentElement)
     // Not async: nearly every page has one, and it is the page's own card

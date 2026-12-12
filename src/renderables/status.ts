@@ -40,7 +40,7 @@ export class Status {
       console: this._console,
       clock: options?.clock,
       transient: true,
-      refreshPerSecond: 12.5,
+      autoRefresh: "animation",
     });
   }
 
@@ -53,7 +53,7 @@ export class Status {
   }
 
   set message(value: string | RichText) {
-    this._spinner.text = value;
+    this.update(value);
   }
 
   start(): void {

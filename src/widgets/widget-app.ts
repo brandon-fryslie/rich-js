@@ -138,7 +138,7 @@ export class WidgetApp implements FrameSource, FrameHost {
     this.app.timeline = timeline;
   }
 
-  /** How often the app paints while what it shows moves; setting it goes on at the new rate from the next frame, as `App.rate` does. */
+  /** Maximum animation cadence, forwarded to the terminal host. */
   get rate(): FrameRate {
     return this.app.rate;
   }

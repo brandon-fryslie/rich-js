@@ -28,7 +28,6 @@ import { fakeClock, type FakeClock } from "../core/fake-clock.js";
 
 const CARET = new Style({ reverse: true });
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 interface Running {
   readonly app: WidgetApp;
@@ -44,7 +43,7 @@ function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "fu
   const { reducedMotion = false, focused = true, view = "function" } = options;
   const clock = fakeClock(0);
   const host = scriptedHost({ cols: 20, rows: 2 });
-  const input = new TextInput({ value: "hello", cursorStyle: CARET });
+  const input = new TextInput({ value: "hello", cursorStyle: CARET, disabled: !focused });
   if (focused) input.focus(0);
   // A terminal that reorders each line itself: the one an app draws its own
   // caret on, since a cell's place in the frame is not its column there.
@@ -57,6 +56,7 @@ function start(options: { reducedMotion?: boolean; focused?: boolean; view?: "fu
     write(data);
   };
   void app.run();
+  clock.advance(0); // Present any focus change from mounting the initial widgets.
   const lit = (): boolean => app.frame.some((line) => line.some((s) => s.style?.reverse === true));
   return { app, host, input, clock, paints: () => paints, lit };
 }
@@ -116,7 +116,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.7);
     expect(lit()).toBe(false);
     host.type("a");
-    await tick();
+    clock.advance(0);
     expect(lit()).toBe(true);
     clock.advance(0.45);
     expect(lit()).toBe(true);
@@ -132,7 +132,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.7);
     const before = paints();
     host.type("\x07"); // Ctrl+G: no binding in the field
-    await tick();
+    clock.advance(0);
     expect(lit()).toBe(false);
     expect(paints()).toBe(before);
     app.stop();
@@ -143,7 +143,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.7);
     expect(lit()).toBe(false);
     host.type("\x1b[<0;3;1M");
-    await tick();
+    clock.advance(0);
     expect(lit()).toBe(true);
     app.stop();
   });
@@ -159,7 +159,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.7);
     expect(litIn(0)).toBe(false);
     host.type("\t");
-    await tick();
+    clock.advance(0);
     expect(second.focused).toBe(true);
     expect(litIn(1)).toBe(true);
     app.stop();
@@ -170,7 +170,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.7);
     app.timeline = Timeline.withRate(app.timeline, clock.now(), -1);
     host.type("a");
-    await tick();
+    clock.advance(0);
     clock.advance(0.2);
     expect(lit()).toBe(true);
     clock.advance(0.4);
@@ -183,7 +183,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.6);
     expect(lit()).toBe(false);
     app.timeline = Timeline.pause(app.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     const held = paints();
     expect(clock.timers()).toBe(0);
     clock.advance(3);
@@ -224,7 +224,7 @@ describe("TextInput caret blink", () => {
     clock.advance(0.6);
     expect(lit()).toBe(false);
     app.timeline = Timeline.pause(app.timeline, clock.now());
-    await tick();
+    clock.advance(0);
     clock.advance(0.5);
     expect(lit()).toBe(false);
     app.stop();

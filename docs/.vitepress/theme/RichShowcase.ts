@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The landing page's hero: the showcase program
- * (examples/showcase/showcase.ts) running live under the hero's text and
+ * (examples/showcase/showcase.ts) running live beside the hero's text and
  * buttons, before anything else on the page.
  *
  * It is a docs card with its code hidden: the card's frame around a live

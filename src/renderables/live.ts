@@ -25,7 +25,7 @@
  * suspend, and a second owner of the console's writes.
  */
 
-import { frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
+import { frameRequests, type FrameRequests, frameRate, systemClock, type Clock, type FrameRate } from "../core/clock.js";
 import { Console } from "../core/console.js";
 import { Segment } from "../core/segment.js";
 import { FinalFrameRenderer, SurfaceRenderer, type FrameSource, type Renderer, type Screen } from "../core/paint.js";
@@ -34,22 +34,20 @@ import { raised } from "../core/attempt-all.js";
 import { fitHeight, render, type HostFrame, type FrameHost, type Renderable } from "../core/protocol.js";
 import type { Unsubscribe } from "../core/subscription.js";
 import { Timeline } from "../core/timeline.js";
-import { drawView, frameNow, hostView, undrawn, type DrawnView, type FrameSays, type HostTime, type View } from "../core/view.js";
-import { State } from "../core/state.js";
-import type { SendOutput, TerminalWrite } from "../core/terminal-capabilities.js";
+import { drawView, frameNow, hostView, nextFrame, type DrawnView, type HostTime, type View } from "../core/view.js";
+import { refuseRenderWrite, State } from "../core/state.js";
+import { plainWrite, type SendOutput, type TerminalWrite } from "../core/terminal-capabilities.js";
 
-// Nothing: what a Live made with no view draws until `update` gives it one.
+const DEFAULT_ANIMATION_RATE = frameRate(60);
+// A Live constructed without a view can receive one later via update().
 const NOTHING: Renderable = { render: () => [] };
 // What ended, as a hand-back that threw more than once names it.
 const LIVE_ENDED = "Live: the display";
 
 export interface LiveOptions {
   /**
-   * How often the auto-refresh draws on its own, in frames a second:
-   * positive and finite, fractional included. The next frame comes a frame
-   * interval after the last one drawn, a `refresh()` of your own included,
-   * or sooner when that frame's content says it changes sooner
-   * (`Segment.validUntil`).
+   * The polling cadence, or the maximum animation cadence in animation mode, in frames per second.
+   * Accepts the range supported by `frameRate`, including fractional rates. Defaults to 4 when polling and 60 in animation mode.
    */
   refreshPerSecond?: number;
   /** What the auto-refresh waits on. The platform's, unless given. */
@@ -61,7 +59,9 @@ export interface LiveOptions {
    * began; `live.timeline` reads and replaces it.
    */
   timeline?: Timeline;
-  autoRefresh?: boolean;
+  /** True also polls for external mutations (the default). "animation" draws
+   * only when content changes with time. False steps with refresh(). */
+  autoRefresh?: boolean | "animation";
   transient?: boolean;
   console?: Console;
   verticalOverflow?: "crop" | "ellipsis" | "visible";
@@ -76,32 +76,33 @@ export class Live implements FrameHost {
   private readonly _console: Console;
   private readonly _rate: FrameRate;
   private readonly _clock: Clock;
-  // The clock moment this host began: what its default timeline plays from,
-  // and what a renderable view is drawn for the time since (`HostTime`).
-  private readonly _epoch: number;
   private readonly _timeline: State<Timeline>;
-  private readonly _autoRefresh: boolean;
+  private readonly _autoRefresh: boolean | "animation";
+  private readonly _frames: FrameRequests;
   private readonly _transient: boolean;
   private readonly _verticalOverflow: "crop" | "ellipsis" | "visible";
   private readonly _painter: Renderer;
-  // The one wait for the next auto-refresh frame, armed after each frame, and
-  // the clock moment it is due at.
-  private readonly _waking = new State<{ readonly at: number; readonly stop: Unsubscribe } | undefined>(undefined);
   // [LAW:one-source-of-truth] The console's live region, held from `start()`
   // to the hand-back — which is what "started" means, so there is no separate
   // flag to disagree with it.
-  private readonly _held = new State<Unsubscribe | null>(null);
+  private readonly _held = new State<Unsubscribe | "stopping" | null>(null);
 
   constructor(view?: View, options?: LiveOptions) {
     this._view = new State(hostView(view ?? NOTHING));
     this._console = options?.console ?? new Console();
     // [LAW:parse-dont-validate] Parsed whether or not it auto-refreshes, so a
     // rate that could never tick is refused where it is given.
-    this._rate = frameRate(options?.refreshPerSecond ?? 4);
+    this._rate = frameRate(options?.refreshPerSecond ?? (options?.autoRefresh === "animation" ? DEFAULT_ANIMATION_RATE.perSecond : 4));
     this._clock = options?.clock ?? systemClock();
-    this._epoch = this._clock.now();
-    this._timeline = new State(options?.timeline ?? Timeline.play(this._epoch));
-    this._autoRefresh = options?.autoRefresh !== false;
+    this._timeline = new State(options?.timeline ?? Timeline.play(this._clock.now()));
+    this._autoRefresh = options?.autoRefresh ?? true;
+    this._frames = frameRequests(this._clock, (time) => {
+      try {
+        this._refresh(time);
+      } catch (error) {
+        this._fail(error);
+      }
+    }, (error) => this._fail(error));
     this._transient = options?.transient ?? false;
     this._verticalOverflow = options?.verticalOverflow ?? "ellipsis";
     // [LAW:dataflow-not-control-flow] What the console is decides which
@@ -140,14 +141,13 @@ export class Live implements FrameHost {
   }
 
   private _time(): HostTime {
-    return { now: this._clock.now(), epoch: this._epoch, timeline: this._timeline.get() };
+    return { now: this._clock.now(), timeline: this._timeline.get() };
   }
 
   /**
    * Replace the timeline and draw the frame for the time it now maps the
    * clock's now to, so a seek shows where it sought, once. Paused, the frame
-   * then holds — the auto-refresh waits on nothing until the timeline plays
-   * again — while `refresh()` and `update(…, { refresh: true })` still draw.
+   * samples that time on each refresh, including any configured polling.
    */
   set timeline(timeline: Timeline) {
     this._timeline.set(timeline);
@@ -155,34 +155,39 @@ export class Live implements FrameHost {
   }
 
   start(): void {
+    refuseRenderWrite(undefined);
     if (this._held.get() !== null) return;
     // Claimed before a byte is written, so a console another Live is running
     // on refuses this one with the terminal untouched.
     const held = this._console.claimLiveRegion({ around: (text) => this._stepAround(text) });
     this._held.set(held);
-    this._painter.take();
-    // Nothing is drawn yet, so nothing has said when it changes: the first
-    // auto-refresh frame comes at the rate, from now.
-    this._wake(held, undrawn(this._clock.now()));
+    try {
+      this._painter.take();
+      if (this._autoRefresh || this._view.get() !== NOTHING) this._refresh(this._clock.now());
+    } catch (error) {
+      this._fail(error);
+    }
   }
 
   stop(): void {
+    refuseRenderWrite(undefined);
     const held = this._held.get();
-    if (held === null) return;
+    if (typeof held !== "function") return;
     // [LAW:no-silent-failure] A final frame that throws still propagates, the
     // terminal is handed back on the way out, and what the hand-back throws
     // reaches the caller beside it, the frame's error first.
+    const release = this._release(held);
     const errors: unknown[] = [];
     try {
       if (this._transient) {
         this._paint(() => []);
       } else {
-        this.refresh();
+        this._paint(() => this._frame(this._time()).lines);
       }
     } catch (error) {
       errors.push(error);
     }
-    errors.push(...attemptEach(this._release(held)));
+    errors.push(...attemptEach(release));
     if (errors.length > 0) throw raised(errors, LIVE_ENDED);
   }
 
@@ -190,94 +195,71 @@ export class Live implements FrameHost {
     if (view !== undefined) {
       this._view.set(hostView(view));
     }
-    if (options?.refresh) {
-      this.refresh();
-      return;
-    }
-    const held = this._held.get();
-    if (view !== undefined && held !== null) {
-      // The last wake was armed for what the old view said; a new view has
-      // said nothing yet, so the auto-refresh draws it by the rate's next
-      // frame from now — sooner if the wake already armed is, and never
-      // later, so updates faster than the rate do not put the frame off.
-      const now = this._clock.now();
-      const waking = this._waking.get();
-      if (waking === undefined || waking.at > now + this._rate.interval) this._wake(held, undrawn(now));
+    if (options?.refresh) this.refresh();
+    else if (view !== undefined && typeof this._held.get() === "function" && this._autoRefresh && this._console.isInteractive) {
+      this._frames.request(this._clock.now() + (this._autoRefresh === true ? this._rate.interval : 0));
     }
   }
 
   refresh(): void {
-    // A frame is drawn only while this Live holds the terminal, as in Rich:
-    // before `start()` or after the hand-back it would land on a screen that
-    // belongs to someone else — the main buffer, under the user's own output.
+    refuseRenderWrite(undefined);
+    if (typeof this._held.get() === "function") this._refresh(this._clock.now());
+  }
+
+  private _refresh(now: number): void {
+    if (typeof this._held.get() === "function") this._present(now, (source) => this._paint(source));
+  }
+
+  // Printing above a live region presents a frame too. Its new content
+  // replaces the old frame's deadline through the same scheduling path.
+  private _present<T>(now: number, paint: (source: FrameSource) => T): T {
     const held = this._held.get();
-    if (held === null) return;
-    // [LAW:no-ambient-temporal-coupling] The frame says when what it shows
-    // next changes; the next auto-refresh frame is then, or at the rate,
-    // whichever is sooner. The painter decides whether this frame is drawn
-    // now — a final-frame painter draws nothing before the hand-back — and a
-    // frame not drawn has said nothing.
-    let said: FrameSays | undefined;
-    this._paint(() => {
-      const drawn = this._frame();
-      said = drawn;
-      return drawn.lines;
-    });
-    this._wake(held, said ?? undrawn(this._clock.now()));
+    const time = { now, timeline: this.timeline };
+    let result: T;
+    let due = Infinity;
+    try {
+      result = paint(() => {
+        const drawn = this._frame(time);
+        // Live can also poll opaque caller state. A final-frame renderer
+        // defers this callback to hand-back and never arms a clock.
+        const poll = this._autoRefresh === true ? now + this._rate.interval : Infinity;
+        const cadence = this._autoRefresh === true && drawn.validUntil !== now ? DEFAULT_ANIMATION_RATE : this._rate;
+        due = Math.min(poll, nextFrame(drawn, cadence));
+        return drawn.lines;
+      });
+    } catch (error) {
+      // A caller can repair a failed render. Never retry it from a timer
+      // after its caller has already handled the error.
+      throw raised([error, ...attemptEach([() => this._frames.cancel()])], LIVE_ENDED);
+    }
+    if (typeof held === "function" && this._autoRefresh && this._held.get() === held) this._frames.schedule(due);
+    return result;
   }
 
-  // Arm the one wait for the next auto-refresh frame while `held`, from what
-  // the frame says: at its `validUntil` when it holds until a moment sooner
-  // than the rate, and at the rate otherwise — every view is drawn from state
-  // that may change without saying so, which the auto-refresh polls, as
-  // Rich's does, a paused timeline's included. Every moment is measured from the
-  // frame's own `t`, never from a second reading of the clock, so the rate
-  // does not stretch by what a frame cost to draw, and a change that fell
-  // due while it was drawn is drawn at once (`Clock.at` fires now for a time
-  // already past).
-  private _wake(held: Unsubscribe, { t, validUntil }: FrameSays): void {
-    this._waking.get()?.stop();
-    this._waking.set(undefined);
-    const rate = t + this._rate.interval;
-    const at = validUntil <= t ? rate : Math.min(validUntil, rate);
-    if (!this._autoRefresh) return;
-    // No caller is on the stack to run `stop()` for a frame that throws
-    // here, and in Node the throw ends the process — so the terminal is
-    // handed back first, and the error then goes on to wherever an uncaught
-    // one goes.
-    const stop = this._clock.at(at, () => {
-      try {
-        this.refresh();
-      } catch (error) {
-        throw raised([error, ...attemptEach(this._release(held))], LIVE_ENDED);
-      }
-    });
-    this._waking.set({ at, stop });
+  private _fail(error: unknown): never {
+    const held = this._held.get();
+    throw raised([error, ...attemptEach(typeof held === "function" ? this._release(held) : [])], LIVE_ENDED);
   }
 
-  // The frame at the clock's now, drawn for the time the timeline maps it to,
-  // with when it next changes on the clock: what the next wake is measured from.
-  private _frame(): DrawnView {
-    // [LAW:effects-at-boundaries] One read of the clock a frame, handed to
-    // the view as the frame's time.
+  private _frame(time: HostTime): DrawnView {
     // [LAW:dataflow-not-control-flow] Both modes render under the terminal's
-    // rows and differ only in what those rows are: the alternate screen is a
-    // region the frame stands in, and an inline frame keeps its natural height
-    // under them as a ceiling. Live set the budget, so Live shapes what comes
-    // back — its overflow policy, then `fitHeight`, which pads only a region.
+    // rows. Alternate screen fills a region, inline keeps its natural height.
     const options = this._console.options;
     const height = this._painter.height(options.height.rows);
-    return drawView(this._view.get(), this._time(), this, { ...options, height, caret: this._painter.caret(this._console.destination), declare: this._painter.declare }, (renderable, drawn) => {
-      const lines = Segment.splitLines(render(renderable, drawn));
-      return fitHeight(this._overflow(lines, height.rows), height);
-    });
+    return drawView(this._view.get(), time, this, {
+      ...options,
+      height,
+      caret: this._painter.caret(this._console.destination),
+      declare: this._painter.declare,
+    }, (view, under) => fitHeight(this._overflow(Segment.splitLines(render(view, under)), height.rows), height));
   }
 
   // What the console writes goes where the frame was, and the frame is painted
   // again under it, as Rich's render hook does — in the bytes the console
   // writes, so a render that throws writes nothing.
   private _stepAround(text: string): TerminalWrite {
-    return this._painter.around(text, () => this._frame().lines, this._screen(), this._console.destination);
+    if (this._held.get() === "stopping") return plainWrite(text);
+    return this._present(this._clock.now(), (source) => this._painter.around(text, source, this._screen(), this._console.destination));
   }
 
   // [LAW:effects-at-boundaries] The frame is fully rendered before a byte
@@ -309,12 +291,10 @@ export class Live implements FrameHost {
   // cursor shown, the alternate screen left — whether `stop()` ran or a frame
   // threw with no caller to run it. For the caller to attempt whole
   // (`attemptEach`). The display is stopped as the list is made, so a step
-  // that re-enters finds nothing held.
+  // that re-enters cannot take the region until hand-back is complete.
   private _release(held: Unsubscribe): (() => void)[] {
-    const waking = this._waking.get();
-    this._held.set(null);
-    this._waking.set(undefined);
-    return [held, () => waking?.stop(), () => this._painter.handBack()];
+    this._held.set("stopping");
+    return [() => this._frames.cancel(), () => this._painter.handBack(), held, () => this._held.set(null)];
   }
 }
 

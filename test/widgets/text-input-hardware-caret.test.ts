@@ -25,9 +25,9 @@ const SHOW = "\x1b[?25h";
 const HIDE = "\x1b[?25l";
 const CARET = new Style({ reverse: true });
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 interface Started {
+  readonly clock: ReturnType<typeof fakeClock>;
   readonly app: WidgetApp;
   readonly host: ScriptedHost;
   readonly input: TextInput;
@@ -42,9 +42,10 @@ function start(
   const host = scriptedHost({ cols: 20, rows: 2 });
   const field = new TextInput({ value: "hello", cursorStyle: CARET, ...input });
   if (focused) field.focus(0);
-  const widgets = new WidgetApp({ host, surface, clock: fakeClock(0), reducedMotion, view: () => field });
+  const clock = fakeClock();
+  const widgets = new WidgetApp({ host, surface, clock, reducedMotion, view: () => field });
   const done = widgets.run();
-  return { app: widgets, host, input: field, done };
+  return { app: widgets, clock, host, input: field, done };
 }
 
 describe("TextInput on the terminal's own cursor", () => {
@@ -78,9 +79,9 @@ describe("TextInput on the terminal's own cursor", () => {
   });
 
   it("follows the cursor as it moves", async () => {
-    const { app, host } = start();
+    const { app, host, clock } = start();
     host.type("\x1b[D");
-    await tick();
+    clock.advance(0);
     expect(host.output().endsWith(`\r\x1b[5C${SHOW}\x1b[?2026l`)).toBe(true);
     app.stop();
   });
@@ -90,12 +91,13 @@ describe("TextInput on the terminal's own cursor", () => {
     const field = new TextInput({ value: "a" });
     const other = new TextInput({ value: "b", disabled: true });
     field.focus(0);
-    const app = new WidgetApp({ host, surface: "alternate", clock: fakeClock(0), view: () => new Group(field, other) });
+    const clock = fakeClock();
+    const app = new WidgetApp({ host, surface: "alternate", clock, view: () => new Group(field, other) });
     void app.run();
     const before = host.output().length;
     field.blur(0);
     app.refresh();
-    await tick();
+    clock.advance(0);
     const repaint = host.output().slice(before);
     expect(repaint.startsWith(`\x1b[?2026h${HIDE}`)).toBe(true);
     expect(repaint).not.toContain(SHOW);
@@ -109,6 +111,7 @@ describe("TextInput on the terminal's own cursor", () => {
     field.focus(0);
     const app = new WidgetApp({ host, surface: "alternate", clock, view: () => field });
     void app.run();
+    clock.advance(0);
     const painted = host.output();
     clock.advance(3);
     expect(host.output()).toBe(painted);
@@ -171,13 +174,13 @@ describe("TextInput on the terminal's own cursor", () => {
   });
 
   it("goes home from the caret's row on an inline surface, and back to the frame's last row on hand-back", async () => {
-    const { app, host, done } = start({ multiline: true, value: "ab\ncd", minRows: 2 }, { surface: "inline" });
+    const { app, host, done, clock } = start({ multiline: true, value: "ab\ncd", minRows: 2 }, { surface: "inline" });
     // A multiline field starts with the cursor at its start: the first row,
     // one up from the frame's last.
     const first = host.output();
     expect(first).toContain(`\x1b[1A\r\x1b[5 q${SHOW}`);
     host.type("x");
-    await tick();
+    clock.advance(0);
     const second = host.output().slice(first.length);
     // Already on the first row: no move up before the frame.
     expect(second.startsWith(`\x1b[?2026h${HIDE}\r\x1b[2K`)).toBe(true);

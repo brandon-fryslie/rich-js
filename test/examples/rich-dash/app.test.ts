@@ -1,5 +1,5 @@
 /**
- * Pins how the dashboard's widgets move: once a frame of the program's timer,
+ * Pins how the dashboard's widgets move: once per application tick,
  * on the clock it is given — so a fake clock drives it, a repaint between
  * frames does not move it, and a suspended dashboard stands still. Uptime is the
  * vital that changes between any two snapshots, so the sysinfo widget reads it

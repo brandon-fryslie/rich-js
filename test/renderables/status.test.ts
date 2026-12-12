@@ -47,7 +47,37 @@ describe("Status", () => {
     clock.advance(0.08 * 4 + 0.01);
     status.stop();
     const drawn = chunks.join("").match(/\x1b\[32m(\S)\x1b\[0m working/g)!.map((m) => m.replace(/\x1b\[\d+m/g, "")[0]);
-    expect(drawn).toEqual(dots.slice(1, 5));
+    expect(drawn).toEqual(dots.slice(0, 5));
+  });
+
+  it.each([3, -3])("keeps the star2 spinner moving at speed %s", (speed) => {
+    const writes: string[] = [];
+    const clock = fakeClock();
+    const console = new Console({ file: { write: (s: string) => void writes.push(s) }, width: 30, forceTerminal: true, colorSystem: null });
+    const status = new Status("working", { console, clock, spinner: "star2", speed });
+    status.start();
+    clock.advance(0.8);
+    status.stop();
+    const glyphs = [...writes.join("").matchAll(/([+x*]) working/g)].map((match) => match[1]);
+    expect(new Set(glyphs)).toEqual(new Set(SPINNERS["star2"]!.frames));
+    expect(clock.timers()).toBe(0);
+  });
+
+  it.each([false, true])("bounds a very fast spinner and sleeps under reduced motion (%s)", (reducedMotion) => {
+    const clock = fakeClock();
+    const writes: string[] = [];
+    const console = new Console({ forceTerminal: true, reducedMotion, file: { write: (s: string) => void writes.push(s) } });
+    const status = new Status("working", { speed: 1_000_000, console, clock });
+    status.start();
+    clock.advance(1);
+    const frames = writes.filter((bytes) => bytes.includes("working")).length;
+    expect(frames).toBeLessThanOrEqual(61);
+    if (reducedMotion) {
+      expect(frames).toBe(1);
+      expect(clock.timers()).toBe(0);
+    } else expect(frames).toBeGreaterThan(1);
+    status.stop();
+    expect(clock.timers()).toBe(0);
   });
 
   it("draws a message assigned while it runs", () => {
@@ -62,6 +92,6 @@ describe("Status", () => {
     clock.advance(0.1);
     status.stop();
     expect(chunks.join("")).toContain(" after");
-    expect(chunks.join("")).not.toContain(" before");
+    expect(chunks.join("").indexOf(" before")).toBeLessThan(chunks.join("").indexOf(" after"));
   });
 });

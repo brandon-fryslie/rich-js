@@ -875,7 +875,7 @@ function sourceStamp(): string {
 // plugin from trying to read it off disk.
 const RESOLVED_LIVE_PREFIX = `\0${LIVE_MODULE_PREFIX}`;
 
-export function docsExamplesPlugin(stamp: () => string = sourceStamp): DocsExamplesPlugin {
+export function docsExamplesPlugin(stamp: () => string = sourceStamp, newLibrary: () => LibrarySource = liveLibraryOnce): DocsExamplesPlugin {
   const compiler = new ExampleCompiler();
   const docsRoot = path.join(REPO_ROOT, "docs") + path.sep;
   // VitePress builds twice, server then client, and both pass every page
@@ -883,7 +883,7 @@ export function docsExamplesPlugin(stamp: () => string = sourceStamp): DocsExamp
   // output is a function of, the page and `src/`, so a build runs a page once
   // and `docs:dev` re-runs it when either is edited.
   const runs = new Map<string, { readonly key: string; readonly result: Promise<string> }>();
-  let library: { readonly source: string | null; readonly get: LibrarySource } = { source: null, get: liveLibraryOnce() };
+  let library: { readonly source: string; readonly get: LibrarySource } | undefined;
   // Every live library served, as the module served under its id. A module
   // imports only the id it was served with, so one that outlives an edit is
   // never asked for, and the bundler gives a library its importers share one
@@ -891,7 +891,7 @@ export function docsExamplesPlugin(stamp: () => string = sourceStamp): DocsExamp
   const libraries = new Map<string, string>();
   // The live library is a function of `src/` alone: built once per state of it.
   const libraryAt = (source: string): LibrarySource => {
-    if (library.source !== source) library = { source, get: liveLibraryOnce() };
+    if (library?.source !== source) library = { source, get: newLibrary() };
     return library.get;
   };
   /** Serve `shared` under its id, and return the specifier that imports it. */

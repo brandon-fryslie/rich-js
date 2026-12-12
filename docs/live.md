@@ -50,14 +50,14 @@ try {
   for (const job of jobs) {
     await runJob(job);
     table.addRow(job.name, "[green]done[/green]");
-    // table mutation triggers a refresh automatically
+    // The next poll includes this row.
   }
 } finally {
   live.stop();
 }
 ```
 
-The live region re-renders whenever the renderable is mutated (or on the auto-refresh timer).
+The first frame appears at startup. The default auto-refresh picks up in-place mutations at its next poll.
 
 ## Replacing the renderable
 
@@ -133,9 +133,9 @@ console.print(`[bold green]:check_mark: ${jobs.length} jobs done[/]`);
 
 ## Auto-refresh
 
-The default refresh rate is 4 times per second. Tune it with `refreshPerSecond` — any positive, finite number, so `0.5` refreshes once every two seconds; anything else throws when the `Live` is constructed. `clock` is what the refresh waits on, `systemClock()` unless you pass a [`Clock`](/app#animating-at-a-frame-rate) of your own.
+Interactive `Live` draws its initial content immediately. By default it polls for in-place changes four times per second. Set `refreshPerSecond` to change that cadence. Between polls, discrete changes such as spinner steps also request a frame at their own boundary, limited to 60 animation samples per second. Continuously changing content is sampled at the polling rate.
 
-The rate is how often `Live` draws on its own. A frame whose content says it changes sooner is drawn when it changes: after each frame `Live` reads [when what it drew next changes](/frames#when-the-frame-next-changes) off the frame itself and waits until then or until the rate's next frame, whichever comes first. So a `Live` at four frames a second still draws every frame of a `FrameSequence` held a tenth of a second each, and one showing a [spinner](/frames#spinners) turns it at the spinner's own interval, while a table mutated in place, which says nothing about when it changes, is drawn at the rate alone, and an effect that moves every frame is drawn at the rate and no faster. Or turn auto-refresh off and draw each frame yourself with `refresh()` — or with `update(newRenderable, { refresh: true })`. A frame is drawn only between `start()` and `stop()`; outside them `refresh()` draws nothing, because the screen is no longer `Live`'s:
+Use `autoRefresh: "animation"` for content that describes when it changes. In this mode `refreshPerSecond` caps animation samples (60 fps by default). Its animations play while they move, and settled or paused content sleeps. Replacing its view with `update(view)` requests a frame. Use `autoRefresh: false` to present subsequent changes with `refresh()` or `update(view, { refresh: true })`. Files and pipes receive the final frame at stop and arm no presentation timers. All modes use the supplied [clock](/app#animating-at-a-frame-rate).
 
 ```typescript live
 const counter = new Panel("", { expand: false, borderStyle: "magenta" });
@@ -169,13 +169,13 @@ try {
 }
 ```
 
-A renderable passed instead is drawn as it is at each frame, and is never handed a `t`. An [`Animation`](/animation) of a renderable is the third kind of view: it says itself when what it draws changes, so a frame held until a switch is drawn at the switch, between two of the rate's frames. A renderable or a function may also change with state the `Live` cannot see, so the auto-refresh polls them at its rate, as Rich's does. An animation says everything it changes, so a tween is drawn every frame while it moves and not after it arrives. `update()` takes any of the three.
+A renderable passed instead is drawn as it is at each frame, and is never handed a `t`. An [`Animation`](/animation) of a renderable is the third kind of view: it says itself when what it draws changes, so a frame held until a switch is drawn at the switch, between two of the rate's frames. A renderable or a function may also change with state the `Live` cannot see, so the auto-refresh polls them at its rate, as Rich's does. In animation-only mode a tween stops requesting frames when it arrives. `update()` takes any of the three.
 
 `t` is the time since the `Live` was made, read off its clock through its [timeline](/animation#playing-in-a-live-or-an-app), which plays from then at the clock's pace unless the `timeline` option gives another. Setting `live.timeline` to a paused, sought, reversed or faster one draws one frame for its new time. Paused, every view is drawn at the held time. The auto-refresh still polls it at the rate, since a view may read state the `Live` cannot see, and the state it reads stays current; a placed animation draws its held frame each time.
 
 ## When a frame fails to render
 
-`Live` renders each frame in full before it writes anything, so a renderable whose `render` throws leaves the last good frame on the terminal, and the error goes to whoever called `refresh()`. The renderable stays installed, so every later frame, the timer's included, fails the same way until `update` replaces it. If the auto-refresh timer is what called it, there is no caller: `Live` stops, shows the cursor and leaves the alternate screen, then lets the error go on uncaught; after that `refresh()` draws nothing and `stop()` has nothing left to do. If the final frame `stop()` draws throws, `stop()` hands the terminal back the same way and then rethrows.
+`Live` renders each frame in full before it writes anything, so a renderable whose `render` throws leaves the last good frame on the terminal, and the error goes to whoever called `refresh()`. A failed manual refresh cancels its pending wake. Repair or replace the view and call `refresh()` to resume. If the auto-refresh timer is what called it, there is no caller: `Live` stops, shows the cursor and leaves the alternate screen, then lets the error go on uncaught; after that `refresh()` draws nothing and `stop()` has nothing left to do. If the final frame `stop()` draws throws, `stop()` hands the terminal back the same way and then rethrows.
 
 ## Vertical overflow
 

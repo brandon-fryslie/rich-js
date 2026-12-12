@@ -8,9 +8,8 @@
 
 import { Measurement } from "../../src/core/measure.js";
 import { render, type FrameHost, type Measurable, type Renderable, type RenderOptions } from "../../src/core/protocol.js";
-import { Segment } from "../../src/core/segment.js";
 import { Timeline } from "../../src/core/timeline.js";
-import { drawView, hostView, type DrawnView, type View } from "../../src/core/view.js";
+import { drawView, type DrawnView, type View } from "../../src/core/view.js";
 
 /**
  * A host standing still at 0: what a fixture that is timed on its host — a
@@ -33,7 +32,7 @@ export function inFrame(renderable: Renderable, t: number): Renderable & Measura
  * read by `drawView`, the one place a host reads it.
  */
 export function drawnAt(view: View, t: number, options: RenderOptions, timeline: Timeline = Timeline.play(0)): DrawnView {
-  return drawView(hostView(view), { now: t, epoch: 0, timeline }, {}, options, (r, under) => Segment.splitLines(render(r, under)));
+  return drawView(view, { now: t, timeline }, {}, options);
 }
 
 /**
