@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-648",
+      "ref": "refs/pull/648/merge",
+      "sha": "852c63029531fb8432a3d7acf55948a072d7d812",
+      "timestamp": "2026-12-12T04:40:37.711Z",
+      "commits": [
+        {
+          "sha": "852c63029531fb8432a3d7acf55948a072d7d812",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T04:38:01Z",
+          "message": "Merge ad41faa6892415b52b3be950a719d0353b97b143 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "ad41faa6892415b52b3be950a719d0353b97b143",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T21:37:54-07:00",
+          "message": "Bind effects playground controls to the running program\n"
+        },
+        {
+          "sha": "fa209b080aafb12f498065323a203f9546e37652",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:57:44-07:00",
+          "message": "Keep the effects preview visible with compact draggable controls\n"
+        },
+        {
+          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:43-07:00",
+          "message": "Explain effects playground controls and graph rendered color changes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
       "sha": "75fe7159913f454e2fb3d6198bc22e59411b9640",
@@ -83,35 +119,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-10T02:10:51-07:00",
           "message": "fix: let terminal hosts own frame scheduling\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-648",
-      "ref": "refs/pull/648/merge",
-      "sha": "b6fca44c58cedf7ec33c57d26ddf06182304aa70",
-      "timestamp": "2026-12-12T04:00:56.794Z",
-      "commits": [
-        {
-          "sha": "b6fca44c58cedf7ec33c57d26ddf06182304aa70",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-12T03:57:50Z",
-          "message": "Merge fa209b080aafb12f498065323a203f9546e37652 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
-        },
-        {
-          "sha": "fa209b080aafb12f498065323a203f9546e37652",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:57:44-07:00",
-          "message": "Keep the effects preview visible with compact draggable controls\n"
-        },
-        {
-          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:32:43-07:00",
-          "message": "Explain effects playground controls and graph rendered color changes\n"
         }
       ]
     },
