@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-648",
+      "ref": "refs/pull/648/merge",
+      "sha": "20638ce44761fd4caae5404353400e6830e5052b",
+      "timestamp": "2026-12-12T03:35:09.128Z",
+      "commits": [
+        {
+          "sha": "20638ce44761fd4caae5404353400e6830e5052b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:56-07:00",
+          "message": "Merge 7e839dc691242e3b76d0314676e237401f5e345e into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:43-07:00",
+          "message": "Explain effects playground controls and graph rendered color changes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
       "sha": "dbf657a830d9bb390affe9eee0410a8d4092082c",
