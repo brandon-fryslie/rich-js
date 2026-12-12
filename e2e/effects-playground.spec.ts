@@ -31,7 +31,7 @@ async function openPage(page: Page): Promise<string[]> {
 }
 
 /** The card under the heading that names `effect`. */
-const cardOf = (page: Page, effect: string): Locator => page.locator(`h2#${effect} + .rich-example-card`);
+const cardOf = (page: Page, effect: string): Locator => page.locator(`h2#${effect} + p + .rich-example-card`);
 
 /** What a card's terminal shows, scrolled into view first: a live terminal off screen is stopped. */
 const shown = async (card: Locator): Promise<string> => {

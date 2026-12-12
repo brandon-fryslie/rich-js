@@ -254,6 +254,13 @@
   line-height: 24px;
 }
 
+.vp-doc .rich-slider-help {
+  grid-column: 1 / -1;
+  font: 0.8rem/1.4 var(--vp-font-family-base);
+  color: var(--vp-c-text-2);
+  margin-bottom: 0.5rem;
+}
+
 .vp-doc .rich-sliders-name {
   overflow: hidden;
   text-overflow: ellipsis;

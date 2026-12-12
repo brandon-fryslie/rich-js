@@ -8,6 +8,8 @@
 import { readFileSync } from "node:fs";
 import stripAnsi from "strip-ansi";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { controlHelp } from "../../../docs/.vitepress/effect-guide.js";
+import { tunables } from "../../../docs/.vitepress/tunables.js";
 import { cardLibrary } from "../../../docs/.vitepress/demo-card.js";
 import { programFiles, withCodes, type CardProgram } from "../../../docs/.vitepress/example-card.js";
 import { effectCards, type EffectCard } from "../../../docs/.vitepress/effect-cards.js";
@@ -40,6 +42,11 @@ describe("an effect's program", () => {
       const header = /^\/\*\*[\s\S]*?\*\//.exec(readFileSync(file, "utf-8"))![0];
       expect(dissolve).not.toContain(header);
     }
+  });
+
+  it("explains every control generated from the editable effects", () => {
+    const missing = Object.values(programs).flatMap((source) => tunables(source).map((t) => t.name)).filter((name) => !controlHelp[name]);
+    expect([...new Set(missing)]).toEqual([]);
   });
 
   it("opens on the curve the library defaults to and the pace the demo plays at, each a named number a slider is over", () => {
@@ -100,6 +107,7 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
     const shown = stripAnsi(await drawn(cardOf(effect).program));
     // Ten frames at the demo's 30 a second, the first numbered 0.
     expect(shown).toContain("frame 9 · curve time 2.25 · 30 fps");
+    expect(shown.replace(/ +/g, " ")).toMatch(/Strip RGB change [·▁▂▃▄▅▆▇█]+ \d+\/255/);
     expect(shown).toContain("claude.ai");
     expect(shown).toContain("Thinking about how a band of light");
   });
@@ -128,18 +136,16 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
     expect(edited).not.toBe(await drawn(program));
   });
 
-  it("a transition starts over every CURVE.seconds × 1.25 of curve time, from where it began", async () => {
-    const { program } = cardOf("fade");
-    // A second's curve starts over each 1.25 of curve time: every five frames at STEP 0.25.
-    const brief = programs.fade.replace(/seconds: [\d.]+,/, "seconds: 1,");
-    expect(brief).not.toBe(programs.fade);
-    const frames = (await drawn(withCodes(program, [brief, ...program.files.slice(1).map((f) => f.code)])))
-      .split("\x1b[?2026h")
-      .slice(1)
-      .map((frame) => frame.replace(/frame [^\x1b]*/, "").replace(/ +/g, " "));
-    expect(frames).toHaveLength(10);
-    // It moves within a pass, and each frame of the second pass is the first's.
-    expect(frames[2]).not.toBe(frames[0]);
-    expect(frames.slice(5)).toEqual(frames.slice(0, 5));
+  it.each(["fade", "dissolve"] as const)("%s plays both halves on the same strip and returns to its initial colors", async (name) => {
+    const { program } = cardOf(name);
+    const brief = programs[name].replace(/seconds: [\d.]+,/, "seconds: 1,");
+    const frames = (await drawn(withCodes(program, [brief, ...program.files.slice(1).map((f) => f.code)]), 410))
+      .split("\x1b[?2026h").slice(1)
+      .map((frame) => frame.split("Strip RGB change")[0]!.replace(/frame [^\x1b]*/, "").replace(/ +/g, " "));
+    expect(frames.length).toBeGreaterThan(10);
+    expect(frames[0]).not.toBe(frames[4]);
+    expect(frames[4]).toEqual(frames[5]);
+    expect(frames[9]).toEqual(frames[10]);
+    expect(frames[0]).toEqual(frames[10]);
   });
 });

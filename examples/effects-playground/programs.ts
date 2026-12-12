@@ -54,8 +54,13 @@ export type Sources = Readonly<Record<string, string>>;
 /** How a loop plays: never starting over. */
 const LOOPING = "{ fps: FPS, step: STEP, every: Infinity }";
 
-/** How a transition plays: starting over a quarter of its duration after it settles. */
-const REPLAYING = "{ fps: FPS, step: STEP, every: CURVE.seconds * 1.25 }";
+/** A transition pair holds each settled endpoint for a quarter-duration before the next leg. */
+const REPLAYING = "{ fps: FPS, step: STEP, every: CURVE.seconds * 2.5 }";
+const paired = (first: string, second: string) =>
+  `play((s) => (drawn) => Animation.sequence(
+  ${first}(CURVE, s.z).effect(drawn), CURVE.seconds * 1.25,
+  ${second}(CURVE, s.z).effect(drawn)
+), ${REPLAYING});`;
 
 /**
  * The functions the cards play, each keyed by the name `effects.ts` declares
@@ -76,8 +81,8 @@ const PLAYED: Readonly<Record<EffectName, { readonly fn: keyof typeof PLAYABLE; 
   tide: { fn: "tide", play: `play((s) => onColors(tide(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.tide], s.z)), ${LOOPING});` },
   ember: { fn: "ember", play: `play((s) => onColors(ember(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.ember], s.z)), ${LOOPING});` },
   dapple: { fn: "dapple", play: `play((s) => onColors(dapple(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], s.z)), ${LOOPING});` },
-  fade: { fn: "fadeIn", play: `play((s) => fadeIn(CURVE, s.z).effect, ${REPLAYING});` },
-  dissolve: { fn: "dissolveOut", play: `play((s) => dissolveOut(CURVE, s.z).effect, ${REPLAYING});` },
+  fade: { fn: "fadeIn", play: paired("fadeIn", "dissolveOut") },
+  dissolve: { fn: "dissolveOut", play: paired("dissolveOut", "fadeIn") },
 };
 
 /** Every name a node mentions, its own declarations' included. */

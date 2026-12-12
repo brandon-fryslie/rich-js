@@ -11,7 +11,7 @@
  * names.
  */
 
-import { Animation, CATPPUCCIN_MOCHA, ColorDepth, ColorSpec, Console, Effected, Group, Live, Padding, RichText, Style, frameRate, systemClock, type Effect } from "@promptctl/rich-js";
+import { Animation, CATPPUCCIN_MOCHA, ColorDepth, ColorSpec, Console, Effected, Group, Live, Padding, RichText, Style, frameRate, systemClock, type ColorRgba, type Effect } from "@promptctl/rich-js";
 import { drawnSubject, stripSubject, textSubject, type DrawnSubject } from "../effects-feel/subjects.js";
 
 export { pulsedOn, type DrawnSubject } from "../effects-feel/subjects.js";
@@ -57,7 +57,23 @@ export function play(make: Make, pace: Pace): void {
           return Animation.repeat(pace.every, () => once);
         }
       : effect;
-  const effects = subjects.map((s) => replayed(make(s)));
+  // Observe the exact cell transformation used by the preview. One sample is
+  // the largest channel change anywhere on the strip, compared with its base.
+  let peak = 0;
+  const distance = (a: ColorRgba, b: ColorRgba) =>
+    Math.max(Math.abs(a.red - b.red), Math.abs(a.green - b.green), Math.abs(a.blue - b.blue));
+  const observed = (effect: Effect): Effect => (drawn) =>
+    Animation.map(effect(drawn), (apply) => (look, cell) => {
+      const result = apply(look, cell);
+      peak = Math.max(peak, distance(look.fg, result.fg), distance(look.bg, result.bg));
+      return result;
+    });
+  const effects = subjects.map((s, index) => {
+    const effect = replayed(make(s));
+    return index === 0 ? observed(effect) : effect;
+  });
+  const history: string[] = [];
+  const levels = "▁▂▃▄▅▆▇█";
 
   const live = new Live(undefined, { console, altScreen: true, autoRefresh: false });
   // Carried as the last version left it; the first starts at 0.
@@ -70,7 +86,11 @@ export function play(make: Make, pace: Pace): void {
   const draw = (): void => {
     const heading = new RichText(`frame ${frame} · curve time ${t.toFixed(2)} · ${pace.fps} fps`, { style: dim, noWrap: true });
     const drawn = subjects.map((s, n) => new Effected(s.renderable, effects[n]!, { key: s.name }).at(t));
-    live.update(new Padding(new Group(heading, new RichText(""), ...drawn), [1, 2], { style: paper }), { refresh: true });
+    const graph = new RichText(`Strip RGB change  ${history.join("")}  ${history.length ? peak + "/255" : "sampling…"}`, { noWrap: true });
+    peak = 0;
+    live.update(new Padding(new Group(heading, new RichText(""), ...drawn, graph), [1, 2], { style: paper }), { refresh: true });
+    history.push(peak === 0 ? "·" : levels[Math.ceil(peak * levels.length / 255) - 1]!);
+    if (history.length > 48) history.shift();
     t += pace.step;
     frame += 1;
   };

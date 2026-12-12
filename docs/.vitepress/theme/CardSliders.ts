@@ -15,6 +15,7 @@
  */
 import { defineComponent, h, type PropType, type VNode } from "vue";
 import { EASES } from "../../../src/core/easing.js";
+import { controlHelp } from "../effect-guide.js";
 import { range, spelled, tunables, type Tunable } from "../tunables.js";
 
 /** Every curve an ease control offers, by the name `EASES` gives it. */
@@ -34,6 +35,7 @@ export default defineComponent({
 
     const control = (t: Tunable) => {
       const label = h("span", { class: "rich-sliders-name", title: t.name }, t.name);
+      const help = controlHelp[t.name] ? h("small", { class: "rich-slider-help" }, controlHelp[t.name]) : null;
       const set = (spelling: string) => props.write(t.from, t.to, spelling);
       if (t.kind === "ease") {
         return h("label", { class: "rich-sliders-control", key: t.name }, [
@@ -43,6 +45,7 @@ export default defineComponent({
             { value: t.value, onChange: (event: Event) => set((event.target as HTMLSelectElement).value) },
             EASE_NAMES.map((name) => h("option", { value: name }, name)),
           ),
+          help,
         ]);
       }
       const from = spanned.get(t.name);
@@ -63,6 +66,7 @@ export default defineComponent({
         label,
         h("input", { type: "range", min, max, step, value: t.value, "aria-label": t.name, onInput: number }),
         h("input", { type: "number", step, "aria-label": `${t.name}, typed`, onChange: number, onVnodeMounted: show, onVnodeUpdated: show }),
+        help,
       ]);
     };
 
