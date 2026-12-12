@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-648",
+      "ref": "refs/pull/648/merge",
+      "sha": "b6fca44c58cedf7ec33c57d26ddf06182304aa70",
+      "timestamp": "2026-12-12T04:00:56.794Z",
+      "commits": [
+        {
+          "sha": "b6fca44c58cedf7ec33c57d26ddf06182304aa70",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T03:57:50Z",
+          "message": "Merge fa209b080aafb12f498065323a203f9546e37652 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "fa209b080aafb12f498065323a203f9546e37652",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:57:44-07:00",
+          "message": "Keep the effects preview visible with compact draggable controls\n"
+        },
+        {
+          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:43-07:00",
+          "message": "Explain effects playground controls and graph rendered color changes\n"
+        }
+      ]
+    },
+    {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
       "sha": "afe1dfd99d034bb512ced1257e8574b5fa65bee8",
@@ -76,28 +105,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-10T02:10:51-07:00",
           "message": "fix: let terminal hosts own frame scheduling\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-648",
-      "ref": "refs/pull/648/merge",
-      "sha": "20638ce44761fd4caae5404353400e6830e5052b",
-      "timestamp": "2026-12-12T03:35:09.128Z",
-      "commits": [
-        {
-          "sha": "20638ce44761fd4caae5404353400e6830e5052b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:32:56-07:00",
-          "message": "Merge 7e839dc691242e3b76d0314676e237401f5e345e into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
-        },
-        {
-          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:32:43-07:00",
-          "message": "Explain effects playground controls and graph rendered color changes\n"
         }
       ]
     },
