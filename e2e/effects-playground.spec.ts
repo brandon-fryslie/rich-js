@@ -65,12 +65,12 @@ test("a slider changes the literal in the code, the output follows, and reset re
   const errors = await openPage(page);
   const card = cardOf(page, "pulse");
   await expect(slider(card, "FPS")).toHaveValue("30", LOADED);
-  expect(await code(card)).toContain("const FPS = 30;");
+  expect(await code(card)).toContain('"FPS": 30,');
   await expect.poll(() => shown(card), LOADED).toContain("· 30 fps");
 
   await slider(card, "FPS").fill("12");
-  await expect.poll(() => code(card)).toContain("const FPS = 12;");
-  expect(await code(card)).not.toContain("const FPS = 30;");
+  await expect.poll(() => code(card)).toContain('"FPS": 12,');
+  expect(await code(card)).not.toContain('"FPS": 30,');
   await expect.poll(() => shown(card), LOADED).toContain("· 12 fps");
 
   // An ease is a list of every curve the library names, and choosing one is an edit too.
@@ -79,13 +79,13 @@ test("a slider changes the literal in the code, the output follows, and reset re
   await ease.press("ArrowRight");
   await ease.press("ArrowRight");
   await expect(ease).toHaveAttribute("aria-valuetext", "ease-in");
-  await expect.poll(() => code(card)).toContain('ease: EASES["ease-in"]');
+  await expect.poll(() => code(card)).toContain('"CURVE.ease": "ease-in"');
   await expect(card.locator(".rich-example-edited")).toContainText("● edited");
 
   await card.locator(".rich-example-reset").click();
   await expect(card.locator(".rich-example-edited")).toContainText("unedited");
-  await expect.poll(() => code(card)).toContain("const FPS = 30;");
-  expect(await code(card)).not.toContain('ease: EASES["ease-in"]');
+  await expect.poll(() => code(card)).toContain('"FPS": 30,');
+  expect(await code(card)).not.toContain('"CURVE.ease": "ease-in"');
   await expect(slider(card, "FPS")).toHaveValue("30");
   await expect.poll(() => shown(card), LOADED).toContain("· 30 fps");
   expect(errors).toEqual([]);
@@ -95,14 +95,14 @@ test("typing a number in the code moves its slider", async ({ page }) => {
   await openPage(page);
   const card = cardOf(page, "shimmer");
   const editor = card.locator(".cm-content");
-  await expect(editor).toContainText("const STEP = 0.25;", LOADED);
+  await expect(editor).toContainText('"STEP": 0.25,', LOADED);
   await expect(slider(card, "STEP")).toHaveValue("0.25");
-  await editor.getByText("const STEP = 0.25;").click();
+  await editor.getByText('"STEP": 0.25,').click();
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowLeft");
   for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
   await page.keyboard.insertText("0.5");
-  await expect(editor).toContainText("const STEP = 0.5;");
+  await expect(editor).toContainText('"STEP": 0.5,');
   await expect(slider(card, "STEP")).toHaveValue("0.5");
 });
 
@@ -115,8 +115,8 @@ test("compact fields expose help on focus and support absolute and fine pointer 
   await expect(fps).toBeVisible(LOADED);
   await expect(card.getByRole("spinbutton")).toHaveCount(0);
   await expect(field.locator(".rich-field-name")).toBeVisible();
-  await expect(field.locator(".rich-field-help")).toBeHidden();
   await fps.scrollIntoViewIfNeeded();
+  const before = await fps.boundingBox();
   const rect = (await fps.boundingBox())!;
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
@@ -124,7 +124,8 @@ test("compact fields expose help on focus and support absolute and fine pointer 
   await expect(fps).toBeFocused();
   await expect(field.locator(".rich-field-name")).toBeHidden();
   await expect(field.locator(".rich-field-value")).toHaveText("61");
-  await expect(field.locator(".rich-field-help")).toContainText("Frames drawn");
+  await expect(card.locator(".rich-controls-description .selected")).toContainText("Frames drawn");
+  expect(await fps.boundingBox()).toEqual(before);
   await expect(card.locator(".rich-live-screen")).toBeInViewport();
   await page.keyboard.down("Alt");
   await page.mouse.move(rect.x + 2, y);
@@ -137,12 +138,53 @@ test("compact fields expose help on focus and support absolute and fine pointer 
   await expect(fps).toHaveValue("68");
   await page.mouse.click(rect.x + 2, y);
   await page.keyboard.up("Alt");
-  await expect.poll(() => code(card)).toContain("const FPS = 67;");
+  await expect.poll(() => code(card)).toContain('"FPS": 67,');
   await fps.press("ArrowLeft");
   await expect(fps).toHaveValue("66");
   await fps.press("Tab");
-  await expect(field.locator(".rich-field-help")).toBeHidden();
+  await expect(card.locator(".rich-controls-description .selected")).toContainText("STEP");
   await expect(field.locator(".rich-field-name")).toBeVisible();
+});
+
+test("a held drag updates the running animation using only control messages", async ({ page }) => {
+  // Inspect the public page-to-worker boundary, including any restart or code edit.
+  await page.addInitScript(() => {
+    const send = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message: unknown, ...rest: unknown[]) {
+      const kind = (message as { kind?: string } | null)?.kind;
+      if (kind && ["run", "edit", "controls"].includes(kind)) {
+        window.dispatchEvent(new CustomEvent("playground-message", { detail: kind }));
+      }
+      return Reflect.apply(send, this, [message, ...rest]);
+    };
+  });
+  await openPage(page);
+  const card = cardOf(page, "pulse");
+  await expect.poll(() => shown(card), LOADED).toContain("30 fps");
+  const fps = slider(card, "FPS");
+  await fps.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    window.addEventListener("playground-message", (event) => {
+      document.body.dataset["messages"] = (document.body.dataset["messages"] ?? "") + (event as CustomEvent).detail + " ";
+    });
+  });
+  const rect = (await fps.boundingBox())!;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(rect.x + rect.width * 0.4, y);
+  await page.mouse.down();
+  for (const level of [0.5, 0.7, 0.35]) {
+    await page.mouse.move(rect.x + rect.width * level, y);
+    const value = await fps.inputValue();
+    await expect(card.locator(".rich-example-output")).not.toHaveClass(/rich-example-stale/);
+    await expect.poll(async () => (await card.locator(".xterm-rows").innerText()).replaceAll(" ", " ")).toContain(value + " fps");
+  }
+  await page.mouse.up();
+  expect(await page.locator("body").getAttribute("data-messages")).toMatch(/^(controls )+$/);
+  const current = await fps.inputValue();
+  await card.getByRole("button", { name: "Restart", exact: true }).click();
+  await expect.poll(() => shown(card), LOADED).toContain(current + " fps");
+  await card.locator(".rich-example-reset").click();
+  await expect.poll(() => shown(card), LOADED).toContain("30 fps");
 });
 
 test.describe("touch controls", () => {
@@ -187,12 +229,12 @@ test("an edit, by a slider or typed, runs in place: the clock carries on rather 
   expect(slid.t).toBeGreaterThan(before.t);
 
   const editor = card.locator(".cm-content");
-  await editor.getByText("const FPS = 12;").click();
+  await editor.getByText('"FPS": 12,').click();
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowLeft");
   for (let i = 0; i < 2; i++) await page.keyboard.press("Backspace");
   await page.keyboard.insertText("20");
-  await expect(editor).toContainText("const FPS = 20;");
+  await expect(editor).toContainText('"FPS": 20,');
   await expect.poll(async () => (await clock(card))?.fps, LOADED).toBe(20);
   const typed = (await clock(card))!;
   expect(typed.frame).toBeGreaterThan(slid.frame);

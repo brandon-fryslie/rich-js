@@ -18,18 +18,12 @@ const Field = defineComponent({
   props: {
     field: { type: Object as PropType<Tunable>, required: true },
     opened: { type: [Number, String], required: true },
+    helpId: { type: String, required: true },
+    select: { type: Function as PropType<() => void>, required: true },
     write: { type: Function as PropType<(from: number, to: number, value: string) => void>, required: true },
   },
   setup(props) {
-    const helpId = useId();
     const control = ref<HTMLInputElement>();
-    const helpInset = ref(0);
-    const focus = (event: FocusEvent) => {
-      const input = event.currentTarget as HTMLElement;
-      const bounds = input.closest(".rich-sliders")!.getBoundingClientRect();
-      const left = input.getBoundingClientRect().left;
-      helpInset.value = Math.min(0, bounds.right - 10 - left - Math.min(224, bounds.width - 20));
-    };
     const limits = computed(() => props.field.kind === "ease"
       ? { min: 0, max: easeNames.length - 1, step: 1 }
       : range(Number(props.opened)));
@@ -75,8 +69,7 @@ const Field = defineComponent({
     };
     return () => {
       const field = props.field;
-      const description = controlHelp[field.name] ?? "Adjust this value in the running program.";
-      const a11y = { "aria-label": field.name, "aria-describedby": helpId, onFocus: focus };
+      const a11y = { "aria-label": field.name, "aria-describedby": props.helpId, onFocus: props.select };
       const { min, max, step } = limits.value;
       const position = field.kind === "ease" ? easeNames.indexOf(field.value) : field.value;
       const fraction = (position - min) / (max - min);
@@ -94,9 +87,6 @@ const Field = defineComponent({
           h("span", { class: "rich-field-name", "aria-hidden": "true" }, field.name),
           h("span", { class: "rich-field-value", "aria-hidden": "true" }, String(field.value)),
         ]),
-        h("div", { class: "rich-field-help" }, [h("div", { class: "rich-field-detail", style: { marginLeft: helpInset.value + "px" } }, [
-          h("strong", field.name), h("span", { id: helpId }, description),
-        ])]),
       ]);
     };
   },
@@ -120,24 +110,39 @@ export default defineComponent({
     write: { type: Function as PropType<(from: number, to: number, spelling: string) => void>, required: true },
   },
   setup(props) {
+    const id = useId();
+    const selected = ref("");
     const original = new Map(fieldsIn(props.opened).map(({ key, field }) => [key, field.value]));
     const grouped = computed(() => {
       const fields = fieldsIn(props.source);
       const ordered = new Map<string, typeof fields>(Object.keys(groups).map((name) => [name, []]));
       ordered.set("Other", []);
       for (const entry of fields) {
-        const root = entry.field.name.split(".")[0]!;
+        const root = entry.field.name.split(/[.#]/)[0]!;
         const group = Object.entries(groups).find(([, members]) => members.includes(root))?.[0] ?? "Other";
         ordered.get(group)!.push(entry);
       }
       return [...ordered].filter(([, members]) => members.length);
     });
-    return () => h("div", { class: "rich-sliders", role: "group", "aria-label": "Values in the code" },
-      grouped.value.map(([name, fields]) => h("div", { class: "rich-field-group", key: name, role: "group", "aria-label": name }, [
-        h("span", { class: "rich-field-group-name", "aria-hidden": "true" }, name),
-        h("div", { class: "rich-field-list" }, fields.map(({ key, field }) => h(Field, {
-          key, field, opened: original.get(key) ?? field.value, write: props.write,
-        }))),
-      ])));
+    return () => {
+      const fields = grouped.value.flatMap(([, entries]) => entries);
+      if (!fields.length) return null;
+      const active = fields.find((entry) => entry.key === selected.value) ?? fields[0]!;
+      const helpId = (key: string) => id + "-" + key;
+      return h("div", { class: "rich-sliders", role: "group", "aria-label": "Values in the code" }, [
+        h("div", { class: "rich-controls-description" }, fields.map(({ field, key }) =>
+          h("div", { key, id: helpId(key), class: { selected: key === active.key } }, [
+            h("strong", field.name), "  ", controlHelp[field.name.split("#")[0]!] ?? "Adjust this value in the running program.",
+          ])
+        )),
+        ...grouped.value.map(([name, entries]) => h("div", { class: "rich-field-group", key: name, role: "group", "aria-label": name }, [
+          h("span", { class: "rich-field-group-name", "aria-hidden": "true" }, name),
+          h("div", { class: "rich-field-list" }, entries.map(({ key, field }) => h(Field, {
+            key, field, opened: original.get(key) ?? field.value, write: props.write,
+            helpId: helpId(key), select: () => { selected.value = key; },
+          }))),
+        ])),
+      ]);
+    };
   },
 });

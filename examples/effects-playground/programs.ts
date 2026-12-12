@@ -18,6 +18,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { tunables } from "../../docs/.vitepress/tunables.js";
 import ts from "typescript";
 import { dapple, dissolveOut, ember, fadeIn, pulse, shimmer, sparkle, tide, wheel } from "../../src/index.js";
 import { EFFECTS, EFFECT_DEFAULTS, RUN_DEFAULTS, STEP, type EffectName } from "../effects-feel/vocabulary.js";
@@ -57,7 +58,7 @@ const LOOPING = "{ fps: FPS, step: STEP, every: Infinity }";
 /** A transition pair holds each settled endpoint for a quarter-duration before the next leg. */
 const REPLAYING = "{ fps: FPS, step: STEP, every: CURVE.seconds * 2.5 }";
 const paired = (first: string, second: string) =>
-  `play((s) => (drawn) => Animation.sequence(
+  `scene((s) => (drawn) => Animation.sequence(
   ${first}(CURVE, s.z).effect(drawn), CURVE.seconds * 1.25,
   ${second}(CURVE, s.z).effect(drawn)
 ), ${REPLAYING});`;
@@ -74,13 +75,13 @@ const PLAYABLE = { shimmer, pulse, sparkle, wheel, tide, ember, dapple, fadeIn, 
  * demo's subjects as the demo does (`scene` and `view` in app.ts).
  */
 const PLAYED: Readonly<Record<EffectName, { readonly fn: keyof typeof PLAYABLE; readonly play: string }>> = {
-  shimmer: { fn: "shimmer", play: `play((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], s.z)), ${LOOPING});` },
-  pulse: { fn: "pulse", play: `play((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)), ${LOOPING});` },
-  sparkle: { fn: "sparkle", play: `play((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], s.z)), ${LOOPING});` },
-  wheel: { fn: "wheel", play: `play((s) => wheel(CURVE, s.z), ${LOOPING});` },
-  tide: { fn: "tide", play: `play((s) => onColors(tide(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.tide], s.z)), ${LOOPING});` },
-  ember: { fn: "ember", play: `play((s) => onColors(ember(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.ember], s.z)), ${LOOPING});` },
-  dapple: { fn: "dapple", play: `play((s) => onColors(dapple(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], s.z)), ${LOOPING});` },
+  shimmer: { fn: "shimmer", play: `scene((s) => onColors(shimmer(CURVE, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], s.z)), ${LOOPING});` },
+  pulse: { fn: "pulse", play: `scene((s) => pulsedOn(s, (z) => pulse(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], z)), ${LOOPING});` },
+  sparkle: { fn: "sparkle", play: `scene((s) => onColors(sparkle(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], s.z)), ${LOOPING});` },
+  wheel: { fn: "wheel", play: `scene((s) => wheel(CURVE, s.z), ${LOOPING});` },
+  tide: { fn: "tide", play: `scene((s) => onColors(tide(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.tide], s.z)), ${LOOPING});` },
+  ember: { fn: "ember", play: `scene((s) => onColors(ember(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.ember], s.z)), ${LOOPING});` },
+  dapple: { fn: "dapple", play: `scene((s) => onColors(dapple(CURVE, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], s.z)), ${LOOPING});` },
   fade: { fn: "fadeIn", play: paired("fadeIn", "dissolveOut") },
   dissolve: { fn: "dissolveOut", play: paired("dissolveOut", "fadeIn") },
 };
@@ -165,11 +166,7 @@ export function effectProgram(effect: EffectName, sources: Sources): string {
       }
     }
   }
-  return [
-    ...[...kept].map(([as, names]) => `import { ${names.join(", ")} } from "${as}";`),
-    `import { play, pulsedOn } from "${KIT_MODULE}";`,
-    "",
-    `// ${effect}: its curve, at the library's defaults (EFFECT_CURVES).`,
+  const body = [
     curve,
     "",
     "// How it plays: frames a second, and how far each moves curve time, what CURVE.seconds is measured in.",
@@ -182,7 +179,35 @@ export function effectProgram(effect: EffectName, sources: Sources): string {
     "// ─── What it reaches in the library ───",
     "",
     ...statements.filter(([, s]) => s !== root && reached.has(s)).map(([f, s]) => `${text(f, s)}\n`),
-    play,
+    "return " + play,
+  ].join("\n");
+  const fields = tunables(body);
+  const seen = new Map<string, number>();
+  const bindings = fields.map((field) => {
+    const n = (seen.get(field.name) ?? 0) + 1;
+    seen.set(field.name, n);
+    const name = n === 1 ? field.name : `${field.name}#${n}`;
+    return { field, key: JSON.stringify(name) };
+  });
+  let configured = body;
+  for (const { field, key } of [...bindings].reverse()) {
+    const quote = field.kind === "ease" ? 1 : 0;
+    const binding = field.kind === "ease" ? `CONTROLS[${key}] as keyof typeof EASES` : `CONTROLS[${key}]`;
+    configured = configured.slice(0, field.from - quote) + binding + configured.slice(field.to + quote);
+  }
+  return [
+    ...[...kept].map(([as, names]) => `import { ${names.join(", ")} } from "${as}";`),
+    `import { play, scene, pulsedOn } from "${KIT_MODULE}";`,
+    "",
+    "export const CONTROLS = {",
+    ...bindings.map(({ field, key }) => `  ${key}: ${JSON.stringify(field.value)},`),
+    "};",
+    "",
+    "function configure() {",
+    configured.split("\n").map((line) => line ? "  " + line : "").join("\n"),
+    "}",
+    "",
+    "export const onControlsChanged = play(configure);",
     "",
   ].join("\n");
 }

@@ -140,7 +140,7 @@ function run(
   files: Version,
   evaluate: (wrapped: string) => (require: unknown, exports: object, meta: object) => unknown,
   fileOf: (specifier: string, importer: string) => string,
-  hot: { context(file: string): object },
+  hot: { context(file: string): object; bindEntry(exports: object): void },
 ) {
   const packages = new Map(Object.entries(library));
   const sources = new Map(files.map((file) => [file.name, file.wrapped]));
@@ -172,6 +172,7 @@ function run(
   const [entry] = files;
   const exports = {};
   loaded.set(entry.name, exports);
+  hot.bindEntry(exports);
   return evaluate(entry.wrapped)(requireIn(entry.name), exports, { hot: hot.context(entry.name) });
 }
 

@@ -31,8 +31,8 @@ describe("an effect's program", () => {
   it("carries the effect's function as the library spells it, and what it reaches there, noise included", () => {
     const dissolve = programs.dissolve;
     const fn = effects.slice(effects.indexOf("export function dissolveOut("), effects.indexOf("\n}\n", effects.indexOf("export function dissolveOut(")) + 2);
-    expect(dissolve).toContain(fn.replace(/^export /, ""));
-    for (const reached of ["const DISSOLVE_SHAPE", "function order(", "function mask(", "const OWN = 0.45;", "function fbm(", "function noise("]) expect(dissolve).toContain(reached);
+    expect(dissolve.replace(/^  /gm, "")).toContain(fn.replace(/^export /, ""));
+    for (const reached of ["const DISSOLVE_SHAPE", "function order(", "function mask(", 'const OWN = CONTROLS["OWN"];', "function fbm(", "function noise("]) expect(dissolve).toContain(reached);
     // Nothing is imported from a module the package does not export.
     expect(dissolve).not.toContain("noise.js");
     // Not what it does not reach.
@@ -45,16 +45,16 @@ describe("an effect's program", () => {
   });
 
   it("explains every control generated from the editable effects", () => {
-    const missing = Object.values(programs).flatMap((source) => tunables(source).map((t) => t.name)).filter((name) => !controlHelp[name]);
+    const missing = Object.values(programs).flatMap((source) => tunables(source).map((t) => t.name)).filter((name) => !controlHelp[name.split("#")[0]!]);
     expect([...new Set(missing)]).toEqual([]);
   });
 
   it("opens on the curve the library defaults to and the pace the demo plays at, each a named number a slider is over", () => {
     for (const effect of EFFECTS) {
       const d = EFFECT_DEFAULTS[effect];
-      expect(programs[effect]).toContain(`const CURVE: Curve = { seconds: ${d.seconds}, ease: EASES["${d.ease}"], swing: ${d.swing} };`);
-      expect(programs[effect]).toContain(`const FPS = ${RUN_DEFAULTS.fps};`);
-      expect(programs[effect]).toContain(`const STEP = ${STEP};`);
+      const fields = Object.fromEntries(tunables(programs[effect]).map((field) => [field.name, field.value]));
+      expect(fields).toMatchObject({ "CURVE.seconds": d.seconds, "CURVE.ease": d.ease, "CURVE.swing": d.swing, FPS: RUN_DEFAULTS.fps, STEP });
+
     }
   });
 });
@@ -114,7 +114,7 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
 
   it("a frame is drawn the same whatever FPS says: it sets only how often one comes", async () => {
     const { program } = cardOf("pulse");
-    const atFps = (fps: number): CardProgram => withCodes(program, [programs.pulse.replace(/const FPS = \d+;/, `const FPS = ${fps};`), ...program.files.slice(1).map((f) => f.code)]);
+    const atFps = (fps: number): CardProgram => withCodes(program, [programs.pulse.replace(/"FPS": \d+,/, `"FPS": ${fps},`), ...program.files.slice(1).map((f) => f.code)]);
     // Each frame's own synchronized update, its heading (which names the rate) and the padding it moves taken out.
     const frames = (bytes: string): string[] =>
       bytes
@@ -130,7 +130,7 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
 
   it("a curve edited in the code is the curve it plays", async () => {
     const { program } = cardOf("pulse");
-    const still = programs.pulse.replace(/swing: [\d.]+ \}/, "swing: 0 }");
+    const still = programs.pulse.replace(/"CURVE.swing": [\d.]+,/, '"CURVE.swing": 0,');
     expect(still).not.toBe(programs.pulse);
     const edited = await drawn(withCodes(program, [still, ...program.files.slice(1).map((f) => f.code)]));
     expect(edited).not.toBe(await drawn(program));
@@ -138,7 +138,7 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
 
   it.each(["fade", "dissolve"] as const)("%s plays both halves on the same strip and returns to its initial colors", async (name) => {
     const { program } = cardOf(name);
-    const brief = programs[name].replace(/seconds: [\d.]+,/, "seconds: 1,");
+    const brief = programs[name].replace(/"CURVE.seconds": [\d.]+,/, '"CURVE.seconds": 1,');
     const frames = (await drawn(withCodes(program, [brief, ...program.files.slice(1).map((f) => f.code)]), 410))
       .split("\x1b[?2026h").slice(1)
       .map((frame) => frame.split("Strip RGB change")[0]!.replace(/frame [^\x1b]*/, "").replace(/ +/g, " "));

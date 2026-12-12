@@ -116,7 +116,7 @@ export default defineComponent({
           if (!current()) return;
           props.failed(null);
           if (how === "edit") live.edit(program, mode);
-          else live.run(program.script, mode);
+          else live.startProgram(program, mode);
         })
         .catch((error: unknown) => {
           if (current()) props.failed({ kind: "unstarted", said: `The live terminal could not start: ${error instanceof Error ? error.message : String(error)}` });

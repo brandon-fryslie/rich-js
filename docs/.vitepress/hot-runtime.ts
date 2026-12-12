@@ -33,7 +33,25 @@ export type RunFiles = (files: Version) => Promise<unknown>;
 /** What came of an edit: run in place, or declined, for the page to restart the program on it. */
 export type Replacement = { readonly kind: "replaced"; readonly ran: Promise<unknown> } | { readonly kind: "declined" };
 
+export type ControlValues = Readonly<Record<string, number | string>>;
+
 export class HotRuntime {
+  private entry: { CONTROLS?: Record<string, number | string>; onControlsChanged?: () => void } = {};
+
+  bindEntry(exports: object): void {
+    this.entry = exports;
+  }
+
+  setControls(values: ControlValues): void {
+    const table = this.entry.CONTROLS;
+    if (!table) throw new Error("The entry does not export CONTROLS.");
+    for (const [key, value] of Object.entries(values)) {
+      if (!Object.hasOwn(table, key) || typeof table[key] !== typeof value) throw new Error("Unknown control: " + key);
+    }
+    Object.assign(table, values);
+    this.entry.onControlsChanged?.();
+  }
+
   private accepted = false;
   private disposers: (() => void)[] = [];
   private readonly data = new Map<string, Record<string, unknown>>();
