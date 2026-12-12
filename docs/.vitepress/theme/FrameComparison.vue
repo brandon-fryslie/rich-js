@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { END, experiments, policies, record, observeDisplay, type Experiment, type Policy, type Track, type Transport } from "../frame-experiment";
 
-const experiment = ref<Experiment>("voyage");
+const experiment = ref<Experiment>("material");
 const transport = ref<Transport>("deadline");
 const fps = ref(30);
 const cursor = ref(0);
@@ -23,11 +23,11 @@ const comparison = computed(() => {
   const adaptive = tracks.value.find(t => t.policy === "app");
   const polling = tracks.value.find(t => t.policy === "poll");
   if (!adaptive || !polling) return "";
-  const firstRevised = (track: Track) => format(track.frames.find(f => f.text === "Next stop: North Quay")!.time);
-  if (experiment.value === "edit") return `Polling first saw the destination change at ${firstRevised(polling)}. Adaptive App first saw it at ${firstRevised(adaptive)}, after the notification burst.`;
+  const firstRevised = (track: Track) => format(track.frames.find(f => f.text === "Revised label")!.time);
+  if (experiment.value === "edit") return `Polling first saw the label change at ${firstRevised(polling)}. Adaptive App first saw it at ${firstRevised(adaptive)}, after the notification burst.`;
   if (experiment.value === "busy") {
     const resumed = tracks.value.find(t => t.policy === "tick")!.frames.find(f => f.time >= 1.1)!;
-    return `After the gap, the ferry samples elapsed time at ${format(resumed.time)}. The simulation has taken ${resumed.ticks} steps at that point. Missed ticks did not accumulate.`;
+    return `After the gap, the host samples the tween at ${format(resumed.time)}. The simulation has taken ${resumed.ticks} steps at that point. Missed ticks did not accumulate.`;
   }
   return `Across the full two seconds, adaptive App samples ${adaptive.frames.length} frames. Polling Live samples ${polling.frames.length}. Select a row to see which samples showed the same output.`;
 });
@@ -145,7 +145,7 @@ onUnmounted(() => { pause(); stopObservation?.(); });
 </section>
 <section class="native" aria-labelledby="display-heading">
   <h2 id="display-heading">Try your own display</h2>
-  <p>Give two Live hosts the same 630 ms departure deadline. One uses a platform timer, the other requests a native animation frame. Each reports the timestamp of its first sample at or beyond the boundary. Background tabs and a busy main thread can delay either sample.</p>
+  <p>Give two Live hosts the same 630 ms signal deadline. One uses a platform timer, the other requests a native animation frame. Each reports the timestamp of its first sample at or beyond the boundary. Background tabs and a busy main thread can delay either sample.</p>
   <button @click="measure" :disabled="measuring">{{ measuring ? "Sampling…" : "Measure delivery" }}</button>
   <div class="readings" role="status">
     <span>Timer <strong>{{ measured.deadline === undefined ? "—" : format(measured.deadline) }}</strong></span>
@@ -158,7 +158,7 @@ onUnmounted(() => { pause(); stopObservation?.(); });
 <style scoped>
 .preview { margin:0; padding:16px 20px; color:#eaf7ff; background:#102936 }
 .preview figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:13px; color:#b2d7df }
-.preview pre { margin:12px 0 0; min-height:9em; overflow-x:auto; font:600 clamp(14px,2vw,20px)/1.5 var(--vp-font-family-mono); color:#aef2dc }
+.preview pre { margin:12px 0 0; min-height:1.5em; overflow-x:auto; font:600 clamp(14px,2vw,20px)/1.5 var(--vp-font-family-mono); color:#aef2dc }
 .native button { border-radius:6px; background:var(--vp-c-brand-3); padding:6px 14px; color:white; font-weight:600 }
 .native button:disabled { opacity:.65 }
 .readings { display:flex; flex-wrap:wrap; gap:12px 28px; margin:14px 0; font-family:var(--vp-font-family-mono); font-size:14px }

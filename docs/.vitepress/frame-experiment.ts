@@ -5,7 +5,6 @@ import { render, type Renderable } from "../../src/core/protocol.js";
 import { RichText } from "../../src/core/text.js";
 import { tween } from "../../src/core/tween.js";
 import { EASES } from "../../src/core/easing.js";
-import { Group } from "../../src/renderables/group.js";
 import { Spinner } from "../../src/renderables/spinner.js";
 import { Timeline } from "../../src/core/timeline.js";
 import { drawView } from "../../src/core/view.js";
@@ -14,19 +13,19 @@ import { BrowserTerminalHost } from "../../src/host/terminal-host.js";
 import { Live } from "../../src/renderables/live.js";
 
 export const END = 2;
-const CAST_OFF = 0.63;
-const CROSSING_HOLD = 0.45;
+const AMBER = 0.63;
+const AMBER_HOLD = 0.45;
 const PARK = 1.25;
 const EDIT = 0.6;
 const REQUEST = 1.55;
 const STALL = 0.4;
 const RESUME = 1.1;
 export const experiments = {
-  voyage: { title: "Ferry underway", moments: [[1, "Mid-crossing"], [END, "Arrival"]], prompt: "Play the crossing. The ferry accelerates away from West Pier and eases into East Pier while the depth sounder scans. Switch between 4 and 30 fps to compare the motion." },
-  signal: { title: "Ferry departure", moments: [[CAST_OFF, "Cast off"], [CAST_OFF + CROSSING_HOLD, "Dock at East Pier"]], prompt: "Watch the ferry leave West Pier at 0.63 s and dock at East Pier at 1.08 s. Each position holds until the next departure-board update." },
-  sweep: { title: "Harbor crossing", moments: [[PARK, "Ferry docks"], [REQUEST, "Manual refresh"]], prompt: "The ferry travels twelve columns in 1.25 s and docks. Double the rate and compare the distance between samples before and after it arrives." },
-  edit: { title: "Silent edit", moments: [[EDIT, "Silent edit"], [REQUEST, "Update burst"]], prompt: "At 0.60 s, dispatch changes the destination without telling the host. At 1.55 s, three update notifications arrive together. Which rows show the edit first?" },
-  busy: { title: "Busy host", moments: [[STALL, "Dispatch pauses"], [RESUME, "Dispatch resumes"]], prompt: "The same ferry crosses the harbor while dispatch pauses from 0.40 to 1.10 s. Inspect the first frame after the gap and compare elapsed motion with the App tick count." },
+  material: { title: "Spinner · material", moments: [[1, "One second"], [END, "End of recording"]], prompt: 'Play new Spinner("material") at its built-in speed. Follow the band as it fills, slides, and wraps. Lower the host rate to see which frames it skips.' },
+  signal: { title: "Held signal", moments: [[AMBER, "Amber begins"], [AMBER + AMBER_HOLD, "Green begins"]], prompt: "A signal holds RED until 0.63 s, shows AMBER until 1.08 s, then holds GREEN. Look for empty space between samples." },
+  sweep: { title: "Progress tween", moments: [[PARK, "Tween settles"], [REQUEST, "Manual refresh"]], prompt: "A linear tween advances from 0% to 100% in 1.25 seconds. Double the rate to compare the change between samples." },
+  edit: { title: "Silent edit", moments: [[EDIT, "Silent edit"], [REQUEST, "Update burst"]], prompt: "At 0.60 s, someone edits a label without telling the host. At 1.55 s, three update notifications arrive together. Which rows show the edit first?" },
+  busy: { title: "Busy host", moments: [[STALL, "Dispatch pauses"], [RESUME, "Dispatch resumes"]], prompt: "The same progress tween runs while dispatch pauses from 0.40 to 1.10 s. Inspect the first frame after the gap and compare elapsed motion with the App tick count." },
 } as const;
 export type Experiment = keyof typeof experiments;
 export type Transport = "deadline" | "display";
@@ -84,39 +83,18 @@ class ExperimentClock implements Clock {
 }
 
 const word = (s: string) => new RichText(s, { end: "" });
-// The first line doubles as the compact summary in the policy table.
-function ferry(position: number, status: string): RichText {
-  const offset = " ".repeat(position);
-  return word([
-    status,
-    "WEST PIER            EAST PIER",
-    `   ${offset}  ┌─┐`,
-    `   ${offset}┌─┴─┴─┐`,
-    `   ${offset}╲_____╱`,
-    "══╡≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈╞══",
-  ].join("\n"));
-}
-const departure = Animation.sequence(Animation.constant(ferry(0, "Boarding")), CAST_OFF,
-  Animation.sequence(Animation.constant(ferry(7, "Underway")), CROSSING_HOLD, Animation.constant(ferry(15, "Docked"))));
-const sweep = Animation.sequence(Animation.continuous((t) => Math.floor(t / PARK * 12)), PARK, Animation.constant(12));
-
-// Both animations are placed in the host's view, so each contributes its
-// own frame validity and is sampled on the same timeline as the preview.
-const voyage = new Group(
-  Animation.map(tween(0, 1, { seconds: 1.75, ease: EASES["ease-in-out"] }), progress =>
-    ferry(Math.round(15 * progress), progress === 1 ? "Docked" : `Crossing ${Math.round(progress * 100)}%`)),
-  word("\nDepth sounder\n"),
-  new Spinner("material"),
-);
+const signal = Animation.sequence(Animation.constant(word("RED")), AMBER,
+  Animation.sequence(Animation.constant(word("AMBER")), AMBER_HOLD, Animation.constant(word("GREEN"))));
+const spinner = new Spinner("material");
+const progress = Animation.map(tween(0, 100, { seconds: PARK, ease: EASES.linear }), value => word(`${Math.round(value)}%`));
 
 async function runTrack(policy: Policy, experiment: Experiment, transport: Transport, fps: number): Promise<Track> {
   const clock = new ExperimentClock(transport);
   const frames: Sample[] = [];
-  let label = "East Pier";
+  let label = "Original label";
   let ticks = 0;
-  const scene = experiment === "voyage" ? voyage : experiment === "signal" ? departure
-    : experiment === "edit" ? () => ferry(0, `Next stop: ${label}`)
-    : Animation.map(sweep, (x) => ferry(x, x === 12 ? "Docked" : `Crossing ${x}/12`));
+  const scene = experiment === "material" ? spinner : experiment === "signal" ? signal
+    : experiment === "edit" ? () => word(label) : progress;
   const view: Renderable = { render(options) {
     const segments = [...render(typeof scene === "function" ? scene() : scene, options)];
     const screen = segments.map(s => s.text).join("").trimEnd();
@@ -159,7 +137,7 @@ async function runTrack(policy: Policy, experiment: Experiment, transport: Trans
     }
     if (experiment === "edit") {
       clock.advance(EDIT);
-      label = "North Quay";
+      label = "Revised label";
     }
     if (policy === "offscreen") { clock.advance(1); snapshot(); }
     clock.advance(REQUEST);
@@ -180,12 +158,12 @@ export function record(experiment: Experiment, transport: Transport, fps: number
   return Promise.all((Object.keys(policies) as Policy[]).map(policy => runTrack(policy, experiment, transport, fps)));
 }
 
-/** Run the same ferry departure on this browser's two real delivery mechanisms. */
+/** Run the same held signal on this browser's two real delivery mechanisms. */
 export function observeDisplay(observed: (transport: Transport, time: number) => void): () => void {
   const display = systemClock();
   if (!display.requestFrame) throw new Error("This browser does not expose animation frame callbacks.");
   const origin = Timeline.play(display.now());
-  const scene = departure;
+  const scene = signal;
   const deadline: Clock = { now: display.now, at: display.at, every: display.every };
   const hosts: Live[] = [];
   const stop = () => { for (const host of hosts) host.stop(); };
@@ -194,7 +172,7 @@ export function observeDisplay(observed: (transport: Transport, time: number) =>
       const view: Renderable = { render(options) {
         const time = options.frame!.time;
         const output = [...render(scene, options)];
-        if (time >= CAST_OFF) observed(transport, time);
+        if (time >= AMBER) observed(transport, time);
         return output;
       } };
       const live = new Live(view, {
