@@ -2,39 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-648",
-      "ref": "refs/pull/648/merge",
-      "sha": "20638ce44761fd4caae5404353400e6830e5052b",
-      "timestamp": "2026-12-12T03:35:09.128Z",
-      "commits": [
-        {
-          "sha": "20638ce44761fd4caae5404353400e6830e5052b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:32:56-07:00",
-          "message": "Merge 7e839dc691242e3b76d0314676e237401f5e345e into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
-        },
-        {
-          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:32:43-07:00",
-          "message": "Explain effects playground controls and graph rendered color changes\n"
-        }
-      ]
-    },
-    {
       "version": "pr-647",
       "ref": "refs/pull/647/merge",
-      "sha": "dbf657a830d9bb390affe9eee0410a8d4092082c",
-      "timestamp": "2026-12-11T12:21:32.327Z",
+      "sha": "afe1dfd99d034bb512ced1257e8574b5fa65bee8",
+      "timestamp": "2026-12-12T03:44:29.666Z",
       "commits": [
         {
-          "sha": "dbf657a830d9bb390affe9eee0410a8d4092082c",
+          "sha": "afe1dfd99d034bb512ced1257e8574b5fa65bee8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T12:18:40Z",
-          "message": "Merge 050eed888c024cb89c85ebd10ec8e81c4316a087 into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+          "timestamp": "2026-12-11T20:41:40-07:00",
+          "message": "Merge 796f558b390250932917560640cb080f49581a8b into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "796f558b390250932917560640cb080f49581a8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:41:35-07:00",
+          "message": "Open the frame lab on a rich-js tween and animated material spinner\n"
+        },
+        {
+          "sha": "a34d0d88cf6a48435fdeb7b890eb84690837934d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:38:35-07:00",
+          "message": "Show the selected host rendering a ferry crossing in the frame lab\n"
         },
         {
           "sha": "050eed888c024cb89c85ebd10ec8e81c4316a087",
@@ -84,6 +76,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-10T02:10:51-07:00",
           "message": "fix: let terminal hosts own frame scheduling\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-648",
+      "ref": "refs/pull/648/merge",
+      "sha": "20638ce44761fd4caae5404353400e6830e5052b",
+      "timestamp": "2026-12-12T03:35:09.128Z",
+      "commits": [
+        {
+          "sha": "20638ce44761fd4caae5404353400e6830e5052b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:56-07:00",
+          "message": "Merge 7e839dc691242e3b76d0314676e237401f5e345e into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
+        },
+        {
+          "sha": "7e839dc691242e3b76d0314676e237401f5e345e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T20:32:43-07:00",
+          "message": "Explain effects playground controls and graph rendered color changes\n"
         }
       ]
     },
