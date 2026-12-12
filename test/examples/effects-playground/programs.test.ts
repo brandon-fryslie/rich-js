@@ -8,6 +8,8 @@
 import { readFileSync } from "node:fs";
 import stripAnsi from "strip-ansi";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { controlHelp } from "../../../docs/.vitepress/effect-guide.js";
+import { tunables } from "../../../docs/.vitepress/tunables.js";
 import { cardLibrary } from "../../../docs/.vitepress/demo-card.js";
 import { programFiles, withCodes, type CardProgram } from "../../../docs/.vitepress/example-card.js";
 import { effectCards, type EffectCard } from "../../../docs/.vitepress/effect-cards.js";
@@ -29,8 +31,8 @@ describe("an effect's program", () => {
   it("carries the effect's function as the library spells it, and what it reaches there, noise included", () => {
     const dissolve = programs.dissolve;
     const fn = effects.slice(effects.indexOf("export function dissolveOut("), effects.indexOf("\n}\n", effects.indexOf("export function dissolveOut(")) + 2);
-    expect(dissolve).toContain(fn.replace(/^export /, ""));
-    for (const reached of ["const DISSOLVE_SHAPE", "function order(", "function mask(", "const OWN = 0.45;", "function fbm(", "function noise("]) expect(dissolve).toContain(reached);
+    expect(dissolve.replace(/^  /gm, "")).toContain(fn.replace(/^export /, ""));
+    for (const reached of ["const DISSOLVE_SHAPE", "function order(", "function mask(", 'const OWN = CONTROLS["OWN"];', "function fbm(", "function noise("]) expect(dissolve).toContain(reached);
     // Nothing is imported from a module the package does not export.
     expect(dissolve).not.toContain("noise.js");
     // Not what it does not reach.
@@ -42,12 +44,17 @@ describe("an effect's program", () => {
     }
   });
 
+  it("explains every control generated from the editable effects", () => {
+    const missing = Object.values(programs).flatMap((source) => tunables(source).map((t) => t.name)).filter((name) => !controlHelp[name.split("#")[0]!]);
+    expect([...new Set(missing)]).toEqual([]);
+  });
+
   it("opens on the curve the library defaults to and the pace the demo plays at, each a named number a slider is over", () => {
     for (const effect of EFFECTS) {
       const d = EFFECT_DEFAULTS[effect];
-      expect(programs[effect]).toContain(`const CURVE: Curve = { seconds: ${d.seconds}, ease: EASES["${d.ease}"], swing: ${d.swing} };`);
-      expect(programs[effect]).toContain(`const FPS = ${RUN_DEFAULTS.fps};`);
-      expect(programs[effect]).toContain(`const STEP = ${STEP};`);
+      const fields = Object.fromEntries(tunables(programs[effect]).map((field) => [field.name, field.value]));
+      expect(fields).toMatchObject({ "CURVE.seconds": d.seconds, "CURVE.ease": d.ease, "CURVE.swing": d.swing, FPS: RUN_DEFAULTS.fps, STEP });
+
     }
   });
 });
@@ -100,13 +107,14 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
     const shown = stripAnsi(await drawn(cardOf(effect).program));
     // Ten frames at the demo's 30 a second, the first numbered 0.
     expect(shown).toContain("frame 9 · curve time 2.25 · 30 fps");
+    expect(shown.replace(/ +/g, " ")).toMatch(/Strip RGB change [·▁▂▃▄▅▆▇█]+ \d+\/255/);
     expect(shown).toContain("claude.ai");
     expect(shown).toContain("Thinking about how a band of light");
   });
 
   it("a frame is drawn the same whatever FPS says: it sets only how often one comes", async () => {
     const { program } = cardOf("pulse");
-    const atFps = (fps: number): CardProgram => withCodes(program, [programs.pulse.replace(/const FPS = \d+;/, `const FPS = ${fps};`), ...program.files.slice(1).map((f) => f.code)]);
+    const atFps = (fps: number): CardProgram => withCodes(program, [programs.pulse.replace(/"FPS": \d+,/, `"FPS": ${fps},`), ...program.files.slice(1).map((f) => f.code)]);
     // Each frame's own synchronized update, its heading (which names the rate) and the padding it moves taken out.
     const frames = (bytes: string): string[] =>
       bytes
@@ -122,24 +130,22 @@ describe("an effect's card", { timeout: CARD_BUILD_TIMEOUT_MS }, () => {
 
   it("a curve edited in the code is the curve it plays", async () => {
     const { program } = cardOf("pulse");
-    const still = programs.pulse.replace(/swing: [\d.]+ \}/, "swing: 0 }");
+    const still = programs.pulse.replace(/"CURVE.swing": [\d.]+,/, '"CURVE.swing": 0,');
     expect(still).not.toBe(programs.pulse);
     const edited = await drawn(withCodes(program, [still, ...program.files.slice(1).map((f) => f.code)]));
     expect(edited).not.toBe(await drawn(program));
   });
 
-  it("a transition starts over every CURVE.seconds × 1.25 of curve time, from where it began", async () => {
-    const { program } = cardOf("fade");
-    // A second's curve starts over each 1.25 of curve time: every five frames at STEP 0.25.
-    const brief = programs.fade.replace(/seconds: [\d.]+,/, "seconds: 1,");
-    expect(brief).not.toBe(programs.fade);
-    const frames = (await drawn(withCodes(program, [brief, ...program.files.slice(1).map((f) => f.code)])))
-      .split("\x1b[?2026h")
-      .slice(1)
-      .map((frame) => frame.replace(/frame [^\x1b]*/, "").replace(/ +/g, " "));
-    expect(frames).toHaveLength(10);
-    // It moves within a pass, and each frame of the second pass is the first's.
-    expect(frames[2]).not.toBe(frames[0]);
-    expect(frames.slice(5)).toEqual(frames.slice(0, 5));
+  it.each(["fade", "dissolve"] as const)("%s plays both halves on the same strip and returns to its initial colors", async (name) => {
+    const { program } = cardOf(name);
+    const brief = programs[name].replace(/"CURVE.seconds": [\d.]+,/, '"CURVE.seconds": 1,');
+    const frames = (await drawn(withCodes(program, [brief, ...program.files.slice(1).map((f) => f.code)]), 410))
+      .split("\x1b[?2026h").slice(1)
+      .map((frame) => frame.split("Strip RGB change")[0]!.replace(/frame [^\x1b]*/, "").replace(/ +/g, " "));
+    expect(frames.length).toBeGreaterThan(10);
+    expect(frames[0]).not.toBe(frames[4]);
+    expect(frames[4]).toEqual(frames[5]);
+    expect(frames[9]).toEqual(frames[10]);
+    expect(frames[0]).toEqual(frames[10]);
   });
 });

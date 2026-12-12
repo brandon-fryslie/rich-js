@@ -93,6 +93,7 @@ import {
   type CardProgram,
   type Codes,
 } from "../example-card.js";
+import { exportedControls } from "../tunables.js";
 import type { Drawn } from "../example-fragments.js";
 import type { LiveProgram } from "./live-terminal.js";
 import { decodeProgram, encodeProgram } from "../playground-hash.js";
@@ -279,6 +280,8 @@ interface Outlet {
   readonly body: () => VNodeArrayChildren;
   /** What what it shows has failed with since it last started, said as a failure of an edit is; null while nothing has. */
   readonly failure: () => Failed | null;
+  /** Apply an exported value change to the existing program, if its code still matches. */
+  tune?(codes: Codes): boolean;
   /** Show the output of the card's program with `codes` in its files, while `current` says no newer edit has come. */
   show(codes: Codes, current: () => boolean): Promise<Outcome>;
 }
@@ -388,6 +391,8 @@ function liveOutlet(program: CardProgram, look: { readonly label: string; readon
     if (compiled.kind === "refused") throw new Error(compiled.report);
     return compiled;
   });
+  let compiledProgram = startProgram;
+  let compiledFields = exportedControls(start[0]!);
   const running = shallowRef<{ readonly codes: Codes; readonly program: () => Promise<LiveProgram> }>({ codes: start, program: startProgram });
   // [LAW:one-source-of-truth] The terminal hands what goes wrong to the card,
   // which says it in its one place for failures. Each failure is a turn: a
@@ -418,15 +423,29 @@ function liveOutlet(program: CardProgram, look: { readonly label: string; readon
     columns: () => terminal.columns,
     failure: () => failure.value,
     body: () => [h(LiveScreen, { program: running.value.program, terminal, contrast, failed: heardOf })],
+    tune(codes) {
+      if (!compiledFields || !sameCodes(codes.slice(1), running.value.codes.slice(1))) return false;
+      const next = exportedControls(codes[0]!);
+      if (!next || next.shape !== compiledFields.shape) return false;
+      const base = compiledProgram;
+      running.value = { codes, program: async () => ({ ...await base(), controls: next.values }) };
+      return true;
+    },
     async show(codes, current) {
       if (sameCodes(codes, start)) {
+        compiledFields = exportedControls(codes[0]!);
+        compiledProgram = startProgram;
         running.value = { codes, program: startProgram };
         return SHOWN;
       }
       const made = await programs();
       const compiled = made.playgroundProgram(programFiles(withCodes(program, codes)), made.library);
       if (compiled.kind === "refused") return failedAt(`SyntaxError: ${compiled.message}`, compiled.at, namesOf(program));
-      if (current()) running.value = { codes, program: () => Promise.resolve(compiled) };
+      if (current()) {
+        compiledFields = exportedControls(codes[0]!);
+        compiledProgram = () => Promise.resolve(compiled);
+        running.value = { codes, program: compiledProgram };
+      }
       return SHOWN;
     },
   };
@@ -606,6 +625,13 @@ function cardCore(opened: CardProgram, options: CardOptions, outlet: Outlet, edi
   /** The files' code changed to `codes`, or the reader asked to run it. */
   function changed(codes: Codes, when: "paused" | "now"): void {
     texts.value = codes;
+    if (outlet.tune?.(codes)) {
+      clearTimeout(pending);
+      const mine = ++turn;
+      failure.value = null;
+      edited(codes, () => mine === turn);
+      return;
+    }
     const mine = run(codes, when);
     edited(codes, () => mine === turn);
   }
@@ -984,9 +1010,10 @@ function openCardView(
       h("div", { class: "rich-example rich-example-card", ref: root }, [
         ...core.withFiles(h("div", { key: "editor", class: "rich-example-editor", ref: host, ...core.panel() })),
         core.failures(),
-        core.sliders(),
         core.editedLine(),
-        core.output(beside()),
+        options.sliders
+          ? h("div", { class: "rich-effect-controls", style: { "--preview-rows": program.terminal.rows } }, [core.output(beside()), core.sliders()])
+          : core.output(beside()),
       ]),
   };
 }

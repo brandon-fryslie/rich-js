@@ -233,49 +233,108 @@
   color: var(--vp-c-text-3);
 }
 
-/* A card's sliders (theme/CardSliders.ts), between its code and its output:
- * each value's name, its slider and a box to type it in, two to a row where
- * the card is wide enough. */
-.vp-doc .rich-sliders {
+/* Keep the animated strip in view while the controls below it are in use. */
+.rich-effect-controls > .rich-example-output {
+  position: sticky;
+  top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + 48px);
+  z-index: 3;
+  background: var(--vp-c-bg);
+}
+.rich-effect-controls .rich-live-screen {
+  min-height: calc(var(--preview-rows) * 1lh + 2em);
+}
+.rich-sliders {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 4px 24px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 10px;
   border-top: 1px solid var(--vp-c-divider);
 }
-
-.vp-doc .rich-sliders-control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px 72px;
-  gap: 8px;
-  align-items: center;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  line-height: 24px;
+.rich-field-group {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
-
-.vp-doc .rich-sliders-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.rich-field-group-name {
+  flex: 0 0 4.5rem;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--vp-c-text-2);
 }
-
-.vp-doc .rich-sliders-control select {
-  grid-column: span 2;
+.rich-field-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
 }
-
-.vp-doc .rich-sliders-control select,
-.vp-doc .rich-sliders-control input[type='number'] {
-  padding: 0 4px;
-  border: 1px solid var(--vp-c-divider);
+.rich-field {
+  --tone: #478cd3;
+  position: relative;
+  max-width: 100%;
+  min-width: min(9ch, 100%);
+  font: 600 11px/1.25 var(--vp-font-family-mono);
+}
+.rich-field:nth-child(5n+2) { --tone: #ac76cc; }
+.rich-field:nth-child(5n+3) { --tone: #429b87; }
+.rich-field:nth-child(5n+4) { --tone: #d69340; }
+.rich-field:nth-child(5n) { --tone: #cf7590; }
+.rich-field-bar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  min-height: 29px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--tone) 54%, var(--vp-c-divider));
+  border-radius: 5px;
+  background: linear-gradient(to right,
+    color-mix(in srgb, var(--tone) 48%, var(--vp-c-bg)) var(--fill),
+    color-mix(in srgb, var(--tone) 9%, var(--vp-c-bg)) var(--fill));
+}
+.rich-field-bar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.rich-field-bar span { grid-area: 1 / 1; pointer-events: none; }
+.rich-field-value { position: absolute; visibility: hidden; }
+.rich-field:focus-within .rich-field-bar {
+  outline: 2px solid var(--vp-c-text-1);
+  outline-offset: 1px;
+}
+.rich-field:focus-within .rich-field-name { visibility: hidden; }
+.rich-field:focus-within .rich-field-value { visibility: visible; }
+.rich-controls-description {
+  display: grid;
+  color: var(--vp-c-text-2);
+  background: var(--vp-c-bg-soft);
+  padding: 6px 10px;
   border-radius: 4px;
-  background: var(--vp-c-bg);
-  color: var(--vp-c-text-1);
+  font: 13px/1.45 var(--vp-font-family-base);
 }
-
-.vp-doc .rich-sliders-control input[type='range'] {
-  accent-color: var(--vp-c-brand-1);
+.rich-controls-description > div {
+  /* All descriptions measure the same row at the available width. */
+  grid-area: 1 / 1;
+  visibility: hidden;
+  overflow-wrap: anywhere;
+}
+.rich-controls-description > .selected { visibility: visible; }
+.rich-controls-description strong {
+  color: var(--vp-c-text-1);
+  font: 600 12px var(--vp-font-family-mono);
+  margin-inline-end: 0.5em;
+}
+@media (max-width: 600px) {
+  .rich-field-group { display: block; }
+  .rich-field-group-name { display: block; margin-bottom: 2px; }
+  .rich-field-bar { min-height: 32px; }
 }
 
 .vp-doc .rich-example-reset {

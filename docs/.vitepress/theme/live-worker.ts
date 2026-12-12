@@ -12,7 +12,7 @@
  * `"sideEffects": false` promises; a bundle of a bare import of it is empty.
  */
 import { startInTerminal } from "../simulated-process.js";
-import type { Version } from "../hot-runtime.js";
+import type { ControlValues, Version } from "../hot-runtime.js";
 import type { FromWorker, ToWorker } from "./sandbox.js";
 
 /**
@@ -65,12 +65,15 @@ export function serve(): void {
   // as on a terminal whose program is not reading yet.
   let deliver: (chunk: string | Uint8Array) => void = () => {};
   // An edit is sent only to a worker the page has sent its program to.
+  let controls: (values: ControlValues) => void;
   let edit = (_files: Version): void => {
     throw new Error("an edit reached a worker running no program");
   };
 
   scope.onmessage = ({ data }) => {
     switch (data.kind) {
+      case "controls":
+        return controls(data.values);
       case "input":
         return deliver(data.chunk);
       case "mark":
@@ -91,6 +94,8 @@ export function serve(): void {
             scope.close();
           },
         });
+        controls = (values) => hot.setControls(values);
+        if (data.controls) controls(data.controls);
         // A version that throws as it is replaced, or as it runs, crashes the program as its first version would.
         edit = (files) =>
           void Promise.resolve(files)
