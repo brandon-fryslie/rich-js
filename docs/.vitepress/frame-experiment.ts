@@ -10,18 +10,18 @@ import { BrowserTerminalHost } from "../../src/host/terminal-host.js";
 import { Live } from "../../src/renderables/live.js";
 
 export const END = 2;
-const AMBER = 0.63;
-const AMBER_HOLD = 0.45;
+const CAST_OFF = 0.63;
+const CROSSING_HOLD = 0.45;
 const PARK = 1.25;
 const EDIT = 0.6;
 const REQUEST = 1.55;
 const STALL = 0.4;
 const RESUME = 1.1;
 export const experiments = {
-  signal: { title: "Held signal", moments: [[AMBER, "Amber begins"], [AMBER + AMBER_HOLD, "Green begins"]], prompt: "A signal holds RED until 0.63 s, shows AMBER until 1.08 s, then holds GREEN. Look for empty space between samples." },
-  sweep: { title: "Continuous sweep", moments: [[PARK, "Scanner parks"], [REQUEST, "Manual refresh"]], prompt: "A scanner crosses twelve cells in 1.25 s and parks. Double the rate and compare the distance between samples before and after it arrives." },
-  edit: { title: "Silent edit", moments: [[EDIT, "Silent edit"], [REQUEST, "Update burst"]], prompt: "At 0.60 s, someone edits a label without telling the host. At 1.55 s, three update notifications arrive together. Which rows show the edit first?" },
-  busy: { title: "Busy host", moments: [[STALL, "Dispatch pauses"], [RESUME, "Dispatch resumes"]], prompt: "The same scanner runs while dispatch pauses from 0.40 to 1.10 s. Inspect the first frame after the gap and compare elapsed motion with the App tick count." },
+  signal: { title: "Ferry departure", moments: [[CAST_OFF, "Cast off"], [CAST_OFF + CROSSING_HOLD, "Dock at East Pier"]], prompt: "Watch the ferry leave West Pier at 0.63 s and dock at East Pier at 1.08 s. Each position holds until the next departure-board update." },
+  sweep: { title: "Harbor crossing", moments: [[PARK, "Ferry docks"], [REQUEST, "Manual refresh"]], prompt: "The ferry travels twelve columns in 1.25 s and docks. Double the rate and compare the distance between samples before and after it arrives." },
+  edit: { title: "Silent edit", moments: [[EDIT, "Silent edit"], [REQUEST, "Update burst"]], prompt: "At 0.60 s, dispatch changes the destination without telling the host. At 1.55 s, three update notifications arrive together. Which rows show the edit first?" },
+  busy: { title: "Busy host", moments: [[STALL, "Dispatch pauses"], [RESUME, "Dispatch resumes"]], prompt: "The same ferry crosses the harbor while dispatch pauses from 0.40 to 1.10 s. Inspect the first frame after the gap and compare elapsed motion with the App tick count." },
 } as const;
 export type Experiment = keyof typeof experiments;
 export type Transport = "deadline" | "display";
@@ -35,7 +35,7 @@ export const policies = {
   offscreen: { name: "drawView · offscreen", about: "The caller supplies the timestamp. This recorder samples at 0, 1 and 2 seconds, and can inspect each sample’s validity without starting a host." },
 } as const;
 export type Policy = keyof typeof policies;
-export interface Sample { time: number; text: string; source: string; ticks?: number; validUntil?: number }
+export interface Sample { time: number; text: string; screen: string; source: string; ticks?: number; validUntil?: number }
 export interface Track { policy: Policy; frames: Sample[] }
 type FiredBy = "deadline timer" | "display opportunity";
 
@@ -79,21 +79,34 @@ class ExperimentClock implements Clock {
 }
 
 const word = (s: string) => new RichText(s, { end: "" });
-const signal = Animation.sequence(Animation.constant("RED"), AMBER,
-  Animation.sequence(Animation.constant("AMBER"), AMBER_HOLD, Animation.constant("GREEN")));
+// The first line doubles as the compact summary in the policy table.
+function ferry(position: number, status: string): RichText {
+  const offset = " ".repeat(position);
+  return word([
+    status,
+    "WEST PIER            EAST PIER",
+    `   ${offset}  ┌─┐`,
+    `   ${offset}┌─┴─┴─┐`,
+    `   ${offset}╲_____╱`,
+    "══╡≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈╞══",
+  ].join("\n"));
+}
+const departure = Animation.sequence(Animation.constant(ferry(0, "Boarding")), CAST_OFF,
+  Animation.sequence(Animation.constant(ferry(7, "Underway")), CROSSING_HOLD, Animation.constant(ferry(15, "Docked"))));
 const sweep = Animation.sequence(Animation.continuous((t) => Math.floor(t / PARK * 12)), PARK, Animation.constant(12));
 
 async function runTrack(policy: Policy, experiment: Experiment, transport: Transport, fps: number): Promise<Track> {
   const clock = new ExperimentClock(transport);
   const frames: Sample[] = [];
-  let label = "Original label";
+  let label = "East Pier";
   let ticks = 0;
-  const scene = experiment === "signal" ? Animation.map(signal, word)
-    : experiment === "edit" ? () => word(label)
-    : Animation.map(sweep, (x) => word("·".repeat(x) + "◆" + "·".repeat(12 - x)));
+  const scene = experiment === "signal" ? departure
+    : experiment === "edit" ? () => ferry(0, `Next stop: ${label}`)
+    : Animation.map(sweep, (x) => ferry(x, x === 12 ? "Docked" : `Crossing ${x}/12`));
   const view: Renderable = { render(options) {
     const segments = [...render(typeof scene === "function" ? scene() : scene, options)];
-    frames.push({ time: clock.now(), source: clock.source, text: segments.map(s => s.text).join("").trim(),
+    const screen = segments.map(s => s.text).join("").trimEnd();
+    frames.push({ time: clock.now(), source: clock.source, screen, text: screen.split("\n", 1)[0]!,
       ticks: policy === "tick" ? ticks : undefined });
     return segments;
   } };
@@ -117,7 +130,7 @@ async function runTrack(policy: Policy, experiment: Experiment, transport: Trans
     stop = () => live.stop();
   } else {
     const subscription = () => ({ dispose() {} });
-    const host = new BrowserTerminalHost({ passWheel() {}, terminal: { rows: 4, cols: 30, write() {}, onData: subscription, onResize: subscription } });
+    const host = new BrowserTerminalHost({ passWheel() {}, terminal: { rows: 8, cols: 30, write() {}, onData: subscription, onResize: subscription } });
     const app = new App({ host, surface: "inline", clock, view, rate, autoRefresh: policy !== "manual",
       onTick: policy === "tick" ? () => { ticks++; } : undefined });
     done = app.run();
@@ -132,7 +145,7 @@ async function runTrack(policy: Policy, experiment: Experiment, transport: Trans
     }
     if (experiment === "edit") {
       clock.advance(EDIT);
-      label = "Revised label";
+      label = "North Quay";
     }
     if (policy === "offscreen") { clock.advance(1); snapshot(); }
     clock.advance(REQUEST);
@@ -153,12 +166,12 @@ export function record(experiment: Experiment, transport: Transport, fps: number
   return Promise.all((Object.keys(policies) as Policy[]).map(policy => runTrack(policy, experiment, transport, fps)));
 }
 
-/** Run the same held signal on this browser's two real delivery mechanisms. */
+/** Run the same ferry departure on this browser's two real delivery mechanisms. */
 export function observeDisplay(observed: (transport: Transport, time: number) => void): () => void {
   const display = systemClock();
   if (!display.requestFrame) throw new Error("This browser does not expose animation frame callbacks.");
   const origin = Timeline.play(display.now());
-  const scene = Animation.map(signal, word);
+  const scene = departure;
   const deadline: Clock = { now: display.now, at: display.at, every: display.every };
   const hosts: Live[] = [];
   const stop = () => { for (const host of hosts) host.stop(); };
@@ -167,7 +180,7 @@ export function observeDisplay(observed: (transport: Transport, time: number) =>
       const view: Renderable = { render(options) {
         const time = options.frame!.time;
         const output = [...render(scene, options)];
-        if (time >= AMBER) observed(transport, time);
+        if (time >= CAST_OFF) observed(transport, time);
         return output;
       } };
       const live = new Live(view, {

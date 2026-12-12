@@ -5,7 +5,7 @@ import { END, experiments, policies, record, observeDisplay, type Experiment, ty
 const experiment = ref<Experiment>("signal");
 const transport = ref<Transport>("deadline");
 const fps = ref(4);
-const cursor = ref(END);
+const cursor = ref(0);
 const selected = ref<Policy>("app");
 // [LAW:one-source-of-truth] A reading and its experiment travel together
 // while a newly selected run is still resolving.
@@ -17,16 +17,17 @@ let raf = 0;
 const format = (time: number) => time.toFixed(3) + " s";
 const visible = (track: Track) => track.frames.filter(frame => frame.time <= cursor.value + 1e-9);
 const selectedTrack = computed(() => tracks.value.find(t => t.policy === selected.value));
+const preview = computed(() => selectedTrack.value && visible(selectedTrack.value).at(-1));
 const times = computed(() => [...new Set(tracks.value.flatMap(track => track.frames.map(frame => frame.time)))].sort((a,b) => a-b));
 const comparison = computed(() => {
   const adaptive = tracks.value.find(t => t.policy === "app");
   const polling = tracks.value.find(t => t.policy === "poll");
   if (!adaptive || !polling) return "";
-  const firstRevised = (track: Track) => format(track.frames.find(f => f.text === "Revised label")!.time);
-  if (experiment.value === "edit") return `Polling first saw the silent edit at ${firstRevised(polling)}. Adaptive App first saw it at ${firstRevised(adaptive)}, after the notification burst.`;
+  const firstRevised = (track: Track) => format(track.frames.find(f => f.text === "Next stop: North Quay")!.time);
+  if (experiment.value === "edit") return `Polling first saw the destination change at ${firstRevised(polling)}. Adaptive App first saw it at ${firstRevised(adaptive)}, after the notification burst.`;
   if (experiment.value === "busy") {
     const resumed = tracks.value.find(t => t.policy === "tick")!.frames.find(f => f.time >= 1.1)!;
-    return `After the gap, the scanner samples elapsed time at ${format(resumed.time)}. The simulation has taken ${resumed.ticks} steps at that point. Missed ticks did not accumulate.`;
+    return `After the gap, the ferry samples elapsed time at ${format(resumed.time)}. The simulation has taken ${resumed.ticks} steps at that point. Missed ticks did not accumulate.`;
   }
   return `Across the full two seconds, adaptive App samples ${adaptive.frames.length} frames. Polling Live samples ${polling.frames.length}. Select a row to see which samples showed the same output.`;
 });
@@ -54,7 +55,7 @@ onMounted(() => watch([experiment, transport, fps], async ([scene, clock, rate],
   let current = true;
   cleanup(() => { current = false; });
   pause();
-  if (!previous || previous[0] !== scene) cursor.value = END;
+  if (!previous || previous[0] !== scene) cursor.value = 0;
   failure.value = "";
   try {
     const result = await record(scene, clock, rate);
@@ -100,6 +101,10 @@ onUnmounted(() => { pause(); stopObservation?.(); });
   <p class="prompt">{{ experiments[experiment].prompt }}</p>
   <p v-if="failure" role="alert">{{ failure }}</p>
   <template v-else-if="tracks.length">
+    <figure class="preview" aria-label="Terminal preview">
+      <figcaption><strong>{{ policies[selected].name }}</strong><span>{{ preview ? "Frame drawn at " + format(preview.time) : "Awaiting first frame" }}</span></figcaption>
+      <pre>{{ preview?.screen ?? "This policy has not drawn yet." }}</pre>
+    </figure>
     <div class="transport">
       <button type="button" @click="play">{{ playing ? "Pause" : cursor >= END ? "Replay" : "Play" }}</button>
       <button type="button" @click="next">{{ cursor >= END ? "To start" : "Next frame" }}</button>
@@ -140,7 +145,7 @@ onUnmounted(() => { pause(); stopObservation?.(); });
 </section>
 <section class="native" aria-labelledby="display-heading">
   <h2 id="display-heading">Try your own display</h2>
-  <p>Give two Live hosts the same 630 ms signal deadline. One uses a platform timer, the other requests a native animation frame. Each reports the timestamp of its first sample at or beyond the boundary. Background tabs and a busy main thread can delay either sample.</p>
+  <p>Give two Live hosts the same 630 ms departure deadline. One uses a platform timer, the other requests a native animation frame. Each reports the timestamp of its first sample at or beyond the boundary. Background tabs and a busy main thread can delay either sample.</p>
   <button @click="measure" :disabled="measuring">{{ measuring ? "Sampling…" : "Measure delivery" }}</button>
   <div class="readings" role="status">
     <span>Timer <strong>{{ measured.deadline === undefined ? "—" : format(measured.deadline) }}</strong></span>
@@ -151,6 +156,9 @@ onUnmounted(() => { pause(); stopObservation?.(); });
 </template>
 
 <style scoped>
+.preview { margin:0; padding:16px 20px; color:#eaf7ff; background:#102936 }
+.preview figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:13px; color:#b2d7df }
+.preview pre { margin:12px 0 0; min-height:9em; overflow-x:auto; font:600 clamp(14px,2vw,20px)/1.5 var(--vp-font-family-mono); color:#aef2dc }
 .native button { border-radius:6px; background:var(--vp-c-brand-3); padding:6px 14px; color:white; font-weight:600 }
 .native button:disabled { opacity:.65 }
 .readings { display:flex; flex-wrap:wrap; gap:12px 28px; margin:14px 0; font-family:var(--vp-font-family-mono); font-size:14px }
