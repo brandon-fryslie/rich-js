@@ -470,10 +470,10 @@ describe("a validity interval reaches the frame only through what is drawn or de
 describe("a template drawn in a frame is drawn as the frame says", () => {
   let drawnIn: TemplateFrame = { time: 0 };
   const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
-  const templated = (source: string): Renderable => ({
+  const templated = (source: string, scope: unknown = {}): Renderable => ({
     render: (options) => {
       drawnIn = templateFrame(options);
-      return renderTemplate(engine, source, {}, options);
+      return renderTemplate(engine, source, scope, options);
     },
   });
   /** What `source` draws at `time` in a frame: its text, when its cells say they change, and the validity interval the frame was told. */
@@ -482,6 +482,22 @@ describe("a template drawn in a frame is drawn as the frame says", () => {
     const segments = [...render(templated(source), { maxWidth: 20, reducedMotion, frame: { time, host: {} }, onValidity: (validity) => (told = intersection(told, validity)) })];
     return { text: segments.map((s) => s.text).join(""), validUntil: Segment.validUntil(segments), told };
   };
+
+  it("resumes the outer template's time and validity listener after a nested draw", () => {
+    const sample = '{{ loop 4 0 | printf "%.2f" }}';
+    const outerDeadlines: number[] = [];
+    const innerDeadlines: number[] = [];
+    const draw = (view: Renderable, time: number, deadlines: number[]) =>
+      [...render(view, { maxWidth: 30, frame: { time, host: {} }, onValidity: v => deadlines.push(v.validUntil) })]
+        .map(segment => segment.text).join("").trimEnd();
+    const inner = templated(sample);
+    const outer = templated(`${sample}|{{ call .inner }}|${sample}`, {
+      inner: () => draw(inner, 3, innerDeadlines),
+    });
+    expect({ text: draw(outer, 1, outerDeadlines), outerDeadlines, innerDeadlines }).toEqual({
+      text: "0.25|0.75|0.25", outerDeadlines: [1, 1], innerDeadlines: [3],
+    });
+  });
 
   it("draws at the frame's time, stamps the frame's cells and tells the frame", () => {
     expect(drawnAt(`{{ loop 2 0 | printf "%.2f" }}`, 0.5, false)).toEqual({ text: "0.25", validUntil: 0.5, told: { validFrom: 0.5, validUntil: 0.5 } });
