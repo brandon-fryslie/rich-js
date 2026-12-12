@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "master",
+      "ref": "refs/heads/master",
+      "sha": "9194087732e93f57b2dbd9c728aac81b42242379",
+      "timestamp": "2026-12-12T10:39:04.655Z",
+      "commits": [
+        {
+          "sha": "9194087732e93f57b2dbd9c728aac81b42242379",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T03:36:12-07:00",
+          "message": "Let terminal hosts own frame scheduling (#647)\n\n* fix: let terminal hosts own frame scheduling\n\n* docs: keep clock deadlines independent of render validity\n\n* Fix playback reconfiguration and status spinner sampling\n\n* Schedule animation from rendered frames on the host clock\n\n* Keep frame ownership across synchronous clocks and failed waits\n\n* Show recent rendering work and compare frame scheduling on GitHub Pages\n\n* Exercise docs cache invalidation without rebuilding identical worker fixtures\n\n* Show the selected host rendering a ferry crossing in the frame lab\n\n* Open the frame lab on a rich-js tween and animated material spinner\n\n* Demonstrate the built-in material spinner directly in the frame lab"
+        }
+      ]
+    },
+    {
       "version": "pr-648",
       "ref": "refs/pull/648/merge",
       "sha": "852c63029531fb8432a3d7acf55948a072d7d812",
@@ -34,113 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-11T20:32:43-07:00",
           "message": "Explain effects playground controls and graph rendered color changes\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-647",
-      "ref": "refs/pull/647/merge",
-      "sha": "75fe7159913f454e2fb3d6198bc22e59411b9640",
-      "timestamp": "2026-12-12T04:27:44.701Z",
-      "commits": [
-        {
-          "sha": "75fe7159913f454e2fb3d6198bc22e59411b9640",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-12T04:25:01Z",
-          "message": "Merge 291b4549fbfa5852bb705065d515b85f6833632c into b6d75c63deea134cf2a35f131b3da550d474ac5c\n"
-        },
-        {
-          "sha": "291b4549fbfa5852bb705065d515b85f6833632c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T21:24:56-07:00",
-          "message": "Demonstrate the built-in material spinner directly in the frame lab\n"
-        },
-        {
-          "sha": "796f558b390250932917560640cb080f49581a8b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:41:35-07:00",
-          "message": "Open the frame lab on a rich-js tween and animated material spinner\n"
-        },
-        {
-          "sha": "a34d0d88cf6a48435fdeb7b890eb84690837934d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:38:35-07:00",
-          "message": "Show the selected host rendering a ferry crossing in the frame lab\n"
-        },
-        {
-          "sha": "050eed888c024cb89c85ebd10ec8e81c4316a087",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T05:18:35-07:00",
-          "message": "Exercise docs cache invalidation without rebuilding identical worker fixtures\n"
-        },
-        {
-          "sha": "464e5def70304e80ab370edfe54d6b587cd93514",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T04:58:23-07:00",
-          "message": "Show recent rendering work and compare frame scheduling on GitHub Pages\n"
-        },
-        {
-          "sha": "2d33717c7c5c208482e694aca2fb5e0aaf4b5e2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T00:23:19-07:00",
-          "message": "Keep frame ownership across synchronous clocks and failed waits\n"
-        },
-        {
-          "sha": "9f5c831d6fd413c4ca4a8ed349ddb24f3a338f8b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T20:50:02-07:00",
-          "message": "Schedule animation from rendered frames on the host clock\n"
-        },
-        {
-          "sha": "67a6eded9a7496d00c6988b445cdb2a3927b97aa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T19:33:17-07:00",
-          "message": "Fix playback reconfiguration and status spinner sampling\n"
-        },
-        {
-          "sha": "5ba20e8f61068c5be24c46aac789549d4d75c1d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:13:12-07:00",
-          "message": "docs: keep clock deadlines independent of render validity\n"
-        },
-        {
-          "sha": "3b35724ecb170bc2046877d4389bdb384435bb0e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:10:51-07:00",
-          "message": "fix: let terminal hosts own frame scheduling\n"
-        }
-      ]
-    },
-    {
-      "version": "master",
-      "ref": "refs/heads/master",
-      "sha": "b6d75c63deea134cf2a35f131b3da550d474ac5c",
-      "timestamp": "2026-12-11T02:17:27.912Z",
-      "commits": [
-        {
-          "sha": "b6d75c63deea134cf2a35f131b3da550d474ac5c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T19:13:41-07:00",
-          "message": "CLAUDE.md: performance is a count of work, never a clock; load tests are banned (#607)"
-        },
-        {
-          "sha": "8969812e51fa3d7eaa01a39f2f61b3708841b742",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T19:13:01-07:00",
-          "message": "Check live docs entry points against the browser worker (#636)\n\n* Check live docs entry points against the browser worker (rich-unfiled-791c.ymnf)\n\n* Use the integration timeout for cold effects card setup"
         }
       ]
     }
