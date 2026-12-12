@@ -2,9 +2,9 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { END, experiments, policies, record, observeDisplay, type Experiment, type Policy, type Track, type Transport } from "../frame-experiment";
 
-const experiment = ref<Experiment>("signal");
+const experiment = ref<Experiment>("voyage");
 const transport = ref<Transport>("deadline");
-const fps = ref(4);
+const fps = ref(30);
 const cursor = ref(0);
 const selected = ref<Policy>("app");
 // [LAW:one-source-of-truth] A reading and its experiment travel together
@@ -96,7 +96,7 @@ onUnmounted(() => { pause(); stopObservation?.(); });
   <div class="settings">
     <label>Experiment<select v-model="experiment"><option v-for="(scene, id) in experiments" :key="id" :value="id">{{ scene.title }}</option></select></label>
     <label>Clock delivery<select v-model="transport"><option value="deadline">Terminal deadline</option><option value="display">60 Hz display</option></select></label>
-    <label>Host rate<select v-model.number="fps"><option :value="4">4 fps</option><option :value="8">8 fps</option></select></label>
+    <label>Host rate<select v-model.number="fps"><option :value="4">4 fps</option><option :value="8">8 fps</option><option :value="30">30 fps</option></select></label>
   </div>
   <p class="prompt">{{ experiments[experiment].prompt }}</p>
   <p v-if="failure" role="alert">{{ failure }}</p>

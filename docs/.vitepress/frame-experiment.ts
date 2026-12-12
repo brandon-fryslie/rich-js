@@ -3,6 +3,10 @@ import { frameRate, systemClock, type Clock } from "../../src/core/clock.js";
 import { Console } from "../../src/core/console.js";
 import { render, type Renderable } from "../../src/core/protocol.js";
 import { RichText } from "../../src/core/text.js";
+import { tween } from "../../src/core/tween.js";
+import { EASES } from "../../src/core/easing.js";
+import { Group } from "../../src/renderables/group.js";
+import { Spinner } from "../../src/renderables/spinner.js";
 import { Timeline } from "../../src/core/timeline.js";
 import { drawView } from "../../src/core/view.js";
 import { App } from "../../src/host/app.js";
@@ -18,6 +22,7 @@ const REQUEST = 1.55;
 const STALL = 0.4;
 const RESUME = 1.1;
 export const experiments = {
+  voyage: { title: "Ferry underway", moments: [[1, "Mid-crossing"], [END, "Arrival"]], prompt: "Play the crossing. The ferry accelerates away from West Pier and eases into East Pier while the depth sounder scans. Switch between 4 and 30 fps to compare the motion." },
   signal: { title: "Ferry departure", moments: [[CAST_OFF, "Cast off"], [CAST_OFF + CROSSING_HOLD, "Dock at East Pier"]], prompt: "Watch the ferry leave West Pier at 0.63 s and dock at East Pier at 1.08 s. Each position holds until the next departure-board update." },
   sweep: { title: "Harbor crossing", moments: [[PARK, "Ferry docks"], [REQUEST, "Manual refresh"]], prompt: "The ferry travels twelve columns in 1.25 s and docks. Double the rate and compare the distance between samples before and after it arrives." },
   edit: { title: "Silent edit", moments: [[EDIT, "Silent edit"], [REQUEST, "Update burst"]], prompt: "At 0.60 s, dispatch changes the destination without telling the host. At 1.55 s, three update notifications arrive together. Which rows show the edit first?" },
@@ -95,12 +100,21 @@ const departure = Animation.sequence(Animation.constant(ferry(0, "Boarding")), C
   Animation.sequence(Animation.constant(ferry(7, "Underway")), CROSSING_HOLD, Animation.constant(ferry(15, "Docked"))));
 const sweep = Animation.sequence(Animation.continuous((t) => Math.floor(t / PARK * 12)), PARK, Animation.constant(12));
 
+// Both animations are placed in the host's view, so each contributes its
+// own frame validity and is sampled on the same timeline as the preview.
+const voyage = new Group(
+  Animation.map(tween(0, 1, { seconds: 1.75, ease: EASES["ease-in-out"] }), progress =>
+    ferry(Math.round(15 * progress), progress === 1 ? "Docked" : `Crossing ${Math.round(progress * 100)}%`)),
+  word("\nDepth sounder\n"),
+  new Spinner("material"),
+);
+
 async function runTrack(policy: Policy, experiment: Experiment, transport: Transport, fps: number): Promise<Track> {
   const clock = new ExperimentClock(transport);
   const frames: Sample[] = [];
   let label = "East Pier";
   let ticks = 0;
-  const scene = experiment === "signal" ? departure
+  const scene = experiment === "voyage" ? voyage : experiment === "signal" ? departure
     : experiment === "edit" ? () => ferry(0, `Next stop: ${label}`)
     : Animation.map(sweep, (x) => ferry(x, x === 12 ? "Docked" : `Crossing ${x}/12`));
   const view: Renderable = { render(options) {

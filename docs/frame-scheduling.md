@@ -10,7 +10,7 @@ import FrameComparison from './.vitepress/theme/FrameComparison.vue'
 
 # Frame scheduling lab
 
-Press Play to watch a harbor ferry leave the pier. Select a rendering policy to see the exact terminal frame it last drew. Run one scene through seven rendering policies. Each row uses the library’s own renderer; a controlled clock makes the results repeatable. Replay the two-second recording, advance one frame at a time, or scrub to compare what each viewer would see.
+Press Play to watch a harbor ferry cross the water. A rich-js tween eases the boat between piers while a built-in material spinner sweeps the depth sounder. Select a rendering policy to see the exact terminal frame it last drew. Run one scene through seven rendering policies. Each row uses the library’s own renderer; a controlled clock makes the results repeatable. Replay the two-second recording, advance one frame at a time, or scrub to compare what each viewer would see.
 
 <FrameComparison />
 

@@ -4,6 +4,16 @@ import { record, type Policy, type Track } from "../../docs/.vitepress/frame-exp
 const samples = (tracks: Track[], policy: Policy) => tracks.find(track => track.policy === policy)!.frames;
 
 describe("the published frame scheduling experiment", () => {
+  it("shows motion from the ferry tween and the material spinner in the same sampled frames", async () => {
+    const tracks = await record("voyage", "deadline", 30);
+    const frames = samples(tracks, "app");
+    const unique = (values: string[]) => new Set(values).size;
+    expect(unique(frames.map(f => f.screen))).toBeGreaterThan(30);
+    expect(unique(frames.map(f => f.screen.split("\n")[4]!))).toBeGreaterThan(10);
+    expect(unique(frames.map(f => f.screen.split("Depth sounder\n")[1]!))).toBeGreaterThan(10);
+    expect(samples(tracks, "manual").length).toBeLessThan(frames.length);
+  });
+
   it("shows held content sleeping, polling sampling between changes and noninteractive output waiting for stop", async () => {
     const terminal = await record("signal", "deadline", 4);
     const adaptive = samples(terminal, "app");
