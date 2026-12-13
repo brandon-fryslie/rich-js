@@ -58,16 +58,9 @@ function relativeImports(name: string, source: string): string[] {
   );
 }
 
-/**
- * The program whose entry is `entry`, a file of `directory`, and every file
- * it reaches by a relative import, in the order it reaches them, in
- * `screen`'s terminal, refused unless the card runs it on `library`, the live
- * library's script. A relative import may not leave `examples/`, the directory
- * `directory` is in, since a demo reaches the library by its published names.
- * The entry is handed in, so it need not be a file on disk: an effect's card
- * opens on a program made from the library's own source (effect-cards.ts).
- */
-export function cardProgram(directory: string, entry: { readonly name: string; readonly code: string }, screen: Screen, library: LiveLibrary): CardProgram {
+// [LAW:one-source-of-truth] Publish the very same import graph as the editor,
+// so an agent can fetch a file without executing or unpacking the page.
+export function exampleSources(directory: string, entry: { readonly name: string; readonly code: string }): CardProgram["files"] {
   const files: CardFile[] = [];
   const at = (name: string): string => path.relative(REPO_ROOT, path.join(directory, name));
   const reach = (name: string, code: string): void => {
@@ -83,7 +76,21 @@ export function cardProgram(directory: string, entry: { readonly name: string; r
   };
   reach(entry.name, entry.code);
   const [first, ...rest] = files;
-  const program: CardProgram = { files: [first!, ...rest], ...screen };
+  return [first!, ...rest];
+}
+
+/**
+ * The program whose entry is `entry`, a file of `directory`, and every file
+ * it reaches by a relative import, in the order it reaches them, in
+ * `screen`'s terminal, refused unless the card runs it on `library`, the live
+ * library's script. A relative import may not leave `examples/`, the directory
+ * `directory` is in, since a demo reaches the library by its published names.
+ * The entry is handed in, so it need not be a file on disk: an effect's card
+ * opens on a program made from the library's own source (effect-cards.ts).
+ */
+export function cardProgram(directory: string, entry: { readonly name: string; readonly code: string }, screen: Screen, library: LiveLibrary): CardProgram {
+  const at = (name: string): string => path.relative(REPO_ROOT, path.join(directory, name));
+  const program: CardProgram = { files: exampleSources(directory, entry), ...screen };
   refuseUnrunnable(at, "its card runs it", program, library);
   return program;
 }
@@ -145,6 +152,7 @@ export async function demoCard(demo: string): Promise<DemoCard> {
     program,
     options,
     ...RUNNING,
+    caption: "running in your browser",
     tryIt: { playground: playgroundHref(`demos/${demo}.md`), program: await encodeProgram(program) },
   };
 }

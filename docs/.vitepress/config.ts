@@ -2,12 +2,13 @@ import { defineConfig } from 'vitepress'
 import { guideSidebar, pageSidebarRegions } from './sidebar.js'
 import { docsExamplesPlugin } from './example-runner.js'
 import { HTML_FRAGMENT_CSS } from '../../src/core/export-html.js'
-import { demoNames } from './demo-entry.js'
+import { workflows } from './workflows.js'
 
 // [LAW:one-source-of-truth] The Demos sidebar is `demoNames()`, the list the
 // demo routes and the Demos index read too.
-const demoSidebarItems = demoNames().map((name) => ({
-  text: name,
+const demos = workflows()
+const demoSidebarItems = demos.map(({ name, title }) => ({
+  text: title,
   link: `/demos/${name}`,
 }))
 
@@ -31,8 +32,13 @@ export default defineConfig({
   base: process.env['VITEPRESS_BASE'] ?? '/rich-js/',
 
   cleanUrls: true,
+  transformPageData(page) {
+    const demo = demos.find(item => item.name === page.params?.['demo'])
+    return demo ? { title: demo.title, description: demo.task } : {}
+  },
 
   head: [
+    ['link', { rel: 'icon', href: (process.env['VITEPRESS_BASE'] ?? '/rich-js/') + 'mark.svg' }],
     ['meta', { name: 'theme-color', content: '#7c3aed' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'rich-js' }],
@@ -43,10 +49,12 @@ export default defineConfig({
 
   themeConfig: {
     siteTitle: 'rich-js',
+    logo: '/mark.svg',
 
     nav: [
       { text: 'Guide', link: '/introduction', activeMatch: guideActiveMatch },
       { text: 'Demos', link: '/demos/', activeMatch: '^/demos' },
+      { text: 'For agents', link: '/agents' },
       { text: 'Protocol', link: '/protocol' },
       { text: 'Playground', link: '/playground' },
     ],

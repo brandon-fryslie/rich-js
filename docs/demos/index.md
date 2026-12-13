@@ -1,61 +1,50 @@
 ---
-title: Demos
+title: Live demos
+layout: page
+sidebar: false
 ---
 
 <script setup>
+import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
-// [LAW:one-source-of-truth] The demos are `demoNames()`
-// (docs/.vitepress/demo-entry.ts), the list the demo routes read too.
-import { data as demos } from '../.vitepress/demos.data.ts'
-
-const demoHref = (name) => withBase(`/demos/${name}`)
+import { data as demos } from '../.vitepress/demos.data'
+import ToolShelf from '../.vitepress/theme/ToolShelf.vue'
+import { pageSidebarRegions } from '../.vitepress/sidebar'
+const labels = new Map(pageSidebarRegions.flatMap(group => group.items.map(item => [item.link.slice(1), item.text])))
+const category = ref('All')
+const categories = ['All', ...new Set(demos.map(d => d.category))]
+const query = ref('')
+const matches = computed(() => demos.filter(d => {
+  const terms = [d.name, d.title, d.task, d.adapt, d.command, ...d.guides, ...d.guides.map(g => labels.get(g))].join(' ').toLowerCase()
+  return (category.value === 'All' || d.category === category.value) && query.value.toLowerCase().trim().split(/\s+/).every(word => terms.includes(word))
+}))
 </script>
 
-# Live Demos
-
-Each demo runs the rich-js library directly in your browser via [xterm.js](https://xtermjs.org/). No screenshots, no recordings: every page below is a real, interactive terminal.
-
-A demo is a Node program, and its page runs that same program. Its entry is `main.ts`, which builds its own terminal with `NodeTerminalHost` or prints through a `Console`; on the page it runs in a terminal the page gives it, the way the [live examples](/widgets) do, so nothing in it asks where it is running. That terminal is the size the demo's `card.json` gives, and the demo is drawn to fit it. While the terminal has focus, every key you type goes to the program, Tab and Escape included; press Escape, then Tab straight after it, to leave it. It imports the library by its published names, `@promptctl/rich-js` and its subpaths, and its own files by relative paths. Its page shows each file as a tab you can edit, and the program re-runs on the edit; "Open in playground" takes every file with it.
-
-To run these in your own terminal instead, see the [Demos section of the README](https://github.com/brandon-fryslie/rich-js#demos) — it gives the npm script for each demo and a line on what it shows.
-
-For a side-by-side experiment with recorded frame times, open the [frame scheduling lab](/frame-scheduling).
-
-<div class="rich-demo-grid">
-  <a
-    v-for="demo in demos"
-    :key="demo"
-    :href="demoHref(demo)"
-    class="rich-demo-card"
-  >
-    <code>{{ demo }}</code>
-  </a>
+<div class="workbench gallery">
+  <p class="eyebrow">Live demos</p>
+  <h1>What do you want to build?</h1>
+  <p class="lede">Try a real terminal program in your browser. Change its TypeScript, then run it on your machine.</p>
+  <ToolShelf />
+  <div class="directory-header">
+    <h2>Browse demos</h2>
+    <input v-model="query" type="search" aria-label="Search demos" placeholder="Search tasks or APIs…" />
+  </div>
+  <div class="categories" role="group" aria-label="Demo categories">
+    <button v-for="c in categories" :key="c" type="button" :aria-pressed="category === c" @click="category = c">{{ c }}</button>
+    <span role="status">{{ matches.length }} of {{ demos.length }}</span>
+  </div>
+  <div class="directory">
+    <a v-for="demo in matches" :key="demo.name" :href="withBase('/demos/' + demo.name)">
+      <div><small>{{ demo.category }}</small><h3>{{ demo.title }}</h3></div>
+      <p>{{ demo.task }}</p>
+      <div class="topics"><span v-for="g in demo.guides.slice(0, 3)" :key="g">{{ labels.get(g) }}</span></div>
+      <b aria-hidden="true">→</b>
+    </a>
+    <button v-if="!matches.length" @click="category = 'All'; query = ''">No matching demos. Clear filters →</button>
+  </div>
+  <nav class="home-reference" aria-label="More ways to explore">
+    <a :href="withBase('/effects-playground')">Layer color effects →</a>
+    <a :href="withBase('/frame-scheduling')">Compare frame scheduling →</a>
+    <a :href="withBase('/agents')">Source for agents →</a>
+  </nav>
 </div>
-
-<style scoped>
-.rich-demo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  margin: 24px 0;
-}
-.rich-demo-card {
-  display: block;
-  padding: 16px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
-  text-decoration: none;
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-1);
-  transition: border-color 0.15s, background 0.15s;
-}
-.rich-demo-card:hover {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-bg-mute);
-}
-.rich-demo-card code {
-  background: transparent;
-  padding: 0;
-  font-size: 14px;
-}
-</style>

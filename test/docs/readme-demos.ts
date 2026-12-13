@@ -15,23 +15,17 @@
  * answers it.
  */
 
+import { demoCommands } from "../../scripts/demo-commands.js";
+
 /** One demo as a user runs it, written `script → demo`. */
 export type DemoRun = `${string} → ${string}`;
-
-/** The node entry a demo script runs, compiled into `dist-demo/`, with or without arguments after it: `main.js` for a demo that also runs in a card (docs/.vitepress/demo-card.ts), `node.js` for one whose Node run takes what a page cannot give it, `index.js` for one that does not run in a card yet. */
-const DEMO_ENTRY = /\bnode dist-demo\/examples\/([^/\s]+)\/(?:index|main|node)\.js\b/;
 
 /** A table row's first two cells: `` | `npm run <script>` | <demo> | ``. */
 const TABLE_ROW = /^\| `npm run ([^`]+)` \| ([^|]+?) \|/;
 
 /** Every script in `package.json#scripts` that runs a demo's node entry, sorted. */
 export function scriptedDemos(scripts: Readonly<Record<string, string>>): DemoRun[] {
-  return Object.entries(scripts)
-    .flatMap(([script, command]): DemoRun[] => {
-      const match = DEMO_ENTRY.exec(command);
-      return match === null ? [] : [`${script} → ${match[1]!}`];
-    })
-    .sort();
+  return demoCommands(scripts).map<DemoRun>(({ script, name }) => `${script} → ${name}`).sort();
 }
 
 /**

@@ -61,6 +61,7 @@
     "THIRD-PARTY-NOTICES"
   ],
   "scripts": {
+    "inspect-requests": "node scripts/build-demos.ts && node dist-demo/examples/request-inspector/node.js",
     "prepublishOnly": "node scripts/verify-release-tag.mjs && node scripts/verify-entry-points.mjs",
     "build": "npm run clean && tsc",
     "test": "vitest run",
@@ -69,9 +70,9 @@
     "prelint": "node scripts/stage-repo-files.ts",
     "lint": "tsc --noEmit && tsc -p tsconfig.scripts.json && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist",
-    "predocs:dev": "node scripts/stage-repo-files.ts",
+    "predocs:dev": "node scripts/stage-docs.ts",
     "docs:dev": "vitepress dev docs",
-    "predocs:build": "node scripts/stage-repo-files.ts",
+    "predocs:build": "node scripts/stage-docs.ts",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "demo": "node scripts/build-demos.ts && node dist-demo/examples/rich-explore/node.js",

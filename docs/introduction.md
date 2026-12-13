@@ -1,27 +1,24 @@
-# Introduction
+# Start with one command
 
-**rich-js** is a library for rich text and beautiful formatting in the terminal. It gives you color, styles, tables, progress bars, markdown rendering, and syntax highlighting out of the box — making CLI output visually appealing and debugging faster via pretty-printing and automatic highlighting. It also includes OKLCH-based [theme adjustment](/adjust) and an [accessibility-aware contrast toolkit](/contrast) for working with color at runtime.
+Use rich-js for as little as one line of output. Keep your existing command parser, data model and exit codes. Add a persistent view when the reader needs to watch a job or explore the result.
 
-## Compatibility
-
-rich-js runs on **Linux**, **macOS**, and **Windows**. It requires **Node.js ≥ 20**.
-
-Color support varies by terminal:
-
-| Terminal | Color support |
-|---|---|
-| Modern Linux/macOS terminals | Truecolor (16.7 million) |
-| Windows Terminal | Truecolor |
-| Legacy Windows console | 8 colors |
-| `TERM=dumb` / piped output | None |
-
-rich-js detects your terminal's capabilities automatically and downsamples colors as needed. You never need to think about it.
+| I want to… | Start here |
+| --- | --- |
+| Add color or replace a formatter | [Print a first result](#quick-start) · [Coming from Chalk or ora](./coming-from-chalk) |
+| Investigate a slow API | [Build a request inspector](./request-logs) · [Try it live](./demos/request-inspector) |
+| Navigate a repository | [Use the file explorer](./demos/rich-explore) · [Lay out panes](./layout) |
+| Show progress while a job runs | [Progress](./progress) · [Live](./live) · [Watch a build runner](./demos/rich-dash) |
+| Give a coding agent a working example | [Agent guide and source index](./agents) |
 
 ## Installation
+
+Use **Node.js ≥ 20**. Save examples as ES modules, for example in a file named `report.mjs`.
 
 ```sh
 npm install @promptctl/rich-js
 ```
+
+::: details CommonJS and TypeScript troubleshooting
 
 rich-js is published as ES modules, and both kinds of project load every entry point:
 
@@ -36,6 +33,7 @@ TypeScript in a CommonJS project type-checks every entry point under `"module": 
 - **`node16` or `node18`**, under which TypeScript will not import an ES module from a CommonJS file at all (TS1479, or TS1471 for `import = require`): switch to one of the three settings above, or make the file an ES module.
 
 Before TypeScript 6, `"commonjs"` resolves with `node10`, which does not read `exports` and so finds the main entry point but reports TS2307 for each subpath; there, use `"nodenext"`, which needs TypeScript 5.8 or later.
+:::
 
 ## Quick start
 
@@ -69,3 +67,18 @@ The examples in these docs assume that `console` is `new Console()` and that the
 ## What comes next
 
 Continue with [Console](./console) to learn the complete output API, or jump to [Styles](./style) to learn how colors and text attributes work.
+
+## Compatibility
+
+Your shell and terminal emulator determine which controls and colors you can display.
+
+Color support varies by terminal:
+
+| Terminal | Color support |
+|---|---|
+| Modern Linux/macOS terminals | Truecolor (16.7 million) |
+| Windows Terminal | Truecolor |
+| Legacy Windows console | 8 colors |
+| `TERM=dumb` / piped output | None |
+
+rich-js detects your terminal's capabilities automatically and downsamples colors as needed. You never need to think about it.

@@ -90,6 +90,7 @@ npm run demo
 
 | Script | Demo | What it shows |
 |---|---|---|
+| `npm run inspect-requests` | request-inspector | Find slow routes and server errors in a JSONL log. [Try the inspector](https://brandon-fryslie.github.io/rich-js/master/demos/request-inspector) or pass `-- requests.jsonl` locally. |
 | `npm run demo` | rich-explore | A file browser: a directory tree beside a Markdown, source-code, or JSON preview. `npm run demo -- <path>` browses somewhere other than the current directory. |
 | `npm run sessions` | claude-sessions | A reader for the Claude Code session logs under `~/.claude/projects/`, with search across files. |
 | `npm run dash` | rich-dash | A live dashboard: system stats, a running job, and this README rendered as Markdown. |

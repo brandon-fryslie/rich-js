@@ -264,7 +264,7 @@ for (const [name, edit, said] of [
   // At the top: the entry's last line waits on an app that never ends.
   ["claude-sessions", 'throw new Error("lost in space");\n', "lost in space"],
 ] as const) {
-  test(`a failure is in view while the code is, not under the output: ${name}`, async ({ page }) => {
+  test(`a failure is in view while the code is, beside the editor: ${name}`, async ({ page }) => {
     // Shorter than the code, so only a failure held at the window's bottom is in view with it.
     await page.setViewportSize({ width: 1100, height: 300 });
     await openDemo(page, name);
@@ -273,14 +273,13 @@ for (const [name, edit, said] of [
     await page.keyboard.press("ControlOrMeta+Home");
     await page.keyboard.insertText(edit);
     const failure = card(page).locator(".rich-example-failure", { hasText: said });
-    // The terminal is out of sight below; the card is on screen, so the edit runs and its failure is said here.
+    // Read the first line with the terminal scrolled off the top of the screen.
+    await editor(page).evaluate((element) => element.scrollIntoView({ block: "start" }));
     await expect(failure).toHaveCount(1, LOADED);
     await expect(card(page).locator(".rich-live")).not.toBeInViewport();
-    // The reader is still where they typed: the top of the code in view, and the failure with it.
-    await editor(page).evaluate((element) => element.scrollIntoView({ block: "start" }));
     await expect(failure).toBeInViewport();
     const [at, output] = await Promise.all([failure.boundingBox(), card(page).locator(".rich-example-output").boundingBox()]);
-    expect(at!.y).toBeLessThan(output!.y);
+    expect(at!.y).toBeGreaterThanOrEqual(output!.y + output!.height - 1);
   });
 }
 
@@ -384,8 +383,11 @@ test("the animation playground's card: its kinds are files, its editor scrolls, 
 
   /** The page point at the middle of the terminal's cell `col`, `row`. */
   const point = async (col: number, row: number) => {
-    const box = (await card(page).locator(".rich-live .xterm-rows").boundingBox())!;
     const rows = await cardRows(page);
+    const terminal = card(page).locator(".rich-live .xterm-rows");
+    // The terminal can be taller than the area below the fixed navigation.
+    await terminal.locator(":scope > div").nth(row).evaluate(el => el.scrollIntoView({ block: "center" }));
+    const box = (await terminal.boundingBox())!;
     const cell = { width: box.width / 120, height: box.height / rows.length };
     return { x: box.x + (col + 0.5) * cell.width, y: box.y + (row + 0.5) * cell.height };
   };

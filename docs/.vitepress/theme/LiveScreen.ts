@@ -7,7 +7,7 @@
  * This is where the site decides when such a program runs. It runs while its
  * card is on screen, from the start each time it scrolls into view, and
  * stops when it scrolls away. The card, not the terminal: a reader editing
- * code above a terminal scrolled out of sight still has their edit run, and
+ * code with a terminal scrolled out of sight still has their edit run, and
  * hears at the code how it failed. A reader who asked their system for reduced
  * motion gets one still frame instead, and a button to run it live. It wears
  * the theme of the site's color mode, as static output does.
@@ -56,6 +56,7 @@ export default defineComponent({
     program: { type: Function as PropType<() => Promise<LiveProgram>>, required: true },
     terminal: { type: Object as PropType<TerminalSize>, required: true },
     contrast: { type: String as PropType<Contrast>, required: true },
+    shortcuts: Object as PropType<Record<string, string>>,
     failed: { type: Function as PropType<(failure: LiveFailure | null) => void>, required: true },
   },
   setup(props) {
@@ -172,6 +173,13 @@ export default defineComponent({
           onFocusout: () => (focused.value = false),
         }),
         h("div", { class: "rich-live-bar" }, [
+          // [LAW:single-enforcer] Touch controls type into the same terminal as a keyboard.
+          ...Object.entries(props.shortcuts ?? {}).map(([label, key]) =>
+            h("button", {
+              type: "button", class: "rich-live-button",
+              disabled: state.value.kind !== "running",
+              onClick: () => void ready?.then(({ live }) => live.type(key)),
+            }, label)),
           ...(focused.value ? [h("span", { class: "rich-live-hint" }, LEAVE_HINT)] : []),
           h("button", { type: "button", class: "rich-live-button", onClick: () => start("live", "run") }, BUTTON[state.value.kind]),
         ]),
