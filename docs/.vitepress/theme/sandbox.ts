@@ -20,7 +20,7 @@
  * what a program prints.
  */
 import type { TerminalSize } from "../terminal-size.js";
-import type { Version } from "../hot-runtime.js";
+import type { ControlValues, Version } from "../hot-runtime.js";
 
 /** The terminal a program sees: everything about it but where its bytes go. */
 export interface TerminalSpec extends TerminalSize {
@@ -30,7 +30,8 @@ export interface TerminalSpec extends TerminalSize {
 
 /** What the page sends the worker running a program. */
 export type ToWorker =
-  | { readonly kind: "run"; readonly script: string; readonly terminal: TerminalSpec }
+  | { readonly kind: "run"; readonly script: string; readonly terminal: TerminalSpec; readonly controls?: ControlValues }
+  | { readonly kind: "controls"; readonly values: ControlValues }
   | { readonly kind: "input"; readonly chunk: string | Uint8Array }
   /** A new version of the running program's files, to run in its place if it accepts them (hot-runtime.ts). */
   | { readonly kind: "edit"; readonly files: Version }

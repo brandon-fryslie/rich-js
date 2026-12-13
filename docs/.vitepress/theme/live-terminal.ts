@@ -23,7 +23,7 @@ import "./xterm-measure.css";
 import type { Contrast } from "../example-card.js";
 import { BrowserTerminalHost, type XtermDisposable, type XtermTerminal } from "../../../src/host/index.js";
 import type { TerminalTheme } from "../../../src/index.js";
-import type { Version } from "../hot-runtime.js";
+import type { ControlValues, Version } from "../hot-runtime.js";
 import { sandbox, type Sandbox, type TerminalSpec, type ToWorker } from "./sandbox.js";
 
 /**
@@ -35,6 +35,7 @@ import { sandbox, type Sandbox, type TerminalSpec, type ToWorker } from "./sandb
 export interface LiveProgram {
   readonly script: string;
   readonly files: Version | null;
+  readonly controls?: ControlValues;
 }
 
 /**
@@ -204,6 +205,7 @@ function openMeasuringInPage(screen: Xterm, parent: HTMLElement): void {
 }
 
 export class LiveTerminal {
+  private files: Version | null = null;
   private sandbox: Sandbox | null = null;
   private deadline: ReturnType<typeof setTimeout> | undefined;
   private state: LiveState = { kind: "idle" };
@@ -295,7 +297,7 @@ export class LiveTerminal {
   }
 
   /** Run `script` from a clear screen, ending whatever ran before. */
-  run(script: string, mode: RunMode): void {
+  run(script: string, mode: RunMode, controls?: ControlValues): void {
     this.stop();
     this.screen.reset();
     // A still frame is drawn in one write when it freezes: until then the bytes
@@ -346,8 +348,14 @@ export class LiveTerminal {
       }
     });
     this.sandbox = run;
-    this.post({ kind: "run", script, terminal: this.options.terminal });
+    this.post({ kind: "run", script, terminal: this.options.terminal, ...(controls && { controls }) });
     this.setState({ kind: "running" });
+  }
+
+  /** Start with the compiled defaults, then apply the current exported values. */
+  startProgram(program: LiveProgram, mode: RunMode): void {
+    this.run(program.script, mode, program.controls);
+    this.files = program.files;
   }
 
   /**
@@ -355,10 +363,13 @@ export class LiveTerminal {
    * screen and the state it carries kept; otherwise, with none running, and
    * for a program with no files, from a clear screen, as `run` does.
    */
-  edit({ script, files }: LiveProgram, mode: RunMode): void {
-    if (this.sandbox === null || files === null) return this.run(script, mode);
-    this.declined = () => this.run(script, mode);
-    this.post({ kind: "edit", files });
+  edit(program: LiveProgram, mode: RunMode): void {
+    const { files, controls } = program;
+    if (this.sandbox === null || files === null) return this.startProgram(program, mode);
+    this.declined = () => this.startProgram(program, mode);
+    if (files !== this.files || !controls) this.post({ kind: "edit", files });
+    this.files = files;
+    if (controls) this.post({ kind: "controls", values: controls });
   }
 
   /** Type `chunk` at the running program, as a key typed at the terminal is; with none running, it goes nowhere. */

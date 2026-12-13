@@ -38,8 +38,42 @@ function closing(source: string, open: number): number {
   return source.length;
 }
 
+/** The flat, exported table of editable defaults in an effect program. */
+export function exportedControls(source: string) {
+  const header = /^[ \t]*export\s+const\s+CONTROLS\s*=\s*\{\s*/m.exec(source);
+  if (!header) return null;
+  const fields: Tunable[] = [];
+  const values: Record<string, string | number> = Object.create(null);
+  const key = String.raw`(?:"(?<quoted>[\w.#]+)"|'(?<single>[\w.#]+)'|(?<bare>[A-Za-z_]\w*))`;
+  const literal = String.raw`(?:(?<number>${NUMBER})|(?<quote>["'])(?<ease>[\w-]+)\k<quote>)`;
+  const property = new RegExp(String.raw`${key}\s*:\s*${literal}\s*(?:,\s*|(?=\}))`, "dy");
+  property.lastIndex = header.index + header[0].length;
+  const fragments: string[] = [];
+  let previous = 0;
+  while (source[property.lastIndex] !== "}") {
+    const m = property.exec(source);
+    if (!m) return null;
+    const { quoted, single, bare, number, ease } = m.groups!;
+    const name = (quoted ?? single ?? bare)!;
+    if (Object.hasOwn(values, name)) return null;
+    const [from, to] = m.indices!.groups![number === undefined ? "ease" : "number"]!;
+    const field: Tunable = number === undefined
+      ? { kind: "ease", name, from, to, value: ease! }
+      : { kind: "number", name, from, to, value: Number(number) };
+    fields.push(field);
+    values[name] = field.value;
+    fragments.push(source.slice(previous, from));
+    previous = to;
+  }
+  // Equality means every character outside a bound literal is unchanged.
+  const shape = JSON.stringify([...fragments, source.slice(previous)]);
+  return { fields, values, shape };
+}
+
 /** Every tunable in `source`, in the order it stands there. */
 export function tunables(source: string): Tunable[] {
+  const table = exportedControls(source);
+  if (table) return table.fields;
   const found: Tunable[] = [];
   for (const m of source.matchAll(SCALAR)) {
     const [from, to] = m.indices!.groups!["value"]!;
