@@ -1,0 +1,14 @@
+# Navigate a long list
+Keep a selection visible while the reader scrolls through more items than fit on screen.
+Move down past the last visible row, then scroll back with the wheel.
+Keep the Viewport in main.ts across renders. Replace the generated list with results from your own query.
+In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run viewport.
+Browser entry: main.ts. Local entry: main.ts.
+
+## Related guides
+https://brandon-fryslie.github.io/rich-js/pr-650/code/viewport.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-650/code/widgets.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-650/code/group.md.txt
+
+## Files relative to the example directory
+- [main.ts](https://brandon-fryslie.github.io/rich-js/pr-650/code/examples/rich-viewport/main.ts.txt)
