@@ -13,3 +13,7 @@ test-results/
 # Generated from the files they stage by scripts/repo-staging.ts.
 examples/rich-explore/staging/rich-js.ts
 examples/rich-dash/staging/readme.ts
+
+# Downloads and text guides staged by scripts/stage-docs.ts
+docs/public/llms.txt
+docs/public/code/

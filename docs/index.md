@@ -2,34 +2,44 @@
 layout: home
 markdownStyles: false
 hero:
-  name: rich-js
-  text: A terminal UI, drawn in TypeScript.
-  tagline: Compose Rich-style text, tables and widgets into a live interface. Run it in a terminal or try it here in your browser.
+  text: Build terminal tools in TypeScript.
+  tagline: Turn a script into a report, a live dashboard or an interactive app. Start with one print call.
   actions:
     - theme: brand
-      text: Get started
+      text: Get started →
       link: /introduction
     - theme: alt
-      text: Open the frame lab
-      link: /frame-scheduling
+      text: Explore demos
+      link: /demos/
 ---
 
 <script setup>
 import { withBase } from 'vitepress'
+import ToolShelf from './.vitepress/theme/ToolShelf.vue'
 import { data as traces } from './index.data.ts'
 </script>
 
 <section class="home-work" aria-labelledby="home-work-title">
-  <h2 id="home-work-title">Inside the renderer</h2>
+  <div class="section-intro">
+    <div><p class="eyebrow">Ready to run</p><h2 id="home-work-title">Take a tool into your project</h2></div>
+    <a class="home-link" :href="withBase('/demos/')">All demos →</a>
+  </div>
+  <ToolShelf />
+  <div class="learn-row">
+    <a :href="withBase('/request-logs')"><small>Walkthrough</small><h3>From log file to interactive CLI →</h3><p>Build a report, reuse it in a keyboard-driven app and keep plain output for CI.</p></a>
+    <a :href="withBase('/agents')"><small>For coding agents</small><h3>Give your agent working code →</h3><p>Fetch the task, imports and exact source files as text. No browser needed.</p></a>
+  </div>
+  <p class="eyebrow">Inside the renderer</p>
+  <h2>When does the terminal need a new frame?</h2>
   <a class="frame-feature" :href="withBase('/frame-scheduling')">
     <div>
       <h3>Frame scheduling lab</h3>
-      <p>One signal, seven ways to draw it. Scrub through the frames to see when a host sleeps, polls, or waits for the display.</p>
+      <p>One signal over two seconds on a test clock. Count each draw, then change the rate or simulate a busy host.</p>
       <span class="home-link">Compare the frames →</span>
     </div>
     <div class="trace-preview" aria-label="Frame samples during the two-second held signal experiment">
       <div v-for="trace in traces" :key="trace.name" class="mini-row">
-        <span>{{ trace.name }}</span>
+        <span>{{ trace.name }} <b>{{ trace.samples.length }}</b></span>
         <div class="mini-track" :aria-label="trace.samples.length + ' frames'"><i v-for="(x,i) in trace.samples" :key="i" :style="{left: x*100+'%'}"/></div>
       </div>
       <div class="mini-time"><span>0 s</span><span>1 s</span><span>2 s</span></div>

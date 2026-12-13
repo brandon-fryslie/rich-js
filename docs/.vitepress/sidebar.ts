@@ -41,6 +41,7 @@ export const guideSidebar: SidebarGroup[] = [
     text: 'Getting Started',
     items: [
       { text: 'Introduction', link: '/introduction' },
+      { text: 'Build a request inspector', link: '/request-logs' },
       { text: 'Coming from chalk, boxen, cli-table3, ora', link: '/coming-from-chalk' },
       { text: 'Console', link: '/console' },
       { text: 'Styles', link: '/style' },
@@ -141,6 +142,7 @@ export const playgroundSidebar: SidebarGroup[] = [
 /** Every page-backed sidebar region, in the order the sidebar shows them. */
 export const pageSidebarRegions: readonly SidebarGroup[] = [
   ...guideSidebar,
+  { text: 'For agents', items: [{ text: 'For coding agents', link: '/agents' }] },
   ...advancedSidebar,
   ...playgroundSidebar,
 ]

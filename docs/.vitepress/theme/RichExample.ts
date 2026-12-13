@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * A program as one editable card: its code, and under it what the code does.
+ * A program as one editable card: its code and what the code does.
  * Three places show one, with one core between them (`cardCore`):
  *
  * - a docs example (`RichExample`). The build hands it the block
@@ -12,7 +12,7 @@
  *   locked and folded around it (setup-regions.ts). "Try it" opens the code
  *   the card holds in the playground.
  * - a demo's page (`RichDemo`): the demo's files (demo-card.ts) in an editor
- *   from the start, a tab for each, over the program running in a live
+ *   from the start, a tab for each, below the program running in a live
  *   terminal. "Open in playground" opens every file the card holds there.
  * - the playground (`RichPlayground`): the card at the page's full width,
  *   opened on the program in the URL's hash (playground-hash.ts), its setup
@@ -376,7 +376,7 @@ function staticOutlet(card: Extract<CardData, { readonly run: "build" }>, root: 
  * parses is a new version of it, which the terminal runs (`LiveScreen`); one
  * that does not leaves the terminal running the last that did.
  */
-function liveOutlet(program: CardProgram, look: { readonly label: string; readonly caption: string }): Outlet {
+function liveOutlet(program: CardProgram, look: { readonly label: string; readonly caption: string }, shortcuts?: Record<string, string>): Outlet {
   const { terminal, contrast } = program;
   const start = codesOf(program);
   // Made once and kept: each scroll into view and each Restart asks for it.
@@ -417,7 +417,7 @@ function liveOutlet(program: CardProgram, look: { readonly label: string; readon
     caption: () => look.caption,
     columns: () => terminal.columns,
     failure: () => failure.value,
-    body: () => [h(LiveScreen, { program: running.value.program, terminal, contrast, failed: heardOf })],
+    body: () => [h(LiveScreen, { program: running.value.program, terminal, contrast, shortcuts, failed: heardOf })],
     async show(codes, current) {
       if (sameCodes(codes, start)) {
         running.value = { codes, program: startProgram };
@@ -973,6 +973,7 @@ function openCardView(
   outlet: (root: Ref<HTMLElement | null>) => Outlet,
   edited: (codes: Codes, current: () => boolean) => void,
   beside: () => VNode[],
+  sourceAnchor?: string,
 ) {
   const root = ref<HTMLElement | null>(null);
   const host = ref<HTMLElement | null>(null);
@@ -980,31 +981,38 @@ function openCardView(
   onMounted(() => void core.openEditor(() => host.value!, PROGRAM_SEAT));
   return {
     core,
-    render: () =>
-      h("div", { class: "rich-example rich-example-card", ref: root }, [
+    render: () => {
+      // The demo's link targets the whole source area. Each file tab keeps
+      // its own relationship with the editor panel inside that area.
+      const code = [
         ...core.withFiles(h("div", { key: "editor", class: "rich-example-editor", ref: host, ...core.panel() })),
         core.failures(),
         core.sliders(),
         core.editedLine(),
-        core.output(beside()),
-      ]),
+      ];
+      const output = core.output(beside());
+      return h("div", { class: "rich-example rich-example-card", ref: root },
+        sourceAnchor ? [output, h("div", { id: sourceAnchor }, code)] : [...code, output]);
+    },
   };
 }
 
 /**
  * A demo's page's card (demo-card.ts): its files in the editor from the
- * start, a tab for each, over the program running in a live terminal.
+ * start, a tab for each, below the program running in a live terminal.
  */
 export const RichDemo = defineComponent({
   name: "RichDemo",
   props: {
+    sourceAnchor: String,
+    shortcuts: Object as PropType<Record<string, string>>,
     card: { type: Object as PropType<LiveCard>, required: true },
   },
   setup(props) {
     const { card } = props;
     const tryIt = tryItLink(card.program, card.tryIt, "Open in playground");
-    const live = () => liveOutlet(card.program, card);
-    return openCardView(card.program, card.options, live, (codes, current) => void tryIt.link(codes, current), () => [tryIt.view()]).render;
+    const live = () => liveOutlet(card.program, card, props.shortcuts);
+    return openCardView(card.program, card.options, live, (codes, current) => void tryIt.link(codes, current), () => [tryIt.view()], props.sourceAnchor).render;
   },
 });
 

@@ -34,6 +34,8 @@ Individual demos each have their own script (`npm run demo`, `sessions`, `dash`,
 
 ### docs/ is the description of this library
 
+Follow the [documentation and demos principle](AGENTS.md#documentation-and-demos) when choosing examples and featured workflows.
+
 `docs/` is a published VitePress site and the single place the library's surface is described in prose. There is no separate specification directory; there is no roadmap document. If you need to know what a subsystem does, read its page in `docs/`, then read the source — the source carries the design rationale in module-header comments and is the authority when the two disagree.
 
 When you add a page, add it to `guideSidebar` in `docs/.vitepress/sidebar.ts` — not `config.ts`, which only imports the regions and derives the Guide nav's `activeMatch` from `guideSidebar`, so the sidebar entry is also what gives the page its nav highlight. The split exists so a unit test can read the regions without loading `config.ts`; `sidebar.ts`'s header owns that argument.

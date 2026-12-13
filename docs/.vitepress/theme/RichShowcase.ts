@@ -50,6 +50,11 @@ export default defineComponent({
         },
         [
           h("div", { class: "rich-example rich-example-card" }, [
+            h("div", { class: "showcase-title" }, [
+              h("span", "●  LIVE"),
+              h("span", "showcase.ts"),
+              h("a", { href: "https://github.com/brandon-fryslie/rich-js/blob/master/examples/showcase/showcase.ts" }, "Source ↗"),
+            ]),
             h("div", { class: "rich-example-output" }, [
               h(LiveScreen, { program: showcase, terminal: EXAMPLE_TERMINAL, contrast: "readable", failed }),
               failure.value === null ? null : h("p", { class: "rich-example-failure", role: "alert" }, failure.value),

@@ -4,7 +4,9 @@ import { inBrowser, type Theme } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import './code-font.css'
 import './custom.css'
+import './workflows.css'
 import { trackDevicePixelRatio } from './device-pixel-ratio.js'
+import { GuideTools, InstallCommand } from './GuideTools.js'
 import RichExample, { RichDemo, RichPlayground } from './RichExample.js'
 
 const RichShowcase = defineAsyncComponent(() => import('./RichShowcase.js'))
@@ -13,7 +15,11 @@ export default {
   extends: DefaultTheme,
   // The landing page's hero shows rich-js running, beside its text and buttons.
   // `home-hero-image` is filled only by the home layout, so no other page draws it.
-  Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-image': () => h(RichShowcase) }),
+  Layout: () => h(DefaultTheme.Layout, null, {
+    'home-hero-info-before': () => h(InstallCommand),
+    'home-hero-image': () => h(RichShowcase),
+    'doc-before': () => h(GuideTools),
+  }),
   enhanceApp({ app }) {
     if (inBrowser) trackDevicePixelRatio(document.documentElement)
     // Not async: nearly every page has one, and it is the page's own card
