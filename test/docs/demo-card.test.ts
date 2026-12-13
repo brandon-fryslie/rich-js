@@ -145,7 +145,7 @@ describe("dropdown-demo's card", { timeout: 60_000 }, () => {
       ["main.ts", "app.ts"].map((name) => [name, readFileSync(path.join(directory, name), "utf-8")]),
     );
     expect(card.program).toMatchObject(cardJson(directory).screen);
-    // "Open in playground" opens it at that size, not the example terminal's.
+    // "Share program" opens it at that size, not the example terminal's.
     expect(await decodeProgram(card.tryIt.program)).toEqual(card.program);
   });
 });

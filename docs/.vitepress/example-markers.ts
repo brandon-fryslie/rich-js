@@ -65,6 +65,11 @@ export function runsAtBuild(fence: Fence): fence is Fence & { readonly marker: B
   return MARKERS[fence.marker].run === "build";
 }
 
+/** Only programs the card can run belong in the playground directory. */
+export function isRunnable(fence: Fence): boolean {
+  return MARKERS[fence.marker].run !== "never";
+}
+
 /** The word a page writes for each marker, `static` having none. */
 const MARKER_BY_WORD: ReadonlyMap<string, Marker> = new Map(
   (Object.keys(MARKERS) as Marker[]).filter((m) => m !== "static").map((m) => [m, m]),

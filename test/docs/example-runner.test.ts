@@ -14,15 +14,12 @@ import {
   LIBRARY_MODULE,
   LIVE_MODULE_PREFIX,
   LIVE_RUNTIME_MODULE,
-  PLAYGROUND_MODULE,
-  PLAYGROUND_START_PAGE,
   SHOWCASE_FILE,
   SHOWCASE_MODULE,
   type LoadContext,
   bundleExample,
   docsExamplesPlugin,
   liveLibraryOnce,
-  playgroundStart,
   runPageExamples,
 } from "../../docs/.vitepress/example-runner.js";
 import { PAGE_PARSER, scanFences } from "../../docs/.vitepress/example-markers.js";
@@ -298,7 +295,7 @@ describe("a live block", () => {
   it("is an editable card whose output is its program, which only the browser runs", async () => {
     const markdown = await run(`# t\n\n${fence('console.print("live");', "ts live")}`);
     const [card] = allCards(markdown);
-    expect(card).toMatchObject({ run: "browser", program: { files: [{ code: 'console.print("live");' }] }, label: "Live", caption: "the code above, running in your browser" });
+    expect(card).toMatchObject({ run: "browser", program: { files: [{ code: 'console.print("live");' }] }, label: "Live", caption: "running in your browser" });
     expect(await liveCardOutput(card as LiveCard)).toContain("live");
     expect(markdown).not.toContain("import(");
   });
@@ -362,7 +359,7 @@ describe("a live block", () => {
 
   it("refuses a block reading anything else off import.meta, at its page and line", async () => {
     await expect(run(page("# t", fence("console.print(String(import.meta.url));", "ts live")))).rejects.toThrow(
-      /fixture\.md:3: this block.s card and "Try it" run it as the program below, which the browser cannot run: .*import\.meta\.hot/,
+      /fixture\.md:3: this block.s card and "Share program" run it as the program below, which the browser cannot run: .*import\.meta\.hot/,
     );
   });
 
@@ -378,7 +375,7 @@ describe("a live block", () => {
   });
 });
 
-/** The program each "Try it" link on the page opens, in page order, and the address before its hash. */
+/** The program each "Share program" link on the page opens, in page order, and the address before its hash. */
 async function tried(markdown: string): Promise<{ href: string; program: string }[]> {
   const links = allCards(markdown).flatMap((card) => (card.run === "never" ? [] : [`${card.tryIt.playground}#${card.tryIt.program}`]));
   return Promise.all(
@@ -389,7 +386,7 @@ async function tried(markdown: string): Promise<{ href: string; program: string 
   );
 }
 
-describe("Try it", () => {
+describe("Share program", () => {
   it("opens every block that runs as the block, under what it names from above it", async () => {
     const result = await run(page(fence('const title = "shared";\nconsole.print("first");'), fence("console.print(title);")));
     const [first, second] = await tried(result);
@@ -466,7 +463,7 @@ describe("Try it", () => {
   it("fails the build at a block whose program would not print what the page shows", async () => {
     // The column is added by a statement that declares, which the cut reads as only reading `table`.
     const markdown = page(fence('const table = new Table();\nconst named = table.addColumn("name");', "ts silent"), fence("console.print(table);"));
-    await expect(run(markdown)).rejects.toThrow(/fixture\.md:6: this block.s card and "Try it" run it as the program below, which completed where the page's run of the block completed/);
+    await expect(run(markdown)).rejects.toThrow(/fixture\.md:6: this block.s card and "Share program" run it as the program below, which completed where the page's run of the block completed/);
   });
 
   it("fails the build at a throws block whose program throws something else", async () => {
@@ -475,12 +472,12 @@ describe("Try it", () => {
       fence('const table = new Table();\nconst cols = [table.addColumn("a")];', "ts silent"),
       fence('if (table.columns.length === 0) throw new Error("no columns");\nthrow new RangeError("too many cells");', "ts throws"),
     );
-    await expect(run(markdown)).rejects.toThrow(/fixture\.md:6: this block.s card and "Try it" [^]*which threw Error: no columns where the page's run of the block threw RangeError: too many cells/);
+    await expect(run(markdown)).rejects.toThrow(/fixture\.md:6: this block.s card and "Share program" [^]*which threw Error: no columns where the page's run of the block threw RangeError: too many cells/);
   });
 
   it("names random numbers among the causes when a block draws after one above it drew", async () => {
     const markdown = page(fence("console.print(String(Math.random()));"), fence("console.print(String(Math.random()));"));
-    await expect(run(markdown)).rejects.toThrow(/fixture\.md:5: this block.s card and "Try it" [^]*random numbers the block draws after a block above it drew some/);
+    await expect(run(markdown)).rejects.toThrow(/fixture\.md:5: this block.s card and "Share program" [^]*random numbers the block draws after a block above it drew some/);
   });
 
   it("fails the build at a block whose program does not compile, saying it is the block on its own", async () => {
@@ -639,18 +636,6 @@ describe("the plugin", () => {
     expect(script).toMatch(/onmessage/);
   });
 
-  it("serves the playground the start page's first block", async () => {
-    const plugin = docsExamplesPlugin();
-    const watched: string[] = [];
-    const module = (await plugin.load.call({ addWatchFile: (file) => watched.push(file) }, plugin.resolveId(PLAYGROUND_MODULE)!))!;
-    const [, start] = /^export const start = (".*");$/s.exec(module)!;
-    const startPage = path.join(REPO_ROOT, "docs", PLAYGROUND_START_PAGE);
-    expect(JSON.parse(start!)).toBe(scanFences(PLAYGROUND_START_PAGE, readFileSync(startPage, "utf-8"))[0]!.code);
-    // The playground is no page this plugin transforms, so `docs:dev` learns it is stale only from these.
-    expect(watched).toContain(startPage);
-    expect(watched).toContain(path.join(REPO_ROOT, "src", "index.ts"));
-  });
-
   it("serves the landing page's showcase, a program under examples/, running on the live examples' own library", { timeout: 60_000 }, async () => {
     const plugin = docsExamplesPlugin();
     const context: LoadContext = { addWatchFile: () => {} };
@@ -689,17 +674,6 @@ describe("the plugin", () => {
       vi.clearAllTimers();
       vi.useRealTimers();
     }
-  });
-
-  it("refuses a start block that is not a program on its own, at its line", { timeout: 60_000 }, () => {
-    // `console` here is the page prelude's Console, which the playground does not give a block.
-    const markdown = page("# Start", fence('console.print("[bold]hi[/]");'));
-    expect(() => playgroundStart(compiler, markdown)).toThrow(new RegExp(`docs/${PLAYGROUND_START_PAGE}:4: Property 'print' does not exist`));
-  });
-
-  it.each(["node", "shape", "throws"])("refuses a start block marked %s, which does not run to an end", (marker) => {
-    const markdown = page("# Start", fence('import { Console } from "@promptctl/rich-js";\nnew Console().print("hi");', `ts ${marker}`));
-    expect(() => playgroundStart(compiler, markdown)).toThrow(`docs/${PLAYGROUND_START_PAGE}:3: the playground opens on this block, and a "${marker}" block`);
   });
 
   it("passes a page with no TypeScript example through untouched", async () => {

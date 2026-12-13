@@ -170,8 +170,9 @@
   content: '▸ ';
 }
 
-/* "Try it", at the far end of the label: opens the block in the playground. */
+/* Keep the action beside the output it controls. */
 .vp-doc .rich-example-try {
+  color: var(--work-violet);
   margin-left: auto;
   font-weight: 600;
   text-decoration: none;

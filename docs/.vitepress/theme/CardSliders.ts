@@ -6,14 +6,14 @@
  *
  * [LAW:one-source-of-truth] It holds nothing. What each control shows is read
  * off `source`, the file's code as it stands, and moving one hands `write` the
- * edit of that literal, which the card makes in its editor like any other: the
+ * edit of that literal, whether or not the editor is open. The
  * output follows as it follows typing, and reset puts the sliders back with
  * the code. A slider spans what its value's range is in the code the card
  * opened (`opened`), so dragging it does not move its own ends. A box is left
  * alone while it has focus, so a number half typed is not put back under the
  * reader by a render, and an entry that is no number is put back, not written.
  */
-import { defineComponent, h, type PropType, type VNode } from "vue";
+import { defineComponent, h, onMounted, ref, type PropType, type VNode } from "vue";
 import { EASES } from "../../../src/core/easing.js";
 import { range, spelled, tunables, type Tunable } from "../tunables.js";
 
@@ -29,6 +29,10 @@ export default defineComponent({
     write: { type: Function as PropType<(from: number, to: number, spelling: string) => void>, required: true },
   },
   setup(props) {
+    // Keep the layout for deep links, but accept input only once this
+    // asynchronous component can write a change back to the program.
+    const ready = ref(false);
+    onMounted(() => { ready.value = true; });
     // The code the card opened never changes under a card's sliders: each file has its own.
     const spanned = new Map(tunables(props.opened).map((t) => [t.name, t.value]));
 
@@ -66,6 +70,6 @@ export default defineComponent({
       ]);
     };
 
-    return () => h("div", { class: "rich-sliders", role: "group", "aria-label": "Values in the code" }, tunables(props.source).map(control));
+    return () => h("div", { class: "rich-sliders", inert: !ready.value, role: "group", "aria-label": "Values in the code" }, tunables(props.source).map(control));
   },
 });

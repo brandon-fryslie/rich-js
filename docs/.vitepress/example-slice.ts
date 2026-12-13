@@ -2,7 +2,7 @@
  * A docs block as a program of its own: the block as its page shows it, with
  * what it needs from around it written above it. The build type-checks it,
  * and the block's card holds the block in the same parts (`setup`), which is
- * the program "Try it" opens in the playground.
+ * the program "Share program" opens in the playground.
  *
  * A page is a running document (example-program.ts): a block sees the prelude,
  * the page's `exampleContext` and every block above it. The playground runs one

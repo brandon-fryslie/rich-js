@@ -17,6 +17,17 @@ async function open(page: Page): Promise<string[]> {
   return errors;
 }
 
+test("the hero credits Python Rich and links to the comparison", async ({ page }) => {
+  const errors = await open(page);
+  const credit = page.locator(".rich-credit");
+  await expect(credit).toContainText("unaffiliated with rich-js and does not endorse it");
+  await expect(credit.getByRole("link", { name: "Python Rich" })).toHaveAttribute("href", "https://github.com/Textualize/rich");
+  await credit.getByRole("link", { name: /feature comparison/ }).click();
+  await expect(page.getByRole("heading", { name: /^Feature comparison/ })).toBeVisible();
+  await expect(page.locator(".vp-doc")).toContainText("Will McGugan and the Rich contributors");
+  expect(errors).toEqual([]);
+});
+
 const showcase = (page: Page) => page.locator(".rich-showcase");
 /**
  * Holds the xterm.js chunk the site bundles, named for the package, so every

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The playground page, in the built site: the example card at the page's
- * full width. Reached from the nav it opens on the start example and draws its
+ * full width. The bare route lists playable pages. A shared URL draws its
  * output as a docs card does; an edit, once typing pauses or by the shortcut,
  * replaces the output; the program is in the URL, so a reload or a fresh
  * browser opens it again, and a link in the format before it still opens; a
@@ -14,12 +14,18 @@ import type { Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 import { ATOM_ONE_DARK, ATOM_ONE_LIGHT } from "../src/themes/terminalThemes.js";
 import { NO_SETUP, oneFile } from "../docs/.vitepress/example-card.js";
-import { decodeProgram } from "../docs/.vitepress/playground-hash.js";
+import { decodeProgram, encodeProgram } from "../docs/.vitepress/playground-hash.js";
 import { pageErrors } from "./page-errors.js";
 
-async function open(page: Page, path = "playground.html"): Promise<string[]> {
+const initial = oneFile(NO_SETUP, [
+  'import { Console } from "@promptctl/rich-js";',
+  'const console = new Console();',
+  'console.print("[bold magenta]Hello[/bold magenta], World!");',
+].join("\n"));
+
+async function open(page: Page, path?: string): Promise<string[]> {
   const errors = pageErrors(page);
-  await page.goto(path);
+  await page.goto(path ?? `playground.html#${await encodeProgram(initial)}`);
   return errors;
 }
 
@@ -47,10 +53,21 @@ const LIVE = { timeout: 20_000 };
 
 const HELLO_AGAIN = ['import { Console } from "@promptctl/rich-js";', 'new Console().print("[bold]Hello again[/]");'].join("\n");
 
-test("the nav reaches it, and it opens on the start example, drawn as a docs card draws it", async ({ page }) => {
+test("the directory links to demos, guide examples and individual effects without starting a program", async ({ page }) => {
   const errors = await open(page, "introduction.html");
-  await page.locator(".VPNavBar a", { hasText: "Playground" }).click();
+  await page.locator(".VPNavBar a", { hasText: "Playgrounds" }).click();
   await expect(page).toHaveURL(/\/playground$/);
+  const index = page.locator(".play-index");
+  await expect(index.getByRole("link", { name: /Tables/ })).toHaveAttribute("href", /\/tables$/);
+  await expect(index.getByRole("link", { name: "pulse" })).toHaveAttribute("href", /\/effects-playground#pulse$/);
+  await expect(editor(page)).toHaveCount(0);
+  await index.getByRole("link", { name: /Find a slow API route/ }).click();
+  await expect(page.getByRole("button", { name: "Try in playground" })).toBeVisible(OPENING);
+  expect(errors).toEqual([]);
+});
+
+test("a shared program opens with its editor and output", async ({ page }) => {
+  const errors = await open(page);
   await expect(editor(page)).toContainText('console.print("[bold magenta]Hello[/bold magenta]', OPENING);
   await expect.poll(() => drawn(page), OPENING).toContain("Hello, World!");
   await expect(output(page).locator(".rich-example-name")).toHaveText("Output");
@@ -95,7 +112,7 @@ test("the program is the URL: a reload and a fresh browser both open it", async 
   const errors = await open(page);
   await expect(editor(page)).toContainText("Hello", OPENING);
   await write(page, HELLO_AGAIN);
-  await expect.poll(() => new URL(page.url()).hash).not.toBe("");
+  await expect.poll(async () => (await hashProgram(page)).files[0].code).toBe(HELLO_AGAIN);
   const link = page.url();
 
   await page.reload();
@@ -120,13 +137,17 @@ test("a link in the format before this one opens, every line of it editable", as
   expect(errors).toEqual([]);
 });
 
-test("a link it cannot read says so and opens the start example, until an edit makes a link again", async ({ page }) => {
+test("an invalid link explains the problem and offers the directory", async ({ page }) => {
   const errors = await open(page, "playground.html#not-a-program");
   await expect(failure(page)).toContainText("could not be read");
+  await expect(page.locator(".play-index")).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+  await page.evaluate(hash => { location.hash = hash; }, await encodeProgram(initial));
   await expect.poll(() => drawn(page), OPENING).toContain("Hello, World!");
-  await write(page, HELLO_AGAIN);
   await expect(failure(page)).toHaveCount(0);
-  expect(await hashProgram(page)).toEqual(oneFile(NO_SETUP, HELLO_AGAIN));
+  await page.evaluate(() => { location.hash = ""; });
+  await expect(page.locator(".play-index")).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

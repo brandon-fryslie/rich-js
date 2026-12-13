@@ -27,7 +27,7 @@
  *      runs nowhere is a read-only card with its note;
  *   7. cut each block that runs into a program of its own (example-slice.ts)
  *      and type-check it; its card holds the block in that program's setup,
- *      and "Try it" opens that card program in the playground. A block of the
+ *      and "Share program" opens that card program in the playground. A block of the
  *      chain's card program is run as the playground runs it and held to the
  *      block's output. A `live` block's card program runs only in the
  *      browser, on the one library every program there shares
@@ -53,6 +53,7 @@ import {
   MARKERS,
   frontmatterEnd,
   pageLines,
+  isRunnable,
   runsAtBuild,
   scanBlocks,
   scanFences,
@@ -476,39 +477,13 @@ async function bundleOrThrow(where: string, entry: Entry, shape: BundleShape = {
   });
 }
 
-/** The module the playground page imports: `start`, the program it opens on with no link (`playgroundStart`). */
-export const PLAYGROUND_MODULE = `${LIVE_MODULE_PREFIX}playground`;
-
 /**
  * The module whose default export is the live library's script, for an
  * editable card (theme/RichExample.ts) running its program on it.
  */
 export const LIBRARY_MODULE = `${LIVE_MODULE_PREFIX}library`;
 
-/** The page whose first TypeScript block the playground opens on. */
-export const PLAYGROUND_START_PAGE = "introduction.md";
-
-/**
- * The program the playground opens on: the first TypeScript block of
- * `PLAYGROUND_START_PAGE`, exactly as that page shows it. The playground runs
- * a block with nothing around it, no prelude and no page context, so the
- * block is type-checked that way, and one that is not a program on its own
- * fails the build at its line. So does one its page does not run to an end:
- * every visitor would open on a program that fails.
- */
-export function playgroundStart(compiler: ExampleCompiler, markdown: string): string {
-  const page = PLAYGROUND_START_PAGE;
-  const [first] = scanFences(page, markdown);
-  if (first === undefined) throw new Error(`docs/${page}: has no TypeScript block for the playground to open on`);
-  const rule: MarkerRule = MARKERS[first.marker];
-  if (rule.run === "never" || (rule.run === "build" && rule.outcome === "throws")) {
-    throw new Error(`docs/${page}:${first.line}: the playground opens on this block, and a "${first.marker}" block does not run to an end`);
-  }
-  compiler.check({ page, source: first.code, origins: first.code.split("\n").map((_, i) => first.line + 1 + i), blocks: [first] });
-  return first.code;
-}
-
-/** The playground's page, which "Try it" links to. */
+/** The shared-program route. */
 const PLAYGROUND_PAGE = "playground.md";
 
 /** The playground's address from `page`'s, relative so it holds under any base the site is served from. */
@@ -517,10 +492,10 @@ export function playgroundHref(page: string): string {
 }
 
 /**
- * What a block's card runs, and "Try it" opens in the playground: the block,
+ * What a block's card runs, and "Share program" opens in the playground: the block,
  * in the setup its card holds it in (example-card.ts).
  */
-const OPENS = `this block's card and "Try it" run it as the program below`;
+const OPENS = `this block's card and "Share program" run it as the program below`;
 
 /**
  * Hold a block's card program to what the page shows for the block: run the
@@ -765,11 +740,11 @@ export async function runPageExamples(
   const cutAlone = new Map<Fence, Standalone>();
   for (const [fence, blockProgram] of alone) {
     const read = compiler.check(blockProgram);
-    if (MARKERS[fence.marker].run !== "never") cutAlone.set(fence, standalonePrograms(read, blockProgram)(fence));
+    if (isRunnable(fence)) cutAlone.set(fence, standalonePrograms(read, blockProgram)(fence));
   }
   const inChain = standalonePrograms(checked, program);
   const tried = new Map<Fence, Standalone>(
-    fences.filter((fence) => MARKERS[fence.marker].run !== "never").map((fence) => [fence, runsAtBuild(fence) ? inChain(fence) : cutAlone.get(fence)!]),
+    fences.filter(isRunnable).map((fence) => [fence, runsAtBuild(fence) ? inChain(fence) : cutAlone.get(fence)!]),
   );
   for (const [fence, { program: standalone }] of tried) {
     try {
@@ -923,14 +898,6 @@ export function docsExamplesPlugin(stamp: () => string = sourceStamp, newLibrary
         const runtime = await bundleLiveRuntime();
         runtime.modules.forEach((file) => this.addWatchFile(file));
         return `export default ${JSON.stringify(runtime.code)};`;
-      }
-      if (id === `\0${PLAYGROUND_MODULE}`) {
-        // Imported by the playground's component, not by a page this plugin
-        // transforms, so only these watches re-run it in `docs:dev`: the start
-        // page, and `src/`, which it is type-checked against.
-        const startPage = path.join(docsRoot, PLAYGROUND_START_PAGE);
-        [startPage, ...listTypeScriptFiles("src")].forEach((file) => this.addWatchFile(file));
-        return `export const start = ${JSON.stringify(playgroundStart(compiler, readFileSync(startPage, "utf-8")))};`;
       }
       if (id === `\0${LIBRARY_MODULE}`) {
         // Imported by the card component, not by a page this plugin

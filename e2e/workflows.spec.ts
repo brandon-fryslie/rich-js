@@ -45,11 +45,13 @@ test("an agent can read the browser and file entries without executing the site"
   expect(await read("code/requests.mjs")).toContain("@promptctl/rich-js");
 });
 
-test("Edit code reaches the editor below a tall running program", async ({ page }) => {
+test("Try in playground reaches the editor below a tall running program", async ({ page }) => {
   await page.goto("demos/themes-and-color-studio.html");
   const editor = card(page).locator(".cm-content");
-  await expect(editor).toBeAttached({ timeout: 20_000 });
-  await expect(editor).not.toBeInViewport();
-  await page.getByRole("link", { name: "Edit code" }).click();
+  const trigger = card(page).getByRole("button", { name: "Try in playground" });
+  await expect(trigger).toBeVisible({ timeout: 20_000 });
+  await expect(editor).toHaveCount(0);
+  await trigger.press("Enter");
+  await expect(editor).toBeFocused({ timeout: 20_000 });
   await expect(editor).toBeInViewport();
 });

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import DefaultTheme from 'vitepress/theme'
-import { inBrowser, type Theme } from 'vitepress'
+import { inBrowser, withBase, type Theme } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import './code-font.css'
 import './custom.css'
@@ -17,6 +17,12 @@ export default {
   // `home-hero-image` is filled only by the home layout, so no other page draws it.
   Layout: () => h(DefaultTheme.Layout, null, {
     'home-hero-info-before': () => h(InstallCommand),
+    'home-hero-actions-after': () => h('p', { class: 'rich-credit' }, [
+      'rich-js began as a TypeScript port of ',
+      h('a', { href: 'https://github.com/Textualize/rich' }, 'Python Rich'),
+      '. The Rich project is unaffiliated with rich-js and does not endorse it. ',
+      h('a', { href: withBase('/python-rich') }, 'Our roots and feature comparison →'),
+    ]),
     'home-hero-image': () => h(RichShowcase),
     'doc-before': () => h(GuideTools),
   }),

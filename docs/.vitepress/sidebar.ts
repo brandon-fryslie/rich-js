@@ -41,6 +41,7 @@ export const guideSidebar: SidebarGroup[] = [
     text: 'Getting Started',
     items: [
       { text: 'Introduction', link: '/introduction' },
+      { text: 'Our roots in Python Rich', link: '/python-rich' },
       { text: 'Build a request inspector', link: '/request-logs' },
       { text: 'Coming from chalk, boxen, cli-table3, ora', link: '/coming-from-chalk' },
       { text: 'Console', link: '/console' },
@@ -135,7 +136,7 @@ export const advancedSidebar: SidebarGroup[] = [
 export const playgroundSidebar: SidebarGroup[] = [
   {
     text: 'Experiment',
-    items: [{ text: 'Playground', link: '/playground' }],
+    items: [{ text: 'Playgrounds', link: '/playground' }],
   },
 ]
 

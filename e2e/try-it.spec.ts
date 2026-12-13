@@ -1,11 +1,5 @@
 /// <reference lib="dom" />
-/**
- * "Try it" on a docs example, in the built site: it opens the playground on
- * that example's card program, the setup still locked and labelled where it
- * came from, and the playground shows what the page shows under the example:
- * a static example's output drawn the same, and a live example's last frame.
- * An edit there is the link, so a reload restores it.
- */
+/** Opening an example locally and sharing the same program with its setup. */
 import { test, expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { decodeProgram } from "../docs/.vitepress/playground-hash.js";
@@ -43,7 +37,12 @@ test("the scores table opens with its setup locked, labelled and unfolded, print
   const errors = await open(page, "tables.html");
   const example = card(page, "const scores = new Table(");
   const shown = await drawnLines(example.locator(".rich-example-output"));
-  const link = example.getByRole("link", { name: "Try it" });
+  const url = page.url();
+  await example.getByRole("button", { name: "Try in playground" }).click();
+  await expect(example.locator(".cm-content")).toBeFocused(OPENING);
+  expect(page.url()).toBe(url);
+  await expect(example.locator(".rich-setup-strip")).toHaveCount(0);
+  const link = example.getByRole("link", { name: "Share program" });
   const { files: [{ setup }] } = await decodeProgram((await link.getAttribute("href"))!.split("#")[1]!);
   expect(setup.before.length).toBe(2);
   await link.click();
@@ -75,7 +74,11 @@ test("a static example opens with its code and prints what the page shows", asyn
   const errors = await open(page, "panel.html");
   const example = card(page, "Short content[/spring_green3]\", { expand: false }");
   const shown = await drawnLines(example.locator(".rich-example-output"));
-  await example.getByRole("link", { name: "Try it" }).click();
+  const url = page.url();
+  await example.getByRole("button", { name: "Try in playground" }).click();
+  await expect(example.locator(".cm-content")).toBeFocused(OPENING);
+  expect(page.url()).toBe(url);
+  await example.getByRole("link", { name: "Share program" }).click();
 
   await expect(page).toHaveURL(/\/playground#.+/);
   await expect(editor(page)).toContainText("const console = new Console();", OPENING);
@@ -97,7 +100,11 @@ test("a live example opens with what it needs from the page, and ends where the 
     }, OPENING)
     .toMatch(/Processing\.\.\. .* 100%/);
   const shown = await screen();
-  await example.getByRole("link", { name: "Try it" }).click();
+  const url = page.url();
+  await example.getByRole("button", { name: "Try in playground" }).click();
+  await expect(example.locator(".cm-content")).toBeFocused(OPENING);
+  expect(page.url()).toBe(url);
+  await example.getByRole("link", { name: "Share program" }).click();
 
   await expect(page).toHaveURL(/\/playground#.+/);
   // `doStep` is the page's own context, which the block names.

@@ -28,7 +28,7 @@ const guideActiveMatch = `^/(${guideSidebar
 
 export default defineConfig({
   title: 'rich-js',
-  description: 'Rich text and beautiful formatting in the terminal — a TypeScript port of Python\'s Rich',
+  description: 'Independent TypeScript library for terminal output and interactive applications, originally ported from Python Rich',
   base: process.env['VITEPRESS_BASE'] ?? '/rich-js/',
 
   cleanUrls: true,
@@ -56,7 +56,7 @@ export default defineConfig({
       { text: 'Demos', link: '/demos/', activeMatch: '^/demos' },
       { text: 'For agents', link: '/agents' },
       { text: 'Protocol', link: '/protocol' },
-      { text: 'Playground', link: '/playground' },
+      { text: 'Playgrounds', link: '/playground' },
     ],
 
     // [LAW:one-source-of-truth] The page-backed regions arrive composed, from
@@ -79,7 +79,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'A TypeScript port of Python\'s <a href="https://github.com/Textualize/rich">Rich</a> library.',
+      message: 'With gratitude to <a href="https://github.com/Textualize/rich">Python Rich</a>. The Rich project has no affiliation with rich-js and does not endorse it.',
       copyright: 'Released under the MIT License.',
     },
 
