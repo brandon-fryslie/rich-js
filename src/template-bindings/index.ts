@@ -14,7 +14,7 @@
  * - `paletteFuncs(getPalette)` — `color` and `ramp`, which resolve a palette
  *   name, and `textOn`, a theme's text on a ground. This is the *only*
  *   registration that knows a palette exists. [LAW:one-way-deps]
- * - `withAnimation(config, frame)` — the engine config with `frames`,
+ * - `withAnimation(config)` — the engine config with `frames`,
  *   `stepped`, `tween`, `loop` and `glyphs` registered, drawn for a moment on
  *   a timeline, and the two engine hooks their validity intervals reach the frame through
  *   installed beside them. It is the only registration that knows the
@@ -45,6 +45,7 @@ import { Style } from "../core/style.js";
 import { Segment } from "../core/segment.js";
 import type { RenderOptions } from "../core/protocol.js";
 import { render } from "../core/protocol.js";
+import { templateFrame } from "./animation-funcs.js";
 import { richTextStyleFuncs } from "./style-funcs.js";
 import { colorFuncs, type DrawnAt } from "./color-funcs.js";
 
@@ -119,7 +120,7 @@ export interface RenderTemplateOptions extends Partial<RenderOptions> {
  * flat `Segment[]`. The 90%-case convenience over chaining `engine.compile`,
  * `RichText.fromFragments`, and `.render` by hand:
  *
- * - Runs `engine.compile(source)(scope)` to get the engine's `RichText[]`.
+ * - Runs `engine.compile(source)(scope, templateFrame(options))` to get the engine's `RichText[]`.
  * - Flattens that fragment list into a single styled `RichText` via
  *   `RichText.fromFragments` so every fragment's wrapping style survives.
  * - Renders to a `Segment[]` with the given render options — `maxWidth`,
@@ -154,25 +155,23 @@ export function renderTemplate(
 ): Segment[] {
   const { errorStyle, ...renderOptions } = options ?? {};
   const maxWidth = renderOptions.maxWidth ?? 400;
+  const draw = { isTerminal: true, ...renderOptions, maxWidth };
   // Flattening belongs to the template: a scope value the engine passes
   // through unlifted fails here, and that is a template that failed.
   let text: RichText;
   try {
-    text = RichText.fromFragments(engine.compile(source)(scope));
+    text = RichText.fromFragments(engine.compile(source)(scope, templateFrame(draw)));
   } catch (e) {
     return [new Segment(errorLine(e, maxWidth), safeErrorStyle(errorStyle))];
   }
-  return Array.from(
-    render(text, { isTerminal: true, ...renderOptions, maxWidth }),
-  );
+  return Array.from(render(text, draw));
 }
 
 /**
  * A caught error as the one line `renderTemplate` promises. The summary is the
  * error's `message` — `String(e)` on an engine error appends a multi-line code
- * frame — and even a `message` can carry the character it is complaining about
- * (`bad escape sequence \⏎`). Any whitespace that is not a plain space — a line
- * break, or a tab, whose stop depends on the column the line is set at and so
+ * frame — and a host function can itself throw a multi-line message.
+ * Any whitespace that is not a plain space — a line break, or a tab, whose stop depends on the column the line is set at and so
  * cannot be measured here — folds, with the spaces around it, to one space.
  *
  * [LAW:one-source-of-truth] The line fits the same `maxWidth` the success path

@@ -2,14 +2,9 @@
  * Animation registrations for the rich-js template binding: what a template
  * draws for the moment it is evaluated at.
  *
- * A host that builds its cells in templates — cc-candybar's statusline, say —
- * evaluates each template once per redraw and owns the clock that says when
- * that is. So the frame is a capability the registration takes, the way
- * `richTextFuncs(drawnAt)` takes the drawn depth: `frame()` is read once per
- * call, when the template is evaluated, and nothing here reads a clock.
- * [LAW:no-ambient-temporal-coupling] A host hands in the same `t` and gets
- * the same fragment back; a host that redraws once a second or sixty times
- * a second registers the same functions.
+ * [LAW:no-ambient-temporal-coupling] A compiled template belongs to the
+ * engine. Each evaluation supplies its own frame, so a nested draw on the
+ * same engine cannot redirect the caller's time or validity listener.
  *
  * Every function draws its animation on a `Timeline` (`../core/timeline.ts`)
  * the host hands in as a getter beside the time — playing from host time 0
@@ -20,8 +15,7 @@
  * number the time is turned into first: a frame's stamp says when it changes
  * on the host's clock, which only `Timeline.run` can carry it back onto —
  * paused, never; backwards, at the validity interval it is about to drop under.
- * [LAW:single-enforcer] `drawn` is the one place the time, the timeline
- * and the reader's preference for motion are read, for every function.
+ * [LAW:single-enforcer] `drawn` samples every function on that timeline.
  *
  * `frames <seconds> <frame> <seconds> <frame> …` is a `FrameSequence`
  * (`renderables/frames.ts`) in a template: the frame in progress at the
@@ -201,10 +195,38 @@ function glyphEffect(name: string): (element: EffectTarget) => GlyphEffect {
   return GLYPH_EFFECTS[name as keyof typeof GLYPH_EFFECTS];
 }
 
+// [LAW:parse-dont-validate] The engine accepts arbitrary host context.
+// Only an animation needs a frame, so ordinary expressions can still run
+// without one. A missing frame is distinct from a draw at time zero.
+function assertFrame(context: unknown): asserts context is TemplateFrame {
+  if (typeof context !== "object" || context === null || !("time" in context) || typeof context.time !== "number") {
+    throw new TypeError("pass a TemplateFrame as the second evaluation argument, e.g. template(scope, { time: 0 })");
+  }
+  if ("reducedMotion" in context && context.reducedMotion !== undefined && typeof context.reducedMotion !== "boolean") {
+    throw new TypeError("TemplateFrame.reducedMotion must be a boolean");
+  }
+  if ("asciiOnly" in context && context.asciiOnly !== undefined && typeof context.asciiOnly !== "boolean") {
+    throw new TypeError("TemplateFrame.asciiOnly must be a boolean");
+  }
+  if ("onValidity" in context && context.onValidity !== undefined && typeof context.onValidity !== "function") {
+    throw new TypeError("TemplateFrame.onValidity must be a function");
+  }
+}
+
+function inFrame<Args extends unknown[]>(body: (frame: TemplateFrame, ...args: Args) => Marked) {
+  return {
+    contextual: true as const,
+    fn(context: unknown, ...args: Args): Marked {
+      assertFrame(context);
+      return body(context, ...args);
+    },
+  };
+}
+
 /**
  * `config` with `frames`, `stepped`, `tween`, `loop` and `glyphs` registered
- * beside its own functions, each drawn for the frame `frame` reports when
- * the template is evaluated — its time in seconds, from whatever zero the
+ * beside its own functions, each drawn for the frame passed as the second
+ * argument of the evaluation — its time in seconds, from whatever zero the
  * host counts from — through `options.timeline`, and each marking its
  * return with the validity interval it is in there; and with the two hooks that carry
  * those validity intervals to the cells (`emitted`) and the frame (`decided`) installed
@@ -216,13 +238,13 @@ function glyphEffect(name: string): (element: EffectTarget) => GlyphEffect {
  * also what a second `withAnimation` over its own result meets: its template
  * calls would otherwise reach these with no word said.
  *
- * The functions exist whatever `frame` returns, so a template compiles once
+ * The functions are independent of the frame, so a template compiles once
  * and is evaluated at every moment the host draws. In a frame that says
  * `reducedMotion` each draws its animation reduced (`Animation.reduced`): a
  * loop at its start, a one-shot cut from where it starts to where it arrives
  * when it starts.
  */
-export function withAnimation(config: EngineConfig<RichText>, frame: () => TemplateFrame, options: AnimationOptions = {}): EngineConfig<RichText> {
+export function withAnimation(config: EngineConfig<RichText>, options: AnimationOptions = {}): EngineConfig<RichText> {
   const timeline = options.timeline ?? (() => HOST_CLOCK);
   // What `animation`, on this call's timeline, shows in the frame `at`,
   // under the reader's preference, marked with how long for: the time is
@@ -235,46 +257,45 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   const startedAt = <T>(start: number, animation: Animation<T>): Animation<T> => Timeline.run(Timeline.play(start), animation);
 
   const framesFunc: TemplateFunc = {
-    fn: ((...tail: unknown[]) => {
+    ...inFrame((at, ...tail: unknown[]) => {
       const frames: Frame[] = pairs("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
-      return drawn("frames", new FrameSequence(frames), frame());
-    }) as TemplateFunc["fn"],
+      return drawn("frames", new FrameSequence(frames), at);
+    }),
     argTypes: ["float", "liftable"],
     arity: { kind: "alternating", minimum: 2 },
     returnType: "T",
   };
   const steppedFunc: TemplateFunc = {
-    fn: ((...tail: unknown[]) => {
+    ...inFrame((at, ...tail: unknown[]) => {
       const steps = pairs("color", tail, (v) => asColor(v as string, "stepped"));
-      return drawn("stepped", Animation.map(stepSequence(steps.map((s) => s.seconds)), (step) => steps[step]!.value.hex), frame());
-    }) as TemplateFunc["fn"],
+      return drawn("stepped", Animation.map(stepSequence(steps.map((s) => s.seconds)), (step) => steps[step]!.value.hex), at);
+    }),
     argTypes: ["float", "string"],
     arity: { kind: "alternating", minimum: 2 },
     returnType: "string",
   };
   const tweenFunc: TemplateFunc = {
-    fn: ((seconds: number, ease: string, start: number, from: number, to: number) =>
-      drawn("tween", startedAt(start, tween(from, to, { seconds, ease: parseEasing(ease) })), frame())) as TemplateFunc["fn"],
+    ...inFrame((at, seconds: number, ease: string, start: number, from: number, to: number) =>
+      drawn("tween", startedAt(start, tween(from, to, { seconds, ease: parseEasing(ease) })), at)),
     argTypes: ["float", "string", "float", "float", "float"],
     arity: { kind: "exact" },
     returnType: "float",
   };
   const loopFunc: TemplateFunc = {
-    fn: ((seconds: number, start: number) => drawn("loop", startedAt(start, Animation.continuous(WrapMode.loop(seconds))), frame())) as TemplateFunc["fn"],
+    ...inFrame((at, seconds: number, start: number) => drawn("loop", startedAt(start, Animation.continuous(WrapMode.loop(seconds))), at)),
     argTypes: ["float", "float"],
     arity: { kind: "exact" },
     returnType: "float",
   };
   const glyphsFunc: TemplateFunc = {
-    fn: ((name: string, start: number, child: unknown) => {
+    ...inFrame((at, name: string, start: number, child: unknown) => {
       const make = glyphEffect(name);
       const fragment = asFragment(child);
       // One text, one seed: the element is named by what it says.
       const key = fragment.plain;
-      const at = frame();
       const reglyphed = reglyphText(fragment, make({ z: cellSeed(key, 0, 0) }), { key, asciiOnly: at.asciiOnly === true });
       return drawn("glyphs", startedAt(start, reglyphed), at);
-    }) as TemplateFunc["fn"],
+    }),
     argTypes: ["string", "float", "liftable"],
     arity: { kind: "exact" },
     returnType: "T",
@@ -307,11 +328,10 @@ export function withAnimation(config: EngineConfig<RichText>, frame: () => Templ
   return {
     ...config,
     funcs: { ...config.funcs, ...funcs },
-    emitted: (fragment, marks) => {
-      // [LAW:escape-local-minima] exception: every mark told as a layout change, a colour's included, until the
-      // engine says which marks reach a fragment without changing its text (rich-animation-27tq.pgm).
+    emitted: (fragment, marks, styleOnly) => {
+      // A consumer hook can change the text even for a style-only input.
       told(marks);
-      return stamped(emitted(fragment, marks), marks);
+      return stamped(emitted(fragment, marks, styleOnly), marks);
     },
     // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
     decided: (marks) => {

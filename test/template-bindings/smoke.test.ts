@@ -66,16 +66,10 @@ describe("template-bindings — bootstrap smoke", () => {
     expect(seg!.text.startsWith("[error: error calling fg:")).toBe(true);
   });
 
-  it("renderTemplate folds a line break inside the error's own message", () => {
-    const engine = createRichTextEngine();
-    const segs = renderTemplate(engine, `{{ "a\\\nb" }}`);
-    expect(segs.map((s) => s.text)).toEqual(["[error: bad escape sequence \\ ]"]);
-  });
-
-  it("renderTemplate folds a tab inside the error's own message, which the terminal would draw wider than it is counted", () => {
-    const engine = createRichTextEngine();
-    const segs = renderTemplate(engine, `{{ "a\\\tb" }}`);
-    expect(segs.map((s) => s.text)).toEqual(["[error: bad escape sequence \\ ]"]);
+  it.each(["\n", "\t"])("renderTemplate folds %j inside an evaluation error into one space", (whitespace) => {
+    const fail = () => { throw new Error(`bad${whitespace}value`); };
+    const segs = renderTemplate(createRichTextEngine(), `{{ call .fail }}`, { fail });
+    expect(segs.map((s) => s.text)).toEqual(["[error: error calling call: bad value]"]);
   });
 
   it("renderTemplate's error line is whole within maxWidth and marks a cut with an ellipsis", () => {

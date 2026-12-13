@@ -41,7 +41,7 @@ The functions ship in two groups, split by exactly one question — does it need
 
 `paletteFuncs(getPalette, place?)` is the ones that do: `color`, which turns a palette variable name into a color, `ramp`, whose stops are palette names, and `textOn`, a theme's text on a ground. It is the only registration that knows a palette exists. `textOn` holds its floor where `place.drawnAt` says the text lands, so a host drawing below truecolor hands the same `drawnAt` getter to both registrations — `richTextFuncs(drawnAt)` and `paletteFuncs(getPalette, { drawnAt })` — and `ensureContrast` and `textOn` measure the one destination.
 
-Animation is not a third map to merge. It answers a different question — what moment is the template drawn for? — and `withAnimation(config, frame)` takes the engine config those maps went into and returns it with `tween`, `loop`, `glyphs`, `frames` and `stepped` registered, drawn for the time your clock hands in, and the two engine hooks that carry what they drew to the frame. A config that already has one of those five names is refused. [Animating a template](#animating-a-template) covers them.
+`withAnimation(config)` registers `tween`, `loop`, `glyphs`, `frames` and `stepped` together with their validity hooks. A config that already has one of those names is refused. [Animating a template](#animating-a-template) shows how each draw supplies its frame.
 
 `createRichTextEngine()` wires up `richTextFuncs()` alone — it cannot supply a palette. Once you want theme colors, build the engine yourself and merge both maps:
 
@@ -254,7 +254,9 @@ Passing a palette name where a color belongs is the other common slip, and it na
 
 ## Animating a template
 
-`withAnimation(config, frame)` is your engine config with the functions that draw for a moment in time registered beside your own, and the two engine hooks that report which output depended on an animated value, `emitted` and `decided`, installed over any the config already had. It is one call because the functions without the hooks would draw and never say they move. The host owns the clock: `frame()` is read each time a template is evaluated. It returns the frame's `time`, an `onValidity` listener if the host wants to hear the validity interval of every animated value the output depends on, which no crop of the cells can drop, and the reader's preferences, `reducedMotion` and `asciiOnly`. So a template compiled once shows each redraw's moment, and a host that redraws once a second sees the same thing at each of its frames as a host that redraws sixty times a second. Every duration is in seconds.
+Compile once, then call `draw(scope, frame)` for each sample. The first argument supplies template data. The second supplies a `TemplateFrame` with `time` in seconds and optional `onValidity`, `reducedMotion` and `asciiOnly` fields. Nested evaluations of the same engine can use different times and listeners. Each resumes with its own frame.
+
+If you used the earlier frame getter, upgrade to `@promptctl/go-template-js@^0.16.0`, register `withAnimation(config)` and pass the frame to each evaluation. Direct calls to animation functions require a frame, including an explicit `{ time: 0 }` for the first instant. `renderTemplate` supplies it automatically from render options.
 
 - `tween <seconds> <ease> <start> <from> <to>` is a number eased from `from` to `to` over `seconds`, starting at the moment `start`, and held at `to` afterwards. Every `start` is a moment on the timeline the functions are drawn on, which is the host's own clock unless you hand one in (below); with one handed in, record a change at `Timeline.at(timeline, host)`, not at the host time. The ease is any name in `EASES`, physics curves such as `"spring"` and `"back-out"` included. Pipe the target into it: `.pct | tween 0.4 "ease-out" .changedAt .was` eases from the old value to the new one, starting when your state says the value changed.
 - `loop <seconds> <start>` is the way through a period, rising from 0 towards 1 and starting again, measured from `start`. Give a row of cells starts a step apart and the same motion travels along the row.
@@ -269,7 +271,6 @@ import { Console, RichText, GRUVBOX } from "@promptctl/rich-js";
 import { paletteFuncs, richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
 
 const console = new Console();
-let frameTime = 0;
 const engine = createEngine<RichText>(
   withAnimation(
     {
@@ -278,7 +279,6 @@ const engine = createEngine<RichText>(
       toString: (rt) => rt.plain,
       funcs: { ...richTextFuncs(), ...paletteFuncs(() => GRUVBOX.palette) },
     },
-    () => ({ time: frameTime }),
   ),
 );
 
@@ -288,28 +288,26 @@ const gauge = engine.compile(`{{- $muted := "dim" -}}
 {{ "context " | glyphs "typewriter" .changedAt | style $muted }}{{ "■■■" | fg $ink }} {{ printf "%3.0f%%" $pct | fg $ink | bold }}{{ " used" | style $muted }}`);
 
 const state = { pct: 85, was: 20, changedAt: 10 };
-for (frameTime of [10, 10.2, 10.4, 10.6, 11, 12]) {
-  console.print(RichText.fromFragments(gauge(state)));
+for (const time of [10, 10.2, 10.4, 10.6, 11, 12]) {
+  console.print(RichText.fromFragments(gauge(state, { time })));
 }
 ```
 
 The tween changes with every frame and the typewriter stops changing once the text is typed. Every function says when what it drew will next change, so a host that schedules redraws knows when to look again, and it says so only for output that depends on it. A number or a color has no cells to carry that moment, so each function marks its value instead, and the engine carries the mark beside the value through every variable, `printf`, comparison and `template` invocation it passes. `emitted` then stamps the cells of every fragment whose action read a marked value with the validity interval it is in, the way a placed [frame sequence](/frames) stamps its own cells, and tells the frame's `onValidity` of it too, since what a template computes from a value may change which cells it draws and a crop must not drop that ([out of view](/animation#out-of-view)); `decided` tells the frame's `onValidity` of a mark the output may depend on with no cell to say so yet: one an `if`, `with` or `range` decided on, whichever arm it took, and by the same rule one a writing function or a throwing action read; the engine's `decided` is the authority on when it is called. A value a template computes and never draws or decides on, <code v-pre>{{ $t := tween 2 "linear" 0 0 1 }}still</code>, reports nothing, so a still bar never claims to move.
 
-A template evaluated inside a rich-js frame, by a renderable in an [`App`](/app#animating-at-a-frame-rate) or a `Live`, hands on the frame it is drawn in. `templateFrame(options)` reads it off that renderable's render options. The app then paints while a tween moves, stops once it lands, and draws it reduced when the app's `reducedMotion` says so. The frame's time is already on the app's timeline, so register no `timeline` of your own here:
+Inside an [App](/app#animating-at-a-frame-rate) or Live, forward your render options to `renderTemplate`. It uses the host’s timeline, preferences and validity listener. With a precompiled template, call `draw(scope, templateFrame(options))` directly.
 
 ```ts silent
 import { createEngine } from "@promptctl/go-template-js";
 import { RichText, type Renderable } from "@promptctl/rich-js";
-import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "@promptctl/rich-js/template-bindings";
+import { renderTemplate, richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
 
-let drawnIn: TemplateFrame = { time: 0 };
 const engine = createEngine<RichText>(
-  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn),
+  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
 );
 
 const gauge: Renderable = {
   render: (options) => {
-    drawnIn = templateFrame(options);
     return renderTemplate(engine, `{{ printf "%3.0f%%" (tween 0.6 "ease-out" 0 20 85) }}`, {}, options);
   },
 };
@@ -325,21 +323,20 @@ import { Console, RichText, Timeline } from "@promptctl/rich-js";
 import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
 
 const console = new Console();
-let host = 0;
 let timeline = Timeline.play(0);
 const engine = createEngine<RichText>(
-  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: host }), { timeline: () => timeline }),
+  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, { timeline: () => timeline }),
 );
 
 const spinner = engine.compile(`{{- $step := 0.25 -}}
 {{ frames $step "◐" $step "◓" $step "◑" $step "◒" }} syncing`);
 
-const draw = (label: string) => console.print(`${label.padEnd(16)}`, RichText.fromFragments(spinner({})));
-for (host of [0, 0.25, 0.5]) draw(`playing ${host}s`);
+const draw = (time: number, label: string) => console.print(`${label.padEnd(16)}`, RichText.fromFragments(spinner({}, { time })));
+for (const host of [0, 0.25, 0.5]) draw(host, `playing ${host}s`);
 timeline = Timeline.pause(timeline, 0.5);
-for (host of [0.75, 5]) draw(`paused ${host}s`);
+for (const host of [0.75, 5]) draw(host, `paused ${host}s`);
 timeline = Timeline.withRate(Timeline.resume(timeline, 5), 5, -1);
-for (host of [5.25, 5.5]) draw(`reversed ${host}s`);
+for (const host of [5.25, 5.5]) draw(host, `reversed ${host}s`);
 ```
 
 ## Rendering to segments
