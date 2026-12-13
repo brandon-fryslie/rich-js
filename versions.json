@@ -4,15 +4,22 @@
     {
       "version": "pr-652",
       "ref": "refs/pull/652/merge",
-      "sha": "e9b1f962a0b65d549bf1e18c602ee53a866704ae",
-      "timestamp": "2026-12-13T11:49:51.480Z",
+      "sha": "6edaff7c843294ac636651278dca8f7f5189f2f5",
+      "timestamp": "2026-12-13T11:54:58.982Z",
       "commits": [
         {
-          "sha": "e9b1f962a0b65d549bf1e18c602ee53a866704ae",
+          "sha": "6edaff7c843294ac636651278dca8f7f5189f2f5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T04:46:33-07:00",
-          "message": "Merge edb7e79794d689d2ce096159370d2c0ff0f8daf2 into 1b0bdd124066c0bcb56fbababcb2abe7313ed260\n"
+          "timestamp": "2026-12-13T11:51:31Z",
+          "message": "Merge 954025aa82e9ceafad1f2802754c44f25e5e8e8a into 1b0bdd124066c0bcb56fbababcb2abe7313ed260\n"
+        },
+        {
+          "sha": "954025aa82e9ceafad1f2802754c44f25e5e8e8a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T04:51:26-07:00",
+          "message": "Keep the inspector aligned through reflow and test the session controller\n\nFollow joins by neighboring segment, distinguish the usage windows and resolve both surfaces against one theme. Exercise late frames, resize, suspension and transport errors behind the worker boundary.\n"
         },
         {
           "sha": "edb7e79794d689d2ce096159370d2c0ff0f8daf2",
