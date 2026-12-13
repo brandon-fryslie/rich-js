@@ -29,6 +29,7 @@ import { data as traces } from './index.data.ts'
     <a :href="withBase('/request-logs')"><small>Walkthrough</small><h3>From log file to interactive CLI →</h3><p>Build a report, reuse it in a keyboard-driven app and keep plain output for CI.</p></a>
     <a :href="withBase('/agents')"><small>For coding agents</small><h3>Give your agent working code →</h3><p>Fetch the task, imports and exact source files as text. No browser needed.</p></a>
   </div>
+  <a class="story-link" :href="withBase('/status-line')"><small>Built with rich-js · cc-candybar</small><h3>It started with a status line →</h3><p>Follow one Claude Code session from terminal cells to the DOM. Switch renderers and inspect the code behind each region.</p></a>
   <p class="eyebrow">Inside the renderer</p>
   <h2>When does the terminal need a new frame?</h2>
   <a class="frame-feature" :href="withBase('/frame-scheduling')">
