@@ -9,11 +9,10 @@
  *   VitePress's highlighted fence, passed in as the default slot, over the
  *   block's output. A click in the code, or Enter on it, puts an editor in the
  *   fence's place, its cursor where the click was, the setup the block runs on
- *   locked and folded around it (setup-regions.ts). "Try it" opens the code
- *   the card holds in the playground.
- * - a demo's page (`RichDemo`): the demo's files (demo-card.ts) in an editor
- *   from the start, a tab for each, below the program running in a live
- *   terminal. "Open in playground" opens every file the card holds there.
+ *   locked and folded around it (setup-regions.ts). Try in playground opens
+ *   that same editor with the setup visible.
+ * - a demo (RichDemo) starts with the terminal. Opening its source adds a
+ *   tab for each file. Folding preserves the files and the running program.
  * - the playground (`RichPlayground`): the card at the page's full width,
  *   opened on the program in the URL's hash (playground-hash.ts), its setup
  *   unfolded and line numbers on. An edit is written back to the hash once
@@ -30,7 +29,7 @@
  *
  * - a block the build runs shows the output the build printed for it until
  *   it is edited; an edit runs in a sandboxed worker (static-run.ts) and its
- *   output is drawn the way the build draws it (example-fragments.ts);
+ *   output is drawn as at build time, switching to a live terminal when needed;
  * - a `live` block's output, and a demo's, is its program running in a live
  *   terminal (LiveScreen.ts), which an edit restarts on the edited program,
  *   or, for a program that accepts edits (hot-runtime.ts), re-runs in place;
@@ -75,7 +74,6 @@ import type { EditorState, Extension } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import {
   DRAWN,
-  NO_SETUP,
   PLAIN_CARD,
   PRINTS_NOTHING,
   RAN,
@@ -84,7 +82,6 @@ import {
   blockSpan,
   cardSource,
   codesOf,
-  oneFile,
   programFiles,
   sameCodes,
   withCodes,
@@ -222,8 +219,8 @@ const failed = (said: string): Failed => ({ kind: "failed", said, at: null, repo
 
 const SHOWN: Outcome = { kind: "shown" };
 
-/** How a static run of an edit came out: as an outcome, or by doing what only a terminal shows, said as a failure would be. */
-type StaticOutcome = Outcome | { readonly kind: "terminal"; readonly said: string };
+/** A static worker can finish, reach its time budget, or ask for terminal features. */
+type StaticOutcome = Outcome | { readonly kind: "terminal" } | { readonly kind: "timeout"; readonly limitMs: number };
 
 /** The names of `program`'s files, the names a stack gives their lines. */
 const namesOf = (program: CardProgram): string[] => program.files.map((file) => file.name);
@@ -258,13 +255,11 @@ function staticEnded(end: Exclude<StaticEnd, { kind: "finished" | "stopped" }>, 
     case "overflowed":
       return failed(`Stopped after ${end.limitChars} characters: it was still printing.`);
     case "timedOut":
-      return { kind: "terminal", said: `Stopped after ${end.limitMs / 1000} s: it was still running.` };
+      return { kind: "timeout", limitMs: end.limitMs };
     case "listening":
-      return { kind: "terminal", said: "It reads what is typed at it, which only a live terminal gives it." };
     case "dropped":
-      return { kind: "terminal", said: "It moves the cursor or changes the screen, which only a live terminal shows." };
     case "ranOn":
-      return { kind: "terminal", said: "It runs on after its last line, a timer still set, which only a live terminal shows." };
+      return { kind: "terminal" };
   }
 }
 
@@ -355,23 +350,6 @@ function drawnView(drawn: ShallowRef<Shown | null>, label: string): Omit<Outlet,
 }
 
 /**
- * A block the build runs: the page's own code is shown with the output the
- * build proved for it, with nothing run; any other code is run, its frame in
- * `root`, and what only a terminal shows is a failure, as the block's marker
- * says it is static.
- */
-function staticOutlet(card: Extract<CardData, { readonly run: "build" }>, root: Ref<HTMLElement | null>): Outlet {
-  const runs = staticRuns(card.program, root, { codes: codesOf(card.program), output: card.output, caption: card.caption });
-  return {
-    ...drawnView(runs.drawn, card.label),
-    async show(codes, current) {
-      const outcome = await runs.run(codes, current);
-      return outcome.kind === "terminal" ? failed(outcome.said) : outcome;
-    },
-  };
-}
-
-/**
  * `program` running in a live terminal of its size and contrast. An edit that
  * parses is a new version of it, which the terminal runs (`LiveScreen`); one
  * that does not leaves the terminal running the last that did.
@@ -433,13 +411,14 @@ function liveOutlet(program: CardProgram, look: { readonly label: string; readon
 }
 
 /**
- * A playground program: each version run the static way first, and drawn
- * when it ends; one that does what only a terminal shows is run in a live
- * terminal instead, until a version that ends is drawn again.
+ * [LAW:single-enforcer] Guide edits and shared programs use the same runner.
+ * Restore a guide's original output directly from the build on reset. Programs
+ * that read input, move the cursor or set timers need a live terminal.
  */
-function decidedOutlet(program: CardProgram, root: Ref<HTMLElement | null>): Outlet {
-  const runs = staticRuns(program, root, null);
-  const still = drawnView(runs.drawn, DRAWN.label);
+function decidedOutlet(program: CardProgram, root: Ref<HTMLElement | null>, guide?: Extract<CardData, { run: "build" }>): Outlet {
+  const rest = guide && { codes: codesOf(program), output: guide.output, caption: guide.caption };
+  const runs = staticRuns(program, root, rest ?? null);
+  const still = drawnView(runs.drawn, guide?.label ?? DRAWN.label);
   const live = shallowRef<Outlet | null>(null);
   const now = () => live.value ?? still;
   return {
@@ -453,8 +432,11 @@ function decidedOutlet(program: CardProgram, root: Ref<HTMLElement | null>): Out
       const outcome = await runs.run(codes, current);
       if (!current()) return SHOWN;
       if (outcome.kind === "shown") live.value = null;
-      if (outcome.kind !== "terminal") return outcome;
-      if (current()) live.value = liveOutlet(withCodes(program, codes), RUNNING);
+      if (outcome.kind === "shown" || outcome.kind === "failed") return outcome;
+      // Keep a guide's time budget for runaway edits. A standalone program
+      // may run indefinitely in its own terminal.
+      if (outcome.kind === "timeout" && guide) return failed(`Stopped after ${outcome.limitMs / 1000} s: it was still running.`);
+      live.value = liveOutlet(withCodes(program, codes), RUNNING);
       return SHOWN;
     },
   };
@@ -511,6 +493,10 @@ const PROGRAM_SEAT: Seat = {
  */
 function cardCore(opened: CardProgram, options: CardOptions, outlet: Outlet, edited: (codes: Codes, current: () => boolean) => void) {
   const code = shallowRef<Code>({ kind: "fence", refused: null });
+  // [LAW:verifiable-goals] Server-rendered controls become actionable only
+  // when the card has mounted and can handle a click or key press.
+  const ready = ref(false);
+  onMounted(() => { ready.value = true; });
   const openedCodes = codesOf(opened);
   const texts = shallowRef<Codes>(openedCodes);
   const failure = shallowRef<Failed | null>(null);
@@ -541,6 +527,8 @@ function cardCore(opened: CardProgram, options: CardOptions, outlet: Outlet, edi
     measured?.disconnect();
     if (!(row instanceof HTMLElement)) return;
     measured = new ResizeObserver(() => {
+      // A folded editor has no available width to measure. Retain its last tab layout.
+      if (!row.getClientRects().length) return;
       // Where the last tab ends, not the row's scroll width, which never reads less than the row: room to spare is a fact too.
       const end = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
       const spare = end - row.lastElementChild!.getBoundingClientRect().right;
@@ -659,7 +647,10 @@ function cardCore(opened: CardProgram, options: CardOptions, outlet: Outlet, edi
   /** Put every file's opened code back, each as an edit its own undo can take back. */
   const reset = () => {
     const now = code.value;
-    if (now.kind !== "editor") return;
+    if (now.kind !== "editor") {
+      changed(openedCodes, "paused");
+      return;
+    }
     const restore = (state: EditorState, file: number) => {
       const { before, after } = blockSpan(opened.files[file]!.setup);
       return state.update({ changes: { from: before, to: state.doc.length - after, insert: openedCodes[file]! } });
@@ -834,36 +825,39 @@ function cardCore(opened: CardProgram, options: CardOptions, outlet: Outlet, edi
     return said.length === 0 ? null : h("div", { class: "rich-example-failures", ref: failuresBox }, said);
   };
 
-  /**
-   * The sliders over the chosen file's values, once its editor is open: a
-   * slider is an edit of the editor's text, and before the editor there is
-   * none to make it in.
-   */
+  // [LAW:one-source-of-truth] A slider edits the same file before the editor
+  // exists. Once mounted, route changes through its undo history as typing does.
   const sliders = () => {
-    const now = code.value;
-    if (!options.sliders || now.kind !== "editor") return null;
+    if (!options.sliders) return null;
     const file = active.value;
     const { before } = blockSpan(opened.files[file]!.setup);
     return h(CardSliders, {
       key: file,
       source: texts.value[file]!,
       opened: openedCodes[file]!,
-      write: (from: number, to: number, spelling: string) => now.view.dispatch({ changes: { from: before + from, to: before + to, insert: spelling } }),
+      write(from: number, to: number, spelling: string) {
+        const now = code.value;
+        if (now.kind === "editor") {
+          now.view.dispatch({ changes: { from: before + from, to: before + to, insert: spelling } });
+        } else {
+          const source = texts.value[file]!;
+          changedIn(file, source.slice(0, from) + spelling + source.slice(to), "paused");
+        }
+      },
     });
   };
 
-  return { code, active, edited: isEdited, run, openEditor, editedLine, withFiles, panel, sliders, failures, output };
+  return { code, active, ready, edited: isEdited, run, openEditor, editedLine, withFiles, panel, sliders, failures, output };
 }
 
-/**
- * Where a card's "Try it" goes: the playground, on the card's opened program
- * for its opened code, and on its program with any other code, which needs
- * nothing a run does; or why an edit has no link. `label` is what the link says.
- */
-function tryItLink(program: CardProgram, tryIt: { readonly playground: string; readonly program: string }, label: string) {
-  const linked = shallowRef<{ readonly hash: string } | { readonly refused: string }>({ hash: tryIt.program });
+/** A link to the whole program, including edits and locked setup. */
+function shareLink(program: CardProgram, tryIt: EditableCard["tryIt"]) {
+  const label = "Share program";
+  const linked = shallowRef<{ readonly hash: string } | { readonly refused: string } | null>({ hash: tryIt.program });
   const opened = codesOf(program);
   async function link(codes: Codes, current: () => boolean): Promise<void> {
+    // Never offer a URL for the previous revision while this one compresses.
+    linked.value = null;
     const next = sameCodes(codes, opened)
       ? { hash: tryIt.program }
       : await encodeProgram(withCodes(program, codes)).then(
@@ -874,9 +868,12 @@ function tryItLink(program: CardProgram, tryIt: { readonly playground: string; r
   }
   const view = () => {
     const now = linked.value;
+    if (now === null) return h("span", { class: "rich-example-try", role: "status" }, "Preparing link…");
     return "hash" in now
-      ? h("a", { class: "rich-example-try", href: `${tryIt.playground}#${now.hash}` }, label)
-      : h("span", { class: "rich-example-try", "aria-disabled": "true", title: now.refused }, label);
+      // Let the browser load the standalone program. VitePress can otherwise
+      // scroll the old guide's outline while tearing it down.
+      ? h("a", { class: "rich-example-try", target: "_self", href: `${tryIt.playground}#${now.hash}` }, label)
+      : h("span", { role: "alert" }, now.refused);
   };
   return { link, view };
 }
@@ -884,14 +881,14 @@ function tryItLink(program: CardProgram, tryIt: { readonly playground: string; r
 function editableView(card: EditableCard, slots: Slots): () => VNode {
   const root = ref<HTMLElement | null>(null);
   const host = ref<HTMLElement | null>(null);
-  const outlet = card.run === "build" ? staticOutlet(card, root) : liveOutlet(card.program, card);
-  const tryIt = tryItLink(card.program, card.tryIt, "Try it");
-  const core = cardCore(card.program, card.options, outlet, (codes, current) => void tryIt.link(codes, current));
+  const outlet = card.run === "build" ? decidedOutlet(card.program, root, card) : liveOutlet(card.program, card);
+  const shared = shareLink(card.program, card.tryIt);
+  const core = cardCore(card.program, card.options, outlet, (codes, current) => void shared.link(codes, current));
 
   /** Put the editor in the fence's place, its cursor at `at` on screen, or at the start. */
-  async function edit(at: { readonly x: number; readonly y: number } | null): Promise<void> {
+  async function edit(at: { readonly x: number; readonly y: number } | null, seat = PAGE_SEAT): Promise<void> {
     if (core.code.value.kind !== "fence") return;
-    const view = await core.openEditor(() => host.value!, PAGE_SEAT);
+    const view = await core.openEditor(() => host.value!, seat);
     if (view === null) return;
     // The cursor starts in the block, where the click was or nearest it: a
     // click in the space above the code is a click on its first line.
@@ -901,6 +898,7 @@ function editableView(card: EditableCard, slots: Slots): () => VNode {
     const anchor = at === null ? start : Math.min(Math.max(view.posAtCoords(at) ?? start, start), end);
     view.dispatch({ selection: { anchor } });
     view.focus();
+    if (seat === PROGRAM_SEAT) view.dom.scrollIntoView({ block: "nearest" });
   }
 
   // A failed fetch here is said by the click that needs the editor, which
@@ -920,19 +918,12 @@ function editableView(card: EditableCard, slots: Slots): () => VNode {
     void edit(null);
   };
 
-  // The page is the server's until this runs: a click before it reaches
-  // nothing, so the card says it can be edited only from here.
-  const editable = ref(false);
-  onMounted(() => {
-    editable.value = true;
-  });
-
   return () => {
     const now = core.code.value;
     return h(
       "div",
       {
-        class: ["rich-example rich-example-card", editable.value ? "rich-example-editable" : null],
+        class: ["rich-example rich-example-card", core.ready.value ? "rich-example-editable" : null],
         ref: root,
         onClick: clicked,
         onKeydown: pressed,
@@ -945,7 +936,10 @@ function editableView(card: EditableCard, slots: Slots): () => VNode {
         core.failures(),
         core.sliders(),
         core.edited.value ? core.editedLine() : null,
-        core.output([tryIt.view()]),
+        core.output([now.kind === "editor" ? shared.view() : h("button", {
+          type: "button", class: "rich-example-try", disabled: !core.ready.value || now.kind === "opening",
+          onClick: () => void edit(null, PROGRAM_SEAT),
+        }, "Try in playground")]),
       ],
     );
   };
@@ -962,57 +956,75 @@ export default defineComponent({
   },
 });
 
-/**
- * A card open from the start, a program's whole page: its tabs, an editor on
- * the program's entry, the line offering the opened code back, and the output
- * of `outlet`, made with the card's frame, with `beside` in its label strip.
- */
-function openCardView(
-  program: CardProgram,
-  options: CardOptions,
-  outlet: (root: Ref<HTMLElement | null>) => Outlet,
-  edited: (codes: Codes, current: () => boolean) => void,
-  beside: () => VNode[],
-  sourceAnchor?: string,
-) {
-  const root = ref<HTMLElement | null>(null);
+// [LAW:single-enforcer] Demos and shared programs use the same editor,
+// whether opened by a reader or by following a shared program URL.
+function fileEditor(core: ReturnType<typeof cardCore>) {
   const host = ref<HTMLElement | null>(null);
-  const core = cardCore(program, options, outlet(root), edited);
-  onMounted(() => void core.openEditor(() => host.value!, PROGRAM_SEAT));
   return {
-    core,
-    render: () => {
-      // The demo's link targets the whole source area. Each file tab keeps
-      // its own relationship with the editor panel inside that area.
-      const code = [
-        ...core.withFiles(h("div", { key: "editor", class: "rich-example-editor", ref: host, ...core.panel() })),
-        core.failures(),
-        core.sliders(),
-        core.editedLine(),
-      ];
-      const output = core.output(beside());
-      return h("div", { class: "rich-example rich-example-card", ref: root },
-        sourceAnchor ? [output, h("div", { id: sourceAnchor }, code)] : [...code, output]);
-    },
+    open: () => core.openEditor(() => host.value!, PROGRAM_SEAT),
+    render: () => core.withFiles(h("div", { key: "editor", class: "rich-example-editor", ref: host, ...core.panel() })),
   };
 }
 
-/**
- * A demo's page's card (demo-card.ts): its files in the editor from the
- * start, a tab for each, below the program running in a live terminal.
- */
 export const RichDemo = defineComponent({
   name: "RichDemo",
   props: {
-    sourceAnchor: String,
     shortcuts: Object as PropType<Record<string, string>>,
     card: { type: Object as PropType<LiveCard>, required: true },
   },
   setup(props) {
     const { card } = props;
-    const tryIt = tryItLink(card.program, card.tryIt, "Open in playground");
-    const live = () => liveOutlet(card.program, card, props.shortcuts);
-    return openCardView(card.program, card.options, live, (codes, current) => void tryIt.link(codes, current), () => [tryIt.view()], props.sourceAnchor).render;
+    const shared = shareLink(card.program, card.tryIt);
+    const live = liveOutlet(card.program, card, props.shortcuts);
+    const core = cardCore(card.program, card.options, live, (codes, current) => void shared.link(codes, current));
+    const files = fileEditor(core);
+    const id = useId();
+    const button = ref<HTMLButtonElement | null>(null);
+    const expanded = ref(false);
+
+    // [LAW:no-ambient-temporal-coupling] A close during the first import
+    // keeps the editor mounted but must never steal focus back.
+    async function toggle() {
+      expanded.value = !expanded.value;
+      if (!expanded.value) {
+        button.value?.focus();
+        return;
+      }
+      const now = core.code.value;
+      const view = now.kind === "editor" ? now.view : now.kind === "fence" ? await files.open() : null;
+      await nextTick();
+      if (core.code.value.kind === "fence") expanded.value = false;
+      if (!expanded.value || !view || core.code.value.kind !== "editor") return;
+      view.requestMeasure();
+      view.focus();
+      view.dom.scrollIntoView({ block: "nearest" });
+    }
+
+    return () => {
+      const state = core.code.value;
+      const showing = expanded.value;
+      const toggleButton = h("button", {
+        ref: button, type: "button", class: "rich-example-try",
+        disabled: !core.ready.value, "aria-expanded": showing, "aria-controls": id, onClick: toggle,
+      }, showing ? "Hide code" : "Try in playground");
+      return h("div", { class: ["rich-example rich-example-card rich-demo", { "source-open": showing }] }, [
+        core.output([toggleButton]),
+        h("div", { class: "rich-demo-tools" }, [
+          h("div", { id, hidden: !showing, class: "rich-demo-source" }, [
+            h("div", { class: "rich-source-bar" }, [
+              h("button", { type: "button", onClick: toggle }, "Close editor"),
+              h("span", { class: "rich-source-name" }, "TypeScript"),
+              shared.view(),
+            ]),
+            state.kind === "opening" ? h("span", { role: "status" }, "Loading editor…") : null,
+            ...(state.kind === "fence" ? [] : files.render()),
+          ]),
+          core.failures(),
+          core.sliders(),
+          showing || core.edited.value ? core.editedLine() : null,
+        ]),
+      ]);
+    };
   },
 });
 
@@ -1028,9 +1040,16 @@ const PlaygroundCard = defineComponent({
   },
   setup(props) {
     const { program } = props;
-    const card = openCardView(program, PLAIN_CARD, (root) => decidedOutlet(program, root), (codes) => props.edited(withCodes(program, codes)), () => []);
-    onMounted(() => card.core.run(codesOf(program), "now"));
-    return card.render;
+    const root = ref<HTMLElement | null>(null);
+    const core = cardCore(program, PLAIN_CARD, decidedOutlet(program, root), codes => props.edited(withCodes(program, codes)));
+    const files = fileEditor(core);
+    onMounted(() => {
+      void files.open();
+      core.run(codesOf(program), "now");
+    });
+    return () => h("div", { class: "rich-example rich-example-card", ref: root }, [
+      ...files.render(), core.failures(), core.editedLine(), core.output([]),
+    ]);
   },
 });
 
@@ -1041,14 +1060,10 @@ const PlaygroundCard = defineComponent({
  */
 const WRITE_AFTER_MS = 300;
 
-/**
- * The playground page: the card on the program in the URL's hash, or, with
- * none, on the first block of the start page (`PLAYGROUND_MODULE` in
- * example-runner.ts), with no setup.
- */
+/** The directory owns the bare route. Shared URLs still open their exact program. */
 export const RichPlayground = defineComponent({
   name: "RichPlayground",
-  setup() {
+  setup(_, { slots }) {
     /** The program the card is open on, keyed by the event that opened it: a new one is a new card. */
     const opened = shallowRef<{ readonly key: number; readonly program: CardProgram } | null>(null);
     const failure = ref<string | null>(null);
@@ -1066,21 +1081,16 @@ export const RichPlayground = defineComponent({
       return ++latest;
     };
 
-    /** Open the program the hash holds, or the start page's for none. A link that cannot be read says so, and opens the start example rather than nothing. */
     async function follow(): Promise<void> {
       const event = next();
+      opened.value = null;
       const hash = location.hash.slice(1);
-      const start = () => import("virtual:rich-live/playground").then(({ start }): CardProgram => oneFile(NO_SETUP, start));
+      if (!hash) return;
       try {
-        const program = await (hash === "" ? start() : decodeProgram(hash)).catch(async (error: unknown) => {
-          const fallback = await start();
-          if (event === latest) failure.value = `This link's program could not be read (${message(error)}), so the playground opened on its starting example.`;
-          return fallback;
-        });
-        if (event !== latest) return;
-        opened.value = { key: event, program };
+        const program = await decodeProgram(hash);
+        if (event === latest) opened.value = { key: event, program };
       } catch (error) {
-        if (event === latest) failure.value = `The playground could not start: ${message(error)}`;
+        if (event === latest) failure.value = `This link's program could not be read (${message(error)}). Choose a playground below.`;
       }
     }
 
@@ -1122,9 +1132,9 @@ export const RichPlayground = defineComponent({
     return () => {
       const now = opened.value;
       return h("div", { class: "rich-playground vp-doc" }, [
-        h("h1", "Playground"),
+        now === null ? null : h("h1", "Shared program"),
         failure.value === null ? null : h("p", { class: "rich-example-failure rich-playground-failure", role: "alert" }, failure.value),
-        now === null ? null : h(PlaygroundCard, { key: now.key, program: now.program, edited: remember }),
+        now === null ? slots["default"]?.() : h(PlaygroundCard, { key: now.key, program: now.program, edited: remember }),
       ]);
     };
   },

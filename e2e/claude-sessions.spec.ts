@@ -33,8 +33,9 @@ test("q ends the program", async ({ page }) => {
 
 // Its link carries every staged session, the largest program a link carries
 // (MAX_PROGRAM_BYTES, playground-hash.ts): the playground opens and runs it.
-test("Open in playground runs the demo there", async ({ page }) => {
-  const link = page.getByRole("link", { name: "Open in playground" });
+test("Share program carries even the largest demo", async ({ page }) => {
+  await page.getByRole("button", { name: "Try in playground" }).click(LOADED);
+  const link = page.getByRole("link", { name: "Share program" });
   expect((await link.getAttribute("href"))!.length, "the link carries the program").toBeGreaterThan(100_000);
   await link.click();
   await expect(page).toHaveURL(/\/playground#program\..+/);

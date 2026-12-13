@@ -33,6 +33,21 @@ async function edit(page: Page): Promise<void> {
   await expect(firstCard(page).locator(".cm-content")).toBeFocused({ timeout: 10_000 });
 }
 
+test("a guide program can become live in place, then reset to the original report", async ({ page }) => {
+  const errors = await open(page, "tables.html");
+  const card = firstCard(page);
+  const report = await shown(page);
+  await card.getByRole("button", { name: "Try in playground" }).click();
+  await expect(card.locator(".cm-content")).toBeFocused({ timeout: 10_000 });
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.insertText('setTimeout(() => console.print("Live report"), 100);');
+  await expect(card.locator(".xterm-rows")).toContainText("Live report", { timeout: 15_000 });
+  await card.getByRole("button", { name: "reset" }).click();
+  await expect(card.locator(".xterm")).toHaveCount(0);
+  expect(await shown(page)).toBe(report);
+  expect(errors).toEqual([]);
+});
+
 test("at rest, the card is the page's highlighted code over the build's output, and hydrating it moves nothing", async ({ browser }) => {
   // The page as the server wrote it, with no script to hydrate it.
   const still = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } })).newPage();
@@ -48,7 +63,7 @@ test("at rest, the card is the page's highlighted code over the build's output, 
   await expect(card.locator("pre.shiki")).toBeVisible();
   await expect(card.locator(".cm-editor")).toHaveCount(0);
   await expect(card.locator(".rich-example-name")).toHaveText("Output");
-  await expect(card.getByRole("link", { name: "Try it" })).toHaveAttribute("href", /playground#/);
+  await expect(card.getByRole("button", { name: "Try in playground" })).toBeVisible();
   expect(await card.boundingBox()).toEqual(served);
   expect(await shown(page)).toBe(servedText);
   expect(servedText).toContain("Star Wars Box Office");
@@ -59,9 +74,9 @@ test("at rest, the card is the page's highlighted code over the build's output, 
 test("editing the first table's rows re-renders it, and reset puts the page's back", async ({ page }) => {
   const errors = await open(page, "tables.html");
   const before = await shown(page);
-  const tryIt = firstCard(page).getByRole("link", { name: "Try it" });
-  const original = (await tryIt.getAttribute("href"))!;
   await edit(page);
+  const tryIt = firstCard(page).getByRole("link", { name: "Share program" });
+  const original = (await tryIt.getAttribute("href"))!;
   // The page's last line prints the table; a row added above it is in what it prints.
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Home");
@@ -127,14 +142,41 @@ test("a program that exits 0 is drawn as one that finished", async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test("Try it opens the card's edit", async ({ page }) => {
+test("while preparing a share link, the previous program cannot be opened by mistake", async ({ page }) => {
+  const errors = await open(page, "tables.html");
+  await edit(page);
+  const card = firstCard(page);
+  const link = card.getByRole("link", { name: "Share program" });
+  const original = await link.getAttribute("href");
+  // Hold the compression stream open until the reader has reset the card.
+  await page.evaluate(() => {
+    window.CompressionStream = class extends CompressionStream {
+      override get readable() {
+        return super.readable.pipeThrough(new TransformStream({
+          async flush() {
+            await new Promise<void>(resolve => window.addEventListener("release-link", () => resolve(), { once: true }));
+          },
+        }));
+      }
+    };
+  });
+  await page.keyboard.insertText("// edit");
+  await expect(card.getByText("Preparing link…")).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await card.locator(".rich-example-reset").click();
+  await page.evaluate(() => window.dispatchEvent(new Event("release-link")));
+  await expect(link).toHaveAttribute("href", original!);
+  expect(errors).toEqual([]);
+});
+
+test("Share program opens the card's edit", async ({ page }) => {
   const errors = await open(page, "tables.html");
   await edit(page);
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Home");
   await page.keyboard.insertText('table.addRow("Oct 8, 2026", "An Edited Row", "$1", "$2");\n');
   await expect.poll(() => shown(page), { timeout: 15_000 }).toContain("An Edited Row");
-  await firstCard(page).getByRole("link", { name: "Try it" }).click();
+  await firstCard(page).getByRole("link", { name: "Share program" }).click();
   await page.waitForURL(/playground/);
   // The editor draws only the lines in view, so the program is read from the link.
   expect((await decodeProgram(new URL(page.url()).hash.slice(1))).files[0].code).toContain("An Edited Row");
@@ -262,7 +304,7 @@ for (const [marker, path, code, note] of [
     const card = await cardWith(page, code);
     await expect(card.locator(".rich-example-name")).toHaveText("Not run");
     await expect(card.locator(".rich-example-note")).toContainText(note);
-    await expect(card.getByRole("link", { name: "Try it" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Try in playground" })).toHaveCount(0);
     // The page is hydrated once an editable card says so; this card never does.
     const editable = page.locator(".rich-example-editable").first();
     await expect(editable).toBeVisible({ timeout: 10_000 });

@@ -152,7 +152,6 @@ export async function demoCard(demo: string): Promise<DemoCard> {
     program,
     options,
     ...RUNNING,
-    caption: "running in your browser",
     tryIt: { playground: playgroundHref(`demos/${demo}.md`), program: await encodeProgram(program) },
   };
 }

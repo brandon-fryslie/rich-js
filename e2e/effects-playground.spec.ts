@@ -46,13 +46,15 @@ const slider = (card: Locator, name: string): Locator => card.getByRole("slider"
  * link, which carries every edit: the editor draws only the lines in view.
  */
 const code = async (card: Locator): Promise<string> =>
-  (await decodeProgram((await card.getByRole("link", { name: "Open in playground" }).getAttribute("href"))!.split("#")[1]!)).files[0].code;
+  (await decodeProgram((await card.getByRole("link", { name: "Share program" }).getAttribute("href"))!.split("#")[1]!)).files[0].code;
 
 test("the page lists every effect, each card running its own program with its own sliders", async ({ page }) => {
   const errors = await openPage(page);
   await expect(page.locator(".vp-doc h2")).toHaveText([...EFFECTS]);
   for (const effect of EFFECTS) {
     const card = cardOf(page, effect);
+    await expect(card.locator(".cm-editor")).toHaveCount(0);
+    await card.getByRole("button", { name: "Try in playground" }).click();
     await expect(card.getByRole("tab").first()).toHaveText(`${effect}.ts`);
     await expect.poll(() => shown(card), LOADED).toContain("curve time");
     await expect(slider(card, "CURVE.seconds")).toBeVisible();
@@ -65,6 +67,7 @@ test("a slider changes the literal in the code, the output follows, and reset re
   const errors = await openPage(page);
   const card = cardOf(page, "pulse");
   await expect(slider(card, "FPS")).toHaveValue("30", LOADED);
+  await card.getByRole("button", { name: "Try in playground" }).click();
   expect(await code(card)).toContain("const FPS = 30;");
   await expect.poll(() => shown(card), LOADED).toContain("· 30 fps");
 
@@ -90,6 +93,7 @@ test("a slider changes the literal in the code, the output follows, and reset re
 test("typing a number in the code moves its slider", async ({ page }) => {
   await openPage(page);
   const card = cardOf(page, "shimmer");
+  await card.getByRole("button", { name: "Try in playground" }).click();
   const editor = card.locator(".cm-content");
   await expect(editor).toContainText("const STEP = 0.25;", LOADED);
   await expect(slider(card, "STEP")).toHaveValue("0.25");
@@ -110,6 +114,7 @@ test("a box emptied leaves the literal as it is, and shows it again", async ({ p
   await box.fill("");
   await box.press("Enter");
   await expect(box).toHaveValue("30");
+  await card.getByRole("button", { name: "Try in playground" }).click();
   expect(await code(card)).toContain("const FPS = 30;");
   await expect(card.locator(".rich-example-edited")).toContainText("unedited");
 
@@ -140,6 +145,7 @@ test("an edit, by a slider or typed, runs in place: the clock carries on rather 
   expect(slid.frame).toBeGreaterThan(before.frame);
   expect(slid.t).toBeGreaterThan(before.t);
 
+  await card.getByRole("button", { name: "Try in playground" }).click();
   const editor = card.locator(".cm-content");
   await editor.getByText("const FPS = 12;").click();
   await page.keyboard.press("End");

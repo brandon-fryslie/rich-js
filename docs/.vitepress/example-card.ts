@@ -65,7 +65,7 @@ export type Contrast = (typeof CONTRASTS)[number];
  * size and contrast of the terminal it runs in. A docs card's program is one
  * file, its block in the setup the block runs on, at `EXAMPLE_SIZE` and kept
  * readable, and it shows no tabs; a demo's is drawn for a terminal of its own
- * (demo-card.ts). "Try it" carries one to the playground (playground-hash.ts),
+ * (demo-card.ts). "Share program" carries one to the playground (playground-hash.ts),
  * which opens it as the card held it, the setup still locked and labelled, in
  * its terminal: the contrast is the program's, not the card's, because a
  * program drawn to sink into its ground looks broken in any other.
@@ -123,7 +123,7 @@ export const RAN = "produced by running the code above";
 export const DRAWN = { label: "Output", caption: RAN } as const;
 
 /** A card's output panel's label and caption, for its program running in a live terminal: a `live` block's, or a playground program that animates or reads input. */
-export const RUNNING = { label: "Live", caption: "the code above, running in your browser" } as const;
+export const RUNNING = { label: "Live", caption: "running in your browser" } as const;
 
 /** What a card says in place of output when its code printed nothing. */
 export const PRINTS_NOTHING = "This example prints nothing when it runs.";
@@ -148,7 +148,7 @@ interface Editable {
   /** The output panel's label and the caption beside it. */
   readonly label: string;
   readonly caption: string;
-  /** Where "Try it" goes: the playground, and the hash that opens the block's program in it. */
+  /** Where "Share program" goes: the playground, and the hash that opens the block's program in it. */
   readonly tryIt: { readonly playground: string; readonly program: string };
 }
 

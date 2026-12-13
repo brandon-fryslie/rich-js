@@ -46,11 +46,20 @@ const shown = async (page: Page) => (await cardRows(page)).join("\n");
 const tab = (page: Page, name: string) => card(page).getByRole("tab", { name });
 const editor = (page: Page) => card(page).locator(".cm-content");
 
+async function expand(page: Page) {
+  const url = page.url();
+  await card(page).getByRole("button", { name: "Try in playground" }).click(LOADED);
+  await expect(editor(page)).toBeFocused(LOADED);
+  expect(page.url()).toBe(url);
+}
+
 for (const name of demoNames()) {
   test(`demo card runs cleanly: ${name}`, async ({ page }) => {
     const errors = await openDemo(page, name);
     await expect.poll(() => shown(page), LOADED).toMatch(/\S/);
     await expect(card(page).locator(".rich-example-failure")).toHaveCount(0);
+    await expect(card(page).getByRole("button", { name: "Try in playground" })).toHaveAttribute("aria-expanded", "false");
+    await expect(editor(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
@@ -126,6 +135,7 @@ test("a printed demo opens on its first line: themes-and-color-studio", async ({
 
 test("themes-and-color-studio's card shows its entry and every section file as tabs, and not its Node entry", async ({ page }) => {
   await openDemo(page, "themes-and-color-studio");
+  await expand(page);
   await expect(card(page).getByRole("tab")).toHaveText(
     ["main.ts", "tour.ts", "look.ts", "values.ts", "themes.ts", "adjustment.ts", "contrast.ts", "text-on.ts"],
     LOADED,
@@ -134,6 +144,7 @@ test("themes-and-color-studio's card shows its entry and every section file as t
 
 test("a demo's card shows its files as tabs; an edit to any re-runs it, reset puts every file back, and the playground opens them all", async ({ page }) => {
   const errors = await openDemo(page, "rich-strip");
+  await expand(page);
   await expect(card(page).getByRole("tab")).toHaveText(["main.ts", "app.ts"]);
   await expect(tab(page, "main.ts")).toHaveAttribute("aria-selected", "true");
   await expect(editor(page)).toContainText("new NodeTerminalHost()", LOADED);
@@ -169,8 +180,15 @@ test("a demo's card shows its files as tabs; an edit to any re-runs it, reset pu
   await expect.poll(() => shown(page), LOADED).toContain("EDITED IN MAIN");
   await expect.poll(() => shown(page)).toContain("EDITED IN APP");
 
-  // "Open in playground" carries every file as the card holds it.
-  const link = card(page).getByRole("link", { name: "Open in playground" });
+  await card(page).getByRole("button", { name: "Close editor" }).click();
+  await expect(editor(page)).toBeHidden();
+  await expect.poll(() => shown(page)).toContain("EDITED IN APP");
+  await expand(page);
+  await expect(tab(page, "main.ts")).toHaveAttribute("aria-selected", "true");
+  await expect(editor(page)).toContainText("EDITED IN MAIN");
+
+  // "Share program" carries every file as the card holds it.
+  const link = card(page).getByRole("link", { name: "Share program" });
   await expect
     .poll(async () => (await decodeProgram((await link.getAttribute("href"))!.split("#")[1]!)).files.map((file) => [file.name, file.code.includes("EDITED IN")]))
     .toEqual([["main.ts", true], ["app.ts", true]]);
@@ -249,6 +267,8 @@ test("an interactive demo's card takes keys while focused, says so, lets focus l
   await expect(hint).toHaveCount(0);
   await expect.poll(() => shown(page)).toContain("key=escape");
 
+  await expand(page);
+  await expect.poll(() => shown(page)).toContain("key=escape");
   // An edit restarts it on the edited program.
   await tab(page, "app.ts").click();
   const app = readFileSync(resolve(__dirname, "..", "examples", "dropdown-demo", "app.ts"), "utf-8");
@@ -268,6 +288,7 @@ for (const [name, edit, said] of [
     // Shorter than the code, so only a failure held at the window's bottom is in view with it.
     await page.setViewportSize({ width: 1100, height: 300 });
     await openDemo(page, name);
+    await expand(page);
     await expect(editor(page)).toBeVisible(LOADED);
     await editor(page).click();
     await page.keyboard.press("ControlOrMeta+Home");
@@ -286,6 +307,7 @@ for (const [name, edit, said] of [
 test("a card whose tabs fit in one row keeps the row: rich-strip", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openDemo(page, "rich-strip");
+  await expand(page);
   await expect(tab(page, "app.ts")).toBeVisible(LOADED);
   await expect(card(page).getByRole("tablist", { name: "Files" })).toHaveAttribute("aria-orientation", "horizontal");
   await expect(card(page).locator(".rich-example-files-toggle")).toHaveCount(0);
@@ -296,6 +318,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 1300, height: 800 });
     await openDemo(page, "claude-sessions");
+    await expand(page);
     const list = card(page).getByRole("tablist", { name: "Files" });
     await expect(list).toHaveAttribute("aria-orientation", "vertical", LOADED);
     await expect(card(page).locator(".rich-example-folder", { hasText: "views/" }).first()).toBeVisible();
@@ -325,6 +348,7 @@ for (const scheme of ["light", "dark"] as const) {
 test("in a narrow window the list of files starts folded, and opens on request: claude-sessions", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 800 });
   await openDemo(page, "claude-sessions");
+  await expand(page);
   const toggle = card(page).locator(".rich-example-files-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false", LOADED);
   await expect(card(page).getByRole("tablist", { name: "Files", includeHidden: true })).toBeHidden();
@@ -335,6 +359,7 @@ test("in a narrow window the list of files starts folded, and opens on request: 
 test("a card resized across the fit keeps its editor, and its edit: themes-and-color-studio", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
   await openDemo(page, "themes-and-color-studio");
+  await expand(page);
   const list = card(page).getByRole("tablist", { name: "Files", includeHidden: true });
   await expect(list).toHaveAttribute("aria-orientation", "horizontal", LOADED);
   await editor(page).click();
@@ -353,6 +378,7 @@ test("a card resized across the fit keeps its editor, and its edit: themes-and-c
 test("folded, the toggle's arrows move between files: claude-sessions", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 800 });
   await openDemo(page, "claude-sessions");
+  await expand(page);
   const toggle = card(page).locator(".rich-example-files-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false", LOADED);
   await toggle.focus();
@@ -368,6 +394,7 @@ test("folded, the toggle's arrows move between files: claude-sessions", async ({
 // the color depth steps from the card's own truecolor to 256 colors.
 test("the animation playground's card: its kinds are files, its editor scrolls, a drag scrubs, the depth steps", async ({ page }) => {
   const errors = await openDemo(page, "animation-playground");
+  await expand(page);
   await expect.poll(() => shown(page), LOADED).toMatch(/t = [\d,.]+ s/);
   await expect(card(page).getByRole("tab", { name: "kinds/tweens.ts", includeHidden: true })).toHaveCount(1);
 
