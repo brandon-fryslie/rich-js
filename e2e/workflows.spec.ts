@@ -39,6 +39,7 @@ test("an agent can read the browser and file entries without executing the site"
     expect(guide).toContain(absolute(asset));
     expect(await read(asset)).toBe(readFileSync(source, "utf8"));
   }
+  expect(await read("code/right-to-left.md.txt")).toContain(absolute("code/text.md.txt") + "#wrapped-rows");
   expect(await read("code/template-bindings.md.txt")).toContain(absolute("code/adjust.md.txt") + "#harmony-hues");
   expect(await read("code/agents.md.txt")).toContain("Check the installed version");
   expect(await read("code/requests.mjs")).toContain("@promptctl/rich-js");

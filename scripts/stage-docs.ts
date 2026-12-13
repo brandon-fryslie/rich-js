@@ -83,7 +83,9 @@ for (const group of pageSidebarRegions) {
     // A fetched text guide has no VitePress router to supply the deployment prefix.
     const source = read(path.join(REPO_ROOT, "docs", file));
     const linked = source.replace(/\]\(\.?\/([\w./-]+)(#[^)\s]+)?\)/g, (_, slug: string, fragment = "") => {
-      const destination = links.has("/" + slug) ? "code/" + slug + ".md.txt" : slug;
+      // VitePress accepts both ./text and ./text.md for the same guide.
+      const guide = slug.replace(/\.md$/, "");
+      const destination = links.has("/" + guide) ? "code/" + guide + ".md.txt" : slug;
       return "](" + url(destination) + fragment + ")";
     });
     write(path.join(out, file + ".txt"), linked);
