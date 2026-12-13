@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-652",
+      "ref": "refs/pull/652/merge",
+      "sha": "e9b1f962a0b65d549bf1e18c602ee53a866704ae",
+      "timestamp": "2026-12-13T11:49:51.480Z",
+      "commits": [
+        {
+          "sha": "e9b1f962a0b65d549bf1e18c602ee53a866704ae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T04:46:33-07:00",
+          "message": "Merge edb7e79794d689d2ce096159370d2c0ff0f8daf2 into 1b0bdd124066c0bcb56fbababcb2abe7313ed260\n"
+        },
+        {
+          "sha": "edb7e79794d689d2ce096159370d2c0ff0f8daf2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T04:46:20-07:00",
+          "message": "Show how rich-js evolved through a live cc-candybar session (rich-docs-zppw.u0h)\n\nCompare xterm.js and direct DOM output from one simulated session. Connect the inspector to API guides and the changes that put each release to work. Describe the TypeScript port without assuming code provenance.\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "1b0bdd124066c0bcb56fbababcb2abe7313ed260",
