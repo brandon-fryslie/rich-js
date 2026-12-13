@@ -21,6 +21,7 @@ Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 
 ## Guides and API reference
 - [Introduction](https://brandon-fryslie.github.io/rich-js/master/code/introduction.md.txt)
+- [Our roots in Python Rich](https://brandon-fryslie.github.io/rich-js/master/code/python-rich.md.txt)
 - [Build a request inspector](https://brandon-fryslie.github.io/rich-js/master/code/request-logs.md.txt)
 - [Coming from chalk, boxen, cli-table3, ora](https://brandon-fryslie.github.io/rich-js/master/code/coming-from-chalk.md.txt)
 - [Console](https://brandon-fryslie.github.io/rich-js/master/code/console.md.txt)
@@ -62,4 +63,4 @@ Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 - [Prompts](https://brandon-fryslie.github.io/rich-js/master/code/prompt.md.txt)
 - [For coding agents](https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt)
 - [Renderable Protocol](https://brandon-fryslie.github.io/rich-js/master/code/protocol.md.txt)
-- [Playground](https://brandon-fryslie.github.io/rich-js/master/code/playground.md.txt)
+- [Playgrounds](https://brandon-fryslie.github.io/rich-js/master/code/playground.md.txt)

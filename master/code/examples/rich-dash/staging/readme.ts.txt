@@ -14,7 +14,9 @@ export const README = `# rich-js
   <img src="https://brandon-fryslie.github.io/rich-js/master/readme-hero.svg" alt="A terminal window drawn by rich-js: a truecolor spectrum, text styles, markup, a table beside a tree, syntax-highlighted TypeScript beside rendered Markdown, and progress bars." width="100%">
 </p>
 
-**Python's [Rich](https://github.com/Textualize/rich), for TypeScript.** Tables, panels, trees, progress bars, spinners, markdown, syntax highlighting, live displays and interactive widgets for your command-line tools: the API Rich users already know, no runtime dependencies, and every demo runnable [in your browser](https://brandon-fryslie.github.io/rich-js/master/demos/).
+**Terminal tools for TypeScript.** Build reports, live displays and interactive applications with tables, panels, trees, progress bars, Markdown and syntax highlighting. [Run the demos in your browser](https://brandon-fryslie.github.io/rich-js/master/demos/).
+
+Will McGugan and the Rich contributors created [Rich](https://github.com/Textualize/rich) for Python. Their work made our TypeScript port possible, and we’re grateful to them. The Rich project is unaffiliated with rich-js and does not endorse it. [Origins and feature comparison](https://brandon-fryslie.github.io/rich-js/master/python-rich)
 
 [**Documentation**](https://brandon-fryslie.github.io/rich-js/master/) · [**Live demos**](https://brandon-fryslie.github.io/rich-js/master/demos/) · [**Coming from chalk, boxen, cli-table3 or ora?**](https://brandon-fryslie.github.io/rich-js/master/coming-from-chalk)
 
@@ -70,7 +72,7 @@ Each link goes to a guide page whose examples are compiled and run when the docu
 
 ## Coming from Python's Rich
 
-The classes and the markup are Rich's, so what you know carries over. Method names are camelCase and keyword arguments become an options object: \`table.add_column("Date", style="dim")\` is \`table.addColumn("Date", { style: "dim" })\`. The library is a port of [Rich](https://github.com/Textualize/rich) by Will McGugan; see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+Many class names and markup conventions will feel familiar. Method names are camelCase and keyword arguments become an options object: \`table.add_column("Date", style="dim")\` is \`table.addColumn("Date", { style: "dim" })\`. For attribution and license terms, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
 
 ## Entry points
 
