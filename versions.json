@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-649",
+      "ref": "refs/pull/649/merge",
+      "sha": "f3b54f66cab30bce54b0d80b074556244231fb84",
+      "timestamp": "2026-12-13T00:31:24.774Z",
+      "commits": [
+        {
+          "sha": "f3b54f66cab30bce54b0d80b074556244231fb84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T17:28:35-07:00",
+          "message": "Merge 4d4b761d29f6c5bdb5d28919fc4b04ec01cbfcaf into 9194087732e93f57b2dbd9c728aac81b42242379\n"
+        },
+        {
+          "sha": "4d4b761d29f6c5bdb5d28919fc4b04ec01cbfcaf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T17:28:16-07:00",
+          "message": "Bind template animation frames to individual evaluations\n\nUse go-template-js 0.16.0 to pass each draw its time, preferences and validity listener. Nested templates sharing one engine can resume the outer draw safely. Migrate the example, guides and test hosts.\n\nRefs rich-animation-27tq.bo6\n"
+        },
+        {
+          "sha": "951027e270efa86def7e29b6564608958259e8ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-12T04:51:26-07:00",
+          "message": "Reproduce frame and validity leakage across nested template draws\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "9194087732e93f57b2dbd9c728aac81b42242379",
