@@ -1,0 +1,15 @@
+# Diagnose keyboard input
+Find out how a terminal reports a key before binding it in an application.
+Focus the terminal and press an arrow key. Compare it with a printable character.
+Run the same inspector locally to compare your terminal with the browser. Use those names in an App keymap.
+In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run terminal-host.
+Browser entry: main.ts. Local entry: main.ts.
+
+## Related guides
+https://brandon-fryslie.github.io/rich-js/master/code/app.md.txt
+https://brandon-fryslie.github.io/rich-js/master/code/terminal-features.md.txt
+https://brandon-fryslie.github.io/rich-js/master/code/control-codes.md.txt
+
+## Files relative to the example directory
+- [main.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/terminal-host/main.ts.txt)
+- [app.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/terminal-host/app.ts.txt)

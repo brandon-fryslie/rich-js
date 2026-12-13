@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-650",
-      "ref": "refs/pull/650/merge",
-      "sha": "4fa5295dc496e2639c4706f7b5d797fb4011b8f7",
-      "timestamp": "2026-12-13T03:08:02.730Z",
-      "commits": [
-        {
-          "sha": "4fa5295dc496e2639c4706f7b5d797fb4011b8f7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T03:05:02Z",
-          "message": "Merge a7a42eb25832a4d2a3f42e368846fc3b0079976e into ad99b8c4aca04f1692e95e143f7d08e2d083e9c0\n"
-        },
-        {
-          "sha": "a7a42eb25832a4d2a3f42e368846fc3b0079976e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-12T20:04:57-07:00",
-          "message": "Resolve explicit Markdown extensions in text guides under the deployment prefix\n"
-        },
-        {
-          "sha": "874dcc8f289d4faab49abbed3b8334b81688c91d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-12T20:01:01-07:00",
-          "message": "Teach real terminal workflows through live demos and downloadable tools (rich-docs-zppw.2aj)\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "ad99b8c4aca04f1692e95e143f7d08e2d083e9c0",
-      "timestamp": "2026-12-13T00:51:08.872Z",
+      "sha": "24e170af727f6f9475fe105742d6aa51b8f59b08",
+      "timestamp": "2026-12-13T03:22:29.821Z",
       "commits": [
         {
-          "sha": "ad99b8c4aca04f1692e95e143f7d08e2d083e9c0",
+          "sha": "24e170af727f6f9475fe105742d6aa51b8f59b08",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-12T17:47:41-07:00",
-          "message": "Pass each draw’s frame into template evaluation (rich-animation-27tq.bo6) (#649)\n\n* Reproduce frame and validity leakage across nested template draws\n\n* Bind template animation frames to individual evaluations\n\nUse go-template-js 0.16.0 to pass each draw its time, preferences and validity listener. Nested templates sharing one engine can resume the outer draw safely. Migrate the example, guides and test hosts.\n\nRefs rich-animation-27tq.bo6"
+          "timestamp": "2026-12-12T20:19:29-07:00",
+          "message": "Teach terminal workflows with runnable demos and downloadable tools (rich-docs-zppw.2aj) (#650)\n\n* Teach real terminal workflows through live demos and downloadable tools (rich-docs-zppw.2aj)\n\n* Resolve explicit Markdown extensions in text guides under the deployment prefix"
         }
       ]
     },
