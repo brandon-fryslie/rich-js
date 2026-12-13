@@ -44,6 +44,10 @@ test("the bar preserves its event and inspected region when switching renderers"
   await expect(bar.locator("samp").first()).toContainText("38;2;143;182;255");
   await bar.getByRole("button", { name: "Direct DOM" }).click();
   await expect(terminal).toHaveCount(0);
+  const span = bar.locator(".dom-row span").filter({ hasText: "" });
+  const style = await span.getAttribute("style");
+  expect(style).toContain("width: 1ch");
+  await expect(bar.locator("samp").last()).toContainText(`style="${style}"`);
   expect(await bar.locator(".dom-row").textContent()).toBe(line);
   await expect(bar.getByRole("combobox").locator("option:checked")).toContainText("Powerline separator");
   await expect(bar.getByText("Edit cache", { exact: false })).toBeVisible();

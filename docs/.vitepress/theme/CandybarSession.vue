@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { withBase } from "vitepress";
 import CandyTerminal from "./CandyTerminal.vue";
-import { regions, type Command, type Frame, type Session } from "./candybar.js";
+import { canvas, regions, type Command, type Frame, type Session } from "./candybar.js";
 
 const frame = shallowRef<Frame>();
 const problem = ref("");
@@ -25,6 +25,7 @@ const step = computed(() => frame.value?.steps[frame.value.index]);
 const piece = computed(() => current.value?.parts.find(p => p.text.trim()) ?? current.value?.parts[0]);
 const html = ref("");
 const escape = (s: string) => s.replaceAll("\x1b", "\\x1b");
+// [LAW:one-source-of-truth] Serialize the same inline style used by the direct renderer.
 function remember(node: HTMLElement) {
   // Leave Vue's build-specific scope attribute out of the example.
   const span = document.createElement("span");
@@ -74,7 +75,7 @@ function connect() {
 function inspect(id: string) {
   selected.value = id;
   hover.value = undefined;
-  if (frame.value?.playing) send({ kind: "pause" });
+  send({ kind: "pause" });
 }
 function seek(index: number) {
   send({ kind: "seek", index });
@@ -122,7 +123,7 @@ onBeforeUnmount(() => {
         <div v-else class="screen" @pointerleave="hover = undefined">
           <CandyTerminal v-if="surface === 'xterm.js'" :columns="frame.columns" :lines="lines" @error="terminalError = $event" />
           <div v-else class="direct" :style="{width: frame.columns + 'ch'}" aria-hidden="true">
-            <div v-for="(_, y) in frame.rows" :key="y" class="dom-row"><template v-for="g in groups.filter(g => g.y === y)"><span v-for="p in g.parts" :style="[p.css, {width: p.cells + 'ch'}]">{{ p.text }}</span></template></div>
+            <div v-for="(_, y) in frame.rows" :key="y" class="dom-row"><template v-for="g in groups.filter(g => g.y === y)"><span v-for="p in g.parts" :style="p.css">{{ p.text }}</span></template></div>
           </div>
           <button v-for="g in groups" :key="g.id" class="hit" tabindex="-1"
             :aria-label="'Inspect ' + g.name + ' ' + g.text.trim()"
@@ -185,7 +186,7 @@ onBeforeUnmount(() => {
 .switch { padding:3px; gap:2px; background:var(--vp-c-bg-soft); border-radius:9px }
 .switch button,.controls button { border-radius:7px; padding:6px 12px; font-size:13px; font-weight:600 }
 .switch button[aria-pressed=true] { color:var(--work-violet); background:var(--vp-c-bg); box-shadow:0 1px 5px #16123422 }
-.stage { background:#141621; color:#e4e7ff; padding:13px 20px; color-scheme:dark }
+.stage { background:v-bind("canvas.background"); color:v-bind("canvas.foreground"); padding:13px 20px; color-scheme:dark }
 .meta,.foot { font-size:12px; color:#acb4d3 }
 .meta,.controls span,.area,.samples samp,.piece { font-family:var(--rich-code-font-family) }
 .foot button,.notice button { color:#cdbfff; text-decoration:underline; text-underline-offset:3px }
@@ -213,7 +214,7 @@ summary { cursor:pointer; color:var(--work-violet); font-weight:600; font-size:1
 summary span { float:right; color:var(--vp-c-text-2); font-weight:400 }
 .samples { display:grid; grid-template-columns:128px minmax(0,1fr); align-items:center; gap:8px; margin-top:12px }
 .samples samp { overflow-wrap:anywhere; white-space:pre-wrap; font-size:12px; line-height:1.5 }
-.piece { background:#141621; justify-self:start; color:white; padding:4px 8px; border-radius:4px; white-space:pre }
+.piece { background:v-bind("canvas.background"); justify-self:start; color:v-bind("canvas.foreground"); padding:4px 8px; border-radius:4px; white-space:pre }
 @media(max-width:640px) {
   .session { margin-inline:-12px }
   .top,.stage,.controls,.caption,.inspect { padding-inline:12px }
