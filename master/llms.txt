@@ -21,6 +21,7 @@ Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 
 ## Guides and API reference
 - [Introduction](https://brandon-fryslie.github.io/rich-js/master/code/introduction.md.txt)
+- [It started with a status line](https://brandon-fryslie.github.io/rich-js/master/code/status-line.md.txt)
 - [Our roots in Python Rich](https://brandon-fryslie.github.io/rich-js/master/code/python-rich.md.txt)
 - [Build a request inspector](https://brandon-fryslie.github.io/rich-js/master/code/request-logs.md.txt)
 - [Coming from chalk, boxen, cli-table3, ora](https://brandon-fryslie.github.io/rich-js/master/code/coming-from-chalk.md.txt)

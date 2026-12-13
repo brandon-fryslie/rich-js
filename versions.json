@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-652",
-      "ref": "refs/pull/652/merge",
-      "sha": "6edaff7c843294ac636651278dca8f7f5189f2f5",
-      "timestamp": "2026-12-13T11:54:58.982Z",
-      "commits": [
-        {
-          "sha": "6edaff7c843294ac636651278dca8f7f5189f2f5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T11:51:31Z",
-          "message": "Merge 954025aa82e9ceafad1f2802754c44f25e5e8e8a into 1b0bdd124066c0bcb56fbababcb2abe7313ed260\n"
-        },
-        {
-          "sha": "954025aa82e9ceafad1f2802754c44f25e5e8e8a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T04:51:26-07:00",
-          "message": "Keep the inspector aligned through reflow and test the session controller\n\nFollow joins by neighboring segment, distinguish the usage windows and resolve both surfaces against one theme. Exercise late frames, resize, suspension and transport errors behind the worker boundary.\n"
-        },
-        {
-          "sha": "edb7e79794d689d2ce096159370d2c0ff0f8daf2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T04:46:20-07:00",
-          "message": "Show how rich-js evolved through a live cc-candybar session (rich-docs-zppw.u0h)\n\nCompare xterm.js and direct DOM output from one simulated session. Connect the inspector to API guides and the changes that put each release to work. Describe the TypeScript port without assuming code provenance.\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "1b0bdd124066c0bcb56fbababcb2abe7313ed260",
-      "timestamp": "2026-12-13T10:09:03.669Z",
+      "sha": "0f6d1fd2bc256e72a4f29839971a28e004848acb",
+      "timestamp": "2026-12-13T12:08:55.026Z",
       "commits": [
         {
-          "sha": "1b0bdd124066c0bcb56fbababcb2abe7313ed260",
+          "sha": "0f6d1fd2bc256e72a4f29839971a28e004848acb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T03:05:31-07:00",
-          "message": "Open playgrounds inline, index runnable examples and credit Python Rich (rich-docs-zppw.dxp) (#651)\n\n* Open playgrounds inline, index runnable examples and credit Python Rich (rich-docs-zppw.dxp)\n\n* Use the global console in the standalone timer regression test"
+          "timestamp": "2026-12-13T05:05:53-07:00",
+          "message": "Show how rich-js evolved through a live cc-candybar session (rich-docs-zppw.u0h) (#652)\n\nCompare xterm.js and direct DOM rendering of one simulated session. Show how to inspect individual regions and connect them to the releases that enabled them. Clarify the credit for the original Python Rich port."
         }
       ]
     },
