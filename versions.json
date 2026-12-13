@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-651",
+      "ref": "refs/pull/651/merge",
+      "sha": "a85e1d22282826da6900d5734f9c324cdf3fca87",
+      "timestamp": "2026-12-13T09:53:26.285Z",
+      "commits": [
+        {
+          "sha": "a85e1d22282826da6900d5734f9c324cdf3fca87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T09:50:01Z",
+          "message": "Merge 1e35ce95131476d8ba32a6854cf1c9aa7f801c35 into 24e170af727f6f9475fe105742d6aa51b8f59b08\n"
+        },
+        {
+          "sha": "1e35ce95131476d8ba32a6854cf1c9aa7f801c35",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T02:49:56-07:00",
+          "message": "Use the global console in the standalone timer regression test\n"
+        },
+        {
+          "sha": "32a70034e3c712c30360aacca53a0194ad339f74",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T02:47:41-07:00",
+          "message": "Open playgrounds inline, index runnable examples and credit Python Rich (rich-docs-zppw.dxp)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "24e170af727f6f9475fe105742d6aa51b8f59b08",

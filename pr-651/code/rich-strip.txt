@@ -1,0 +1,14 @@
+# Lay out a prompt
+Compare ways to separate the path, branch and status in a compact prompt.
+Edit the segment labels in app.ts and compare the separators.
+Replace the sample segments with your current directory and branch. Choose separators your users’ fonts support.
+In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run strip.
+Browser entry: main.ts. Local entry: main.ts.
+
+## Related guides
+https://brandon-fryslie.github.io/rich-js/pr-651/code/strip.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-651/code/style.md.txt
+
+## Files relative to the example directory
+- [main.ts](https://brandon-fryslie.github.io/rich-js/pr-651/code/examples/rich-strip/main.ts.txt)
+- [app.ts](https://brandon-fryslie.github.io/rich-js/pr-651/code/examples/rich-strip/app.ts.txt)
