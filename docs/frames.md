@@ -104,22 +104,21 @@ try {
 
 ## In a template
 
-A host that builds its text in templates passes its engine config through `withAnimation(config, frame)` from the [template bindings](/template-bindings), handing in the frame's time the way `richTextFuncs` is handed the drawn depth. `frames <seconds> <frame> <seconds> <frame> …` is then the frame in progress at the moment the template is evaluated, and a frame is any fragment:
+Register the animation functions once with `withAnimation(config)` from the [template bindings](/template-bindings). Pass the time in seconds to the compiled template on each draw. `frames <seconds> <frame> <seconds> <frame> …` is then the frame in progress at the moment the template is evaluated, and a frame is any fragment:
 
 ```typescript
 import { createEngine } from "@promptctl/go-template-js";
 import { RichText } from "@promptctl/rich-js";
 import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
 
-let frameTime = 0;
 const engine = createEngine<RichText>(
-  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: frameTime })),
+  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
 );
 
 const gauge = engine.compile(`{{ "effort " | dim }}{{ frames 1 ("›" | fg "green") 1 ("››" | fg "yellow") 1 ("›››" | fg "red") }}{{ " max" | dim }}`);
 
-for (frameTime of [0, 1.5, 2.2, 3]) {
-  console.print(RichText.fromFragments(gauge({})));
+for (const time of [0, 1.5, 2.2, 3]) {
+  console.print(RichText.fromFragments(gauge({}, { time })));
 }
 ```
 
@@ -132,16 +131,15 @@ import { createEngine } from "@promptctl/go-template-js";
 import { RichText } from "@promptctl/rich-js";
 import { richTextFuncs, withAnimation } from "@promptctl/rich-js/template-bindings";
 
-let frameTime = 0;
 const engine = createEngine<RichText>(
-  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: frameTime })),
+  withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
 );
 
 const gauge = engine.compile(`{{- $bg := "#313244" -}}
 {{- $ink := ensureContrast (stepped 1 "#ff5555" 1 "#f1fa8c" 1 "#50fa7b") $bg 4.5 -}}
 {{ frames 1 "›" 1 "››" 1 "›››" | fg $ink | bg $bg }}`);
 
-for (frameTime of [0, 1, 2, 3]) {
-  console.print(RichText.fromFragments(gauge({})));
+for (const time of [0, 1, 2, 3]) {
+  console.print(RichText.fromFragments(gauge({}, { time })));
 }
 ```

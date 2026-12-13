@@ -225,14 +225,12 @@ describe("what a host reads off a frame: when it next changes", () => {
   });
 
   it("a template's frames say when they turn, read off what was drawn", () => {
-    let frameTime = 0;
     const engine = createEngine<RichText>(
-      withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: frameTime })),
+      withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
     );
     const gauge = engine.compile(`{{ "effort " }}{{ frames 0.25 "›" 0.25 "››" 0.25 "›››" }}{{ " max" }}`);
     const still = engine.compile(`{{ "effort " }}{{ "›››" }}`);
-    frameTime = 1;
-    expect(validUntilOf(RichText.fromFragments(gauge({})))).toBe(1.25);
+    expect(validUntilOf(RichText.fromFragments(gauge({}, { time: 1 })))).toBe(1.25);
     expect(validUntilOf(RichText.fromFragments(still({})))).toBe(Number.POSITIVE_INFINITY);
   });
 });

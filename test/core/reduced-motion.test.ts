@@ -283,27 +283,23 @@ describe("a one-shot render under reduced motion", () => {
 describe("the template animation functions under reduced motion", () => {
   it("refuse a time that is not finite, as they do with motion", () => {
     const engine = createEngine<RichText>(
-      withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: Number.NaN, reducedMotion: true })),
+      withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
     );
-    expect(() => engine.compile(`{{ frames 0.25 "a" 0.25 "b" }}`)({})).toThrow(/frames needs a finite t, got NaN/);
-    expect(() => engine.compile(`{{ stepped 0.5 "#ff0000" 0.5 "#00ff00" }}`)({})).toThrow(/stepped needs a finite t, got NaN/);
+    expect(() => engine.compile(`{{ frames 0.25 "a" 0.25 "b" }}`)({}, { time: Number.NaN, reducedMotion: true })).toThrow(/frames needs a finite t, got NaN/);
+    expect(() => engine.compile(`{{ stepped 0.5 "#ff0000" 0.5 "#00ff00" }}`)({}, { time: Number.NaN, reducedMotion: true })).toThrow(/stepped needs a finite t, got NaN/);
   });
 
   it("draw the first frame and the first color at every moment", () => {
-    let frameTime = 0;
-    const compiled = (reducedMotion: boolean) =>
-      createEngine<RichText>(
-        withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => ({ time: frameTime, reducedMotion })),
-      ).compile(`{{ frames 0.25 "a" 0.25 "b" }}{{ fg (stepped 0.5 "#ff0000" 0.5 "#00ff00") "x" }}`);
-    const [reduced, full] = [compiled(true), compiled(false)];
-    const evaluate = (reducedMotion: boolean): string =>
-      renderToString(RichText.fromFragments((reducedMotion ? reduced : full)({})), { width: 10, colorSystem: "truecolor" });
+    const compiled = createEngine<RichText>(
+      withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }),
+    ).compile(`{{ frames 0.25 "a" 0.25 "b" }}{{ fg (stepped 0.5 "#ff0000" 0.5 "#00ff00") "x" }}`);
+    const evaluate = (time: number, reducedMotion: boolean): string =>
+      renderToString(RichText.fromFragments(compiled({}, { time, reducedMotion })), { width: 10, colorSystem: "truecolor" });
     const seen = new Set<string>();
     const moving = new Set<string>();
     for (const t of SAMPLES) {
-      frameTime = t;
-      seen.add(evaluate(true));
-      moving.add(evaluate(false));
+      seen.add(evaluate(t, true));
+      moving.add(evaluate(t, false));
     }
     expect([...seen]).toHaveLength(1);
     expect(moving.size).toBeGreaterThan(1);

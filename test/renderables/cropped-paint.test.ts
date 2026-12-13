@@ -36,7 +36,7 @@ import { lifecycle, throughColors } from "../../src/renderables/lifecycle.js";
 import { marquee, scroll } from "../../src/renderables/scroll.js";
 import { Spinner } from "../../src/renderables/spinner.js";
 import { Viewport } from "../../src/renderables/viewport.js";
-import { renderTemplate, richTextFuncs, templateFrame, withAnimation, type TemplateFrame } from "../../src/template-bindings/index.js";
+import { renderTemplate, richTextFuncs, withAnimation } from "../../src/template-bindings/index.js";
 import { drawnAt } from "./in-frame.js";
 
 const OPTIONS: RenderOptions = { maxWidth: 30, colorSystem: ColorDepth.TRUECOLOR };
@@ -187,13 +187,9 @@ describe("a layout change out of view still wakes the host", () => {
   }
 
   // A template, as a renderable drawn in the frame it is handed.
-  let drawnIn: TemplateFrame = { time: 0 };
-  const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }, () => drawnIn));
+  const engine = createEngine<RichText>(withAnimation({ fromString: (s) => new RichText(s), isT: (v) => v instanceof RichText, toString: (rt) => rt.plain, funcs: richTextFuncs() }));
   const templated = (source: string): Renderable => ({
-    render: (options) => {
-      drawnIn = templateFrame(options);
-      return renderTemplate(engine, source, {}, options);
-    },
+    render: (options) => renderTemplate(engine, source, {}, options),
   });
 
   it("a number left of a scroll slot that grows moves the text in the slot, and the frame says when", () => {

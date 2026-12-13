@@ -138,18 +138,9 @@ function makeEngineDrawnAt(theme: TerminalTheme, depth: ColorDepth): Engine<Rich
   });
 }
 
-// The fourth shape: `withAnimation(config, frame)` registers `frames`,
-// `stepped`, `tween`, `loop` and `glyphs`, which draw for a moment and say
-// when what they drew changes — through the two engine hooks it installs
-// beside them: `emitted` stamps the cells that depend on an animated value
-// with its validity, and `decided` tells the frame of one a decision read but
-// drew no cell for. The frame is the host's to hand in: a demo row notes
-// here the frame it is drawn in (`templateFrame`), the time and the reader's
-// preferences both, and every template it evaluates reads it — templates
-// compile once, so the frame is read when one is evaluated, never captured
-// when it is built.
-
-function makeAnimatedEngine(theme: TerminalTheme, frame: () => TemplateFrame): Engine<RichText> {
+// Each row hands its own render options to renderTemplate. The engine
+// can serve all rows, including the reduced-motion previews.
+function makeAnimatedEngine(theme: TerminalTheme): Engine<RichText> {
   return createEngine<RichText>(
     withAnimation(
       {
@@ -158,7 +149,6 @@ function makeAnimatedEngine(theme: TerminalTheme, frame: () => TemplateFrame): E
         toString: (rt) => rt.plain,
         funcs: { ...richTextFuncs(), ...paletteFuncs(() => theme.palette) },
       },
-      frame,
     ),
   );
 }
@@ -325,11 +315,11 @@ function buildRowSegments(
   input: TextInput,
   label: string,
   engine: Engine<RichText>,
-  scope: () => unknown,
+  scope: (frame: TemplateFrame) => unknown,
   options: RenderOptions,
 ): Segment[] {
   const outputRenderable: Renderable = {
-    render: (opts) => renderTemplate(engine, input.value, scope(), opts),
+    render: (opts) => renderTemplate(engine, input.value, scope(templateFrame(opts)), opts),
   };
   const borderStyle = input.focused ? cyanStyle : dimStyle;
 
@@ -563,9 +553,7 @@ export interface DemoHandle {
 }
 
 export function runDemo(host: TerminalHost): DemoHandle {
-  let drawnIn: TemplateFrame = { time: 0 };
-
-  const animatedEngine = makeAnimatedEngine(TOKYO_NIGHT, () => drawnIn);
+  const animatedEngine = makeAnimatedEngine(TOKYO_NIGHT);
 
   let nextId = 0;
 
@@ -578,7 +566,7 @@ export function runDemo(host: TerminalHost): DemoHandle {
   // A row `reduced` is drawn as for a reader who wants no motion, as any
   // container asks it of what it holds: its frame says `reducedMotion`, and
   // every template in it is drawn reduced.
-  function makeDemoRow(label: string, template: string, engine: Engine<RichText>, scope: () => unknown = () => ({}), reduced = false): DemoRow {
+  function makeDemoRow(label: string, template: string, engine: Engine<RichText>, scope: (frame: TemplateFrame) => unknown = () => ({}), reduced = false): DemoRow {
     const input = new TextInput({
       value: template,
       id: uid("ti"),
@@ -592,7 +580,6 @@ export function runDemo(host: TerminalHost): DemoHandle {
       id: uid("row"),
       render: (opts) => {
         const drawn = reduced ? { ...opts, reducedMotion: true } : opts;
-        drawnIn = templateFrame(drawn);
         return buildRowSegments(input, label, engine, scope, drawn);
       },
     });
@@ -699,9 +686,9 @@ export function runDemo(host: TerminalHost): DemoHandle {
   ]);
 
   // A completed one-shot can sleep until the start of the next four-second cycle.
-  const cycle = (): { since: number } => {
-    const since = Math.floor(drawnIn.time / 4) * 4;
-    drawnIn.onValidity?.({ validFrom: since, validUntil: since + 4 });
+  const cycle = (frame: TemplateFrame): { since: number } => {
+    const since = Math.floor(frame.time / 4) * 4;
+    frame.onValidity?.({ validFrom: since, validUntil: since + 4 });
     return { since };
   };
 
