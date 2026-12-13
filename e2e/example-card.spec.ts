@@ -40,7 +40,7 @@ test("a guide program can become live in place, then reset to the original repor
   await card.getByRole("button", { name: "Try in playground" }).click();
   await expect(card.locator(".cm-content")).toBeFocused({ timeout: 10_000 });
   await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.insertText('setTimeout(() => console.print("Live report"), 100);');
+  await page.keyboard.insertText('setTimeout(() => console.log("Live report"), 100);');
   await expect(card.locator(".xterm-rows")).toContainText("Live report", { timeout: 15_000 });
   await card.getByRole("button", { name: "reset" }).click();
   await expect(card.locator(".xterm")).toHaveCount(0);
