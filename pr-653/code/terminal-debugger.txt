@@ -1,0 +1,21 @@
+# Debug a terminal feature
+Discover why notifications disappear inside tmux. Compare identity evidence, routing and the exact bytes rich-js would send.
+Start with the simulated tmux reply. Move right to compare direct delivery and passthrough. Switch terminals with t, compare policy with p and toggle hex with h.
+On your machine the first view asks for local terminal identity. Reuse trace.ts to collect decisions from your own CLI. The example directs feature tests into memory.
+In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run terminal-debugger.
+Browser entry: main.ts. Local entry: node.ts.
+Standalone tool (Node.js >=20): https://brandon-fryslie.github.io/rich-js/pr-653/code/terminal.mjs
+npm install @promptctl/rich-js && node terminal.mjs > capabilities.txt
+
+## Related guides
+https://brandon-fryslie.github.io/rich-js/pr-653/code/terminal-tools.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/terminal-features.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/control-codes.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/app.md.txt
+
+## Files relative to the example directory
+- [main.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/terminal-debugger/main.ts.txt)
+- [probe.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/terminal-debugger/probe.ts.txt)
+- [app.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/terminal-debugger/app.ts.txt)
+- [trace.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/terminal-debugger/trace.ts.txt)
+- [node.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/terminal-debugger/node.ts.txt)

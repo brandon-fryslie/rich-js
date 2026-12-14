@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-653",
+      "ref": "refs/pull/653/merge",
+      "sha": "b2d9a0dd72a1979d0b105c8be14b16e5576a8fc1",
+      "timestamp": "2026-12-14T15:09:35.656Z",
+      "commits": [
+        {
+          "sha": "b2d9a0dd72a1979d0b105c8be14b16e5576a8fc1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:06:34-07:00",
+          "message": "Merge c540a7e178b4b27f51743831ecc4107d925c8bbc into 0f6d1fd2bc256e72a4f29839971a28e004848acb\n"
+        },
+        {
+          "sha": "c540a7e178b4b27f51743831ecc4107d925c8bbc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:06:17-07:00",
+          "message": "Ship live request analysis, session replay, theme design and terminal diagnostics (rich-docs-zppw.ldf)\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "0f6d1fd2bc256e72a4f29839971a28e004848acb",

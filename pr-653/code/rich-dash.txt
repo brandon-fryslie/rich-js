@@ -1,0 +1,30 @@
+# Watch a build runner
+Track machine load, build progress and project notes together while a job runs.
+Watch the sample vitals and job change independently. Press q to leave the dashboard.
+The local demo reads real system metrics and a README. Replace the simulated job in widgets/job.ts with your runner’s progress events.
+In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run dash.
+Browser entry: main.ts. Local entry: node.ts.
+
+## Related guides
+https://brandon-fryslie.github.io/rich-js/pr-653/code/layout.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/progress.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/markdown.md.txt
+https://brandon-fryslie.github.io/rich-js/pr-653/code/app.md.txt
+
+## Files relative to the example directory
+- [main.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/main.ts.txt)
+- [../_capabilities/memory-file-system.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/_capabilities/memory-file-system.ts.txt)
+- [../_capabilities/file-system.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/_capabilities/file-system.ts.txt)
+- [app.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/app.ts.txt)
+- [config.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/config.ts.txt)
+- [../_capabilities/system-info.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/_capabilities/system-info.ts.txt)
+- [layout.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/layout.ts.txt)
+- [widget.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/widget.ts.txt)
+- [widgets/job.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/widgets/job.ts.txt)
+- [widgets/notes.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/widgets/notes.ts.txt)
+- [widgets/sysinfo.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/widgets/sysinfo.ts.txt)
+- [staging/readme.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/staging/readme.ts.txt)
+- [staging/vitals.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/staging/vitals.ts.txt)
+- [node.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/rich-dash/node.ts.txt)
+- [../_capabilities/node-file-system.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/_capabilities/node-file-system.ts.txt)
+- [../_capabilities/node-system-info.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/_capabilities/node-system-info.ts.txt)
