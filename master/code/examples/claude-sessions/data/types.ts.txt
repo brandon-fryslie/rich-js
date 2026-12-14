@@ -39,8 +39,8 @@ export interface AssistantBlock extends BlockBase {
   readonly kind: "assistant";
   readonly text: string;
   readonly model: string;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
 }
 
 export interface ToolCallBlock extends BlockBase {
@@ -61,6 +61,7 @@ export interface SubagentBlock extends BlockBase {
   readonly description: string;     // from input.description
   readonly prompt: string;          // input.prompt, or a forked skill's input.args
   readonly resultText: string;
+  readonly isError: boolean;
   readonly hasResult: boolean;
   /** Short agent id used to locate the subagent's own JSONL file. Null if
    *  the tool result didn't carry one (rare — usually early-terminated runs). */

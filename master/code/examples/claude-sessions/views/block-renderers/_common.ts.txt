@@ -54,14 +54,14 @@ export function markup(src: string): RichText {
  * without a trailing "." is applied directly instead of being concatenated
  * with the named group.
  */
-export function highlightSearch(text: RichText, query: string | undefined): void {
-  if (!query || query.length === 0) return;
+export function highlightSearch(text: RichText, query: string | undefined): RichText {
+  if (!query) return text;
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   class SearchHighlighter extends RegexHighlighter {
     static override baseStyle = "bold on yellow";
     static override highlights = [new RegExp(`(?<match>${escaped})`, "gi")];
   }
-  text = new SearchHighlighter().highlight(text);
+  return new SearchHighlighter().highlight(text);
 }
 
 export type { Renderable };

@@ -1,11 +1,11 @@
 # Find a slow API route
-Rank routes by latency, isolate server errors and trace a spike to a line in your request log.
-The sample has two bursts on /checkout. Press e to see the 5xx lines, then ↓ to compare /search. Press q to quit.
-Start with record parsing in log.ts. Feed your JSONL file to the local command or redirect its output to save a report. The table and chart share one analysis.
+Watch traffic arrive, isolate a latency spike and trace a 5xx error to its source lines.
+Live sample traffic shifts between services. Drag across a spike or press p to freeze the peak. Press e for errors, ← → to follow requests and Space to catch up.
+Send JSONL to the live inspector with --follow. Keep arrival order and line numbers in stream.ts, then use the same report.ts for interactive, text or HTML reports.
 In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run inspect-requests.
 Browser entry: main.ts. Local entry: node.ts.
 Standalone tool (Node.js >=20): https://brandon-fryslie.github.io/rich-js/master/code/requests.mjs
-npm install @promptctl/rich-js && node requests.mjs requests.jsonl
+npm install @promptctl/rich-js && node requests.mjs --follow requests.jsonl
 
 ## Related guides
 https://brandon-fryslie.github.io/rich-js/master/code/request-logs.md.txt
@@ -16,7 +16,9 @@ https://brandon-fryslie.github.io/rich-js/master/code/app.md.txt
 ## Files relative to the example directory
 - [main.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/main.ts.txt)
 - [app.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/app.ts.txt)
-- [log.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/log.ts.txt)
 - [report.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/report.ts.txt)
+- [stream.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/stream.ts.txt)
+- [log.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/log.ts.txt)
 - [sample.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/sample.ts.txt)
 - [node.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/node.ts.txt)
+- [input.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/input.ts.txt)

@@ -262,10 +262,23 @@ export function toggleHidden(state: AppState): AppState {
   const blocks = parseBlocks(state.rawLines, { showHidden });
   // The selection stays on the block drawn from the same record.
   const nextIdx = current === undefined ? 0 : Math.max(0, blockIndexOf(blocks, current));
+  // [LAW:one-source-of-truth] Search and expansion positions belong to
+  // this list. Hidden records can move the index of every later block.
+  const expanded = new Set<number>();
+  for (const index of state.expanded) {
+    const uuid = state.blocks[index]?.source.map(uuidOf).find(id => id !== undefined);
+    if (uuid === undefined) continue;
+    const next = blockIndexOf(blocks, uuid);
+    if (next >= 0) expanded.add(next);
+  }
+  const { search } = state;
+  const matches = search.mode === "results-local" ? localSearch(blocks, search.query) : undefined;
   return {
     ...state,
     showHidden,
     blocks,
+    expanded,
+    search: matches ? { ...search, matches, cursor: Math.max(0, matches.indexOf(nextIdx)) } : search,
     selectedBlockIndex: nextIdx,
     statusMessage: showHidden
       ? `Showing hidden blocks (${blocks.length} total)`
@@ -428,10 +441,15 @@ function submitLocal(state: AppState): AppState {
   };
 }
 
+// A page movement can exceed the whole match list.
+function wrap(cursor: number, delta: number, size: number) {
+  return ((cursor + delta) % size + size) % size;
+}
+
 export function searchNext(state: AppState, delta: number): AppState {
   if (state.search.mode === "results-local") {
     if (state.search.matches.length === 0) return state;
-    const next = (state.search.cursor + delta + state.search.matches.length) % state.search.matches.length;
+    const next = wrap(state.search.cursor, delta, state.search.matches.length);
     const idx = state.search.matches[next]!;
     return {
       ...state,
@@ -441,7 +459,7 @@ export function searchNext(state: AppState, delta: number): AppState {
   }
   if (state.search.mode === "results-global") {
     if (state.search.globalHits.length === 0) return state;
-    const next = (state.search.globalCursor + delta + state.search.globalHits.length) % state.search.globalHits.length;
+    const next = wrap(state.search.globalCursor, delta, state.search.globalHits.length);
     return { ...state, search: { ...state.search, globalCursor: next } };
   }
   return state;
@@ -464,7 +482,10 @@ export function globalSearchEnter(state: AppState): AppState {
 
 function submitGlobal(state: AppState): AppState {
   const query = state.search.query;
-  const hits = searchGlobal(state.fs, state.projects, query, { maxHits: 200 });
+  let skipped = 0;
+  const limit = 200;
+  const hits = searchGlobal(state.fs, state.projects, query, { maxHits: limit, onSkipped: () => skipped++ });
+  const scope = skipped ? `${skipped} sessions skipped · ` : "";
   return {
     ...state,
     search: {
@@ -474,8 +495,8 @@ function submitGlobal(state: AppState): AppState {
       globalCursor: 0,
     },
     statusMessage: hits.length === 0
-      ? `No global matches for "${query}"`
-      : `${hits.length} global matches for "${query}" (press ⏎ to open)`,
+      ? `${scope}No global matches for "${query}"`
+      : `${scope}${hits.length === limit ? "First " : ""}${hits.length} global matches for "${query}" (press ⏎ to open)`,
   };
 }
 
@@ -494,12 +515,12 @@ export function openSelectedGlobalHit(state: AppState): AppState {
   const loaded = loadPath(withSidebar, hit.sessionPath, {
     statusPrefix: `Opened from search —`,
   });
-  // Try to jump to the matching block by uuid
-  if (hit.uuid) {
-    const idx = blockIndexOf(loaded.blocks, hit.uuid);
-    if (idx >= 0) {
-      return { ...loaded, selectedBlockIndex: idx };
-    }
-  }
-  return loaded;
+  if (loaded.errorMessage) return loaded;
+  const matching = (s: AppState) => s.blocks.findIndex(b => b.source.some(line => line.lineNumber === hit.lineNumber));
+  const visible = matching(loaded);
+  if (visible >= 0) return { ...loaded, selectedBlockIndex: visible };
+  const shown = toggleHidden(loaded);
+  const hidden = matching(shown);
+  return hidden >= 0 ? { ...shown, selectedBlockIndex: hidden }
+    : { ...loaded, statusMessage: `Line ${hit.lineNumber} has no displayed block` };
 }

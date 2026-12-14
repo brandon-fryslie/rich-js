@@ -12,6 +12,7 @@
  */
 
 import type { FileSystem } from "../../_capabilities/file-system.js";
+import { jsonlRecord } from "./loader.js";
 import type { ProjectMeta } from "./types.js";
 
 export interface GlobalHit {
@@ -26,6 +27,7 @@ export interface GlobalHit {
 }
 
 export interface GlobalSearchOptions {
+  readonly onSkipped?: () => void;
   readonly maxHits?: number;
   readonly maxFileSizeMB?: number;
 }
@@ -41,13 +43,8 @@ function makeSnippet(line: string, matchStart: number, radius = 60): string {
 }
 
 function extractUuid(line: string): string | null {
-  // Regex-only by design — JSON.parse on a multi-MB line is expensive and
-  // any line that hit a substring match is already a candidate to open.
-  // The uuid pattern is unambiguous enough that false positives are
-  // tolerable (they map to "no block found by uuid" downstream, which
-  // gracefully falls back to opening the session at line 0).
-  const m = line.match(/"uuid"\s*:\s*"([^"]+)"/);
-  return m ? (m[1] ?? null) : null;
+  const id = jsonlRecord(line)?.["uuid"];
+  return typeof id === "string" ? id : null;
 }
 
 export function searchGlobal(
@@ -66,12 +63,16 @@ export function searchGlobal(
     const project = projects[pi]!;
     for (let si = 0; si < project.sessions.length; si++) {
       const session = project.sessions[si]!;
-      if (session.size > maxBytes) continue;
+      if (session.size > maxBytes) {
+        opts?.onSkipped?.();
+        continue;
+      }
 
       let text: string;
       try {
         text = fs.readFile(session.path);
       } catch {
+        opts?.onSkipped?.();
         continue;
       }
       // Cheap pre-filter: skip files that don't contain the needle at all

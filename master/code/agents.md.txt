@@ -9,6 +9,10 @@ Start with the [plain-text index](https://brandon-fryslie.github.io/rich-js/mast
 | Add a summary to a command | `Console`, `Table`, `RichText` | [Request report](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/report.ts.txt) |
 | Show a job while keeping stdout usable | `Live`, `Progress` | [Progress guide](https://brandon-fryslie.github.io/rich-js/master/code/progress.md.txt) · [Live guide](https://brandon-fryslie.github.io/rich-js/master/code/live.md.txt) |
 | Add keyboard navigation | `App`, `keyName`, `NodeTerminalHost` | [Input and view](https://brandon-fryslie.github.io/rich-js/master/code/examples/request-inspector/app.ts.txt) |
+| Follow an append-only log | `App.clock`, `Table`, `Group` | [Incident console](https://brandon-fryslie.github.io/rich-js/master/code/request-inspector.txt) |
+| Replay and summarize a session | `App`, `Layout`, `ListView` | [Agent explorer](https://brandon-fryslie.github.io/rich-js/master/code/claude-sessions.txt) |
+| Quantize and repair a palette | `ColorSpec`, `contrastRatio`, `ensureContrast` | [Theme studio](https://brandon-fryslie.github.io/rich-js/master/code/theme-studio.txt) |
+| Explain a terminal fallback | `askTerminalIdentity`, `terminalFeatures.onSend` | [Compatibility debugger](https://brandon-fryslie.github.io/rich-js/master/code/terminal-debugger.txt) |
 | Browse a project | `Layout`, `Viewport`, syntax highlighting | [Explorer files](https://brandon-fryslie.github.io/rich-js/master/code/rich-explore.txt) |
 | Build a form | `WidgetApp` and widgets | [Settings files](https://brandon-fryslie.github.io/rich-js/master/code/rich-config.txt) |
 | Compose a status template | `richTextFuncs`, `renderTemplate` | [Template files](https://brandon-fryslie.github.io/rich-js/master/code/rich-template-bindings.txt) |

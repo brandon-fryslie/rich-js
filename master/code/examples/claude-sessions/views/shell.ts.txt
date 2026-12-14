@@ -49,7 +49,7 @@ export function sessionsView(): SessionsView {
   };
 }
 
-export function buildShell(state: AppState, view: SessionsView): Layout {
+export function buildShell(state: AppState, view: SessionsView, activity?: Renderable): Layout {
   const root = new Layout();
   const header = new Layout(buildHeader(state), { size: 1, name: "header" });
   const body = new Layout(undefined, { name: "body", ratio: 1 });
@@ -73,7 +73,7 @@ export function buildShell(state: AppState, view: SessionsView): Layout {
     body.splitColumn(viewerPane);
   }
 
-  root.splitColumn(header, body, searchBar, footer);
+  root.splitColumn(header, ...(activity ? [new Layout(activity, { size: 4 })] : []), body, searchBar, footer);
   return root;
 }
 

@@ -1,11 +1,14 @@
-# Search coding sessions
-Recover a decision buried in a Claude Code conversation and follow a tool call into its details.
-Open a sample session with Enter. Press / to search inside it or S to search across sessions.
-The local viewer reads ~/.claude/projects. Follow the search keys from keymap.ts to app.ts to reuse the navigation with a different transcript format.
+# Replay an agent session
+Find a failed command in a Claude Code session. Inspect the next tool call and take a handoff back to your project.
+Press f in the scrubbed sample to jump to the failed Bash call. Expand it with e. Space replays events, + changes speed and x opens the handoff.
+Run locally to browse ~/.claude/projects. Search with / or S, open a subagent with Enter and return with u. Adapt review.ts to summarize your own recorded tool outcomes.
 In a rich-js checkout (Node.js ^22.19.0 || >=23.9.0) run npm ci then npm run sessions.
 Browser entry: main.ts. Local entry: node.ts.
+Standalone tool (Node.js >=20): https://brandon-fryslie.github.io/rich-js/master/code/sessions.mjs
+npm install @promptctl/rich-js && node sessions.mjs session.jsonl
 
 ## Related guides
+https://brandon-fryslie.github.io/rich-js/master/code/terminal-tools.md.txt
 https://brandon-fryslie.github.io/rich-js/master/code/viewport.md.txt
 https://brandon-fryslie.github.io/rich-js/master/code/markdown.md.txt
 https://brandon-fryslie.github.io/rich-js/master/code/syntax.md.txt
@@ -16,9 +19,11 @@ https://brandon-fryslie.github.io/rich-js/master/code/app.md.txt
 - [../_capabilities/memory-file-system.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/_capabilities/memory-file-system.ts.txt)
 - [../_capabilities/file-system.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/_capabilities/file-system.ts.txt)
 - [app.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/app.ts.txt)
-- [state.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/state.ts.txt)
+- [review.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/review.ts.txt)
 - [data/types.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/types.ts.txt)
 - [data/loader.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/loader.ts.txt)
+- [data/usage.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/usage.ts.txt)
+- [state.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/state.ts.txt)
 - [data/scanner.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/scanner.ts.txt)
 - [data/parser.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/parser.ts.txt)
 - [data/search.ts](https://brandon-fryslie.github.io/rich-js/master/code/examples/claude-sessions/data/search.ts.txt)

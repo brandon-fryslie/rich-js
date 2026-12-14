@@ -5,8 +5,11 @@ These files describe this docs build. Check installed exports and peer versions 
 Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 
 ## Working programs
+- [Debug a terminal feature](https://brandon-fryslie.github.io/rich-js/master/code/terminal-debugger.txt) — Discover why notifications disappear inside tmux. Compare identity evidence, routing and the exact bytes rich-js would send.
+- [Design a terminal theme](https://brandon-fryslie.github.io/rich-js/master/code/theme-studio.txt) — Tune a deployment screen, repair hard-to-read colors and export a palette for rich-js or kitty.
 - [Explore a codebase](https://brandon-fryslie.github.io/rich-js/master/code/rich-explore.txt) — Read Markdown, source and JSON beside a directory tree without leaving your terminal.
-- [Find a slow API route](https://brandon-fryslie.github.io/rich-js/master/code/request-inspector.txt) — Rank routes by latency, isolate server errors and trace a spike to a line in your request log.
+- [Find a slow API route](https://brandon-fryslie.github.io/rich-js/master/code/request-inspector.txt) — Watch traffic arrive, isolate a latency spike and trace a 5xx error to its source lines.
+- [Replay an agent session](https://brandon-fryslie.github.io/rich-js/master/code/claude-sessions.txt) — Find a failed command in a Claude Code session. Inspect the next tool call and take a handoff back to your project.
 - [Build a settings panel](https://brandon-fryslie.github.io/rich-js/master/code/rich-config.txt) — Let someone try palette changes in a live preview before choosing a theme.
 - [Check a theme for contrast](https://brandon-fryslie.github.io/rich-js/master/code/themes-and-color-studio.txt) — See which labels stay legible when palettes and backgrounds change.
 - [Design a status line](https://brandon-fryslie.github.io/rich-js/master/code/rich-template-bindings.txt) — Edit a colored status template and see it update everywhere the application uses it.
@@ -15,7 +18,6 @@ Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 - [Lay out a prompt](https://brandon-fryslie.github.io/rich-js/master/code/rich-strip.txt) — Compare ways to separate the path, branch and status in a compact prompt.
 - [Navigate a long list](https://brandon-fryslie.github.io/rich-js/master/code/rich-viewport.txt) — Keep a selection visible while the reader scrolls through more items than fit on screen.
 - [Pick a changing option](https://brandon-fryslie.github.io/rich-js/master/code/dropdown-demo.txt) — Search a list of choices and handle options that change while the menu is open.
-- [Search coding sessions](https://brandon-fryslie.github.io/rich-js/master/code/claude-sessions.txt) — Recover a decision buried in a Claude Code conversation and follow a tool call into its details.
 - [Tune motion for a terminal](https://brandon-fryslie.github.io/rich-js/master/code/animation-playground.txt) — Compare playback speeds, limited color and reduced motion across a gallery of animations.
 - [Watch a build runner](https://brandon-fryslie.github.io/rich-js/master/code/rich-dash.txt) — Track machine load, build progress and project notes together while a job runs.
 
@@ -23,6 +25,7 @@ Start here: https://brandon-fryslie.github.io/rich-js/master/code/agents.md.txt
 - [Introduction](https://brandon-fryslie.github.io/rich-js/master/code/introduction.md.txt)
 - [It started with a status line](https://brandon-fryslie.github.io/rich-js/master/code/status-line.md.txt)
 - [Our roots in Python Rich](https://brandon-fryslie.github.io/rich-js/master/code/python-rich.md.txt)
+- [Build a terminal tool](https://brandon-fryslie.github.io/rich-js/master/code/terminal-tools.md.txt)
 - [Build a request inspector](https://brandon-fryslie.github.io/rich-js/master/code/request-logs.md.txt)
 - [Coming from chalk, boxen, cli-table3, ora](https://brandon-fryslie.github.io/rich-js/master/code/coming-from-chalk.md.txt)
 - [Console](https://brandon-fryslie.github.io/rich-js/master/code/console.md.txt)
