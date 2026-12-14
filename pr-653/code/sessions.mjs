@@ -80,11 +80,7 @@ var NodeFileSystem = class {
 	}
 };
 //#endregion
-//#region examples/claude-sessions/review.ts
-function failed(b) {
-	if (b.kind === "tool-call" || b.kind === "subagent") return b.isError;
-	return b.kind === "error" && b.source.some((s) => s.parsed["isApiErrorMessage"] === true);
-}
+//#region examples/claude-sessions/data/usage.ts
 var number = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : void 0;
 function usage(lines) {
 	const messages = /* @__PURE__ */ new Map();
@@ -111,6 +107,12 @@ function usage(lines) {
 		cache: sum("cache")
 	};
 }
+//#endregion
+//#region examples/claude-sessions/review.ts
+function failed(b) {
+	if (b.kind === "tool-call" || b.kind === "subagent") return b.isError;
+	return b.kind === "error" && b.source.some((s) => s.parsed["isApiErrorMessage"] === true);
+}
 var clean = (s) => s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "");
 function description(b) {
 	if (b.kind === "subagent") return clean(b.subagentType);
@@ -121,7 +123,7 @@ function description(b) {
 function review(blocks, lines) {
 	const failures = [];
 	const calls = [];
-	const files = /* @__PURE__ */ new Set();
+	const files = [];
 	const tokens = usage(lines);
 	blocks.forEach((b, i) => {
 		if (failed(b)) failures.push(i);
@@ -130,14 +132,24 @@ function review(blocks, lines) {
 			"Write",
 			"Edit",
 			"MultiEdit"
-		].includes(b.toolName)) files.add(description(b));
+		].includes(b.toolName)) files.push(i);
 	});
-	const stats = `${calls.length} calls   ${failures.length} failed   ·   tokens in ${tokens.input ?? "—"}  out ${tokens.output ?? "—"}  cache read ${tokens.cache ?? "—"}`;
+	const apiErrors = failures.filter((i) => blocks[i].kind === "error").length;
+	const stats = `${calls.length} ${calls.length === 1 ? "call" : "calls"}   ${failures.length - apiErrors} failed${apiErrors ? `   API errors ${apiErrors}` : ""}   ·   tokens in ${tokens.input ?? "—"}  out ${tokens.output ?? "—"}  cache read ${tokens.cache ?? "—"}`;
 	const describe = (i) => {
 		const b = blocks[i];
 		const result = failed(b) ? "FAILED" : b.kind === "tool-call" || b.kind === "subagent" ? b.hasResult ? "OK" : "no result" : b.kind;
 		return clean(`  #${i + 1}   lines ${b.source.map((s) => s.lineNumber).join(", ")}   ${description(b)}   ${result}`);
 	};
+	function nextCall(outcome) {
+		let lo = 0, hi = calls.length;
+		while (lo < hi) {
+			const mid = lo + hi >>> 1;
+			if (blocks[calls[mid]].source[0].lineNumber <= outcome) lo = mid + 1;
+			else hi = mid;
+		}
+		return calls[lo];
+	}
 	return {
 		failures,
 		stats,
@@ -146,12 +158,13 @@ function review(blocks, lines) {
 			"",
 			"Failures and the next recorded tool call",
 			...failures.length ? failures.flatMap((i) => {
-				const next = calls.find((j) => j > i);
+				const outcome = blocks[i].source.at(-1).lineNumber;
+				const next = nextCall(outcome);
 				return next === void 0 ? [describe(i)] : [describe(i), describe(next)];
 			}) : ["  No recorded failures"],
 			"",
 			"Successful file operations",
-			...[...files].map((s) => clean("  " + s)),
+			...files.length ? files.map(describe) : ["  None recorded"],
 			"",
 			"Last three tool calls",
 			...calls.slice(-3).map(describe)
@@ -173,12 +186,18 @@ var line = (text, style = "") => new RichText(text, {
 	noWrap: true,
 	overflow: "ellipsis"
 });
+function timelineCell(i, count, cells) {
+	return {
+		start: Math.floor(i * count / cells),
+		end: Math.floor((i + 1) * count / cells)
+	};
+}
 function timeline(state, stats, width, playing, sample) {
 	const { blocks, selectedBlockIndex: index } = state;
 	const cells = stripWidth(width, blocks.length);
 	const strip = Array.from({ length: cells }, (_, i) => {
-		const start = Math.floor(i * blocks.length / cells);
-		const chunk = blocks.slice(start, Math.floor((i + 1) * blocks.length / cells));
+		const { start, end } = timelineCell(i, blocks.length, cells);
+		const chunk = blocks.slice(start, end);
 		const at = index >= start && index < start + chunk.length;
 		const failure = chunk.some(failed);
 		return new RichText(at ? "▼" : failure ? "×" : "▰", { style: at ? "bold white on #6541c9" : failure ? "bold #f05d62" : ink[chunk[0].kind] });
@@ -186,7 +205,7 @@ function timeline(state, stats, width, playing, sample) {
 	const block = blocks[index];
 	const time = Date.parse(block.timestamp);
 	const when = Number.isFinite(time) ? new Date(time).toISOString().slice(11, 19) + " UTC" : "time unavailable";
-	return new Group(line(`  ${sample ? "SAMPLE" : "LOCAL"}   ${stats}`, "bold"), RichText.assemble(["  ", ...strip]), line(`  ${playing ? `PLAY ${playing}×` : "STEP"}  ${index + 1}/${blocks.length}   ${when}   ${failed(block) ? "FAILED  " : ""}${description(block)}`, failed(block) ? "bold #ee6b66" : "bold"), line("  Space replay   + speed   f next failure   x handoff   Click timeline to seek", "#9776e7"));
+	return new Group(line(`  ${sample ? "SAMPLE" : "LOCAL"}   ${stats}`, "bold"), RichText.assemble(["  ", ...strip]), line(`  ${playing ? `PLAY ${playing}×` : "STEP"}  ${index + 1}/${blocks.length}   ${when}   ${failed(block) ? "FAILED  " : ""}${description(block)}`, failed(block) ? "bold #ee6b66" : "bold"), line("  Space replay   + speed   f next failure   x handoff   Click to seek   [ ] scroll", "#9776e7"));
 }
 //#endregion
 //#region examples/claude-sessions/data/loader.ts
@@ -295,6 +314,18 @@ function scanProjects(fs) {
 }
 //#endregion
 //#region examples/claude-sessions/data/parser.ts
+/**
+* parser.ts — turns raw JSONL records into a clean Block[] for the viewer.
+*
+* Pipeline (each step is a pure data transformation):
+*   raw lines → join a message's chunks, and a command's records
+*              → drop hidden types → consume tool_use+tool_result pairs → emit Blocks
+*
+* The parser is intentionally lenient: a record of a type `RECORD_TYPES` keeps
+* out of the conversation is dropped, or drawn as a RecordBlock when hidden
+* records are shown, and one of a type it does not name is drawn as a synthetic
+* ErrorBlock so the user can still inspect it via raw view.
+*/
 var RECORD_TYPES = new Map(Object.entries({
 	user: "drawn",
 	assistant: "drawn",
@@ -359,14 +390,6 @@ function extractTextFromContent(content) {
 	const parts = [];
 	for (const c of content) if (c.type === "text" && typeof c.text === "string") parts.push(c.text);
 	return parts.join("\n");
-}
-function isToolResultContent(content) {
-	return Array.isArray(content) && content.some((c) => c.type === "tool_result");
-}
-function toolResultsByUseId(content) {
-	const map = /* @__PURE__ */ new Map();
-	for (const c of content) if (c.type === "tool_result" && typeof c.tool_use_id === "string") map.set(c.tool_use_id, c);
-	return map;
 }
 function flattenToolResultText(c) {
 	if (typeof c.content === "string") return c.content;
@@ -483,10 +506,13 @@ function readRecords(lines) {
 	for (const line of lines) {
 		if (typeof line.parsed["type"] !== "string") continue;
 		const written = line;
+		const parsed = readRecord(written.parsed);
+		const content = parsed.message?.content;
+		if (Array.isArray(content) && content.some((part) => !part || typeof part.type !== "string" || part.type === "tool_use" && (typeof part.id !== "string" || typeof part.name !== "string") || part.type === "tool_result" && typeof part.tool_use_id !== "string")) throw new Error(`Invalid message content at line ${line.lineNumber}`);
 		out.push({
 			line: {
 				...written,
-				parsed: readRecord(written.parsed)
+				parsed
 			},
 			parts: [written]
 		});
@@ -583,33 +609,38 @@ function joinCommandRecords(records) {
 	}
 	return out;
 }
-/** Whether `line` is the record that carries the tool call `toolUseId`. */
-function carriesToolUse(line, toolUseId) {
-	const content = line.parsed.message?.content;
-	return Array.isArray(content) && content.some((c) => c.type === "tool_use" && c.id === toolUseId);
+function pairCalls(lines) {
+	const pending = /* @__PURE__ */ new Map();
+	const pairs = /* @__PURE__ */ new Map();
+	const consumed = /* @__PURE__ */ new Set();
+	for (const [lineIndex, { parsed }] of lines.entries()) {
+		const parts = parsed.message?.content;
+		if (!Array.isArray(parts)) continue;
+		for (const content of parts) if (parsed.type === "assistant" && content.type === "tool_use") {
+			const calls = pending.get(content.id) ?? [];
+			calls.push(content);
+			pending.set(content.id, calls);
+		} else if (parsed.type === "user" && content.type === "tool_result") {
+			const call = pending.get(content.tool_use_id)?.shift();
+			if (call) {
+				pairs.set(call, {
+					lineIndex,
+					content
+				});
+				consumed.add(content);
+			}
+		}
+	}
+	return {
+		pairs,
+		consumed
+	};
 }
-/**
-* Step 3: emit Blocks. Tool-use assistant content blocks are paired with the
-* matching tool_result in the next user message; the standalone tool_result
-* user message is consumed (not emitted as its own Block).
-*/
 function emitBlocks(joined) {
 	const lines = joined.map((j) => j.line);
 	const out = [];
-	const consumedResultIndices = /* @__PURE__ */ new Set();
-	const resultIndex = /* @__PURE__ */ new Map();
+	const { pairs, consumed } = pairCalls(lines);
 	for (let i = 0; i < lines.length; i++) {
-		const r = lines[i].parsed;
-		if (r.type === "user" && isToolResultContent(r.message?.content)) {
-			const map = toolResultsByUseId(r.message.content);
-			for (const [id, content] of map) resultIndex.set(id, {
-				lineIndex: i,
-				content
-			});
-		}
-	}
-	for (let i = 0; i < lines.length; i++) {
-		if (consumedResultIndices.has(i)) continue;
 		const line = lines[i];
 		const parts = joined[i].parts;
 		const r = line.parsed;
@@ -662,27 +693,33 @@ function emitBlocks(joined) {
 			const text = extractTextFromContent(content);
 			const toolUses = Array.isArray(content) ? content.filter((c) => c.type === "tool_use") : [];
 			if (text.trim().length > 0) {
+				const tokens = usage(parts);
 				const block = {
 					kind: "assistant",
 					uuid,
 					parentUuid,
 					timestamp,
-					source: parts.filter((part) => !toolUses.some((tu) => carriesToolUse(part, tu.id ?? ""))),
+					source: parts.filter((part) => {
+						const value = part.parsed.message?.content;
+						return !Array.isArray(value) || value.some((c) => c.type !== "tool_use");
+					}),
 					text,
 					model: r.message.model ?? "(unknown)",
-					inputTokens: r.message.usage?.input_tokens ?? 0,
-					outputTokens: r.message.usage?.output_tokens ?? 0
+					inputTokens: tokens.input,
+					outputTokens: tokens.output
 				};
 				out.push(block);
 			}
 			for (const tu of toolUses) {
 				const toolUseId = tu.id ?? "";
 				const toolName = tu.name ?? "(unknown)";
-				const resolved = resultIndex.get(toolUseId);
+				const resolved = pairs.get(tu);
 				const resultText = resolved ? flattenToolResultText(resolved.content) : "";
 				const isError = resolved?.content.is_error === true;
-				if (resolved) consumedResultIndices.add(resolved.lineIndex);
-				const madeBy = parts.find((part) => carriesToolUse(part, toolUseId)) ?? line;
+				const madeBy = parts.find((part) => {
+					const items = part.parsed.message?.content;
+					return Array.isArray(items) && items.includes(tu);
+				}) ?? line;
 				const source = resolved ? [madeBy, ...joined[resolved.lineIndex].parts] : [madeBy];
 				const parentOf = madeBy.parsed.parentUuid ?? null;
 				const agentId = extractAgentId(resolved ? lines[resolved.lineIndex].parsed : void 0, resolved?.content);
@@ -693,7 +730,7 @@ function emitBlocks(joined) {
 						kind: "subagent",
 						uuid: `${uuid}#${toolUseId}`,
 						parentUuid: parentOf,
-						timestamp,
+						timestamp: madeBy.parsed.timestamp ?? "",
 						source,
 						toolUseId,
 						subagentType: text("subagent_type", "skill") ?? "task",
@@ -710,7 +747,7 @@ function emitBlocks(joined) {
 						kind: "tool-call",
 						uuid: `${uuid}#${toolUseId}`,
 						parentUuid: parentOf,
-						timestamp,
+						timestamp: madeBy.parsed.timestamp ?? "",
 						source,
 						toolName,
 						toolUseId,
@@ -726,17 +763,18 @@ function emitBlocks(joined) {
 			continue;
 		}
 		if (recordType === "user") {
-			if (isToolResultContent(r.message.content) && consumedResultIndices.has(i)) continue;
-			const said = extractTextFromContent(r.message.content);
-			const text = commandLine(said) || said;
-			if (text.trim().length === 0 && !isToolResultContent(r.message.content)) continue;
+			const content = r.message.content;
+			const orphan = Array.isArray(content) && content.some((c) => c.type === "tool_result" && !consumed.has(c));
+			const said = extractTextFromContent(content);
+			const text = (commandLine(said) || said) + (orphan ? " (unpaired result — see raw view)" : "");
+			if (text.trim().length === 0) continue;
 			const block = {
 				kind: "human",
 				uuid,
 				parentUuid,
 				timestamp,
 				source: parts,
-				text: text || "(tool result orphan — see raw view)",
+				text,
 				promptId: typeof r.promptId === "string" ? r.promptId : null,
 				isMeta: r.isMeta === true
 			};
@@ -780,8 +818,8 @@ function makeSnippet(line, matchStart, radius = 60) {
 	return leading + line.slice(lo, hi).replace(/\s+/g, " ") + trailing;
 }
 function extractUuid(line) {
-	const m = line.match(/"uuid"\s*:\s*"([^"]+)"/);
-	return m ? m[1] ?? null : null;
+	const id = jsonlRecord(line)?.["uuid"];
+	return typeof id === "string" ? id : null;
 }
 function searchGlobal(fs, projects, query, opts) {
 	if (query.length === 0) return [];
@@ -793,11 +831,15 @@ function searchGlobal(fs, projects, query, opts) {
 		const project = projects[pi];
 		for (let si = 0; si < project.sessions.length; si++) {
 			const session = project.sessions[si];
-			if (session.size > maxBytes) continue;
+			if (session.size > maxBytes) {
+				opts?.onSkipped?.();
+				continue;
+			}
 			let text;
 			try {
 				text = fs.readFile(session.path);
 			} catch {
+				opts?.onSkipped?.();
 				continue;
 			}
 			if (text.toLowerCase().indexOf(needle) < 0) continue;
@@ -1003,10 +1045,25 @@ function toggleHidden(state) {
 	const current = selectedBlock(state)?.source.map(uuidOf).find((uuid) => uuid !== void 0);
 	const blocks = parseBlocks(state.rawLines, { showHidden });
 	const nextIdx = current === void 0 ? 0 : Math.max(0, blockIndexOf(blocks, current));
+	const expanded = /* @__PURE__ */ new Set();
+	for (const index of state.expanded) {
+		const uuid = state.blocks[index]?.source.map(uuidOf).find((id) => id !== void 0);
+		if (uuid === void 0) continue;
+		const next = blockIndexOf(blocks, uuid);
+		if (next >= 0) expanded.add(next);
+	}
+	const { search } = state;
+	const matches = search.mode === "results-local" ? localSearch(blocks, search.query) : void 0;
 	return {
 		...state,
 		showHidden,
 		blocks,
+		expanded,
+		search: matches ? {
+			...search,
+			matches,
+			cursor: Math.max(0, matches.indexOf(nextIdx))
+		} : search,
 		selectedBlockIndex: nextIdx,
 		statusMessage: showHidden ? `Showing hidden blocks (${blocks.length} total)` : `Hidden blocks filtered (${blocks.length} shown)`
 	};
@@ -1160,10 +1217,13 @@ function submitLocal(state) {
 		statusMessage: `${matches.length} matches for "${state.search.query}"`
 	};
 }
+function wrap(cursor, delta, size) {
+	return ((cursor + delta) % size + size) % size;
+}
 function searchNext(state, delta) {
 	if (state.search.mode === "results-local") {
 		if (state.search.matches.length === 0) return state;
-		const next = (state.search.cursor + delta + state.search.matches.length) % state.search.matches.length;
+		const next = wrap(state.search.cursor, delta, state.search.matches.length);
 		const idx = state.search.matches[next];
 		return {
 			...state,
@@ -1176,7 +1236,7 @@ function searchNext(state, delta) {
 	}
 	if (state.search.mode === "results-global") {
 		if (state.search.globalHits.length === 0) return state;
-		const next = (state.search.globalCursor + delta + state.search.globalHits.length) % state.search.globalHits.length;
+		const next = wrap(state.search.globalCursor, delta, state.search.globalHits.length);
 		return {
 			...state,
 			search: {
@@ -1206,7 +1266,13 @@ function globalSearchEnter(state) {
 }
 function submitGlobal(state) {
 	const query = state.search.query;
-	const hits = searchGlobal(state.fs, state.projects, query, { maxHits: 200 });
+	let skipped = 0;
+	const limit = 200;
+	const hits = searchGlobal(state.fs, state.projects, query, {
+		maxHits: limit,
+		onSkipped: () => skipped++
+	});
+	const scope = skipped ? `${skipped} sessions skipped · ` : "";
 	return {
 		...state,
 		search: {
@@ -1215,7 +1281,7 @@ function submitGlobal(state) {
 			globalHits: hits,
 			globalCursor: 0
 		},
-		statusMessage: hits.length === 0 ? `No global matches for "${query}"` : `${hits.length} global matches for "${query}" (press ⏎ to open)`
+		statusMessage: hits.length === 0 ? `${scope}No global matches for "${query}"` : `${scope}${hits.length === limit ? "First " : ""}${hits.length} global matches for "${query}" (press ⏎ to open)`
 	};
 }
 function openSelectedGlobalHit(state) {
@@ -1229,14 +1295,22 @@ function openSelectedGlobalHit(state) {
 		sessionStack: [],
 		search: EMPTY_SEARCH
 	}, hit.sessionPath, { statusPrefix: `Opened from search —` });
-	if (hit.uuid) {
-		const idx = blockIndexOf(loaded.blocks, hit.uuid);
-		if (idx >= 0) return {
-			...loaded,
-			selectedBlockIndex: idx
-		};
-	}
-	return loaded;
+	if (loaded.errorMessage) return loaded;
+	const matching = (s) => s.blocks.findIndex((b) => b.source.some((line) => line.lineNumber === hit.lineNumber));
+	const visible = matching(loaded);
+	if (visible >= 0) return {
+		...loaded,
+		selectedBlockIndex: visible
+	};
+	const shown = toggleHidden(loaded);
+	const hidden = matching(shown);
+	return hidden >= 0 ? {
+		...shown,
+		selectedBlockIndex: hidden
+	} : {
+		...loaded,
+		statusMessage: `Line ${hit.lineNumber} has no displayed block`
+	};
 }
 //#endregion
 //#region examples/claude-sessions/keymap.ts
@@ -1406,13 +1480,13 @@ function markup(src) {
 * with the named group.
 */
 function highlightSearch(text, query) {
-	if (!query || query.length === 0) return;
+	if (!query) return text;
 	const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	class SearchHighlighter extends RegexHighlighter {
 		static baseStyle = "bold on yellow";
 		static highlights = [new RegExp(`(?<match>${escaped})`, "gi")];
 	}
-	text = new SearchHighlighter().highlight(text);
+	return new SearchHighlighter().highlight(text);
 }
 //#endregion
 //#region examples/claude-sessions/views/block-renderers/human.ts
@@ -1421,7 +1495,7 @@ function renderHuman(block, opts) {
 	const text = opts.isExpanded ? block.text : truncate(block.text, PREVIEW_LINES$2);
 	let body = new RichText(text, { end: "" });
 	if (block.isMeta) body = body.stylize("dim italic");
-	highlightSearch(body, opts.searchQuery);
+	body = highlightSearch(body, opts.searchQuery);
 	const kind = block.isMeta ? emoji(":gear: meta") : emoji(":person: user");
 	let title = new RichText(`${kind}  `, { end: "" });
 	title = title.append(styledTimestamp(block.timestamp));
@@ -1440,12 +1514,12 @@ function renderAssistant(block, opts) {
 	try {
 		body = new Markdown(text);
 	} catch {
-		const rt = new RichText(text, { end: "" });
-		highlightSearch(rt, opts.searchQuery);
+		let rt = new RichText(text, { end: "" });
+		rt = highlightSearch(rt, opts.searchQuery);
 		body = rt;
 	}
 	body = new Padding(body, [1, 0]);
-	const tokenCounts = `${block.inputTokens}↑ ${block.outputTokens}↓`;
+	const tokenCounts = `${block.inputTokens ?? "—"}↑ ${block.outputTokens ?? "—"}↓`;
 	let title = new RichText(`${emoji(":sparkles:")} ${block.model}  `, { end: "" });
 	title = title.append(styledTimestamp(block.timestamp));
 	title = title.append(`  ·  ${tokenCounts}`);
@@ -1482,8 +1556,8 @@ function renderToolCall(block, opts) {
 	let inputRenderable;
 	if (block.toolName === "Bash") inputRenderable = new Syntax(inputDisplay, "bash");
 	else {
-		const rt = new RichText(inputDisplay, { end: "" });
-		highlightSearch(rt, opts.searchQuery);
+		let rt = new RichText(inputDisplay, { end: "" });
+		rt = highlightSearch(rt, opts.searchQuery);
 		inputRenderable = rt;
 	}
 	const items = [inputRenderable];
@@ -1498,15 +1572,15 @@ function renderToolCall(block, opts) {
 				"+",
 				input.new_string,
 				"green"
-			]]) if (typeof change === "string") items.push(new RichText(change.split("\n").map((s) => `${prefix} ${s}`).join("\n"), { style }));
-		} else if (block.toolName === "Write" && "content" in input && typeof input.content === "string") items.push(new RichText(input.content));
+			]]) if (typeof change === "string") items.push(highlightSearch(new RichText(change.split("\n").map((s) => `${prefix} ${s}`).join("\n"), { style }), opts.searchQuery));
+		} else if (block.toolName === "Write" && "content" in input && typeof input.content === "string") items.push(highlightSearch(new RichText(input.content), opts.searchQuery));
 	}
 	if (block.hasResult) {
 		items.push(new Rule("[dim]result", { style: "dim" }));
 		const resultDisplay = opts.isExpanded ? block.result : truncate(block.result, RESULT_PREVIEW_LINES);
 		let resultText = new RichText(resultDisplay || "(empty)", { end: "" });
 		if (block.isError) resultText = resultText.stylize("red");
-		highlightSearch(resultText, opts.searchQuery);
+		resultText = highlightSearch(resultText, opts.searchQuery);
 		items.push(resultText);
 	} else items.push(new Rule("[dim red]no result", { style: "dim red" }));
 	const body = new Group(...items);
@@ -1528,18 +1602,18 @@ function renderSubagent(block, opts) {
 	if (block.description) {
 		let desc = new RichText(block.description, { end: "" });
 		desc = desc.stylize("italic");
-		highlightSearch(desc, opts.searchQuery);
+		desc = highlightSearch(desc, opts.searchQuery);
 		items.push(desc);
 	}
 	const promptDisplay = opts.isExpanded ? block.prompt : truncate(block.prompt, PREVIEW_LINES);
-	const promptText = new RichText(promptDisplay, { end: "" });
-	highlightSearch(promptText, opts.searchQuery);
+	let promptText = new RichText(promptDisplay, { end: "" });
+	promptText = highlightSearch(promptText, opts.searchQuery);
 	items.push(promptText);
 	if (block.hasResult) {
 		items.push(new Rule("[dim magenta]result", { style: "dim magenta" }));
 		const resultDisplay = opts.isExpanded ? block.resultText : truncate(block.resultText, PREVIEW_LINES);
-		const resultText = new RichText(resultDisplay || "(empty)", { end: "" });
-		highlightSearch(resultText, opts.searchQuery);
+		let resultText = new RichText(resultDisplay || "(empty)", { end: "" });
+		resultText = highlightSearch(resultText, opts.searchQuery);
 		items.push(resultText);
 	} else items.push(new Rule("[dim red]no result", { style: "dim red" }));
 	const body = new Group(...items);
@@ -1567,17 +1641,17 @@ function renderSystem(block, opts) {
 	const icon = block.subtype === "turn_duration" ? emoji(":hourglass:") : emoji(":black_circle:");
 	const style = opts.isSelected ? "bold white" : "dim white";
 	const duration = block.durationMs === null ? "" : ` · ${formatDuration(block.durationMs)}`;
-	const title = new RichText(`${icon} ${block.label}${duration}`, { style });
-	highlightSearch(title, opts.searchQuery);
+	let title = new RichText(`${icon} ${block.label}${duration}`, { style });
+	title = highlightSearch(title, opts.searchQuery);
 	const rule = new Align(new Rule(title, {
 		style,
 		characters: "─"
 	}), "center");
-	const text = decodeAnsi(opts.isExpanded ? block.text : truncate(block.text, TEXT_PREVIEW_LINES), {
+	let text = decodeAnsi(opts.isExpanded ? block.text : truncate(block.text, TEXT_PREVIEW_LINES), {
 		style,
 		end: ""
 	});
-	highlightSearch(text, opts.searchQuery);
+	text = highlightSearch(text, opts.searchQuery);
 	return new Group(rule, ...block.text === "" ? [] : [text]);
 }
 //#endregion
@@ -1662,7 +1736,7 @@ function buildHitLine(hit, isSelected, query) {
 	header = header.append("\n    ", "dim");
 	let snippetText = new RichText(hit.snippet, { end: "" });
 	if (!isSelected) snippetText = snippetText.stylize("dim");
-	highlightSearch(snippetText, query);
+	snippetText = highlightSearch(snippetText, query);
 	header = header.append(snippetText);
 	return header;
 }
@@ -1680,7 +1754,7 @@ function buildGlobalResults(state, viewport, focused) {
 	const cursor = total > 0 ? state.search.globalCursor + 1 : 0;
 	const title = `${focused ? "▸ " : ""}Global Results: "${state.search.query}"  ${cursor}/${total}`;
 	return new Panel(new ListView(viewport, hitItems(state), state.search.globalCursor, { gap: 1 }), {
-		title,
+		title: new RichText(title),
 		borderStyle: focused ? "bold yellow" : "dim yellow",
 		padding: [0, 1]
 	});
@@ -1715,7 +1789,7 @@ function buildViewer(state, view, focused) {
 	const modeTag = state.viewMode === "raw" ? "  [raw]" : "";
 	const hiddenTag = state.showHidden ? "  [+hidden]" : "";
 	return new Panel(new ListView(view.viewer.of(state.loadedSessionPath ?? ""), blockItems(state), state.selectedBlockIndex, { gap: 1 }), {
-		title: `${focusPrefix}${sessionName}${blockInfo}${depthTag}${modeTag}${hiddenTag}`,
+		title: new RichText(`${focusPrefix}${sessionName}${blockInfo}${depthTag}${modeTag}${hiddenTag}`),
 		borderStyle: focused ? "bold green" : "dim green",
 		padding: [0, 1]
 	});
@@ -2110,8 +2184,7 @@ function run(host, fs, options = {}) {
 		const x = event.x - 2;
 		if (x < 0 || x >= cells) return;
 		pause();
-		const start = Math.floor(x * blocks.length / cells);
-		const end = Math.floor((x + 1) * blocks.length / cells);
+		const { start, end } = timelineCell(x, blocks.length, cells);
 		const index = analysis.failures.find((i) => i >= start && i < end) ?? start;
 		update({
 			...searchExit(state),
@@ -2121,9 +2194,11 @@ function run(host, fs, options = {}) {
 	});
 	app.onKey((press) => {
 		const key = keyName(press);
+		const action = (isTyping(state) ? lookupTyping : lookup)(press);
 		const playing = !!playback;
 		pause();
 		if (playing) app.refresh();
+		if (action.type === "suspend") return void app.suspend();
 		if (handoff !== void 0) {
 			if (key === "q") return app.stop();
 			if (key === "x" || key === "escape") handoff = void 0;
@@ -2141,6 +2216,10 @@ function run(host, fs, options = {}) {
 			return app.refresh();
 		}
 		if (state.focus === "viewer" && !isTyping(state) && inSession()) {
+			if (key === "[" || key === "]") {
+				view.viewer.of(state.loadedSessionPath).scrollBy(key === "]" ? 4 : -4);
+				return app.refresh();
+			}
 			if (key === "space" || key === "+") {
 				if (key === "+") speed = speed === 4 ? 1 : speed * 2;
 				if (!playing || key === "+") play();
@@ -2152,21 +2231,22 @@ function run(host, fs, options = {}) {
 					...state,
 					statusMessage: "No failures recorded"
 				});
+				const failure = blocks[index];
+				const event = failure.kind === "error" ? "API error" : "Failed result";
 				return update({
 					...searchExit(state),
 					selectedBlockIndex: index,
-					statusMessage: `Failure at line ${blocks[index].source[0].lineNumber} · e expands the result`
+					statusMessage: `${event} at line ${failure.source.at(-1).lineNumber}`
 				});
 			}
 			if (key === "x") {
 				saved = "";
 				handoff = 0;
+				options.publish?.(analysis.summary.join("\n") + "\n");
 				return app.refresh();
 			}
 		}
-		const action = (isTyping(state) ? lookupTyping : lookup)(press);
 		if (action.type === "quit") return app.stop();
-		if (action.type === "suspend") return void app.suspend();
 		const next = reduce(state, action);
 		if (next !== state) update(next);
 	});
@@ -2188,8 +2268,9 @@ var fs = new NodeFileSystem();
 var file = process.argv[2];
 if (file) {
 	const { lines, skipped } = loadSession(fs, file);
-	if (!lines.length) throw new Error("No Claude records found");
-	process.stdout.write([`${skipped} malformed lines skipped`, ...review(parseBlocks(lines), lines).summary].join("\n") + "\n");
+	const blocks = parseBlocks(lines);
+	if (!blocks.some((block) => block.kind !== "error" || failed(block))) throw new Error("No Claude conversation records found");
+	process.stdout.write([`${skipped} malformed lines skipped`, ...review(blocks, lines).summary].join("\n") + "\n");
 } else await run(new NodeTerminalHost(), fs, { save(summary) {
 	const path = `handoff-${Date.now()}.txt`;
 	writeFileSync(path, summary, {

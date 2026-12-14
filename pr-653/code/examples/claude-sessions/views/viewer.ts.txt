@@ -46,7 +46,7 @@ export function buildViewer(state: AppState, view: SessionsView, focused: boolea
   const modeTag = state.viewMode === "raw" ? "  [raw]" : "";
   const hiddenTag = state.showHidden ? "  [+hidden]" : "";
   return new Panel(new ListView(view.viewer.of(state.loadedSessionPath ?? ""), blockItems(state), state.selectedBlockIndex, { gap: 1 }), {
-    title: `${focusPrefix}${sessionName}${blockInfo}${depthTag}${modeTag}${hiddenTag}`,
+    title: new RichText(`${focusPrefix}${sessionName}${blockInfo}${depthTag}${modeTag}${hiddenTag}`),
     borderStyle: focused ? "bold green" : "dim green",
     padding: [0, 1],
   });

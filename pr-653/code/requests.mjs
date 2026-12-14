@@ -1,9 +1,9 @@
-import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { open, stat } from "node:fs/promises";
+import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
 import { once } from "node:events";
 import { Console, Group, Panel, RichText, Table, frameRate, renderToString } from "@promptctl/rich-js";
 import { App, keyName } from "@promptctl/rich-js/host";
-import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
-import { StringDecoder } from "node:string_decoder";
 //#region examples/request-inspector/log.ts
 function request(value, line) {
 	if (!value || typeof value !== "object" || !("status" in value)) return;
@@ -121,6 +121,12 @@ function span(a, b, size, columns) {
 		end: Math.ceil((Math.max(a, b) + 1) * size / columns)
 	};
 }
+function extend(anchor, cell) {
+	return {
+		start: Math.min(anchor.start, cell.start),
+		end: Math.max(anchor.end, cell.end)
+	};
+}
 function shift(data, range, direction) {
 	const size = data.rows.length;
 	const width = range ? range.end - range.start : Math.ceil(size / 6);
@@ -135,11 +141,11 @@ var Investigation = class {
 	latest;
 	cursor = { mode: "live" };
 	route;
+	ranked;
 	offset = 0;
 	errors = false;
 	constructor(latest) {
 		this.latest = latest;
-		this.route = interval(latest()).report.routes[0]?.route;
 	}
 	get data() {
 		return this.cursor.mode === "live" ? this.latest() : this.cursor.data;
@@ -151,10 +157,17 @@ var Investigation = class {
 		return this.cursor.mode === "live";
 	}
 	selected() {
-		const result = interval(this.data, this.range);
+		const { data, range } = this;
+		if (this.ranked?.data !== data || this.ranked.range !== range) this.ranked = {
+			data,
+			range,
+			result: interval(data, range)
+		};
+		const { result } = this.ranked;
 		const { routes } = result.report;
 		const index = Math.max(0, routes.findIndex((r) => r.route === this.route));
 		const active = routes[index];
+		if (this.live && active) this.route = active.route;
 		const details = active ? this.errors ? active.failures : active.slowest : [];
 		return {
 			...result,
@@ -239,7 +252,7 @@ function summary(report) {
 	return RichText.assemble([
 		[" REQUESTS ", "bold white on #6541c9"],
 		[`  ${report.total} total   ${report.routes.length} ${report.routes.length === 1 ? "route" : "routes"}`, "bold"],
-		[`   ${report.skipped} skipped`, report.skipped ? coral : "dim"]
+		[`   ${report.skipped} skipped in source`, report.skipped ? coral : "dim"]
 	]);
 }
 function ranking(routes, selected) {
@@ -321,7 +334,7 @@ function groups(row) {
 function inspect(view, source, cols, rows) {
 	const data = view.data;
 	const { report, active, index, before, start, end, details, offset } = view.selected();
-	const lamps = RichText.assemble([[view.live ? " ● " + source + " " : " Ⅱ PAUSED ", "bold white on #6541c9"], [`  ${data.received} received   ${data.skipped} skipped`, "bold"]]);
+	const lamps = RichText.assemble([[view.live ? " ● " + source + " " : " Ⅱ PAUSED · " + source.replace(" LIVE", "") + " ", "bold white on #6541c9"], [`  ${data.received} received   ${data.skipped} skipped`, "bold"]]);
 	if (!active) return new Group(lamps, line(" Waiting for JSONL requests…    q quit", iris));
 	const geom = plot(cols, rows, data.rows.length);
 	const newest = data.rows[data.rows.length - 1];
@@ -337,52 +350,55 @@ function inspect(view, source, cols, rows) {
 		[`${r.status}  `, r.status >= 500 ? coral : aqua],
 		[milliseconds(r.ms), "bold"],
 		[`  ${r.service ?? ""}  ${r.error ?? ""}`, "dim"]
-	])) : [line(" No 5xx responses")], line(selected?.id ? ` ${selected.id}  ${related.map((r) => `→ ${r.route} #${r.line}`).join(" ")}` : " No request ID in this record", aqua), line(" ↑↓ route   ←→ request   e 5xx   p peak   [ ] interval", iris), line(" Space pause/resume   a all   x print report   q quit", iris));
+	])) : [line(" No 5xx responses")], line(selected?.id ? ` ${selected.id}  ${related.map((r) => `→ ${r.route} #${r.line}  ${r.status} ${r.error ?? ""}`).join(" ")}` : " No request ID in this record", aqua), line(" ↑↓ route   ←→ request   e 5xx   p peak   [ ] interval", iris), line(" Space pause/resume   a all   x print report   q quit", iris));
 }
-function handoff(view) {
+function handoff(view, source = "FILE") {
 	const { report, active, start, end, details, offset, before } = view.selected();
 	if (!active) throw new Error(`No valid requests (${report.skipped} skipped). Expected JSON lines with route, status and ms.`);
 	const selected = details[offset];
 	const evidence = selected?.id ? view.data.rows.filter((r) => r.id === selected.id) : selected ? [selected] : [];
-	return new Group(summary(report), line(`Lines ${view.data.rows[start].line}–${view.data.rows[end - 1].line} · arrival order`), ranking(report.routes), ...before.total ? [line("Preceding requests", "bold"), ranking(before.routes)] : [], ...evidence.map((r) => new RichText(`#${r.line}  ${r.route}  ${r.status}  ${milliseconds(r.ms)}  ${r.id ?? ""} ${r.service ?? ""} ${r.error ?? ""}`)));
+	return new Group(summary(report), line(`${source} · Lines ${view.data.rows[start].line}–${view.data.rows[end - 1].line} · arrival order`), ranking(report.routes), ...before.total ? [line("Preceding requests", "bold"), ranking(before.routes)] : [], ...evidence.map((r) => new RichText(`#${r.line}  ${r.route}  ${r.status}  ${milliseconds(r.ms)}  ${r.id ?? ""} ${r.service ?? ""} ${r.error ?? ""}`)));
 }
-//#endregion
-//#region examples/request-inspector/sample.ts
-var routes = [
-	"/checkout",
-	"/search",
-	"/products",
-	"/auth/session",
-	"/health"
+var endpoints = [
+	["/checkout", "orders"],
+	["/search", "catalog"],
+	["/products", "catalog"],
+	["/auth/session", "identity"]
+];
+var incidents = [
+	0,
+	1,
+	0,
+	3
 ];
 function traffic(tick, injectTimeout = false) {
 	const i = tick % 144;
-	const failing = tick < 144 ? 0 : [
-		1,
-		0,
-		3
-	][(Math.floor(tick / 144) - 1) % 3];
+	const failing = incidents[Math.floor(tick / 144) % incidents.length];
 	const id = `req-${tick}`;
-	const batch = routes.map((route, j) => {
+	const calls = endpoints.map(([route, service], j) => {
 		const spike = j === failing ? 820 * Math.exp(-(((i - 78) / 14) ** 2)) + 470 * Math.exp(-(((i - 33) / 7) ** 2)) : 0;
 		const timeout = injectTimeout && j === 1 && i % 9 === 0;
 		const ms = timeout ? 2500 : Math.round(12 + (4 - j) * (26 + 14 * Math.sin(i / 3 + j) + 9 * Math.cos(i * 13)) + spike);
 		const status = timeout ? 504 : ms > 650 && i % 3 === 0 ? 503 : 200;
-		return JSON.stringify({
+		return {
 			route,
+			service,
 			ms,
 			status,
-			service: [
-				"orders",
-				"catalog",
-				"catalog",
-				"identity",
-				"gateway"
-			][j],
-			requestId: j === failing || j === 4 ? id : `${id}-${j}`,
-			error: status === 504 ? "Timeout" : status === 503 ? i % 2 ? "PoolFull" : "Unavailable" : void 0
-		});
+			requestId: j === failing ? id : `${id}-${j}`,
+			error: status === 504 ? "Timeout" : status === 503 ? "Unavailable" : void 0
+		};
 	});
+	const response = calls[failing];
+	const pool = {
+		route: "/pool/acquire",
+		service: "db",
+		requestId: id,
+		ms: response.status === 200 ? 5 + i % 15 : 40,
+		status: response.status,
+		error: response.status === 503 ? "PoolFull" : response.error
+	};
+	const batch = [...calls, pool].map((row) => JSON.stringify(row));
 	const first = tick < 144 ? 0 : tick % batch.length;
 	return batch.slice(first).concat(batch.slice(0, first));
 }
@@ -390,11 +406,14 @@ var sample = Array.from({ length: 144 }, (_, i) => traffic(i).join("\n")).join("
 //#endregion
 //#region examples/request-inspector/app.ts
 var capacity = 1440;
-async function run(feed, source, pull) {
-	const view = new Investigation(() => feed.snapshot);
-	const host = new NodeTerminalHost();
+async function run(host, feed, source, pull, publish) {
+	let shown = feed.snapshot;
+	const view = new Investigation(() => shown);
 	if (!host.isTTY) {
-		new Console({ colorSystem: null }).print(handoff(view));
+		host.write(renderToString(handoff(view, source), {
+			width: host.size().cols,
+			colorSystem: null
+		}) + "\n");
 		return;
 	}
 	let print = false;
@@ -405,6 +424,7 @@ async function run(feed, source, pull) {
 		autoRefresh: false,
 		view: () => {
 			const { cols, rows } = host.size();
+			shown = feed.snapshot;
 			return inspect(view, source, cols, rows);
 		}
 	});
@@ -413,6 +433,10 @@ async function run(feed, source, pull) {
 		anchor = void 0;
 		const key = keyName(press);
 		if (key === "x" && view.data.rows.length) {
+			if (publish) return publish(renderToString(handoff(view, source), {
+				width: 96,
+				colorSystem: null
+			}));
 			print = true;
 			app.stop();
 		} else if (view.key(key)) app.refresh();
@@ -421,54 +445,72 @@ async function run(feed, source, pull) {
 		const size = view.data.rows.length;
 		const { cols, rows } = host.size();
 		const chart = plot(cols, rows, size);
+		if (!size || !chart.visible || event.type === "mouse_down") anchor = void 0;
 		if (!size || !chart.visible) return;
 		const col = event.x - chart.x;
-		if (event.type === "mouse_down" && event.button === 0 && col >= 0 && col < chart.width && event.y >= chart.y && event.y < chart.y + chart.height) anchor = col;
+		if (event.type === "mouse_down" && event.button === 0 && col >= 0 && col < chart.width && event.y >= chart.y && event.y < chart.y + chart.height) anchor = span(col, col, size, chart.width);
 		if (anchor === void 0) return;
 		const end = Math.max(0, Math.min(col, chart.width - 1));
-		view.select(span(anchor, end, size, chart.width));
+		view.select(extend(anchor, span(end, end, size, chart.width)));
 		if (event.type === "mouse_up") anchor = void 0;
 		app.refresh();
 	});
 	const done = app.run();
+	const controller = new AbortController();
+	let reading;
 	const stop = pull && app.clock.every(frameRate(3), () => {
-		try {
-			const lines = pull();
-			if (lines.length) {
-				feed.append(lines);
-				if (view.live) app.refresh();
-			}
-		} catch (error) {
-			app.fail(error);
-		}
+		if (!reading) reading = pull(controller.signal).catch((error) => app.fail(error)).finally(() => {
+			reading = void 0;
+		});
+		if (view.live && shown !== feed.snapshot) app.refresh();
 	});
 	try {
 		await done;
 	} finally {
 		stop?.();
+		controller.abort();
+		await reading;
 	}
-	if (print) new Console().print(handoff(view));
+	if (print) host.write(renderToString(handoff(view, source), { width: host.size().cols }) + "\n");
 }
-function watchSample(injectTimeout) {
+function watchSample(host, injectTimeout, publish) {
 	const feed = new RequestWindow(capacity);
 	feed.append(sample.split("\n"));
 	let tick = 144;
-	return run(feed, "SAMPLE LIVE", () => traffic(tick++, injectTimeout));
+	return run(host, feed, "SAMPLE LIVE", async () => {
+		feed.append(traffic(tick++, injectTimeout));
+	}, publish);
 }
 //#endregion
 //#region examples/request-inspector/input.ts
 var Lines = class {
-	decoder = new StringDecoder("utf8");
-	partial = "";
+	parts = [];
+	length = 0;
+	add(bytes) {
+		if (!bytes.length) return;
+		this.length += bytes.length;
+		if (this.length > 1048576) throw new Error("JSONL record exceeds 1 MiB");
+		this.parts.push(Buffer.from(bytes));
+	}
+	take() {
+		const row = Buffer.concat(this.parts, this.length).toString("utf8");
+		this.parts = [];
+		this.length = 0;
+		return row;
+	}
 	read(bytes) {
-		const rows = (this.partial + this.decoder.write(bytes)).split("\n");
-		this.partial = rows.pop();
-		if (this.partial.length > 1048576) throw new Error("Unterminated JSONL record exceeds 1 MiB");
-		return rows;
+		const lines = [];
+		let start = 0;
+		for (let i = bytes.indexOf(10); i !== -1; i = bytes.indexOf(10, start)) {
+			this.add(bytes.subarray(start, i));
+			lines.push(this.take());
+			start = i + 1;
+		}
+		this.add(bytes.subarray(start));
+		return lines;
 	}
 	end() {
-		const last = this.partial + this.decoder.end();
-		return last ? [last] : [];
+		return this.length ? [this.take()] : [];
 	}
 };
 //#endregion
@@ -481,7 +523,7 @@ async function follow(path) {
 		const publish = async (lines) => {
 			if (!lines.length) return;
 			const data = feed.append(lines);
-			const text = data.rows.length ? renderToString(handoff(report), {
+			const text = data.rows.length ? renderToString(handoff(report, "STREAM"), {
 				colorSystem: null,
 				width: 96
 			}) : `Waiting for requests (${data.skipped} skipped)`;
@@ -493,35 +535,39 @@ async function follow(path) {
 		return;
 	}
 	if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Use --follow - for a pipe. Following a file needs a terminal.");
-	const fd = openSync(path, "r");
+	const fd = await open(path, "r");
 	try {
-		const opened = fstatSync(fd);
+		const opened = await fd.stat();
 		if (!opened.isFile()) throw new Error("Expected an append-only file");
 		const buffer = Buffer.alloc(131072);
 		let position = 0;
-		await run(feed, "FILE LIVE", () => {
-			const stat = statSync(path);
-			if (stat.ino !== opened.ino || stat.dev !== opened.dev || stat.size < position) throw new Error("File was rotated or truncated. Reopen it to start a new investigation.");
-			if (position === stat.size) return [];
-			const n = readSync(fd, buffer, 0, buffer.length, position);
-			position += n;
-			return input.read(buffer.subarray(0, n));
+		await run(new NodeTerminalHost(), feed, "FILE LIVE", async (signal) => {
+			const file = await stat(path);
+			if (file.ino !== opened.ino || file.dev !== opened.dev || file.size < position) throw new Error("File was rotated or truncated. Reopen it to start a new investigation.");
+			while (position < file.size && !signal.aborted) {
+				const { bytesRead } = await fd.read(buffer, 0, Math.min(buffer.length, file.size - position), position);
+				if (!bytesRead) throw new Error("Unexpected end of request log. Reopen the file.");
+				position += bytesRead;
+				const lines = input.read(buffer.subarray(0, bytesRead));
+				if (lines.length) feed.append(lines);
+			}
 		});
 	} finally {
-		closeSync(fd);
+		await fd.close();
 	}
 }
 try {
 	const [option, file] = process.argv.slice(2);
-	if (!option) await watchSample(false);
+	if (!option) await watchSample(new NodeTerminalHost(), false);
 	else if (option === "--follow") await follow(file ?? "-");
 	else {
 		const path = option === "--html" ? file : option;
 		if (!path) throw new Error("Supply a JSONL file or - for stdin");
 		const feed = new RequestWindow(Infinity);
 		feed.append(readFileSync(path === "-" ? 0 : path, "utf8").split("\n"));
-		const view = new Investigation(() => feed.snapshot);
+		if (!feed.snapshot.received) throw new Error(`No valid requests (${feed.snapshot.skipped} skipped)`);
 		if (option === "--html") {
+			const view = new Investigation(() => feed.snapshot);
 			const output = new Console({
 				record: true,
 				forceTerminal: true,
@@ -530,10 +576,7 @@ try {
 			});
 			output.print(handoff(view));
 			process.stdout.write(output.exportHtml());
-		} else {
-			if (!feed.snapshot.received) throw new Error(`No valid requests (${feed.snapshot.skipped} skipped)`);
-			await run(feed, "FILE");
-		}
+		} else await run(new NodeTerminalHost(), feed, "FILE");
 	}
 } catch (error) {
 	process.stderr.write(`request-inspector: ${error instanceof Error ? error.message : String(error)}\n`);

@@ -1,37 +1,12 @@
 import { Group, RichText } from "@promptctl/rich-js";
 import type { Block } from "./data/types.js";
+import { usage } from "./data/usage.js";
 import type { RawLine } from "./data/loader.js";
 import type { AppState } from "./state.js";
 
 export function failed(b: Block) {
   if (b.kind === "tool-call" || b.kind === "subagent") return b.isError;
   return b.kind === "error" && b.source.some(s => s.parsed["isApiErrorMessage"] === true);
-}
-
-const number = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
-
-// [LAW:one-source-of-truth] One streamed message can supply several text
-// blocks and tool calls. Only its last reported usage counts.
-export function usage(lines: readonly RawLine[]) {
-  const messages = new Map<string | number, { input?: number; output?: number; cache?: number }>();
-  for (const { parsed, lineNumber } of lines) {
-    const message = parsed["message"];
-    if (parsed["type"] !== "assistant" || !message || typeof message !== "object" || !("usage" in message)) continue;
-    const u = message.usage;
-    if (!u || typeof u !== "object") continue;
-    const key = "id" in message && typeof message.id === "string" && message.id ? message.id : lineNumber;
-    const last = messages.get(key);
-    messages.set(key, {
-      input: ("input_tokens" in u ? number(u.input_tokens) : undefined) ?? last?.input,
-      output: ("output_tokens" in u ? number(u.output_tokens) : undefined) ?? last?.output,
-      cache: ("cache_read_input_tokens" in u ? number(u.cache_read_input_tokens) : undefined) ?? last?.cache,
-    });
-  }
-  const sum = (key: "input" | "output" | "cache") => {
-    const counts = [...messages.values()].flatMap(m => m[key] === undefined ? [] : [m[key]]);
-    return counts.length ? counts.reduce((n, value) => n + value, 0) : undefined;
-  };
-  return { input: sum("input"), output: sum("output"), cache: sum("cache") };
 }
 
 const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "");
@@ -46,14 +21,15 @@ function description(b: Block) {
 export function review(blocks: readonly Block[], lines: readonly RawLine[]) {
   const failures: number[] = [];
   const calls: number[] = [];
-  const files = new Set<string>();
+  const files: number[] = [];
   const tokens = usage(lines);
   blocks.forEach((b, i) => {
     if (failed(b)) failures.push(i);
     if (b.kind === "tool-call" || b.kind === "subagent") calls.push(i);
-    if (b.kind === "tool-call" && b.hasResult && !b.isError && ["Write", "Edit", "MultiEdit"].includes(b.toolName)) files.add(description(b));
+    if (b.kind === "tool-call" && b.hasResult && !b.isError && ["Write", "Edit", "MultiEdit"].includes(b.toolName)) files.push(i);
   });
-  const stats = `${calls.length} calls   ${failures.length} failed   ·   tokens in ${tokens.input ?? "—"}  out ${tokens.output ?? "—"}  cache read ${tokens.cache ?? "—"}`;
+  const apiErrors = failures.filter(i => blocks[i]!.kind === "error").length;
+  const stats = `${calls.length} ${calls.length === 1 ? "call" : "calls"}   ${failures.length - apiErrors} failed${apiErrors ? `   API errors ${apiErrors}` : ""}   ·   tokens in ${tokens.input ?? "—"}  out ${tokens.output ?? "—"}  cache read ${tokens.cache ?? "—"}`;
   // Handoffs contain pointers and outcomes, never the text of commands,
   // prompts or tool results. Untrusted filenames stay on one literal line.
   const describe = (i: number) => {
@@ -61,10 +37,23 @@ export function review(blocks: readonly Block[], lines: readonly RawLine[]) {
     const result = failed(b) ? "FAILED" : b.kind === "tool-call" || b.kind === "subagent" ? b.hasResult ? "OK" : "no result" : b.kind;
     return clean(`  #${i + 1}   lines ${b.source.map(s => s.lineNumber).join(", ")}   ${description(b)}   ${result}`);
   };
+  // Tool start lines increase in display order. An earlier call can finish
+  // later, so look up the next start by result line, independent of block order.
+  function nextCall(outcome: number) {
+    let lo = 0, hi = calls.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (blocks[calls[mid]!]!.source[0]!.lineNumber <= outcome) lo = mid + 1;
+      else hi = mid;
+    }
+    return calls[lo];
+  }
   const summary = [stats, "", "Failures and the next recorded tool call", ...(failures.length ? failures.flatMap(i => {
-    const next = calls.find(j => j > i);
+    // A parallel call may already be running when the failure arrives.
+    const outcome = blocks[i]!.source.at(-1)!.lineNumber;
+    const next = nextCall(outcome);
     return next === undefined ? [describe(i)] : [describe(i), describe(next)];
-  }) : ["  No recorded failures"]), "", "Successful file operations", ...[...files].map(s => clean("  " + s)),
+  }) : ["  No recorded failures"]), "", "Successful file operations", ...(files.length ? files.map(describe) : ["  None recorded"]),
   "", "Last three tool calls", ...calls.slice(-3).map(describe)];
   return { failures, stats, summary };
 }
@@ -73,12 +62,17 @@ export const stripWidth = (cols: number, count: number) => Math.max(1, Math.min(
 const ink = { human: "#509af8", assistant: "#a17cef", "tool-call": "#15b39d", subagent: "#e19443", system: "#938fa2", error: "#b0a195", record: "#858796" };
 const line = (text: string, style = "") => new RichText(text, { style, noWrap: true, overflow: "ellipsis" });
 
+// Draw and seek through the same bins, even for transcripts wider than the screen.
+export function timelineCell(i: number, count: number, cells: number) {
+  return { start: Math.floor(i * count / cells), end: Math.floor((i + 1) * count / cells) };
+}
+
 export function timeline(state: AppState, stats: string, width: number, playing: number, sample: boolean) {
   const { blocks, selectedBlockIndex: index } = state;
   const cells = stripWidth(width, blocks.length);
   const strip = Array.from({ length: cells }, (_, i) => {
-    const start = Math.floor(i * blocks.length / cells);
-    const chunk = blocks.slice(start, Math.floor((i + 1) * blocks.length / cells));
+    const { start, end } = timelineCell(i, blocks.length, cells);
+    const chunk = blocks.slice(start, end);
     const at = index >= start && index < start + chunk.length;
     const failure = chunk.some(failed);
     return new RichText(at ? "▼" : failure ? "×" : "▰", { style: at ? "bold white on #6541c9" : failure ? "bold #f05d62" : ink[chunk[0]!.kind] });
@@ -90,6 +84,6 @@ export function timeline(state: AppState, stats: string, width: number, playing:
     line(`  ${sample ? "SAMPLE" : "LOCAL"}   ${stats}`, "bold"),
     RichText.assemble(["  ", ...strip]),
     line(`  ${playing ? `PLAY ${playing}×` : "STEP"}  ${index + 1}/${blocks.length}   ${when}   ${failed(block) ? "FAILED  " : ""}${description(block)}`, failed(block) ? "bold #ee6b66" : "bold"),
-    line("  Space replay   + speed   f next failure   x handoff   Click timeline to seek", "#9776e7"),
+    line("  Space replay   + speed   f next failure   x handoff   Click to seek   [ ] scroll", "#9776e7"),
   );
 }

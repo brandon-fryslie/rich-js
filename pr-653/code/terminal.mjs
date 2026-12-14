@@ -1,4 +1,4 @@
-import { Console, Group, Panel, RichText } from "@promptctl/rich-js";
+import { Console, Group, Panel, Pretty, RichText } from "@promptctl/rich-js";
 import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
 import { App, BrowserTerminalHost, askTerminalIdentity, keyName } from "@promptctl/rich-js/host";
 //#region examples/terminal-debugger/trace.ts
@@ -33,6 +33,7 @@ function trace(features, policy) {
 	return routes(features).map(({ label, layers }) => {
 		const sends = [];
 		const probe = new Console({
+			environment: { env: {} },
 			forceTerminal: true,
 			file: { write() {} },
 			terminalFeatures: {
@@ -56,11 +57,18 @@ function trace(features, policy) {
 	});
 }
 function escaped(bytes) {
-	return JSON.stringify(bytes).slice(1, -1).replaceAll("\\u001b", "␛");
+	return new Pretty(bytes).toText({ maxWidth: 120 }).plain.slice(1, -1).replaceAll("\\u001b", "␛");
+}
+function layerEvidence(features) {
+	return features.layers.map((l) => `${l.kind} ${l.evidence} · passthrough ${l.passthrough}`).join(" → ") || "direct";
 }
 function report(features, policy, measurements = trace(features, policy)) {
 	const terminal = features.capabilities.terminal;
-	return [`${terminal.name} · ${terminal.evidence} · ${escaped(terminal.source)} · ${policy}`, ...measurements.flatMap(({ label, sends }) => [label, ...sends.map((s) => `  ${s.feature}: ${s.bytes ? escaped(s.bytes) : "skipped"}  ${escaped(s.reason)}`)])].join("\n");
+	return [
+		`${terminal.name} · ${terminal.evidence} · ${escaped(terminal.source)} · ${policy}`,
+		layerEvidence(features),
+		...measurements.flatMap(({ label, sends }) => [label, ...sends.map((s) => `  ${s.feature}: ${s.bytes ? escaped(s.bytes) : "skipped"}  ${escaped(s.reason)}`)])
+	].join("\n");
 }
 //#endregion
 //#region examples/terminal-debugger/app.ts
@@ -72,14 +80,17 @@ var label = (s, style = "") => new RichText(s, {
 	overflow: "ellipsis",
 	noWrap: true
 });
-var status = (send) => send.bytes === void 0 ? "skip" : send.wrapped ? "wrapped" : "direct";
-async function run(host, samples, local) {
+var status = (send, layered) => send.bytes === void 0 ? "skip" : send.wrapped ? "wrapped" : layered ? "native" : "direct";
+async function run(host, samples, target) {
 	let profile = 0, route = 0, row = 0;
 	let policy = "strict";
 	let answered = true, hex = false, print = false;
 	const scenarios = [...samples];
 	const chosen = () => scenarios[profile];
 	const evidence = () => answered ? chosen().after : chosen().before;
+	const local = target.kind === "local";
+	const stage = () => !answered ? "environment" : chosen().reply === void 0 ? "probing" : "after probe";
+	const reply = () => !answered ? "not applied" : chosen().reply ?? "pending";
 	let matrix;
 	const measure = () => {
 		matrix = trace(evidence(), policy);
@@ -91,13 +102,14 @@ async function run(host, samples, local) {
 		const bytes = detail.bytes;
 		const wire = new TextEncoder().encode(bytes ?? "");
 		const payload = hex ? [...wire].map((b) => b.toString(16).padStart(2, "0")).join(" ") : escaped(bytes ?? "");
-		const advice = current.layers.some((l) => l.kind === "tmux" && l.passthrough === "unknown") ? "Check tmux show -gv allow-passthrough. Compare with tmux on." : !bytes ? "Check the version answer and policy. Use a text fallback if unavailable." : detail.wrapped ? "Compare with Direct to inspect the inner sequence before tmux wrapping." : "Delivery still depends on terminal settings. Check the receiving application.";
+		const unknown = current.layers.some((l) => l.kind === "tmux" && l.passthrough === "unknown");
+		const advice = !bytes && unknown && matrix[3].sends[row].wrapped ? "Check tmux show -gv allow-passthrough. Compare with tmux on." : !bytes ? "Check the version answer and policy. Use a text fallback if unavailable." : detail.wrapped ? "Compare tmux wrapping with Direct. Notification IDs may differ." : "Delivery still depends on terminal settings. Check the receiving application.";
 		return new Group(RichText.assemble([
 			[" WIRE ", "bold white on #6541c9"],
 			[`  ${chosen().name}  /  ${terminal.name}`, "bold"],
-			[`   ${profile + 1}/${scenarios.length}    ${policy}   ·   ${answered ? "after probe" : "environment"}`, iris]
-		]), label(""), label(`  SOURCE   ${terminal.evidence}  ·  ${escaped(terminal.source)}`), label(`  PROBE    XTVERSION → ${chosen().reply}`, "dim"), label(`  PATH     App → ${current.layers.map((l) => l.kind + " → ").join("")}${terminal.name}    ${current.label}`, iris), label(""), RichText.assemble([["   Request          ", "dim"], ...matrix.map(({ label: name }, i) => new RichText((i === 0 ? "Observed" : name).padEnd(13), { style: i === route ? "bold underline" : "dim" }))]), ...current.sends.map((send, y) => RichText.assemble([[` ${row === y ? "▸" : " "} ${send.feature.padEnd(17)}`, row === y ? `bold ${iris}` : ""], ...matrix.map((m, x) => {
-			const state = status(m.sends[y]);
+			[`   ${profile + 1}/${scenarios.length}    ${policy}   ·   ${stage()}`, iris]
+		]), label(""), label(`  SOURCE   ${terminal.evidence}  ·  ${escaped(terminal.source)}`), label(`  PROBE    XTVERSION → ${reply()}`, "dim"), label(`  LAYERS   ${layerEvidence(evidence())}`), label(`  PATH     App → ${current.layers.map((l) => l.kind + " → ").join("")}${terminal.name}    ${current.label}`, iris), label(""), RichText.assemble([["   Request          ", "dim"], ...matrix.map(({ label: name }, i) => new RichText((i === 0 ? "Observed" : name).padEnd(13), { style: i === route ? "bold underline" : "dim" }))]), ...current.sends.map((send, y) => RichText.assemble([[` ${row === y ? "▸" : " "} ${send.feature.padEnd(17)}`, row === y ? `bold ${iris}` : ""], ...matrix.map((m, x) => {
+			const state = status(m.sends[y], m.layers.length > 0);
 			const at = x === route && y === row;
 			return new RichText((at ? "▸ " : "  ") + state.padEnd(11), { style: at ? "bold white on #6541c9" : state === "skip" ? amber : state === "wrapped" ? iris : mint });
 		})])), label(""), new Panel(new Group(new RichText(escaped(detail.reason)), new RichText(bytes ? payload : "No control sequence emitted", {
@@ -120,8 +132,7 @@ async function run(host, samples, local) {
 		scenarios.unshift({
 			name: "LOCAL",
 			before,
-			after: before,
-			reply: "asking…"
+			after: before
 		});
 	}
 	measure();
@@ -141,6 +152,7 @@ async function run(host, samples, local) {
 				hex = !hex;
 				break;
 			case "x":
+				if (target.kind === "sample") return target.publish(summary());
 				print = true;
 				return app.stop();
 			case "i":
@@ -159,6 +171,13 @@ async function run(host, samples, local) {
 		}
 		app.refresh();
 	});
+	function summary() {
+		return [
+			`${chosen().name} · ${stage()} · XTVERSION ${reply()}`,
+			report(evidence(), policy, matrix),
+			""
+		].join("\n");
+	}
 	const done = app.run();
 	if (local && app.phase === "running") {
 		const capture = async () => {
@@ -182,7 +201,7 @@ async function run(host, samples, local) {
 		capture().catch((error) => app.fail(error));
 	}
 	await done;
-	if (print) host.write(report(evidence(), policy, matrix) + "\n");
+	if (print) host.write(summary());
 }
 //#endregion
 //#region examples/terminal-debugger/probe.ts
@@ -255,6 +274,6 @@ var profiles = () => Promise.all(samples.map(([env, reply]) => replay(env, reply
 //#endregion
 //#region examples/terminal-debugger/node.ts
 var host = new NodeTerminalHost();
-if (host.isTTY) await run(host, await profiles(), true);
+if (host.isTTY) await run(host, await profiles(), { kind: "local" });
 else process.stdout.write("Local environment only · no probe\n" + report(new Console().terminalFeatures, "strict") + "\n");
 //#endregion

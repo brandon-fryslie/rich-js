@@ -6,7 +6,7 @@ import { run } from "./app.js";
 const name = process.argv[2] ?? "dracula";
 const host = new NodeTerminalHost();
 if (!host.isTTY) process.stdout.write(exportTheme(seed(name), "module") + "\n");
-else await run(host, name, (content, extension) => {
+else await run(host, name, { save(content, extension) {
   const file = `palette-${Date.now()}.${extension}`;
   try {
     writeFileSync(file, content + "\n", { flag: "wx" });
@@ -14,4 +14,4 @@ else await run(host, name, (content, extension) => {
   } catch (error) {
     return String(error);
   }
-});
+} });

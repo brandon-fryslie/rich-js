@@ -1,4 +1,4 @@
-import { Console, type TerminalFeatures, type TerminalPolicy, type TerminalSend, type LayerDeclaration } from "@promptctl/rich-js";
+import { Console, Pretty, type TerminalFeatures, type TerminalPolicy, type TerminalSend, type LayerDeclaration } from "@promptctl/rich-js";
 
 export function routes(features: TerminalFeatures) {
   const path = (layers: readonly LayerDeclaration[]) => layers.map(l => l.kind).join(" → ") || "direct";
@@ -16,7 +16,9 @@ export function trace(features: TerminalFeatures, policy: TerminalPolicy) {
   return routes(features).map(({ label, layers }) => {
     const sends: TerminalSend[] = [];
     const probe = new Console({
-      forceTerminal: true, file: { write() {} },
+      // [LAW:no-ambient-temporal-coupling] Inspect an attended destination
+      // with the supplied evidence even when the caller is redirecting output.
+      environment: { env: {} }, forceTerminal: true, file: { write() {} },
       terminalFeatures: { capabilities: features.capabilities, policy, layers, onSend: s => sends.push(s) },
     });
     probe.notify("Build failed");
@@ -30,12 +32,17 @@ export function trace(features: TerminalFeatures, policy: TerminalPolicy) {
 }
 
 export function escaped(bytes: string) {
-  return JSON.stringify(bytes).slice(1, -1).replaceAll("\\u001b", "␛");
+  return new Pretty(bytes).toText({ maxWidth: 120 }).plain.slice(1, -1).replaceAll("\\u001b", "␛");
+}
+
+export function layerEvidence(features: TerminalFeatures) {
+  return features.layers.map(l => `${l.kind} ${l.evidence} · passthrough ${l.passthrough}`).join(" → ") || "direct";
 }
 
 export function report(features: TerminalFeatures, policy: TerminalPolicy, measurements = trace(features, policy)) {
   const terminal = features.capabilities.terminal;
   return [`${terminal.name} · ${terminal.evidence} · ${escaped(terminal.source)} · ${policy}`,
+    layerEvidence(features),
     ...measurements.flatMap(({ label, sends }) => [label, ...sends.map(s =>
       `  ${s.feature}: ${s.bytes ? escaped(s.bytes) : "skipped"}  ${escaped(s.reason)}`)])].join("\n");
 }

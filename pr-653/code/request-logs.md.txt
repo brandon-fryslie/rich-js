@@ -14,16 +14,16 @@ node requests.mjs
 With no argument the inspector generates the same live sample as the browser. Each batch brings in five requests. The next incident moves to another service. Try these steps in the [inspector](https://brandon-fryslie.github.io/rich-js/pr-653/demos/request-inspector).
 
 1. Press **p** to freeze the tallest spike or drag across part of the chart. The route table, P95 and failures now cover that interval. Compare with the preceding requests. Use **[** and **]** to step through the log.
-2. Press **e** to isolate server errors for the selected route. The initial checkout incident includes a 503 on line 391. Use **← →** to inspect individual requests. Look for a matching ID on other routes and open the listed lines in your source log.
-3. Press **a** for the entire frozen window or **Space** to catch up with incoming traffic. **x** leaves the inspector with a report in your terminal. **q** exits quietly.
+2. Press **e** to isolate server errors for the selected route. The initial checkout incident includes a 503 on line 391. Its ID, `req-78`, also appears on line 395, where the database pool refused a connection. Use **← →** to inspect individual requests. Look for a matching ID on other routes and open the listed lines in your source log.
+3. Press **a** for the entire frozen window or **Space** to catch up with incoming traffic. **x** opens a complete, selectable report below the browser demo. Locally it exits with a report in your terminal. **q** exits quietly.
 
 ## Follow your own requests
 
 Write one JSON object per line. Supply a route starting with a single slash, HTTP status and duration in milliseconds. Optional fields `requestId`, `service` and `error` link records and group failures. Use short identifiers of up to 80 letters (ASCII), digits or `_.:/-`.
 
 ```jsonl
-{"route":"/checkout","status":503,"ms":952,"requestId":"req-78","service":"orders","error":"PoolFull"}
-{"route":"/orders","status":503,"ms":890,"requestId":"req-78","service":"db","error":"PoolFull"}
+{"route":"/checkout","status":503,"ms":952,"requestId":"req-78","service":"orders","error":"Unavailable"}
+{"route":"/pool/acquire","status":503,"ms":40,"requestId":"req-78","service":"db","error":"PoolFull"}
 {"route":"/search","status":200,"ms":114}
 ```
 
@@ -40,7 +40,7 @@ Send a request from another terminal in the same directory. Append the JSON abov
 echo '{"route":"/checkout","status":503,"ms":952}' >> requests.jsonl
 ```
 
-The reader starts at byte zero, pulls up to 128 KiB three times a second and waits for each newline. Reopen after rotation or truncation. To connect a continuous producer directly, pipe it into `--follow -`. This prints updated snapshots as batches arrive, so stdin belongs to the producer.
+The reader starts at byte zero, checks for new bytes three times a second, drains available data in 128 KiB chunks and waits for each newline. Reopen after rotation or truncation. To connect a continuous producer directly, pipe it into `--follow -`. This prints updated snapshots as batches arrive, so stdin belongs to the producer.
 
 ```sh
 tail -f requests.jsonl | node requests.mjs --follow -
@@ -93,6 +93,6 @@ Open the [editable program](https://brandon-fryslie.github.io/rich-js/pr-653/dem
 
 ## What costs work?
 
-Live mode keeps the most recent 1,440 requests and at most one paused snapshot. The counters cover the whole stream. A finite extract stays in memory in full. Each update groups the selected requests by route and sorts durations to compute P95 at rank `ceil(0.95 × count)`. For fewer than 20 requests this equals the maximum. The 5xx count includes statuses 500 through 599.
+Live mode keeps the most recent 1,440 requests and at most one paused snapshot. The counters cover the whole stream. A finite extract stays in memory in full. A new snapshot or interval groups the selected requests by route and sorts durations to compute P95 at rank `ceil(0.95 × count)`. For fewer than 20 requests this equals the maximum. The 5xx count includes statuses 500 through 599.
 
 A quiet input needs no new frame. Try the [frame scheduling lab](https://brandon-fryslie.github.io/rich-js/pr-653/code/frame-scheduling.md.txt) to see how a host combines updates.

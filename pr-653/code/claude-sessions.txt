@@ -22,6 +22,7 @@ https://brandon-fryslie.github.io/rich-js/pr-653/code/app.md.txt
 - [review.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/review.ts.txt)
 - [data/types.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/data/types.ts.txt)
 - [data/loader.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/data/loader.ts.txt)
+- [data/usage.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/data/usage.ts.txt)
 - [state.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/state.ts.txt)
 - [data/scanner.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/data/scanner.ts.txt)
 - [data/parser.ts](https://brandon-fryslie.github.io/rich-js/pr-653/code/examples/claude-sessions/data/parser.ts.txt)

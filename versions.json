@@ -4,15 +4,22 @@
     {
       "version": "pr-653",
       "ref": "refs/pull/653/merge",
-      "sha": "b2d9a0dd72a1979d0b105c8be14b16e5576a8fc1",
-      "timestamp": "2026-12-14T15:09:35.656Z",
+      "sha": "885cad315bfd5ba6162f3a4c31a410f5dcd7436c",
+      "timestamp": "2026-12-14T15:29:11.585Z",
       "commits": [
         {
-          "sha": "b2d9a0dd72a1979d0b105c8be14b16e5576a8fc1",
+          "sha": "885cad315bfd5ba6162f3a4c31a410f5dcd7436c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T08:06:34-07:00",
-          "message": "Merge c540a7e178b4b27f51743831ecc4107d925c8bbc into 0f6d1fd2bc256e72a4f29839971a28e004848acb\n"
+          "timestamp": "2026-12-14T15:25:35Z",
+          "message": "Merge 48f83b60eb2c8aa430697ae9c1add053d4f2f0b8 into 0f6d1fd2bc256e72a4f29839971a28e004848acb\n"
+        },
+        {
+          "sha": "48f83b60eb2c8aa430697ae9c1add053d4f2f0b8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:25:27-07:00",
+          "message": "Preserve visible evidence across input, replay and exports (rich-docs-zppw.ldf)\n"
         },
         {
           "sha": "c540a7e178b4b27f51743831ecc4107d925c8bbc",

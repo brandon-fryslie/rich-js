@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { NodeTerminalHost } from "@promptctl/rich-js/node/terminal-host";
-import { ColorDepth, ColorSpec, Group, RichText, contrastRatio, ensureContrast, getThemePalette, hslToRgb, listThemePalettes, parseRgbHex, rgbToHsl } from "@promptctl/rich-js";
+import { ColorDepth, Group, RichText, compositedColor, contrastRatio, ensureContrast, getThemePalette, hslToRgb, listThemePalettes, parseRgbHex, rgbToHsl } from "@promptctl/rich-js";
 import { App, keyName } from "@promptctl/rich-js/host";
 //#region examples/theme-studio/palette.ts
 var roles = [
@@ -46,16 +46,10 @@ function seed(name) {
 	return colors((role) => source.get(role).compositeOver(source.get("background")));
 }
 function audit(base, depth) {
-	const shown = (color) => ColorSpec.fromRgba(color).downgrade(depth).getTruecolor();
-	const preview = colors((role) => shown(base[role]));
+	const preview = colors((role) => compositedColor(base[role], depth, base.background));
 	const ratio = (role) => contrastRatio(preview[role], preview.background);
 	const low = roles.filter((role) => role !== "background" && ratio(role) < 4.5);
-	const fix = () => colors((role) => {
-		if (!low.includes(role)) return base[role];
-		const better = ensureContrast(base[role], base.background, 4.5, depth);
-		if (contrastRatio(shown(better), preview.background) >= 4.5) return better;
-		return [parseRgbHex("000000"), parseRgbHex("ffffff")].sort((a, b) => contrastRatio(shown(b), preview.background) - contrastRatio(shown(a), preview.background))[0];
-	});
+	const fix = () => colors((role) => low.includes(role) ? ensureContrast(base[role], base.background, 4.5, depth) : base[role]);
 	return {
 		preview,
 		low,
@@ -143,7 +137,8 @@ function studio(base, role, depth, width) {
 		text(low.length ? `  !  Below 4.5:1    ${low.join(" · ")}` : "  ✓  All seven labels meet 4.5:1 against background", low.length ? "bold #ed7159" : "bold #15af8b")
 	];
 }
-async function run(host, start, save) {
+async function run(host, start, output) {
+	const { save, publish } = output;
 	let name = start;
 	let base = seed(name);
 	let index = 1, depth = 0;
@@ -152,10 +147,25 @@ async function run(host, start, save) {
 	let format;
 	let notice = "Select a role, adjust its color, then compare the lower depths.";
 	const role = () => roles[index];
-	const edit = (next) => {
+	function edit(next) {
+		if (roles.every((key) => base[key].hex === next[key].hex)) return;
 		undo = base;
 		base = next;
-	};
+	}
+	function applyHex(value) {
+		const match = /^#?([a-f0-9]{6})$/i.exec(value.trim());
+		entry = void 0;
+		format = void 0;
+		if (!match) {
+			notice = "Expected six hex digits, for example #ff769a. Press # to retry.";
+			return;
+		}
+		edit({
+			...base,
+			[role()]: parseRgbHex(match[1])
+		});
+		notice = `Applied ${base[role()].hex} to ${role()}. Press u to compare.`;
+	}
 	const app = new App({
 		host,
 		surface: "alternate",
@@ -164,7 +174,7 @@ async function run(host, start, save) {
 			[" PALETTE ", "bold white on #6541c9"],
 			[`  ${name}  /  ${depths[depth].name}`, "bold"],
 			[`   ${themes.findIndex((t) => t === name) + 1} of ${themes.length} seeds`, "dim"]
-		]), text(""), ...format ? [text(format === "kitty" ? "  kitty.conf · base slots" : "  theme.mjs · rich-js", violet), ...exportTheme(base, format).split("\n").map((s) => text(s))] : studio(base, role(), depths[depth], host.size().cols), text(""), entry !== void 0 ? text(`  ${role()}  #${entry}▏   Enter apply · Esc cancel`, "bold") : text(`  ${notice}`, "dim"), text(""), ...format ? [text(`  x change format   Esc preview${save ? "   w write file" : "   select text to copy"}   q quit`, violet)] : [
+		]), text(""), ...format ? [text(format === "kitty" ? "  kitty.conf · base slots" : "  theme.mjs · rich-js", violet), ...exportTheme(base, format).split("\n").map((s) => text(s))] : studio(base, role(), depths[depth], host.size().cols), text(""), entry !== void 0 ? text(`  ${role()}  #${entry}▏   Enter apply · Esc cancel`, "bold") : text(`  ${notice}`, "dim"), text(""), ...format ? [text(`  x change format   Esc preview${save ? "   w write file" : "   copy or save below"}   q quit`, violet)] : [
 			text("  ↑↓ role   ←→ hue   +− lightness   [ ] saturation   # enter hex", violet),
 			text("  t theme   b light/dark   d depth   f fix   u compare   r reset", violet),
 			text("  x export   q quit", violet)
@@ -177,16 +187,13 @@ async function run(host, start, save) {
 		if (entry !== void 0) {
 			if (key === "escape") entry = void 0;
 			else if (key === "backspace") entry = entry.slice(0, -1);
-			else if (key === "enter" && entry.length === 6) {
-				edit({
-					...base,
-					[role()]: parseRgbHex(entry)
-				});
-				entry = void 0;
-			} else if (/^[a-f0-9]$/i.test(key) && entry.length < 6) entry += key;
+			else if (key === "enter") applyHex(entry);
+			else if (/^[a-f0-9]$/i.test(key) && entry.length < 6) entry += key;
 		} else if (key === "q") return app.stop();
-		else if (key === "x") format = format === "module" ? "kitty" : "module";
-		else if (format) {
+		else if (key === "x") {
+			format = format === "module" ? "kitty" : "module";
+			publish?.(exportTheme(base, format));
+		} else if (format) {
 			if (key === "escape") format = void 0;
 			else if (key === "w" && save) notice = save(exportTheme(base, format), format === "module" ? "mjs" : "conf");
 		} else if (key === "t" || key === "b" || key === "r") {
@@ -197,8 +204,9 @@ async function run(host, start, save) {
 			notice = "Loaded eight base colors. Bundled overrides are separate.";
 		} else if (key === "d") depth = (depth + 1) % depths.length;
 		else if (key === "f") {
-			edit(audit(base, depths[depth].value).fix());
-			notice = "Corrected low-contrast text for this depth. Press u to compare.";
+			const { low, fix } = audit(base, depths[depth].value);
+			if (low.length) edit(fix());
+			notice = low.length ? "Corrected low-contrast text for this depth. Press u to compare." : "All roles already meet the target.";
 		} else if (key === "u" && undo) [base, undo] = [undo, base];
 		else if (key === "#") entry = "";
 		else if (key === "up" || key === "down") index = (index + (key === "down" ? 1 : -1) + roles.length) % roles.length;
@@ -224,14 +232,7 @@ async function run(host, start, save) {
 		app.refresh();
 	});
 	app.onPaste((value) => {
-		const match = /^#?([a-f0-9]{6})$/i.exec(value.trim());
-		if (!match) return;
-		edit({
-			...base,
-			[role()]: parseRgbHex(match[1])
-		});
-		entry = void 0;
-		format = void 0;
+		applyHex(value);
 		app.refresh();
 	});
 	await app.run();
@@ -241,7 +242,7 @@ async function run(host, start, save) {
 var name = process.argv[2] ?? "dracula";
 var host = new NodeTerminalHost();
 if (!host.isTTY) process.stdout.write(exportTheme(seed(name), "module") + "\n");
-else await run(host, name, (content, extension) => {
+else await run(host, name, { save(content, extension) {
 	const file = `palette-${Date.now()}.${extension}`;
 	try {
 		writeFileSync(file, content + "\n", { flag: "wx" });
@@ -249,5 +250,5 @@ else await run(host, name, (content, extension) => {
 	} catch (error) {
 		return String(error);
 	}
-});
+} });
 //#endregion

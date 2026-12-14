@@ -2,10 +2,10 @@ import { RichText, type Env, type TerminalFeatures } from "@promptctl/rich-js";
 import { App, askTerminalIdentity, BrowserTerminalHost } from "@promptctl/rich-js/host";
 
 export interface Profile {
-  name: string;
+  name: "LOCAL" | "SAMPLE";
   before: TerminalFeatures;
   after: TerminalFeatures;
-  reply: string;
+  reply?: string;
 }
 
 // Documented reply shapes with illustrative versions. The input bytes drive
@@ -35,6 +35,8 @@ async function replay(env: Env, answer: string): Promise<Profile> {
       write(bytes) {
         const text = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
         const data = (text.includes("\x1b[>0q") ? response : "") + (text.includes("\x1b[c") ? "\x1b[?62;22c" : "");
+        // [LAW:no-ambient-temporal-coupling] Deliver replies after the
+        // outgoing write, the way the terminal input handler receives them.
         if (data) queueMicrotask(() => reply?.(data));
       },
     },

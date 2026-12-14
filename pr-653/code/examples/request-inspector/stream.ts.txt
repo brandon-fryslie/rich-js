@@ -44,6 +44,12 @@ export function span(a: number, b: number, size: number, columns: number): Range
   return { start: Math.ceil(Math.min(a, b) * size / columns), end: Math.ceil((Math.max(a, b) + 1) * size / columns) };
 }
 
+// A drag can cross a resize. Its anchors belong to the frozen requests,
+// so a narrower chart still selects a range in the same snapshot.
+export function extend(anchor: Range, cell: Range): Range {
+  return { start: Math.min(anchor.start, cell.start), end: Math.max(anchor.end, cell.end) };
+}
+
 export function shift(data: Snapshot, range: Range | undefined, direction: number): Range {
   const size = data.rows.length;
   const width = range ? range.end - range.start : Math.ceil(size / 6);
@@ -59,21 +65,28 @@ type Cursor = { mode: "live" } | { mode: "paused"; data: Snapshot; range?: Range
 export class Investigation {
   private cursor: Cursor = { mode: "live" };
   private route?: string;
+  // [LAW:one-source-of-truth] An immutable snapshot and its selected range
+  // own the two rankings. Moving the cursor reuses even a large finite log.
+  private ranked?: { data: Snapshot; range?: Range; result: ReturnType<typeof interval> };
   private offset = 0;
   errors = false;
-  constructor(private readonly latest: () => Snapshot) {
-    this.route = interval(latest()).report.routes[0]?.route;
-  }
+  constructor(private readonly latest: () => Snapshot) {}
 
   get data() { return this.cursor.mode === "live" ? this.latest() : this.cursor.data; }
   get range() { return this.cursor.mode === "paused" ? this.cursor.range : undefined; }
   get live() { return this.cursor.mode === "live"; }
 
   selected() {
-    const result = interval(this.data, this.range);
+    const { data, range } = this;
+    if (this.ranked?.data !== data || this.ranked.range !== range) {
+      this.ranked = { data, range, result: interval(data, range) };
+    }
+    const { result } = this.ranked;
     const { routes } = result.report;
     const index = Math.max(0, routes.findIndex(r => r.route === this.route));
     const active = routes[index];
+    // Following an empty file has no initial route until the first batch.
+    if (this.live && active) this.route = active.route;
     const details = active ? this.errors ? active.failures : active.slowest : [];
     return { ...result, active, index, details, offset: this.offset };
   }

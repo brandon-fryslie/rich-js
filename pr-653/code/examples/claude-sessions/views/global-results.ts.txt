@@ -21,7 +21,7 @@ function buildHitLine(hit: GlobalHit, isSelected: boolean, query: string): RichT
   // Build snippet as its own RichText so we can highlight the search match
   let snippetText = new RichText(hit.snippet, { end: "" });
   if (!isSelected) snippetText = snippetText.stylize("dim");
-  highlightSearch(snippetText, query);
+  snippetText = highlightSearch(snippetText, query);
   header = header.append(snippetText);
   return header;
 }
@@ -47,7 +47,7 @@ export function buildGlobalResults(
   const focusPrefix = focused ? "▸ " : "";
   const title = `${focusPrefix}Global Results: "${state.search.query}"  ${cursor}/${total}`;
   return new Panel(new ListView(viewport, hitItems(state), state.search.globalCursor, { gap: 1 }), {
-    title,
+    title: new RichText(title),
     borderStyle: focused ? "bold yellow" : "dim yellow",
     padding: [0, 1],
   });
