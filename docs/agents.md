@@ -9,6 +9,10 @@ Start with the [plain-text index](/llms.txt). Pick a workflow by the result you 
 | Add a summary to a command | `Console`, `Table`, `RichText` | [Request report](/code/examples/request-inspector/report.ts.txt) |
 | Show a job while keeping stdout usable | `Live`, `Progress` | [Progress guide](/code/progress.md.txt) · [Live guide](/code/live.md.txt) |
 | Add keyboard navigation | `App`, `keyName`, `NodeTerminalHost` | [Input and view](/code/examples/request-inspector/app.ts.txt) |
+| Follow an append-only log | `App.clock`, `Table`, `Group` | [Incident console](/code/request-inspector.txt) |
+| Replay and summarize a session | `App`, `Layout`, `ListView` | [Agent explorer](/code/claude-sessions.txt) |
+| Quantize and repair a palette | `ColorSpec`, `contrastRatio`, `ensureContrast` | [Theme studio](/code/theme-studio.txt) |
+| Explain a terminal fallback | `askTerminalIdentity`, `terminalFeatures.onSend` | [Compatibility debugger](/code/terminal-debugger.txt) |
 | Browse a project | `Layout`, `Viewport`, syntax highlighting | [Explorer files](/code/rich-explore.txt) |
 | Build a form | `WidgetApp` and widgets | [Settings files](/code/rich-config.txt) |
 | Compose a status template | `richTextFuncs`, `renderTemplate` | [Template files](/code/rich-template-bindings.txt) |

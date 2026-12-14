@@ -9,7 +9,7 @@ interface Workflow {
   try: string;
   adapt: string;
   guides: string[];
-  download?: { file: string; art: "incident" | "tree"; input: string };
+  download?: { file: string; art?: "incident" | "agent" | "palette" | "wire"; input: string; use: string };
   keys?: Record<string, string>;
 }
 
@@ -18,12 +18,12 @@ interface Workflow {
 const descriptions: Record<string, Workflow> = {
   "request-inspector": {
     title: "Find a slow API route", category: "Tools",
-    task: "Rank routes by latency, isolate server errors and trace a spike to a line in your request log.",
-    try: "The sample has two bursts on /checkout. Press e to see the 5xx lines, then ↓ to compare /search. Press q to quit.",
-    adapt: "Start with record parsing in log.ts. Feed your JSONL file to the local command or redirect its output to save a report. The table and chart share one analysis.",
+    task: "Watch traffic arrive, isolate a latency spike and trace a 5xx error to its source lines.",
+    try: "Live sample traffic shifts between services. Drag across a spike or press p to freeze the peak. Press e for errors, ← → to follow requests and Space to catch up.",
+    adapt: "Send JSONL to the live inspector with --follow. Keep arrival order and line numbers in stream.ts, then use the same report.ts for interactive, text or HTML reports.",
     guides: ["request-logs", "tables", "group", "app"],
-    download: { file: "requests.mjs", art: "incident", input: "requests.jsonl" },
-    keys: { "↑ Previous": "k", "↓ Next": "j", "Toggle 5xx": "e" },
+    download: { file: "requests.mjs", art: "incident", input: "--follow requests.jsonl", use: "Follow an append-only request log" },
+    keys: { "↑ Previous": "k", "↓ Next": "j", "Toggle 5xx": "e", "Pause / resume": " ", "Peak": "p", "Earlier": "[", "Later": "]", "Next request": "\x1b[C", "All": "a", "Report": "x" },
   },
   "rich-explore": {
     title: "Explore a codebase", category: "Tools",
@@ -31,16 +31,35 @@ const descriptions: Record<string, Workflow> = {
     try: "Move with ↑ ↓, press Enter to open a directory and Tab to focus the preview. The browser uses a snapshot of rich-js.",
     adapt: "Pass a directory to the local command. To browse remote files instead, supply the file operations in _capabilities/file-system.ts to run in app.ts.",
     guides: ["tree", "syntax", "markdown", "viewport"],
-    download: { file: "explore.mjs", art: "tree", input: "." },
+    download: { file: "explore.mjs", input: ".", use: "Inspect this directory" },
     keys: { "↑ Up": "k", "↓ Down": "j", "Open": "l", "Back": "h", "Switch pane": "\t" },
   },
   "claude-sessions": {
-    keys: { "↑ Up": "\x1b[A", "↓ Down": "\x1b[B", "Open": "\r", "Back": "\x1b[D" },
-    title: "Search coding sessions", category: "Tools",
-    task: "Recover a decision buried in a Claude Code conversation and follow a tool call into its details.",
-    try: "Open a sample session with Enter. Press / to search inside it or S to search across sessions.",
-    adapt: "The local viewer reads ~/.claude/projects. Follow the search keys from keymap.ts to app.ts to reuse the navigation with a different transcript format.",
-    guides: ["viewport", "markdown", "syntax", "app"],
+    title: "Replay an agent session", category: "Tools",
+    task: "Find a failed command in a Claude Code session. Inspect the next tool call and take a handoff back to your project.",
+    try: "Press f in the scrubbed sample to jump to the failed Bash call. Expand it with e. Space replays events, + changes speed and x opens the handoff.",
+    adapt: "Run locally to browse ~/.claude/projects. Search with / or S, open a subagent with Enter and return with u. Adapt review.ts to summarize your own recorded tool outcomes.",
+    guides: ["terminal-tools", "viewport", "markdown", "syntax", "app"],
+    keys: { "Next failure": "f", "Expand": "e", "Replay / pause": " ", "Speed": "+", "Handoff": "x", "↑ Up": "k", "↓ Down": "j", "Read ↑": "[", "Read ↓": "]", "Open": "\r", "Back": "\x1b[D", "Parent": "u", "Switch pane": "\t" },
+    download: { file: "sessions.mjs", art: "agent", input: "session.jsonl", use: "Print a handoff for a single Claude transcript" },
+  },
+  "theme-studio": {
+    title: "Design a terminal theme", category: "Motion & color",
+    task: "Tune a deployment screen, repair hard-to-read colors and export a palette for rich-js or kitty.",
+    try: "Press d to simulate a limited terminal. Use f to fix contrast, u to compare and x to see the export. Paste a hex color to try your own.",
+    adapt: "Start with a bundled theme or supply eight base colors in palette.ts. Measure the displayed colors at each depth. On your machine, use w in the export view to save a file.",
+    guides: ["terminal-tools", "contrast", "text-on", "adjust"],
+    keys: { "Next role": "\x1b[B", "Hue −": "\x1b[D", "Hue +": "\x1b[C", "Lighter": "+", "Darker": "-", "Theme": "t", "Light / dark": "b", "Depth": "d", "Fix contrast": "f", "Compare": "u", "Export": "x", "Back": "\x1b" },
+    download: { file: "studio.mjs", art: "palette", input: "gruvbox", use: "Start from another palette" },
+  },
+  "terminal-debugger": {
+    title: "Debug a terminal feature", category: "Terminal",
+    task: "Discover why notifications disappear inside tmux. Compare identity evidence, routing and the exact bytes rich-js would send.",
+    try: "Start with the simulated tmux reply. Move right to compare direct delivery and passthrough. Switch terminals with t, compare policy with p and toggle hex with h.",
+    adapt: "On your machine the first view asks for local terminal identity. Reuse trace.ts to collect decisions from your own CLI. The example directs feature tests into memory.",
+    guides: ["terminal-tools", "terminal-features", "control-codes", "app"],
+    keys: { "Next request": "\x1b[B", "Next path": "\x1b[C", "Terminal": "t", "Policy": "p", "Before / after": "i", "Hex": "h", "Report": "x" },
+    download: { file: "terminal.mjs", art: "wire", input: "> capabilities.txt", use: "Record environment evidence without querying a TTY" },
   },
   "rich-dash": {
     title: "Watch a build runner", category: "Tools",

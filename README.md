@@ -92,9 +92,11 @@ npm run demo
 
 | Script | Demo | What it shows |
 |---|---|---|
-| `npm run inspect-requests` | request-inspector | Find slow routes and server errors in a JSONL log. [Try the inspector](https://brandon-fryslie.github.io/rich-js/master/demos/request-inspector) or pass `-- requests.jsonl` locally. |
+| `npm run theme-studio` | theme-studio | Edit a palette, audit a sample deployment at three color depths and export rich-js or kitty colors. |
+| `npm run terminal-debugger` | terminal-debugger | Inspect local identity evidence and compare actual rich-js output decisions with and without tmux. |
+| `npm run inspect-requests` | request-inspector | Follow live traffic with `-- --follow requests.jsonl`, compare spikes and trace 5xx responses. [Try the inspector](https://brandon-fryslie.github.io/rich-js/master/demos/request-inspector) or pass `-- requests.jsonl` locally. |
 | `npm run demo` | rich-explore | A file browser: a directory tree beside a Markdown, source-code, or JSON preview. `npm run demo -- <path>` browses somewhere other than the current directory. |
-| `npm run sessions` | claude-sessions | A reader for the Claude Code session logs under `~/.claude/projects/`, with search across files. |
+| `npm run sessions` | claude-sessions | Replay Claude Code sessions, search across files, jump to failures and export a handoff. |
 | `npm run dash` | rich-dash | A live dashboard: system stats, a running job, and this README rendered as Markdown. |
 | `npm run demo-inputs` | rich-config | The widgets — checkbox, toggle, slider, dropdown, text input, button — driving a theme and palette viewer. |
 | `npm run demo:dropdown` | dropdown-demo | Three `Dropdown` widgets: a plain one, one filtered as you type, and one whose options change every few seconds. |

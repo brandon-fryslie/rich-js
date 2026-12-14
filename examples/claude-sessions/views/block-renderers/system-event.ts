@@ -22,12 +22,12 @@ export function renderSystem(block: SystemBlock, opts: RenderOpts): Renderable {
   const icon = block.subtype === "turn_duration" ? emoji(":hourglass:") : emoji(":black_circle:");
   const style = opts.isSelected ? "bold white" : "dim white";
   const duration = block.durationMs === null ? "" : ` · ${formatDuration(block.durationMs)}`;
-  const title = new RichText(`${icon} ${block.label}${duration}`, { style });
-  highlightSearch(title, opts.searchQuery);
+  let title = new RichText(`${icon} ${block.label}${duration}`, { style });
+  title = highlightSearch(title, opts.searchQuery);
   // Wrap in Align to exercise the Align renderable
   const rule = new Align(new Rule(title, { style, characters: "─" }), "center");
   // A command's output carries the escape codes it was printed with.
-  const text = decodeAnsi(opts.isExpanded ? block.text : truncate(block.text, TEXT_PREVIEW_LINES), { style, end: "" });
-  highlightSearch(text, opts.searchQuery);
+  let text = decodeAnsi(opts.isExpanded ? block.text : truncate(block.text, TEXT_PREVIEW_LINES), { style, end: "" });
+  text = highlightSearch(text, opts.searchQuery);
   return new Group(rule, ...(block.text === "" ? [] : [text]));
 }

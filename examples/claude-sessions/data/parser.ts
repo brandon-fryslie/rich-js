@@ -11,6 +11,7 @@
  * ErrorBlock so the user can still inspect it via raw view.
  */
 
+import { usage } from "./usage.js";
 import type { RawLine } from "./loader.js";
 import type {
   Block,
@@ -169,20 +170,6 @@ function extractTextFromContent(content: string | AssistantContent[] | undefined
   return parts.join("\n");
 }
 
-function isToolResultContent(content: string | AssistantContent[] | undefined): boolean {
-  return Array.isArray(content) && content.some((c) => c.type === "tool_result");
-}
-
-function toolResultsByUseId(content: AssistantContent[]): Map<string, AssistantContent> {
-  const map = new Map<string, AssistantContent>();
-  for (const c of content) {
-    if (c.type === "tool_result" && typeof c.tool_use_id === "string") {
-      map.set(c.tool_use_id, c);
-    }
-  }
-  return map;
-}
-
 function flattenToolResultText(c: AssistantContent): string {
   if (typeof c.content === "string") return c.content;
   if (Array.isArray(c.content)) {
@@ -316,7 +303,16 @@ function readRecords(lines: ReadonlyArray<RawLine>): Joined[] {
   for (const line of lines) {
     if (typeof line.parsed["type"] !== "string") continue;
     const written = line as RecordLine;
-    out.push({ line: { ...written, parsed: readRecord(written.parsed) }, parts: [written] });
+    const parsed = readRecord(written.parsed);
+    // [LAW:parse-dont-validate] Never turn a malformed call into a
+    // successful handoff or an unlocated failure in a renderer.
+    const content = parsed.message?.content;
+    if (Array.isArray(content) && content.some(part =>
+      !part || typeof part.type !== "string" ||
+      (part.type === "tool_use" && (typeof part.id !== "string" || typeof part.name !== "string")) ||
+      (part.type === "tool_result" && typeof part.tool_use_id !== "string")
+    )) throw new Error(`Invalid message content at line ${line.lineNumber}`);
+    out.push({ line: { ...written, parsed }, parts: [written] });
   }
   return out;
 }
@@ -395,38 +391,37 @@ function joinCommandRecords(records: ReadonlyArray<Joined>): Joined[] {
   return out;
 }
 
-/** Whether `line` is the record that carries the tool call `toolUseId`. */
-function carriesToolUse(line: RecordLine, toolUseId: string): boolean {
-  const content = line.parsed.message?.content;
-  return Array.isArray(content) && content.some((c) => c.type === "tool_use" && c.id === toolUseId);
-}
-
-/**
- * Step 3: emit Blocks. Tool-use assistant content blocks are paired with the
- * matching tool_result in the next user message; the standalone tool_result
- * user message is consumed (not emitted as its own Block).
- */
-function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
-  const lines = joined.map((j) => j.line);
-  const out: Block[] = [];
-  // Map of toolUseId → resolved AssistantContent (the result), populated as
-  // we walk forward and consume tool_result user messages.
-  const consumedResultIndices = new Set<number>();
-
-  // Pre-index tool_results by tool_use_id → { lineIndex, content }
-  const resultIndex = new Map<string, { lineIndex: number; content: AssistantContent }>();
-  for (let i = 0; i < lines.length; i++) {
-    const r = lines[i]!.parsed;
-    if (r.type === "user" && isToolResultContent(r.message?.content)) {
-      const map = toolResultsByUseId(r.message!.content as AssistantContent[]);
-      for (const [id, content] of map) {
-        resultIndex.set(id, { lineIndex: i, content });
+// [LAW:one-source-of-truth] Pair each result with a preceding, unanswered
+// occurrence. A single user record can carry results and a new instruction.
+function pairCalls(lines: readonly RecordLine[]) {
+  const pending = new Map<string, AssistantContent[]>();
+  const pairs = new Map<AssistantContent, { lineIndex: number; content: AssistantContent }>();
+  const consumed = new Set<AssistantContent>();
+  for (const [lineIndex, { parsed }] of lines.entries()) {
+    const parts = parsed.message?.content;
+    if (!Array.isArray(parts)) continue;
+    for (const content of parts) {
+      if (parsed.type === "assistant" && content.type === "tool_use") {
+        const calls = pending.get(content.id!) ?? [];
+        calls.push(content);
+        pending.set(content.id!, calls);
+      } else if (parsed.type === "user" && content.type === "tool_result") {
+        const call = pending.get(content.tool_use_id!)?.shift();
+        if (call) {
+          pairs.set(call, { lineIndex, content });
+          consumed.add(content);
+        }
       }
     }
   }
+  return { pairs, consumed };
+}
 
+function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
+  const lines = joined.map((j) => j.line);
+  const out: Block[] = [];
+  const { pairs, consumed } = pairCalls(lines);
   for (let i = 0; i < lines.length; i++) {
-    if (consumedResultIndices.has(i)) continue;
     const line = lines[i]!;
     const parts = joined[i]!.parts;
     const r = line.parsed;
@@ -474,17 +469,21 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
 
       // Emit text block first if there is text
       if (text.trim().length > 0) {
+        const tokens = usage(parts);
         const block: AssistantBlock = {
           kind: "assistant",
           uuid,
           parentUuid,
           timestamp,
           // Its text and thinking: every record of the message but its tool calls, each its own block below.
-          source: parts.filter((part) => !toolUses.some((tu) => carriesToolUse(part, tu.id ?? ""))),
+          source: parts.filter(part => {
+            const value = part.parsed.message?.content;
+            return !Array.isArray(value) || value.some(c => c.type !== "tool_use");
+          }),
           text,
           model: r.message.model ?? "(unknown)",
-          inputTokens: r.message.usage?.input_tokens ?? 0,
-          outputTokens: r.message.usage?.output_tokens ?? 0,
+          inputTokens: tokens.input,
+          outputTokens: tokens.output,
         };
         out.push(block);
       }
@@ -493,15 +492,17 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
       for (const tu of toolUses) {
         const toolUseId = tu.id ?? "";
         const toolName = tu.name ?? "(unknown)";
-        const resolved = resultIndex.get(toolUseId);
+        const resolved = pairs.get(tu);
         const resultText = resolved ? flattenToolResultText(resolved.content) : "";
         const isError = resolved?.content.is_error === true;
-        if (resolved) consumedResultIndices.add(resolved.lineIndex);
 
         // The records this call is drawn from: the one that made it and, once
         // answered, the one that answered it — each verbatim, and each where a
         // lookup by its uuid finds this block.
-        const madeBy = parts.find((part) => carriesToolUse(part, toolUseId)) ?? line;
+        const madeBy = parts.find(part => {
+          const items = part.parsed.message?.content;
+          return Array.isArray(items) && items.includes(tu);
+        }) ?? line;
         const source = resolved ? [madeBy, ...joined[resolved.lineIndex]!.parts] : [madeBy];
         const parentOf = madeBy.parsed.parentUuid ?? null;
 
@@ -513,13 +514,14 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
             kind: "subagent",
             uuid: `${uuid}#${toolUseId}`,
             parentUuid: parentOf,
-            timestamp,
+            timestamp: madeBy.parsed.timestamp ?? "",
             source,
             toolUseId,
             subagentType: text("subagent_type", "skill") ?? "task",
             description: text("description") ?? "",
             prompt: text("prompt", "args") ?? "",
             resultText,
+            isError,
             hasResult: resolved !== undefined,
             agentId,
           };
@@ -529,7 +531,7 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
             kind: "tool-call",
             uuid: `${uuid}#${toolUseId}`,
             parentUuid: parentOf,
-            timestamp,
+            timestamp: madeBy.parsed.timestamp ?? "",
             source,
             toolName,
             toolUseId,
@@ -547,26 +549,18 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
 
     // User message
     if (recordType === "user") {
-      // Skip pure tool_result messages — they were consumed above
-      if (isToolResultContent(r.message.content) && consumedResultIndices.has(i)) {
-        continue;
-      }
-      // Tool results that didn't get paired (orphan) — show as a generic
-      // human block with the raw text so the user isn't confused
-      // A prompt that runs a slash command reads as the command line it runs.
-      const said = extractTextFromContent(r.message.content);
-      const text = commandLine(said) || said;
-      // Skip empty content
-      if (text.trim().length === 0 && !isToolResultContent(r.message.content)) {
-        continue;
-      }
+      const content = r.message.content;
+      const orphan = Array.isArray(content) && content.some(c => c.type === "tool_result" && !consumed.has(c));
+      const said = extractTextFromContent(content);
+      const text = (commandLine(said) || said) + (orphan ? " (unpaired result — see raw view)" : "");
+      if (text.trim().length === 0) continue;
       const block: HumanBlock = {
         kind: "human",
         uuid,
         parentUuid,
         timestamp,
         source: parts,
-        text: text || "(tool result orphan — see raw view)",
+        text,
         promptId: typeof r.promptId === "string" ? r.promptId : null,
         isMeta: r.isMeta === true,
       };

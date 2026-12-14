@@ -12,14 +12,14 @@ export function renderSubagent(block: SubagentBlock, opts: RenderOpts): Renderab
   if (block.description) {
     let desc = new RichText(block.description, { end: "" });
     desc = desc.stylize("italic");
-    highlightSearch(desc, opts.searchQuery);
+    desc = highlightSearch(desc, opts.searchQuery);
     items.push(desc);
   }
   const promptDisplay = opts.isExpanded
     ? block.prompt
     : truncate(block.prompt, PREVIEW_LINES);
-  const promptText = new RichText(promptDisplay, { end: "" });
-  highlightSearch(promptText, opts.searchQuery);
+  let promptText = new RichText(promptDisplay, { end: "" });
+  promptText = highlightSearch(promptText, opts.searchQuery);
   items.push(promptText);
 
   if (block.hasResult) {
@@ -27,8 +27,8 @@ export function renderSubagent(block: SubagentBlock, opts: RenderOpts): Renderab
     const resultDisplay = opts.isExpanded
       ? block.resultText
       : truncate(block.resultText, PREVIEW_LINES);
-    const resultText = new RichText(resultDisplay || "(empty)", { end: "" });
-    highlightSearch(resultText, opts.searchQuery);
+    let resultText = new RichText(resultDisplay || "(empty)", { end: "" });
+    resultText = highlightSearch(resultText, opts.searchQuery);
     items.push(resultText);
   } else {
     items.push(new Rule("[dim red]no result", { style: "dim red" }));

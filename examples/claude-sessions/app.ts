@@ -9,10 +9,13 @@
  * capabilities are the values that differ between `main.ts` and `node.ts`.
  */
 
+import { Group, RichText, frameRate } from "@promptctl/rich-js";
+import { review, stripWidth, timelineCell, timeline } from "./review.js";
 import { App, keyName, type KeyEvent, type TerminalHost } from "@promptctl/rich-js/host";
 import type { FileSystem } from "../_capabilities/file-system.js";
 import {
   initialState,
+  openSelectedSession,
   moveSidebar,
   descendSidebar,
   ascendSidebar,
@@ -127,33 +130,113 @@ export interface Running {
   stop(): void;
 }
 
-export function run(host: TerminalHost, fs: FileSystem): Running {
+export function run(host: TerminalHost, fs: FileSystem, options: { sample?: boolean; publish?: (text: string) => void; save?: (text: string) => string } = {}): Running {
   if (!host.isTTY) {
     throw new Error("claude-sessions requires an interactive TTY");
   }
 
   let state = initialState(fs);
+  // Open the scrubbed example on the web. Local readers choose their own session.
+  if (options.sample) state = openSelectedSession(state);
   const view = sessionsView();
-  // The app redraws on a change of state and on resize; each frame is the
-  // shell of the state as it is then.
-  const app = new App({ host, surface: "alternate", view: () => buildShell(state, view) });
-
-  app.onKey((press) => {
-    const action = (isTyping(state) ? lookupTyping : lookup)(press);
-    switch (action.type) {
-      case "quit":
-        app.stop();
-        return;
-      case "suspend":
-        void app.suspend();
-        return;
+  let playback: (() => void) | undefined;
+  let speed = 1;
+  let handoff: number | undefined;
+  let saved = "";
+  let blocks = state.blocks;
+  let analysis = review(blocks, state.rawLines);
+  const inSession = () => state.blocks.length > 0 && state.search.mode !== "results-global";
+  const draw = () => {
+    const { cols, rows } = host.size();
+    if (handoff !== undefined) {
+      return new Group(new RichText(" SESSION HANDOFF ", { style: "bold white on #6541c9" }),
+        new RichText(saved || ` ↑↓ scroll   x return${options.save ? "   w save report" : ""}`),
+        ...analysis.summary.slice(handoff, handoff + Math.max(1, rows - 2)).map(s => new RichText(s, { noWrap: true, overflow: "ellipsis" })));
     }
-    // A reducer that throws fails the app, the terminal handed back first.
-    const next = reduce(state, action);
-    // A key that changes nothing paints nothing.
-    if (next === state) return;
+    return buildShell(state, view, inSession() && rows >= 16 ?
+      timeline(state, analysis.stats, cols, playback ? speed : 0, !!options.sample) : undefined);
+  };
+  const app = new App({ host, surface: "alternate", autoRefresh: false, view: draw });
+
+  function update(next: AppState) {
     state = next;
+    if (state.blocks !== blocks) {
+      blocks = state.blocks;
+      analysis = review(blocks, state.rawLines);
+    }
     app.refresh();
+  }
+  function pause() {
+    playback?.();
+    playback = undefined;
+  }
+  // Replay advances through recorded blocks only. No command is re-executed.
+  function play() {
+    if (state.selectedBlockIndex === blocks.length - 1) update(moveViewer(state, -Infinity));
+    playback = app.clock.every(frameRate(speed), () => {
+      update(moveViewer(state, 1));
+      if (state.selectedBlockIndex === blocks.length - 1) pause();
+    });
+    app.refresh();
+  }
+
+  app.onMouse(event => {
+    const { cols, rows } = host.size();
+    if (event.type !== "mouse_down" || event.y !== 2 || rows < 16 || !inSession() || handoff !== undefined || isTyping(state)) return;
+    const cells = stripWidth(cols, blocks.length);
+    const x = event.x - 2;
+    if (x < 0 || x >= cells) return;
+    pause();
+    const { start, end } = timelineCell(x, blocks.length, cells);
+    const index = analysis.failures.find(i => i >= start && i < end) ?? start;
+    update({ ...searchExit(state), focus: "viewer", selectedBlockIndex: index });
+  });
+  app.onKey(press => {
+    const key = keyName(press);
+    const action = (isTyping(state) ? lookupTyping : lookup)(press);
+    const playing = !!playback;
+    pause();
+    if (playing) app.refresh();
+    if (action.type === "suspend") return void app.suspend();
+    if (handoff !== undefined) {
+      if (key === "q") return app.stop();
+      if (key === "x" || key === "escape") handoff = undefined;
+      else if (key === "w" && options.save) {
+        try { saved = ` Saved ${options.save(analysis.summary.join("\n") + "\n")}    x return`; }
+        catch (error) { saved = String(error); }
+      } else if (["down", "j", "up", "k"].includes(key)) {
+        handoff = Math.max(0, Math.min(analysis.summary.length - 1, handoff + (key === "down" || key === "j" ? 1 : -1)));
+      }
+      return app.refresh();
+    }
+    if (state.focus === "viewer" && !isTyping(state) && inSession()) {
+      if (key === "[" || key === "]") {
+        view.viewer.of(state.loadedSessionPath!).scrollBy(key === "]" ? 4 : -4);
+        return app.refresh();
+      }
+      if (key === "space" || key === "+") {
+        if (key === "+") speed = speed === 4 ? 1 : speed * 2;
+        if (!playing || key === "+") play();
+        return;
+      }
+      if (key === "f") {
+        const index = analysis.failures.find(i => i > state.selectedBlockIndex) ?? analysis.failures[0];
+        if (index === undefined) return update({ ...state, statusMessage: "No failures recorded" });
+        const failure = blocks[index]!;
+        const event = failure.kind === "error" ? "API error" : "Failed result";
+        return update({ ...searchExit(state), selectedBlockIndex: index,
+          statusMessage: `${event} at line ${failure.source.at(-1)!.lineNumber}` });
+      }
+      if (key === "x") {
+        saved = "";
+        handoff = 0;
+        options.publish?.(analysis.summary.join("\n") + "\n");
+        return app.refresh();
+      }
+    }
+    if (action.type === "quit") return app.stop();
+    const next = reduce(state, action);
+    if (next !== state) update(next);
   });
 
   // A paste types into the query, on one line, as typing it would.
@@ -164,5 +247,5 @@ export function run(host: TerminalHost, fs: FileSystem): Running {
     app.refresh();
   });
 
-  return { done: app.run(), stop: () => app.stop() };
+  return { done: app.run().finally(pause), stop: () => app.stop() };
 }

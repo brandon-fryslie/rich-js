@@ -4,10 +4,12 @@
  * and it sits where its first record does — under the prompt it answers.
  */
 import { describe, expect, it } from "vitest";
+import { usage } from "../../../examples/claude-sessions/data/usage.js";
+import { review } from "../../../examples/claude-sessions/review.js";
 import { MemoryFileSystem } from "../../../examples/_capabilities/memory-file-system.js";
 import type { RawLine } from "../../../examples/claude-sessions/data/loader.js";
 import { HIDDEN_RECORD_TYPES, isDrawnRecord, parseBlocks } from "../../../examples/claude-sessions/data/parser.js";
-import { blockIndexOf, initialState, jumpToParent, selectedBlock, toggleHidden, type AppState } from "../../../examples/claude-sessions/state.js";
+import { blockIndexOf, initialState, jumpToParent, selectedBlock, searchEnter, searchType, searchSubmit, searchNext, toggleExpand, toggleHidden, type AppState } from "../../../examples/claude-sessions/state.js";
 
 function lines(records: readonly Record<string, unknown>[]): RawLine[] {
   return records.map((parsed, i) => ({ lineNumber: i + 1, raw: JSON.stringify(parsed), parsed }));
@@ -148,6 +150,16 @@ describe("parseBlocks", () => {
       expect(call.source).toEqual([read[2], read[3]]);
     });
 
+    it("drops hidden matches and expansions when filtering the timeline again", () => {
+      const visible = toggleHidden(opened());
+      const hit = searchSubmit(searchType(searchEnter(visible), "progress"));
+      expect(selectedBlock(hit)?.kind).toBe("record");
+      const filtered = toggleHidden(toggleExpand(hit));
+      expect(filtered.expanded.size).toBe(0);
+      expect(filtered.search.matches).toEqual([]);
+      expect(selectedBlock(searchNext(filtered, 1))).toBeDefined();
+    });
+
     it("keeps the selection on its block when hidden records come and go", () => {
       const state = at(opened(), (_, text) => text === "One file.");
       const shown = toggleHidden(state);
@@ -193,4 +205,58 @@ describe("parseBlocks", () => {
       expect(parseBlocks(read)).toMatchObject([{ kind: "error", errorType: "user", text: "(user record without a message)", source: [read[0]] }]);
     });
   });
+});
+
+it("counts recorded usage once per message and hands off the failure without command text", () => {
+  const input = lines([
+    part("a1", { type: "text", text: "secret" }, "tool_use"),
+    part("a2", { type: "tool_use", id: "t1", name: "Bash", input: { command: "secret" } }, "tool_use", "a1"),
+    { type: "user", uuid: "u1", parentUuid: "a2", message: { role: "user", content: [
+      { type: "tool_result", tool_use_id: "t1", content: "secret trace", is_error: true },
+    ] } },
+    part("a3", { type: "tool_use", id: "t2", name: "Read", input: { file_path: "/secret/index.ts" } }, "tool_use", "u1"),
+  ]);
+  expect(usage(input)).toEqual({ input: 2, output: 9, cache: undefined });
+  expect(usage([]).input).toBeUndefined();
+  const parsed = review(parseBlocks(input), input);
+  expect(parsed.failures).toEqual([1]);
+  const report = parsed.summary.join("\n");
+  expect(report).toContain("Bash   FAILED");
+  expect(report).toContain("Read · index.ts");
+  expect(report).not.toContain("secret");
+});
+
+it("keeps missing usage distinct from zero in the timeline and the message", () => {
+  const message = part("a1", { type: "text", text: "Done." }, "end_turn");
+  const input = lines([{ ...message, message: { ...message.message, usage: { input_tokens: 0 } } }]);
+  expect(parseBlocks(input)[0]).toMatchObject({ kind: "assistant", inputTokens: 0, outputTokens: undefined });
+  expect(usage(input)).toMatchObject({ input: 0, output: undefined });
+});
+
+it("retains parallel start times, repeated tool IDs and an instruction sent with a failed result", () => {
+  const call = (id: string, name: string) => part(name, { type: "tool_use", name, id, input: {} }, "tool_use");
+  const result = (failed: boolean) => ({
+    type: "user", uuid: failed ? "failed" : "ok", message: { role: "user", content: [
+      { type: "tool_result", tool_use_id: "repeat", is_error: failed, content: "recorded" },
+      ...(failed ? [{ type: "text", text: "Try another way." }] : []),
+    ] },
+  });
+  const input = lines([
+    call("repeat", "Bash"), { ...call("parallel", "Read"), timestamp: "2026-10-04T07:00:08Z" },
+    result(true), call("repeat", "Edit"), result(false),
+  ]);
+  const blocks = parseBlocks(input);
+  expect(blocks).toMatchObject([
+    { kind: "tool-call", timestamp: "2026-10-04T07:00:00Z", isError: true },
+    { kind: "tool-call", timestamp: "2026-10-04T07:00:08Z", hasResult: false },
+    { kind: "human", text: "Try another way." },
+    { kind: "tool-call", hasResult: true, isError: false },
+  ]);
+  const summary = review(blocks, input).summary.join("\n");
+  expect(summary).toMatch(/Bash   FAILED\n.*Edit   OK/);
+});
+
+it("locates a malformed tool call in its transcript", () => {
+  const bad = part("a", { type: "tool_use", name: 42 }, "tool_use");
+  expect(() => parseBlocks(lines([bad]))).toThrow("line 1");
 });

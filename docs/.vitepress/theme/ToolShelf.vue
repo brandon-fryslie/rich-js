@@ -3,7 +3,9 @@ import { withBase } from 'vitepress'
 import { data as demos } from '../demos.data'
 import { data as incident } from '../incident.data'
 
-const tools = demos.filter(d => d.download)
+const order = ['incident', 'agent', 'palette', 'wire']
+const tools = demos.filter(d => d.download?.art).sort((a, b) =>
+  order.indexOf(a.download!.art!) - order.indexOf(b.download!.art!))
 </script>
 
 <template>
@@ -19,16 +21,35 @@ const tools = demos.filter(d => d.download)
             <path :d="incident.bars" stroke="url(#spike)" stroke-width="3" stroke-dasharray="4 1" />
           </svg>
         </div>
-        <div v-else class="tree-art" aria-hidden="true">
-          <svg viewBox="0 0 460 132" fill="none">
-            <g stroke="#65dcc2" stroke-width="1.5"><path d="M47 29v68q0 8 8 8h60M47 53q0 8 8 8h60M137 60h49q10 0 10-10v-8q0-9 10-9h64M196 46v33q0 8 10 8h64"/></g>
-            <g fill="#84f5ce"><path d="M34 18h11l5 5h12v16H34z"/><path d="M108 50h11l5 5h13v16h-29z"/></g>
-            <g fill="#d7f9ee" font-family="monospace" font-size="15">
-              <text x="73" y="35">rich-js</text><text x="145" y="55">src</text>
-              <text x="126" y="111">README.md</text><text x="286" y="38">core/noise.ts</text>
-              <text x="286" y="92">host/app.ts</text>
+        <div v-else class="tool-art" :class="demo.download.art" aria-hidden="true">
+          <svg v-if="demo.download.art === 'agent'" viewBox="0 0 460 132">
+            <g font-family="monospace" font-size="15" fill="#ccf9ee">
+              <text x="24" y="30">REPLAY   2×</text><text x="305" y="30" fill="#ffad95">× Bash failed</text>
+              <text x="24" y="112">Read</text><text x="137" y="112">Edit</text><text x="266" y="112" fill="#ffad95">Bash</text><text x="394" y="112">Read</text>
             </g>
-            <g fill="#ffe7a1"><circle cx="270" cy="33" r="5"/><circle cx="270" cy="87" r="5"/><circle cx="115" cy="105" r="5"/></g>
+            <rect v-for="n in 46" :key="n" :x="16 + n * 9" y="54" width="6" :height="n === 30 ? 34 : 24"
+              :fill="n === 30 ? '#ff886b' : n > 30 ? '#47717a' : n % 4 ? '#72ebce' : '#c6b5ff'"/>
+            <path d="M281 37h16l-8 10z" fill="#ff886b"/>
+          </svg>
+          <svg v-else-if="demo.download.art === 'palette'" viewBox="0 0 460 132">
+            <g font-family="monospace" font-size="15" fill="#efe6fa">
+              <text x="24" y="28">dracula</text><text x="284" y="28">24-bit → 256 → 16</text>
+              <g v-for="(swatch,i) in incident.swatches" :key="swatch">
+                <rect :x="24 + i*52" y="45" width="47" height="74" rx="5" :fill="swatch"/>
+                <text :x="36+i*52" y="101" font-size="19" :fill="i===7 || i===1 ? '#fff' : '#292634'">Aa</text>
+              </g>
+            </g>
+          </svg>
+          <svg v-else viewBox="0 0 460 132" font-family="monospace" font-size="15" fill="#d7ecff">
+            <text x="24" y="30">OSC 52 · clipboard</text><text x="306" y="30" fill="#81efd4">passthrough ✓</text>
+            <g stroke="#5cd8cf" fill="none" stroke-width="2">
+              <path d="M64 79H390" stroke-dasharray="5 4"/>
+              <rect x="24" y="58" width="80" height="42" rx="7" fill="#173850"/>
+              <rect x="178" y="58" width="104" height="42" rx="7" fill="#173850"/>
+              <rect x="352" y="58" width="84" height="42" rx="7" fill="#173850"/>
+              <path d="M163 72l8 7-8 7M338 72l8 7-8 7"/>
+            </g>
+            <text x="50" y="84">App</text><text x="211" y="84">tmux</text><text x="367" y="84">iTerm2</text>
           </svg>
         </div>
         <div class="tool-text">

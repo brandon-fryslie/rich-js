@@ -76,6 +76,8 @@ export interface SimulatedTerminal extends ConsoleStream {
    * moved nothing, so what holds the terminal scrolls by `lines` of its rows.
    */
   passWheel(lines: number): void;
+  /** Plain text sent to the parent with process.send, outside the finite terminal screen. */
+  send?(text: string): void;
   /** The program called `process.exit(code)`. What that ends is the terminal's to decide. */
   exit(code: number): void;
 }
@@ -217,6 +219,13 @@ export class SimulatedProcess extends Events<ProcessEvents> implements ConsoleEn
     super();
     this.stdout = new Output(terminal);
     this.stderr = this.stdout;
+  }
+
+  send(text: string): boolean {
+    if (typeof text !== "string") throw new TypeError("The terminal accepts only text messages");
+    if (!this.terminal.send) return false;
+    this.terminal.send(text);
+    return true;
   }
 
   exit(code = 0): void {

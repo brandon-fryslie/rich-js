@@ -4,6 +4,9 @@ export interface Request {
   readonly route: string;
   readonly status: number;
   readonly ms: number;
+  readonly id?: string;
+  readonly service?: string;
+  readonly error?: string;
 }
 
 // [LAW:parse-dont-validate] This is the only place that knows the log format.
@@ -20,13 +23,19 @@ function request(value: unknown, line: number): Request | undefined {
   if (typeof path !== "string" || typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return;
   const route = path.split(/[?#]/, 1)[0]!.trim();
   if (!route.startsWith("/") || route.startsWith("//") || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(route)) return;
-  return { line, route, status, ms };
+  // Record short identifiers only. Free-form exception messages may include secrets.
+  const tag = (v: unknown) => typeof v === "string" && /^[\w.:/-]{1,80}$/.test(v) ? v : undefined;
+  return { line, route, status, ms,
+    id: tag("requestId" in value ? value.requestId : undefined),
+    service: tag("service" in value ? value.service : undefined),
+    error: tag("error" in value ? value.error : undefined),
+  };
 }
 
-export function readLog(text: string) {
+export function batch(lines: readonly string[], offset: number) {
   const requests: Request[] = [];
   let skipped = 0;
-  for (const [i, line] of text.split("\n").entries()) {
+  for (const [i, line] of lines.entries()) {
     if (!line.trim()) continue;
     let value: unknown;
     try {
@@ -35,10 +44,15 @@ export function readLog(text: string) {
       skipped++;
       continue;
     }
-    const row = request(value, i + 1);
+    const row = request(value, offset + i + 1);
     if (row) requests.push(row);
     else skipped++;
   }
+  return { requests, skipped };
+}
+
+export function readLog(text: string) {
+  const { requests, skipped } = batch(text.split("\n"), 0);
   if (!requests.length) throw new Error(`No valid requests (${skipped} skipped). Expected JSON lines with route, status and ms.`);
   return { requests, skipped };
 }
@@ -52,6 +66,10 @@ function summarize(route: string, rows: Request[]) {
 
 export function analyze(text: string) {
   const { requests, skipped } = readLog(text);
+  return groupRequests(requests, skipped);
+}
+
+export function groupRequests(requests: readonly Request[], skipped: number) {
   const groups = new Map<string, Request[]>();
   for (const row of requests) {
     const group = groups.get(row.route);

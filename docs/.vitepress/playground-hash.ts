@@ -37,14 +37,12 @@ import { EXAMPLE_SIZE, terminalSize } from "./terminal-size.js";
 export const MAX_PROGRAM_BYTES = 4 << 20;
 
 /**
- * The longest link hash this writes, in characters: 512 KiB, half of the
- * 1 MiB Firefox caps a URL at (`network.standard-url.max-length`) — the
- * tightest of the engines this site runs on, Chromium's being 2 MiB — with
- * the other half left for the page's path and for an edit that grows the
- * program. Past it a browser cuts or refuses the URL, and the playground
- * opens on a program that cannot be read.
+ * The session explorer packs its staged projects into the share link. Give
+ * that program and edits room below the site's 1 MiB URL budget. A 640 KiB
+ * base64url payload leaves 384 KiB for the path and format prefix. The
+ * independent decompression bound still applies to every opened program.
  */
-export const MAX_LINK_CHARS = 512 * 1024;
+export const MAX_LINK_CHARS = 640 * 1024;
 
 /** The name a hash in this format starts with, before its `.`. */
 const FORMAT = "program";

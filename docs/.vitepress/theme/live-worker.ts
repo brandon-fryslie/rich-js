@@ -80,6 +80,7 @@ export function serve(): void {
       case "run": {
         const { hot, returned } = startInTerminal(data.script, {
           ...data.terminal,
+          send: (text) => post({ kind: "text", text }),
           write: (chunk) => post({ kind: "output", chunk }),
           passWheel: (lines) => post({ kind: "wheel", lines }),
           onInput: (to) => {

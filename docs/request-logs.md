@@ -11,22 +11,51 @@ npm install @promptctl/rich-js
 node requests.mjs
 ```
 
-With no argument you get the same simulated incident as in the browser. Select **/checkout** and press **e**. The two peaks look similar, but only one has 503 responses. Use **↑ ↓** to compare other routes and **q** to return to the shell.
+With no argument the inspector generates the same live sample as the browser. Each batch brings in five requests. The next incident moves to another service. Try these steps in the [inspector](./demos/request-inspector).
 
-Pass a bounded log extract with one JSON object per line. Supply a path starting with a single slash, an HTTP status and a duration in milliseconds.
+1. Press **p** to freeze the tallest spike or drag across part of the chart. The route table, P95 and failures now cover that interval. Compare with the preceding requests. Use **[** and **]** to step through the log.
+2. Press **e** to isolate server errors for the selected route. The initial checkout incident includes a 503 on line 391. Its ID, `req-78`, also appears on line 395, where the database pool refused a connection. Use **← →** to inspect individual requests. Look for a matching ID on other routes and open the listed lines in your source log.
+3. Press **a** for the entire frozen window or **Space** to catch up with incoming traffic. **x** opens a complete, selectable report below the browser demo. Locally it exits with a report in your terminal. **q** exits quietly.
 
-```json
-{"route":"/checkout","status":503,"ms":952}
+## Follow your own requests
+
+Write one JSON object per line. Supply a route starting with a single slash, HTTP status and duration in milliseconds. Optional fields `requestId`, `service` and `error` link records and group failures. Use short identifiers of up to 80 letters (ASCII), digits or `_.:/-`.
+
+```jsonl
+{"route":"/checkout","status":503,"ms":952,"requestId":"req-78","service":"orders","error":"Unavailable"}
+{"route":"/pool/acquire","status":503,"ms":40,"requestId":"req-78","service":"db","error":"PoolFull"}
 {"route":"/search","status":200,"ms":114}
 ```
+
+To keep the keyboard available for investigation, follow a file. Start this in one terminal.
+
+```sh
+touch requests.jsonl
+node requests.mjs --follow requests.jsonl
+```
+
+Send a request from another terminal in the same directory. Append the JSON above or use this one-liner.
+
+```sh
+echo '{"route":"/checkout","status":503,"ms":952}' >> requests.jsonl
+```
+
+The reader starts at byte zero, checks for new bytes three times a second, drains available data in 128 KiB chunks and waits for each newline. Reopen after rotation or truncation. To connect a continuous producer directly, pipe it into `--follow -`. This prints updated snapshots as batches arrive, so stdin belongs to the producer.
+
+```sh
+tail -f requests.jsonl | node requests.mjs --follow -
+```
+
+For a finished extract, read the whole file. Redirect the report for CI or save it as a standalone HTML file.
 
 ```sh
 node requests.mjs requests.jsonl
 node requests.mjs requests.jsonl > latency.txt
+node requests.mjs --html requests.jsonl > latency.html
 cat requests.jsonl | node requests.mjs -
 ```
 
-Piped input or redirected output produces one plain report. An alternative input shape uses `request.uri`, `status` and `duration` in **seconds**. The reader removes queries and fragments and skips absolute URLs, which can include credentials. Prefer a route template like `/users/:id` to keep paths grouped and avoid exposing identifiers. Keep private logs local.
+An alternative input shape uses `request.uri`, `status` and `duration` in **seconds**. The reader removes queries and fragments and skips absolute URLs. Prefer a route template like `/users/:id` to group requests and avoid exposing identifiers. Keep private logs local.
 
 ## Add a report to an existing CLI
 
@@ -58,12 +87,12 @@ new Console().print(new Panel(report, { title: "Incident review" }));
 Open the [editable program](./demos/request-inspector). Follow one request through these files. The links below open the original TypeScript directly.
 
 1. [log.ts](/code/examples/request-inspector/log.ts.txt) parses input and keeps each source line number. Adapt `request` here if your logger uses different field names. Invalid records count as skipped. An entirely unusable file exits with an error.
-2. [report.ts](/code/examples/request-inspector/report.ts.txt) draws the table and the selected route. Each chart column preserves the maximum duration of its slice. The horizontal axis is file order. The vertical scale follows each route’s peak, so compare the numeric P95 and Peak columns across routes.
-3. [app.ts](/code/examples/request-inspector/app.ts.txt) runs the same ranking in a `Console` or an [App](./app). Key handlers change the selection and request a refresh. The view never opens the file.
-4. [node.ts](/code/examples/request-inspector/node.ts.txt) reads a local file or stdin. The browser swaps in a sample at [main.ts](/code/examples/request-inspector/main.ts.txt).
+2. [stream.ts](/code/examples/request-inspector/stream.ts.txt) keeps arrival order and the selection. Its line numbers include skipped records. Pause holds the current snapshot while ingestion continues.
+3. [report.ts](/code/examples/request-inspector/report.ts.txt) draws a maximum per column across all routes. The table ranks only the selected interval. The comparison takes up to the same number of requests immediately before the interval.
+4. [app.ts](/code/examples/request-inspector/app.ts.txt) requests a frame when new data or a selection changes the view. [node.ts](/code/examples/request-inspector/node.ts.txt) handles files and stdin. Flip the flag in [main.ts](/code/examples/request-inspector/main.ts.txt) to inject timeouts on the web.
 
 ## What costs work?
 
-For a file of *n* requests, the inspector keeps the extract in memory and sorts each route once. P95 is the nearest rank, position `ceil(0.95 × count)` in ascending order. For fewer than 20 requests it equals the maximum. The 5xx count includes all statuses from 500 through 599.
+Live mode keeps the most recent 1,440 requests and at most one paused snapshot. The counters cover the whole stream. A finite extract stays in memory in full. A new snapshot or interval groups the selected requests by route and sorts durations to compute P95 at rank `ceil(0.95 × count)`. For fewer than 20 requests this equals the maximum. The 5xx count includes statuses 500 through 599.
 
-Moving between routes reuses those rankings. It scans the selected route to draw peaks at the current terminal width. There is no file polling. For an unbounded stream, aggregate a rolling window before rendering. The [frame scheduling lab](./frame-scheduling) lets you compare what a host draws when input is quiet or arrives in a burst.
+A quiet input needs no new frame. Try the [frame scheduling lab](./frame-scheduling) to see how a host combines updates.

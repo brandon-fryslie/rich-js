@@ -13,14 +13,14 @@ export function renderAssistant(block: AssistantBlock, opts: RenderOpts): Render
   try {
     body = new Markdown(text);
   } catch {
-    const rt = new RichText(text, { end: "" });
-    highlightSearch(rt, opts.searchQuery);
+    let rt = new RichText(text, { end: "" });
+    rt = highlightSearch(rt, opts.searchQuery);
     body = rt;
   }
   // Wrap in standalone Padding to exercise the Padding renderable
   body = new Padding(body, [1, 0]);
 
-  const tokenCounts = `${block.inputTokens}↑ ${block.outputTokens}↓`;
+  const tokenCounts = `${block.inputTokens ?? "—"}↑ ${block.outputTokens ?? "—"}↓`;
   let title = new RichText(`${emoji(":sparkles:")} ${block.model}  `, { end: "" });
   title = title.append(styledTimestamp(block.timestamp));
   title = title.append(`  ·  ${tokenCounts}`);

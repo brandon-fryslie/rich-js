@@ -25,6 +25,7 @@ import { data as traces } from './index.data.ts'
     <a class="home-link" :href="withBase('/demos/')">All demos →</a>
   </div>
   <ToolShelf />
+  <p><a class="home-link" :href="withBase('/demos/rich-explore')">Explore a codebase in your terminal →</a> · <a class="home-link" :href="withBase('/terminal-tools')">Use these tools with your own data →</a></p>
   <div class="learn-row">
     <a :href="withBase('/request-logs')"><small>Walkthrough</small><h3>From log file to interactive CLI →</h3><p>Build a report, reuse it in a keyboard-driven app and keep plain output for CI.</p></a>
     <a :href="withBase('/agents')"><small>For coding agents</small><h3>Give your agent working code →</h3><p>Fetch the task, imports and exact source files as text. No browser needed.</p></a>
