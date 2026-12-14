@@ -53,6 +53,16 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
   }
 
   const items: Renderable[] = [inputRenderable];
+  if (opts.isExpanded && block.input && typeof block.input === "object") {
+    const input = block.input;
+    if (block.toolName === "Edit" && "old_string" in input && "new_string" in input) {
+      for (const [prefix, change, style] of [["−", input.old_string, "red"], ["+", input.new_string, "green"]] as const) {
+        if (typeof change === "string") items.push(new RichText(change.split("\n").map(s => `${prefix} ${s}`).join("\n"), { style }));
+      }
+    } else if (block.toolName === "Write" && "content" in input && typeof input.content === "string") {
+      items.push(new RichText(input.content));
+    }
+  }
   if (block.hasResult) {
     items.push(new Rule("[dim]result", { style: "dim" }));
     const resultDisplay = opts.isExpanded

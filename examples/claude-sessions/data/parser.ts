@@ -520,6 +520,7 @@ function emitBlocks(joined: ReadonlyArray<Joined>): Block[] {
             description: text("description") ?? "",
             prompt: text("prompt", "args") ?? "",
             resultText,
+            isError,
             hasResult: resolved !== undefined,
             agentId,
           };

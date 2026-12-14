@@ -4,6 +4,7 @@
  * and it sits where its first record does — under the prompt it answers.
  */
 import { describe, expect, it } from "vitest";
+import { review, usage } from "../../../examples/claude-sessions/review.js";
 import { MemoryFileSystem } from "../../../examples/_capabilities/memory-file-system.js";
 import type { RawLine } from "../../../examples/claude-sessions/data/loader.js";
 import { HIDDEN_RECORD_TYPES, isDrawnRecord, parseBlocks } from "../../../examples/claude-sessions/data/parser.js";
@@ -193,4 +194,23 @@ describe("parseBlocks", () => {
       expect(parseBlocks(read)).toMatchObject([{ kind: "error", errorType: "user", text: "(user record without a message)", source: [read[0]] }]);
     });
   });
+});
+
+it("counts recorded usage once per message and hands off the failure without command text", () => {
+  const input = lines([
+    part("a1", { type: "text", text: "secret" }, "tool_use"),
+    part("a2", { type: "tool_use", id: "t1", name: "Bash", input: { command: "secret" } }, "tool_use", "a1"),
+    { type: "user", uuid: "u1", parentUuid: "a2", message: { role: "user", content: [
+      { type: "tool_result", tool_use_id: "t1", content: "secret trace", is_error: true },
+    ] } },
+    part("a3", { type: "tool_use", id: "t2", name: "Read", input: { file_path: "/secret/index.ts" } }, "tool_use", "u1"),
+  ]);
+  expect(usage(input)).toEqual({ input: 2, output: 9, cache: undefined });
+  expect(usage([]).input).toBeUndefined();
+  const parsed = review(parseBlocks(input), input);
+  expect(parsed.failures).toEqual([1]);
+  const report = parsed.summary.join("\n");
+  expect(report).toContain("Bash   FAILED");
+  expect(report).toContain("Read · index.ts");
+  expect(report).not.toContain("secret");
 });

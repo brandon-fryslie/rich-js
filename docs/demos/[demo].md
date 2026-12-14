@@ -79,7 +79,7 @@ const sourceHref = computed(
           <h3>With Node.js {{ demo.node }}</h3>
           <p>Save <a :href="withBase('/code/' + demo.download.file)" download>{{ demo.download.file }}</a> in your project, then run</p>
           <pre>npm install @promptctl/rich-js{{ '\n' }}node {{ demo.download.file }}</pre>
-          <p>With your own input, run <code>node {{ demo.download.file }} {{ demo.download.input }}</code>.</p>
+          <p>{{ demo.download.use }}<br><code>node {{ demo.download.file }} {{ demo.download.input }}</code>.</p>
         </template>
         <h3>From a rich-js checkout</h3>
         <p>Use Node.js <code>{{ demo.checkoutNode }}</code>.</p>

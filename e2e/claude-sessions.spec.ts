@@ -20,10 +20,26 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a staged session opens in the viewer", async ({ page }) => {
+  await press(page, "Tab"); // switch from the open sample to the projects
   await press(page, "Enter"); // into the project
   await press(page, "Enter"); // open its session
   await expect.poll(() => screen(page), LOADED).toMatch(/Loaded \d+ blocks/);
   expect(await screen(page)).toContain("🧑 user");
+});
+
+test("jump to a failed tool, replay later events and take a handoff", async ({ page }) => {
+  const button = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
+  await button("Next failure");
+  await expect.poll(() => screen(page)).toContain("FAILED  Bash");
+  const step = async () => Number((await screen(page)).match(/(\d+)\/66/)?.[1]);
+  const failure = await step();
+  await button("Speed");
+  await expect.poll(() => step()).toBeGreaterThan(failure);
+  await button("Replay / pause");
+  await expect.poll(() => screen(page)).toContain("STEP");
+  await button("Handoff");
+  await expect.poll(() => screen(page)).toContain("Failures and the next recorded tool call");
+  expect(await screen(page)).toContain("lines 47");
 });
 
 test("q ends the program", async ({ page }) => {

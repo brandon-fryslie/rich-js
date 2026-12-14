@@ -1,4 +1,5 @@
 import { Group, Panel, RichText, Table } from "@promptctl/rich-js";
+import { bin, type Investigation, type Snapshot, type Range } from "./stream.js";
 import type { Report, Route } from "./log.js";
 
 const aqua = "#16b8af";
@@ -32,42 +33,92 @@ export function ranking(routes: Route[], selected?: Route) {
   return table;
 }
 
-// Each column preserves the peak in its slice, so a single slow request
-// survives even when hundreds of requests share a terminal cell.
-function chart(row: Route, width: number) {
-  const colors = [aqua, "#329ee8", "#7063ed", "#b05be3", "#ed609e", "#ff8155"];
-  const peak = row.slowest[0]!.ms;
-  const columns = Math.min(width, row.rows.length);
-  const peaks = Array<number>(columns).fill(0);
-  row.rows.forEach(({ ms }, i) => {
-    const x = Math.floor(i * columns / row.rows.length);
-    peaks[x] = Math.max(peaks[x]!, ms);
-  });
-  const lines = colors.map((color, y) => {
-    const level = peaks.map(ms => peak ? Math.round(ms / peak * colors.length * 8) - y * 8 : 0);
-    return RichText.assemble([
-      [milliseconds(peak * (y + 1) / colors.length).padStart(9) + "  ", "dim"],
-      ...level.map(n => new RichText(n <= 0 ? "·" : " ▁▂▃▄▅▆▇█"[Math.min(8, n)]!, { style: n <= 0 ? "dim" : color })),
-    ]);
-  });
-  return new Panel(new Group(...lines.reverse()), { title: "Peak latency  /  file order →", borderStyle: iris });
+
+const line = (s: string, style = "") => new RichText(s, { style, noWrap: true, overflow: "ellipsis" });
+const colors = [aqua, "#329ee8", "#7063ed", "#b05be3", "#ed609e", "#ff8155"];
+
+// Pointer geometry and drawing use the same dimensions. Zero-based cells.
+export function plot(cols: number, rows: number, size: number) {
+  const limit = Math.max(1, Math.min(6, rows - 21));
+  return { x: 13, y: 4, width: Math.max(1, Math.min(cols - 16, size)), height: colors.length, limit,
+    visible: cols >= 44 && rows >= 22 };
 }
 
-export function inspect(report: Report, index: number, errors: boolean, cols: number, rows: number) {
-  const selected = report.routes[index]!;
-  const count = Math.max(1, Math.min(6, rows - 17));
-  const start = Math.floor(index / count) * count;
-  const detail = (errors ? selected.failures : selected.slowest).slice(0, 3);
-  const lines = detail.map(r => RichText.assemble([
-    [`line ${r.line}  `, "dim"], [`${r.status}  `, r.status >= 500 ? coral : aqua], [milliseconds(r.ms), "bold"],
+// All traffic stays in view while the linked panels zoom in on the selection.
+function chart(data: Snapshot, columns: number, range?: Range) {
+  const peaks = Array<number>(columns).fill(0);
+  let peak = 0;
+  data.rows.forEach(({ ms }, i) => {
+    const x = bin(i, data.rows.length, columns);
+    peaks[x] = Math.max(peaks[x]!, ms);
+    peak = Math.max(peak, ms);
+  });
+  const lines = colors.map((color, y) => RichText.assemble([
+    [milliseconds(peak * ((y + 1) / colors.length)).padStart(9) + "  ", "dim"],
+    ...peaks.map((ms, x) => {
+      const n = peak ? Math.round(ms / peak * colors.length * 8) - y * 8 : 0;
+      const on = !range || (x >= bin(range.start, data.rows.length, columns) && x <= bin(range.end - 1, data.rows.length, columns));
+      return new RichText(n <= 0 ? "·" : " ▁▂▃▄▅▆▇█"[Math.min(8, n)]!, { style: !on ? "dim #848398" : n <= 0 ? "dim" : color });
+    }),
   ]));
+  return new Panel(new Group(...lines.reverse()), { title: "Peak latency · arrival order →", borderStyle: iris });
+}
+
+function groups(row: Route) {
+  const counts = new Map<string, number>();
+  for (const issue of row.failures) {
+    const name = issue.error ?? String(issue.status);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, n]) => `${n}× ${name}`).join("   ");
+}
+
+export function inspect(view: Investigation, source: string, cols: number, rows: number) {
+  const data = view.data;
+  const { report, active, index, before, start, end, details, offset } = view.selected();
+  const lamps = RichText.assemble([
+    [view.live ? " ● " + source + " " : " Ⅱ PAUSED ", "bold white on #6541c9"],
+    [`  ${data.received} received   ${data.skipped} skipped`, "bold"],
+  ]);
+  if (!active) return new Group(lamps, line(" Waiting for JSONL requests…    q quit", iris));
+  const geom = plot(cols, rows, data.rows.length);
+  const newest = data.rows[data.rows.length - 1]!;
+  const first = Math.floor(index / geom.limit) * geom.limit;
+  const previous = before.routes.find(r => r.route === active.route);
+  const selected = details[offset];
+  const related = selected?.id ? data.rows.filter(r => r.id === selected.id && r !== selected) : [];
+  const compare = previous ? `previous ${milliseconds(previous.p95)} · ${previous.failures.length}/${previous.rows.length} failed` : "no preceding sample";
+  const header = view.range ? ` P95 ${milliseconds(active.p95)}  /  ${compare}` : " Drag over a spike or press p to compare with earlier traffic";
   return new Group(
-    summary(report),
-    ranking(report.routes.slice(start, start + count), selected),
-    new RichText(` ${index + 1}/${report.routes.length}  ${selected.route}`, { style: "bold", noWrap: true, overflow: "ellipsis" }),
-    ...(rows >= 19 && cols >= 44 ? [chart(selected, cols - 16)] : []),
-    new RichText(errors ? " Server errors · slowest first" : " Slowest requests", { style: "bold" }),
-    ...(lines.length ? lines : [new RichText(" No 5xx responses")]),
-    new RichText(" ↑ ↓ route   e toggle 5xx   q quit", { style: iris }),
+    lamps,
+    line(` Lines ${data.rows[start]!.line}–${data.rows[end - 1]!.line}   ·   ${report.total} requests   ·   ${report.routes.length} routes`, "dim"),
+    line(header, view.range ? "bold" : iris),
+    ...(geom.visible ? [chart(data, geom.width, view.range)] : []),
+    ...(rows >= 26 ? [line(` Latest   #${newest.line}    ${newest.status}   ${milliseconds(newest.ms)}    ${newest.route}   ${newest.service ?? ""}`,
+      newest.status >= 500 ? coral : aqua)] : []),
+    ranking(report.routes.slice(first, first + geom.limit), active),
+    line(` ${index + 1}/${report.routes.length}  ${active.route}    ${groups(active)}`, "bold"),
+    line(view.errors ? " Server errors · slowest first" : " Slowest requests", "bold"),
+    ...(selected ? details.slice(offset, offset + 3).map(r => RichText.assemble([
+      [r === selected ? " ▸ " : "   ", iris], [`line ${r.line}  `, "dim"],
+      [`${r.status}  `, r.status >= 500 ? coral : aqua], [milliseconds(r.ms), "bold"],
+      [`  ${r.service ?? ""}  ${r.error ?? ""}`, "dim"],
+    ])) : [line(" No 5xx responses")]),
+    line(selected?.id ? ` ${selected.id}  ${related.map(r => `→ ${r.route} #${r.line}`).join(" ")}` : " No request ID in this record", aqua),
+    line(" ↑↓ route   ←→ request   e 5xx   p peak   [ ] interval", iris),
+    line(" Space pause/resume   a all   x print report   q quit", iris),
+  );
+}
+
+export function handoff(view: Investigation) {
+  const { report, active, start, end, details, offset, before } = view.selected();
+  if (!active) throw new Error(`No valid requests (${report.skipped} skipped). Expected JSON lines with route, status and ms.`);
+  const selected = details[offset];
+  const evidence = selected?.id ? view.data.rows.filter(r => r.id === selected.id) : selected ? [selected] : [];
+  return new Group(summary(report),
+    line(`Lines ${view.data.rows[start]!.line}–${view.data.rows[end - 1]!.line} · arrival order`),
+    ranking(report.routes),
+    ...(before.total ? [line("Preceding requests", "bold"), ranking(before.routes)] : []),
+    ...evidence.map(r => new RichText(`#${r.line}  ${r.route}  ${r.status}  ${milliseconds(r.ms)}  ${r.id ?? ""} ${r.service ?? ""} ${r.error ?? ""}`)),
   );
 }

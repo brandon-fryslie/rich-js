@@ -14,11 +14,22 @@ test("a reader can find the inspector and isolate the failing lines without a ke
   await expect(page).toHaveTitle(/Find a slow API route/);
   const output = async () => (await cardRows(page)).join("\n");
   await expect.poll(output, { timeout: 20_000 }).toContain("/checkout");
+  const received = async () => Number((await output()).match(/(\d+) received/)?.[1]);
+  const count = await received();
+  await expect.poll(received).toBeGreaterThan(count);
+  await card(page).getByRole("button", { name: "Peak", exact: true }).click();
+  await expect.poll(output).toContain("PAUSED");
+  await expect.poll(output).toContain("previous");
+  const frozen = await received();
   await card(page).getByRole("button", { name: "Toggle 5xx" }).click();
   await expect.poll(output).toContain("Server errors");
   expect(await output()).toContain("line 391  503  952 ms");
   await card(page).getByRole("button", { name: "↓ Next" }).click();
   await expect.poll(output).toContain("No 5xx responses");
+  expect(await received()).toBe(frozen);
+  await card(page).getByRole("button", { name: "Pause / resume" }).click();
+  await expect.poll(received).toBeGreaterThan(frozen);
+  await expect.poll(output).toContain("SAMPLE LIVE");
   expect(await noOverflow()).toBe(true);
 });
 
@@ -54,4 +65,36 @@ test("Try in playground reaches the editor below a tall running program", async 
   await trigger.press("Enter");
   await expect(editor).toBeFocused({ timeout: 20_000 });
   await expect(editor).toBeInViewport();
+});
+
+test("tune contrast in the displayed palette and take away both configuration formats", async ({ page }) => {
+  await page.goto("demos/theme-studio.html");
+  const output = async () => (await cardRows(page)).join("\n");
+  const click = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
+  await expect.poll(output, { timeout: 20_000 }).toContain("Below 4.5:1");
+  await click("Fix contrast");
+  await expect.poll(output).toContain("All seven labels meet");
+  await click("Compare");
+  await expect.poll(output).toContain("Below 4.5:1");
+  await click("Depth");
+  await expect.poll(output).toContain("256 colors");
+  await click("Export");
+  await expect.poll(output).toContain("export default buildPalette");
+  await click("Export");
+  await expect.poll(output).toContain("color7 #");
+});
+
+test("compare a blocked notification with the direct and tmux byte sequences", async ({ page }) => {
+  await page.goto("demos/terminal-debugger.html");
+  const output = async () => (await cardRows(page)).join("\n");
+  const click = (name: string) => card(page).getByRole("button", { name, exact: true }).click();
+  await expect.poll(output, { timeout: 20_000 }).toContain("tmux passthrough is unknown");
+  await click("Next path");
+  await expect.poll(output).toContain("Build failed");
+  await click("Next path");
+  await expect.poll(output).toContain("No control sequence emitted");
+  await click("Next path");
+  await expect.poll(output).toContain("tmux wrapping");
+  await click("Hex");
+  await expect.poll(output).toContain("1b 50 74 6d 75 78");
 });

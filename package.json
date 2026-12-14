@@ -61,6 +61,8 @@
     "THIRD-PARTY-NOTICES"
   ],
   "scripts": {
+    "theme-studio": "node scripts/build-demos.ts && node dist-demo/examples/theme-studio/node.js",
+    "terminal-debugger": "node scripts/build-demos.ts && node dist-demo/examples/terminal-debugger/node.js",
     "inspect-requests": "node scripts/build-demos.ts && node dist-demo/examples/request-inspector/node.js",
     "prepublishOnly": "node scripts/verify-release-tag.mjs && node scripts/verify-entry-points.mjs",
     "build": "npm run clean && tsc",

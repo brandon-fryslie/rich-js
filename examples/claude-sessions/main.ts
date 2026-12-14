@@ -14,5 +14,5 @@ import { STAGED_HOME } from "./staging/projects.js";
 
 // The card has no shell to return to, so say the program ended.
 const host = new NodeTerminalHost();
-await run(host, new MemoryFileSystem(STAGED_HOME)).done;
+await run(host, new MemoryFileSystem(STAGED_HOME), { sample: true }).done;
 host.write("claude-sessions has quit.\n");

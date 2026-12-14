@@ -43,6 +43,7 @@ export const guideSidebar: SidebarGroup[] = [
       { text: 'Introduction', link: '/introduction' },
       { text: 'It started with a status line', link: '/status-line' },
       { text: 'Our roots in Python Rich', link: '/python-rich' },
+      { text: 'Build a terminal tool', link: '/terminal-tools' },
       { text: 'Build a request inspector', link: '/request-logs' },
       { text: 'Coming from chalk, boxen, cli-table3, ora', link: '/coming-from-chalk' },
       { text: 'Console', link: '/console' },
