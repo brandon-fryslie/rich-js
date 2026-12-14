@@ -5,5 +5,5 @@ import { profiles } from "./probe.js";
 import { report } from "./trace.js";
 
 const host = new NodeTerminalHost();
-if (host.isTTY) await run(host, await profiles(), true);
+if (host.isTTY) await run(host, await profiles(), { kind: "local" });
 else process.stdout.write("Local environment only · no probe\n" + report(new Console().terminalFeatures, "strict") + "\n");

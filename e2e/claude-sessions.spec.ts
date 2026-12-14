@@ -40,6 +40,7 @@ test("jump to a failed tool, replay later events and take a handoff", async ({ p
   await button("Handoff");
   await expect.poll(() => screen(page)).toContain("Failures and the next recorded tool call");
   expect(await screen(page)).toContain("lines 47");
+  await expect(card(page).getByLabel("Exported text")).toHaveValue(/Bash   FAILED[\s\S]*Last three tool calls/);
 });
 
 test("q ends the program", async ({ page }) => {

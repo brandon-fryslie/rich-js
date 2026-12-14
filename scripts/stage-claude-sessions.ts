@@ -115,9 +115,9 @@ function shownRecords(text: string): Record<string, unknown>[] {
 /** A message as the viewer reads it: who, which model, how it stopped, what it said, and its token counts. */
 function shownMessage(message: Record<string, unknown>): Record<string, unknown> {
   const { id, role, model, stop_reason, content, usage } = message;
-  const tokens = usage as { readonly input_tokens?: number; readonly output_tokens?: number } | undefined;
+  const tokens = usage as { readonly input_tokens?: number; readonly output_tokens?: number; readonly cache_read_input_tokens?: number } | undefined;
   return Object.fromEntries(
-    Object.entries({ id, role, model, stop_reason, content, usage: tokens && { input_tokens: tokens.input_tokens, output_tokens: tokens.output_tokens } })
+    Object.entries({ id, role, model, stop_reason, content, usage: tokens && { input_tokens: tokens.input_tokens, output_tokens: tokens.output_tokens, cache_read_input_tokens: tokens.cache_read_input_tokens } })
       .filter(([, v]) => v !== undefined),
   );
 }

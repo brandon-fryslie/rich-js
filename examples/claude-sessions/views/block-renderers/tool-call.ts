@@ -47,8 +47,8 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
   if (block.toolName === "Bash") {
     inputRenderable = new Syntax(inputDisplay, "bash");
   } else {
-    const rt = new RichText(inputDisplay, { end: "" });
-    highlightSearch(rt, opts.searchQuery);
+    let rt = new RichText(inputDisplay, { end: "" });
+    rt = highlightSearch(rt, opts.searchQuery);
     inputRenderable = rt;
   }
 
@@ -57,10 +57,10 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
     const input = block.input;
     if (block.toolName === "Edit" && "old_string" in input && "new_string" in input) {
       for (const [prefix, change, style] of [["−", input.old_string, "red"], ["+", input.new_string, "green"]] as const) {
-        if (typeof change === "string") items.push(new RichText(change.split("\n").map(s => `${prefix} ${s}`).join("\n"), { style }));
+        if (typeof change === "string") items.push(highlightSearch(new RichText(change.split("\n").map(s => `${prefix} ${s}`).join("\n"), { style }), opts.searchQuery));
       }
     } else if (block.toolName === "Write" && "content" in input && typeof input.content === "string") {
-      items.push(new RichText(input.content));
+      items.push(highlightSearch(new RichText(input.content), opts.searchQuery));
     }
   }
   if (block.hasResult) {
@@ -70,7 +70,7 @@ export function renderToolCall(block: ToolCallBlock, opts: RenderOpts): Renderab
       : truncate(block.result, RESULT_PREVIEW_LINES);
     let resultText = new RichText(resultDisplay || "(empty)", { end: "" });
     if (block.isError) resultText = resultText.stylize("red");
-    highlightSearch(resultText, opts.searchQuery);
+    resultText = highlightSearch(resultText, opts.searchQuery);
     items.push(resultText);
   } else {
     items.push(new Rule("[dim red]no result", { style: "dim red" }));

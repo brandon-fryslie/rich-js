@@ -8,9 +8,11 @@ npm install @promptctl/rich-js
 
 The browser uses bundled examples. Local inputs stay on your computer. Review reports before sharing them, especially paths and tool names. For live API traffic, see [follow your own requests](./request-logs#follow-your-own-requests).
 
+Press **x** in a running browser demo to open its complete output below the terminal. **Copy text** copies the last export. **Save text** downloads it as `report.txt`. Save a theme module with the `.mjs` extension to import it.
+
 ## Recover context from a Claude Code session
 
-[Open the replay](./demos/claude-sessions) and press **f**. The cursor moves to a recorded failure. Expand the block with **e** to check the command and its paired result. Select an Edit block and expand it to inspect the old and new text. Use **/** to search the session, **S** to search across sessions and **Enter** on a subagent to open its conversation when available. **u** returns to the caller.
+[Open the replay](./demos/claude-sessions) and press **f**. The cursor moves to a recorded failure. Expand the block with **e** to check the command and its paired result. Select an Edit block and expand it to inspect the old and new text. Scroll through a long block with **[** and **]**. Use **/** to search the session, **S** to search across sessions and **Enter** on a subagent to open its conversation when available. **u** returns to the caller.
 
 **Space** plays or pauses the timeline. **+** cycles through one, two and four blocks per second. Nothing executes during replay. The header sums recorded input, output and cache-read tokens by message ID. Missing counts appear as dashes. Usage covers the open transcript, and separately stored child sessions have their own totals.
 
@@ -50,6 +52,6 @@ node terminal.mjs
 node terminal.mjs > capabilities.txt
 ```
 
-[probe.ts](/code/examples/terminal-debugger/probe.ts.txt) models replies for the sample profiles. [trace.ts](/code/examples/terminal-debugger/trace.ts.txt) passes each path to a rich-js Console and captures its `onSend` decisions in memory. The six test operations never reach the terminal. A decision to send cannot confirm delivery. Check the receiving application’s preferences and, inside tmux, inspect `tmux show -gv allow-passthrough`.
+[probe.ts](/code/examples/terminal-debugger/probe.ts.txt) models replies for the sample profiles. [trace.ts](/code/examples/terminal-debugger/trace.ts.txt) passes each path to a rich-js Console and captures its `onSend` decisions in memory. The six test operations never reach the terminal. Each path runs a separate notification request, so generated IDs can differ. A decision to send cannot confirm delivery. Check the receiving application’s preferences and, inside tmux, inspect `tmux show -gv allow-passthrough`.
 
 For your own CLI, start with [terminal features](./terminal-features) and choose a text alternative when a feature is unavailable.

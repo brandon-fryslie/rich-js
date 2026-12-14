@@ -10,7 +10,7 @@
  */
 
 import { Group, RichText, frameRate } from "@promptctl/rich-js";
-import { review, stripWidth, timeline } from "./review.js";
+import { review, stripWidth, timelineCell, timeline } from "./review.js";
 import { App, keyName, type KeyEvent, type TerminalHost } from "@promptctl/rich-js/host";
 import type { FileSystem } from "../_capabilities/file-system.js";
 import {
@@ -130,7 +130,7 @@ export interface Running {
   stop(): void;
 }
 
-export function run(host: TerminalHost, fs: FileSystem, options: { sample?: boolean; save?: (text: string) => string } = {}): Running {
+export function run(host: TerminalHost, fs: FileSystem, options: { sample?: boolean; publish?: (text: string) => void; save?: (text: string) => string } = {}): Running {
   if (!host.isTTY) {
     throw new Error("claude-sessions requires an interactive TTY");
   }
@@ -187,16 +187,17 @@ export function run(host: TerminalHost, fs: FileSystem, options: { sample?: bool
     const x = event.x - 2;
     if (x < 0 || x >= cells) return;
     pause();
-    const start = Math.floor(x * blocks.length / cells);
-    const end = Math.floor((x + 1) * blocks.length / cells);
+    const { start, end } = timelineCell(x, blocks.length, cells);
     const index = analysis.failures.find(i => i >= start && i < end) ?? start;
     update({ ...searchExit(state), focus: "viewer", selectedBlockIndex: index });
   });
   app.onKey(press => {
     const key = keyName(press);
+    const action = (isTyping(state) ? lookupTyping : lookup)(press);
     const playing = !!playback;
     pause();
     if (playing) app.refresh();
+    if (action.type === "suspend") return void app.suspend();
     if (handoff !== undefined) {
       if (key === "q") return app.stop();
       if (key === "x" || key === "escape") handoff = undefined;
@@ -209,6 +210,10 @@ export function run(host: TerminalHost, fs: FileSystem, options: { sample?: bool
       return app.refresh();
     }
     if (state.focus === "viewer" && !isTyping(state) && inSession()) {
+      if (key === "[" || key === "]") {
+        view.viewer.of(state.loadedSessionPath!).scrollBy(key === "]" ? 4 : -4);
+        return app.refresh();
+      }
       if (key === "space" || key === "+") {
         if (key === "+") speed = speed === 4 ? 1 : speed * 2;
         if (!playing || key === "+") play();
@@ -217,18 +222,19 @@ export function run(host: TerminalHost, fs: FileSystem, options: { sample?: bool
       if (key === "f") {
         const index = analysis.failures.find(i => i > state.selectedBlockIndex) ?? analysis.failures[0];
         if (index === undefined) return update({ ...state, statusMessage: "No failures recorded" });
+        const failure = blocks[index]!;
+        const event = failure.kind === "error" ? "API error" : "Failed result";
         return update({ ...searchExit(state), selectedBlockIndex: index,
-          statusMessage: `Failure at line ${blocks[index]!.source[0]!.lineNumber} · e expands the result` });
+          statusMessage: `${event} at line ${failure.source.at(-1)!.lineNumber}` });
       }
       if (key === "x") {
         saved = "";
         handoff = 0;
+        options.publish?.(analysis.summary.join("\n") + "\n");
         return app.refresh();
       }
     }
-    const action = (isTyping(state) ? lookupTyping : lookup)(press);
     if (action.type === "quit") return app.stop();
-    if (action.type === "suspend") return void app.suspend();
     const next = reduce(state, action);
     if (next !== state) update(next);
   });

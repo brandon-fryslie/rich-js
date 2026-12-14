@@ -78,6 +78,7 @@ export interface LiveTerminalOptions {
    * changes a color to reach it. 1 shows every color as drawn.
    */
   readonly minimumContrast: number;
+  readonly onText?: (text: string) => void;
 }
 
 /**
@@ -323,6 +324,11 @@ export class LiveTerminal {
     const run = sandbox(this.element, this.options.runtime, (data) => {
       if (!current()) return;
       switch (data.kind) {
+        case "text":
+          // [LAW:effects-at-boundaries] Editable programs can send arbitrary
+          // messages. The parent accepts literal text, never markup or an action.
+          if (typeof data.text === "string") this.options.onText?.(data.text);
+          return;
         case "output":
           return show(data.chunk);
         case "wheel":

@@ -46,7 +46,8 @@ function studio(base: BaseColors, role: Role, depth: typeof depths[number], widt
   ];
 }
 
-export async function run(host: TerminalHost, start: string, save?: (content: string, extension: string) => string) {
+export async function run(host: TerminalHost, start: string, output: { save?: (content: string, extension: string) => string; publish?: (content: string) => void }) {
+  const { save, publish } = output;
   let name = start;
   let base = seed(name);
   let index = 1, depth = 0;
@@ -55,7 +56,23 @@ export async function run(host: TerminalHost, start: string, save?: (content: st
   let format: "module" | "kitty" | undefined;
   let notice = "Select a role, adjust its color, then compare the lower depths.";
   const role = () => roles[index]!;
-  const edit = (next: BaseColors) => { undo = base; base = next; };
+  function edit(next: BaseColors) {
+    if (roles.every(key => base[key].hex === next[key].hex)) return;
+    undo = base;
+    base = next;
+  }
+  // [LAW:parse-dont-validate] Pasted and typed colors use the same grammar.
+  function applyHex(value: string) {
+    const match = /^#?([a-f0-9]{6})$/i.exec(value.trim());
+    entry = undefined;
+    format = undefined;
+    if (!match) {
+      notice = "Expected six hex digits, for example #ff769a. Press # to retry.";
+      return;
+    }
+    edit({ ...base, [role()]: parseRgbHex(match[1]!) });
+    notice = `Applied ${base[role()].hex} to ${role()}. Press u to compare.`;
+  }
   const app = new App({
     host, surface: "alternate", autoRefresh: false,
     view: () => new Group(
@@ -67,7 +84,7 @@ export async function run(host: TerminalHost, start: string, save?: (content: st
       text(""),
       entry !== undefined ? text(`  ${role()}  #${entry}▏   Enter apply · Esc cancel`, "bold") : text(`  ${notice}`, "dim"),
       text(""),
-      ...(format ? [text(`  x change format   Esc preview${save ? "   w write file" : "   select text to copy"}   q quit`, violet)] :
+      ...(format ? [text(`  x change format   Esc preview${save ? "   w write file" : "   copy or save below"}   q quit`, violet)] :
         [text("  ↑↓ role   ←→ hue   +− lightness   [ ] saturation   # enter hex", violet),
           text("  t theme   b light/dark   d depth   f fix   u compare   r reset", violet),
           text("  x export   q quit", violet)]),
@@ -80,12 +97,13 @@ export async function run(host: TerminalHost, start: string, save?: (content: st
     if (entry !== undefined) {
       if (key === "escape") entry = undefined;
       else if (key === "backspace") entry = entry.slice(0, -1);
-      else if (key === "enter" && entry.length === 6) {
-        edit({ ...base, [role()]: parseRgbHex(entry) });
-        entry = undefined;
-      } else if (/^[a-f0-9]$/i.test(key) && entry.length < 6) entry += key;
+      else if (key === "enter") applyHex(entry);
+      else if (/^[a-f0-9]$/i.test(key) && entry.length < 6) entry += key;
     } else if (key === "q") return app.stop();
-    else if (key === "x") format = format === "module" ? "kitty" : "module";
+    else if (key === "x") {
+      format = format === "module" ? "kitty" : "module";
+      publish?.(exportTheme(base, format));
+    }
     else if (format) {
       if (key === "escape") format = undefined;
       else if (key === "w" && save) notice = save(exportTheme(base, format), format === "module" ? "mjs" : "conf");
@@ -97,8 +115,9 @@ export async function run(host: TerminalHost, start: string, save?: (content: st
       notice = "Loaded eight base colors. Bundled overrides are separate.";
     } else if (key === "d") depth = (depth + 1) % depths.length;
     else if (key === "f") {
-      edit(audit(base, depths[depth]!.value).fix());
-      notice = "Corrected low-contrast text for this depth. Press u to compare.";
+      const { low, fix } = audit(base, depths[depth]!.value);
+      if (low.length) edit(fix());
+      notice = low.length ? "Corrected low-contrast text for this depth. Press u to compare." : "All roles already meet the target.";
     } else if (key === "u" && undo) [base, undo] = [undo, base];
     else if (key === "#") entry = "";
     else if (key === "up" || key === "down") index = (index + (key === "down" ? 1 : -1) + roles.length) % roles.length;
@@ -109,11 +128,7 @@ export async function run(host: TerminalHost, start: string, save?: (content: st
     app.refresh();
   });
   app.onPaste(value => {
-    const match = /^#?([a-f0-9]{6})$/i.exec(value.trim());
-    if (!match) return;
-    edit({ ...base, [role()]: parseRgbHex(match[1]!) });
-    entry = undefined;
-    format = undefined;
+    applyHex(value);
     app.refresh();
   });
   await app.run();

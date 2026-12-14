@@ -4,8 +4,8 @@ import { data as demos } from '../demos.data'
 import { data as incident } from '../incident.data'
 
 const order = ['incident', 'agent', 'palette', 'wire']
-const tools = order.map(art => demos.find(d => d.download?.art === art)!)
-const swatches = ['#75ddf1','#bd93f9','#ff79c6','#50fa7b','#f1fa8c','#ff5555','#f8f8f2','#282a36']
+const tools = demos.filter(d => d.download?.art).sort((a, b) =>
+  order.indexOf(a.download!.art!) - order.indexOf(b.download!.art!))
 </script>
 
 <template>
@@ -34,9 +34,9 @@ const swatches = ['#75ddf1','#bd93f9','#ff79c6','#50fa7b','#f1fa8c','#ff5555','#
           <svg v-else-if="demo.download.art === 'palette'" viewBox="0 0 460 132">
             <g font-family="monospace" font-size="15" fill="#efe6fa">
               <text x="24" y="28">dracula</text><text x="284" y="28">24-bit → 256 → 16</text>
-              <g v-for="(swatch,i) in swatches" :key="swatch">
+              <g v-for="(swatch,i) in incident.swatches" :key="swatch">
                 <rect :x="24 + i*52" y="45" width="47" height="74" rx="5" :fill="swatch"/>
-                <text :x="36+i*52" y="101" font-size="19" :fill="i===7 ? '#fff' : '#292634'">Aa</text>
+                <text :x="36+i*52" y="101" font-size="19" :fill="i===7 || i===1 ? '#fff' : '#292634'">Aa</text>
               </g>
             </g>
           </svg>

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { analyze } from "../../examples/request-inspector/log.js";
 import { Lines } from "../../examples/request-inspector/input.js";
-import { Investigation, RequestWindow, span, bin } from "../../examples/request-inspector/stream.js";
+import { Investigation, RequestWindow, span, bin, extend } from "../../examples/request-inspector/stream.js";
 import { handoff, inspect, ranking } from "../../examples/request-inspector/report.js";
 import { sample } from "../../examples/request-inspector/sample.js";
 import { renderToString } from "../../src/index.js";
@@ -32,6 +32,7 @@ it("shows the source of the sample spike and switches to a route with no errors"
   const screen = () => renderToString(inspect(view, "FILE", 78, 24), { width: 78, colorSystem: null });
   view.key("e");
   expect(screen()).toContain("line 391  503  952 ms");
+  expect(screen()).toContain("req-78  → /pool/acquire #395  503 PoolFull");
   expect(screen().trimEnd().split("\n").length).toBeLessThanOrEqual(24);
   view.key("down");
   expect(screen()).toContain("No 5xx responses");
@@ -88,4 +89,28 @@ it("publishes complete lines while the producer is open, preserving split UTF-8 
   expect(input.read(bytes.subarray(0, cut))).toEqual(["first"]);
   expect(input.read(bytes.subarray(cut))).toEqual(["/résumé\r"]);
   expect(input.end()).toEqual(["last"]);
+});
+
+it("keeps both ends of a drag in record positions across a terminal resize", () => {
+  const start = span(59, 59, 720, 60);
+  const end = span(0, 0, 720, 28);
+  expect(extend(start, end)).toEqual({ start: 0, end: 720 });
+});
+
+it("follows the first route when an initially empty file gains a slower route", () => {
+  const feed = new RequestWindow(8);
+  const view = new Investigation(() => feed.snapshot);
+  expect(view.selected().active).toBeUndefined();
+  feed.append(['{"route":"/checkout","status":503,"ms":90}']);
+  view.key("e");
+  feed.append(['{"route":"/search","status":200,"ms":500}']);
+  expect(view.selected().details[0]?.route).toBe("/checkout");
+});
+
+it("measures the JSONL limit in UTF-8 bytes, independent of the newline's chunk", () => {
+  const full = Buffer.from("é".repeat(512 * 1024));
+  const input = new Lines();
+  expect(input.read(full)).toEqual([]);
+  expect(() => input.read(Buffer.from("!\n"))).toThrow("1 MiB");
+  expect(() => new Lines().read(Buffer.concat([full, Buffer.from("!")]))).toThrow("1 MiB");
 });

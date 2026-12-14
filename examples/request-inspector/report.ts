@@ -11,7 +11,7 @@ export function summary(report: Report) {
   return RichText.assemble([
     [" REQUESTS ", "bold white on #6541c9"],
     [`  ${report.total} total   ${report.routes.length} ${report.routes.length === 1 ? "route" : "routes"}`, "bold"],
-    [`   ${report.skipped} skipped`, report.skipped ? coral : "dim"],
+    [`   ${report.skipped} skipped in source`, report.skipped ? coral : "dim"],
   ]);
 }
 
@@ -77,7 +77,7 @@ export function inspect(view: Investigation, source: string, cols: number, rows:
   const data = view.data;
   const { report, active, index, before, start, end, details, offset } = view.selected();
   const lamps = RichText.assemble([
-    [view.live ? " ● " + source + " " : " Ⅱ PAUSED ", "bold white on #6541c9"],
+    [view.live ? " ● " + source + " " : " Ⅱ PAUSED · " + source.replace(" LIVE", "") + " ", "bold white on #6541c9"],
     [`  ${data.received} received   ${data.skipped} skipped`, "bold"],
   ]);
   if (!active) return new Group(lamps, line(" Waiting for JSONL requests…    q quit", iris));
@@ -104,19 +104,19 @@ export function inspect(view: Investigation, source: string, cols: number, rows:
       [`${r.status}  `, r.status >= 500 ? coral : aqua], [milliseconds(r.ms), "bold"],
       [`  ${r.service ?? ""}  ${r.error ?? ""}`, "dim"],
     ])) : [line(" No 5xx responses")]),
-    line(selected?.id ? ` ${selected.id}  ${related.map(r => `→ ${r.route} #${r.line}`).join(" ")}` : " No request ID in this record", aqua),
+    line(selected?.id ? ` ${selected.id}  ${related.map(r => `→ ${r.route} #${r.line}  ${r.status} ${r.error ?? ""}`).join(" ")}` : " No request ID in this record", aqua),
     line(" ↑↓ route   ←→ request   e 5xx   p peak   [ ] interval", iris),
     line(" Space pause/resume   a all   x print report   q quit", iris),
   );
 }
 
-export function handoff(view: Investigation) {
+export function handoff(view: Investigation, source = "FILE") {
   const { report, active, start, end, details, offset, before } = view.selected();
   if (!active) throw new Error(`No valid requests (${report.skipped} skipped). Expected JSON lines with route, status and ms.`);
   const selected = details[offset];
   const evidence = selected?.id ? view.data.rows.filter(r => r.id === selected.id) : selected ? [selected] : [];
   return new Group(summary(report),
-    line(`Lines ${view.data.rows[start]!.line}–${view.data.rows[end - 1]!.line} · arrival order`),
+    line(`${source} · Lines ${view.data.rows[start]!.line}–${view.data.rows[end - 1]!.line} · arrival order`),
     ranking(report.routes),
     ...(before.total ? [line("Preceding requests", "bold"), ranking(before.routes)] : []),
     ...evidence.map(r => new RichText(`#${r.line}  ${r.route}  ${r.status}  ${milliseconds(r.ms)}  ${r.id ?? ""} ${r.service ?? ""} ${r.error ?? ""}`)),

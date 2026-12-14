@@ -61,6 +61,31 @@ export default defineComponent({
   },
   setup(props) {
     const screen = ref<HTMLElement | null>(null);
+    const exported = ref("");
+    const copyLabel = ref("Copy text");
+    function showText(text: string) {
+      exported.value = text;
+      copyLabel.value = "Copy text";
+    }
+    async function copy() {
+      const text = exported.value;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (exported.value === text) copyLabel.value = "Copied";
+      } catch {
+        if (exported.value === text) copyLabel.value = "Select text below to copy";
+      }
+    }
+    // [LAW:effects-at-boundaries] The person chooses to save. No program
+    // can select a filename, open a link or cause an automatic download.
+    function save() {
+      const url = URL.createObjectURL(new Blob([exported.value], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "report.txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
     const state = ref<LiveState>({ kind: "idle" });
     const { isDark } = useData();
     const theme = () => (isDark.value ? EXAMPLE_THEMES.dark : EXAMPLE_THEMES.light);
@@ -84,6 +109,7 @@ export default defineComponent({
             theme: theme(),
             font: elementFont(element),
             minimumContrast: MINIMUM_CONTRAST[props.contrast],
+            onText: showText,
           }),
         )
         .then(
@@ -116,6 +142,7 @@ export default defineComponent({
           const { live } = await made(screen.value!);
           if (!current()) return;
           props.failed(null);
+          showText("");
           if (how === "edit") live.edit(program, mode);
           else live.run(program.script, mode);
         })
@@ -183,6 +210,15 @@ export default defineComponent({
           ...(focused.value ? [h("span", { class: "rich-live-hint" }, LEAVE_HINT)] : []),
           h("button", { type: "button", class: "rich-live-button", onClick: () => start("live", "run") }, BUTTON[state.value.kind]),
         ]),
+        exported.value ? h("section", { class: "rich-export", "aria-label": "Last export" }, [
+          h("div", { class: "rich-live-bar" }, [
+            h("strong", "Last export"),
+            h("button", { type: "button", class: "rich-live-button", onClick: copy, "aria-live": "polite" }, copyLabel.value),
+            h("button", { type: "button", class: "rich-live-button", onClick: save }, "Save text"),
+            h("button", { type: "button", class: "rich-live-button", onClick: () => showText("") }, "Close"),
+          ]),
+          h("textarea", { readonly: true, "aria-label": "Exported text", spellcheck: false, wrap: "off", rows: 9, value: exported.value }),
+        ]) : null,
       ]);
   },
 });

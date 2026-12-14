@@ -39,3 +39,7 @@ it("captures the real terminal decisions with and without tmux, escaping output 
   expect(text).toContain(escaped(clipboard[3]!.bytes!));
   expect(text).not.toContain("\x1b");
 });
+
+it("escapes control characters and directional overrides in report fields", () => {
+  expect(escaped("\u001b]0;check\u009b\u202e")).toBe("␛]0;check\\u009b\\u202e");
+});

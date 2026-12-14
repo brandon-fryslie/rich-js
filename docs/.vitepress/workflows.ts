@@ -40,7 +40,7 @@ const descriptions: Record<string, Workflow> = {
     try: "Press f in the scrubbed sample to jump to the failed Bash call. Expand it with e. Space replays events, + changes speed and x opens the handoff.",
     adapt: "Run locally to browse ~/.claude/projects. Search with / or S, open a subagent with Enter and return with u. Adapt review.ts to summarize your own recorded tool outcomes.",
     guides: ["terminal-tools", "viewport", "markdown", "syntax", "app"],
-    keys: { "Next failure": "f", "Expand": "e", "Replay / pause": " ", "Speed": "+", "Handoff": "x", "↑ Up": "k", "↓ Down": "j", "Open": "\r", "Back": "u", "Switch pane": "\t" },
+    keys: { "Next failure": "f", "Expand": "e", "Replay / pause": " ", "Speed": "+", "Handoff": "x", "↑ Up": "k", "↓ Down": "j", "Read ↑": "[", "Read ↓": "]", "Open": "\r", "Back": "\x1b[D", "Parent": "u", "Switch pane": "\t" },
     download: { file: "sessions.mjs", art: "agent", input: "session.jsonl", use: "Print a handoff for a single Claude transcript" },
   },
   "theme-studio": {

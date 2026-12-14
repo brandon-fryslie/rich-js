@@ -293,3 +293,15 @@
   .vp-doc .bar-history li::before { display:none; }
   .vp-doc .bar-history li > a:first-child { position:static; display:inline-block; margin-bottom:6px; }
 }
+
+.rich-export strong { font: 600 14px var(--vp-font-family-base); margin-right: auto; }
+.rich-export textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  resize: vertical;
+  font: 13px/1.6 var(--vp-font-family-mono);
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg);
+}

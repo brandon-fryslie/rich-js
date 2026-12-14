@@ -39,8 +39,8 @@ export interface AssistantBlock extends BlockBase {
   readonly kind: "assistant";
   readonly text: string;
   readonly model: string;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
 }
 
 export interface ToolCallBlock extends BlockBase {
