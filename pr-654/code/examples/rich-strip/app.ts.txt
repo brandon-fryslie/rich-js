@@ -9,6 +9,7 @@
 
 import {
   Console,
+  Segment,
   Strip,
   CellSeparator,
   SEPARATOR_STYLES,
@@ -93,7 +94,7 @@ export function runDemo(host: TerminalHost): void {
   const preview = explicitOutputTarget("truecolor");
   const row = gradient.render({ maxWidth: cols, colorSystem: preview.colorSystem });
   let joinWidth = 0;
-  for (const run of sealed(row, preview.textOrder, preview.isTerminal)) {
+  for (const run of sealed(Segment.cropLines(row, cols), preview.textOrder, preview.isTerminal)) {
     const owners = joinOwners(run.style?.anchor);
     if (owners?.left === LEFT_ANCHOR && owners.right === RIGHT_ANCHOR) joinWidth += run.cellLength;
   }

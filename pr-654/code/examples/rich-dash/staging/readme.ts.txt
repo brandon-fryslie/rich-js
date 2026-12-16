@@ -76,9 +76,7 @@ Many class names and markup conventions will feel familiar. Method names are cam
 
 ## Entry points
 
-The core uses a pinned \`unicode-segmenter\` so cursor motion, fitting and drawing use the same grapheme boundaries in a browser and in Node. \`Console\` and \`renderToString\` also use the host dictionary for Thai, Lao, Khmer and Myanmar. Pass \`wordSegmenter: null\` to those hosts for portable line breaks. Low-level \`render\`, \`measure\` and \`RichText.wrap\` take a dictionary through \`wordSegmenter\` when you supply one. Without it they use explicit breaks and fold long words at grapheme boundaries.
-
-For a recorded frame, \`explicitOutputTarget("truecolor")\` and \`explicitColorSystem("256")\` resolve fixed capabilities without terminal detection. \`sealed(segments, "plain", false)\` returns the text runs after output filtering, including empty runs, so hit testing can follow the written text. \`joinOwners(segment.style?.anchor)\` identifies the items painted into a strip separator. To light an individual element with its own theme, pass a \`ColorRgba\` as \`light\` alongside \`z\` in a lighting loop such as \`EFFECT_CATALOGUE.loops.pulse({ z: 1, light })\`.
+For a browser or recorded frame, see [portable wrapping](https://brandon-fryslie.github.io/rich-js/master/control-codes#wrapping), [output targets](https://brandon-fryslie.github.io/rich-js/master/console#recorded-frames) and [separator hit testing](https://brandon-fryslie.github.io/rich-js/master/strip#separator-hit-testing).
 
 Most of the library comes from \`@promptctl/rich-js\` itself. A few parts sit behind subpaths of their own, so a program that only prints a table never loads them: [interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) at \`@promptctl/rich-js/widgets\` and [template bindings](https://brandon-fryslie.github.io/rich-js/master/template-bindings) at \`@promptctl/rich-js/template-bindings\`, each with a peer dependency its page tells you to install, and the Node-only pieces under \`@promptctl/rich-js/node/\`, imported by the guide pages that use them.
 

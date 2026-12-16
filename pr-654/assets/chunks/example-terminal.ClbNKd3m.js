@@ -1,1 +1,0 @@
-import{A as E,a as o}from"./terminalThemes.Bsol65Tt.js";import{E as r}from"./theme.jf7j6lc-.js";import"./color.2oMYsd3W.js";import"./framework.Dns6s7bN.js";const A={...r,isTTY:!0,env:{TERM:"xterm-256color",COLORTERM:"truecolor"}},m=5e3,s={light:o,dark:E};export{A as EXAMPLE_TERMINAL,s as EXAMPLE_THEMES,m as STATIC_RUN_LIMIT_MS};
