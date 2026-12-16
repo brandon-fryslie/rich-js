@@ -1366,7 +1366,9 @@ export class TextInput extends ThemedWidget {
     const before = rows[index - 1];
     const prev = before === undefined ? row.valueStart
       : endIsStop(rows, index - 1) ? asCodePoint(before.valueStart + before.content.length)
-      : prevGrapheme(this.value, row.valueStart);
+      // [LAW:locality-or-seam] The preceding row already ends at the wrap
+      // boundary. Rescanning the entire prefix per row makes layout quadratic.
+      : asCodePoint(before.valueStart + prevGrapheme(before.content, asCodePoint(before.content.length)));
     return { start: row.valueStart, text: row.content, level, endSlot: endIsStop(rows, index), next: rows[index + 1]?.valueStart ?? end, prev };
   }
 

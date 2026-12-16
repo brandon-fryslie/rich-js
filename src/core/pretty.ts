@@ -18,7 +18,7 @@
  */
 
 import { asCellCol, cellColToCodeUnitOffset, cellLen, graphemes, replaceZeroWidth, splitAtCells, unicodeEscape, wireText } from "./cells.js";
-import { divideLine } from "./wrap.js";
+import { divideLine, type WordSegmenter } from "./wrap.js";
 import { Memo } from "./memo.js";
 import { Segment } from "./segment.js";
 import { closed } from "./bidi.js";
@@ -152,6 +152,7 @@ export const UNSEEN_DATA_BOUNDS = { maxLength: 100, maxDepth: 16, maxString: 100
  * explicitly; a field on the instance would leak between renders.
  */
 interface Frame {
+  readonly wordSegmenter?: WordSegmenter;
   readonly inset: number;
   readonly margin: number;
   readonly level: number;
@@ -162,7 +163,8 @@ interface Frame {
   readonly open: WeakSet<object>;
 }
 
-const rootFrame = (maxWidth: number): Frame => ({
+const rootFrame = ({ maxWidth, wordSegmenter }: RenderOptions): Frame => ({
+  wordSegmenter,
   inset: 0,
   margin: 0,
   level: 0,
@@ -362,10 +364,10 @@ function drawMargins(
  * opened with, so a wrapped line of a multi-line `toString` stays under its own
  * first word.
  */
-function rowsOf(line: string, stay: number, hangRoom: number): string[] {
+function rowsOf(line: string, stay: number, hangRoom: number, wordSegmenter?: WordSegmenter): string[] {
   const lead = line.slice(0, line.length - line.trimStart().length);
   const rest = line.slice(stay);
-  const hung = splitAtCells(rest, divideLine(rest, asCellCol(hangRoom - cellLen(lead)), { fold: true }).map(({ cell }) => cell))
+  const hung = splitAtCells(rest, divideLine(rest, asCellCol(hangRoom - cellLen(lead)), { fold: true, wordSegmenter }).map(({ cell }) => cell))
     .map((row) => row.trim())
     .filter((row) => row !== "")
     .map((row) => lead + row);
@@ -381,10 +383,10 @@ function rowsOf(line: string, stay: number, hangRoom: number): string[] {
  * nothing stays and all of `line` moves there; if not, moving would gain
  * nothing, and the first word is folded where it stands.
  */
-function stayingLength(line: string, room: number, canHang: boolean): number {
+function stayingLength(line: string, room: number, canHang: boolean, wordSegmenter?: WordSegmenter): number {
   if (cellLen(line.trimEnd()) <= room) return line.length;
   const cut = (fold: boolean): number => {
-    const first = divideLine(line, asCellCol(room), { fold })[0];
+    const first = divideLine(line, asCellCol(room), { fold, wordSegmenter })[0];
     return first === undefined ? line.length : cellColToCodeUnitOffset(line, first.cell);
   };
   const words = cut(false);
@@ -785,7 +787,7 @@ export class Pretty implements Renderable, Measurable {
 
   /** The value laid out for `options.maxWidth` and highlighted: the text this renders. */
   toText(options: RenderOptions): RichText {
-    const laid = this._format(this.data, rootFrame(options.maxWidth));
+    const laid = this._format(this.data, rootFrame(options));
     // The reference draws no guide at all on an ASCII-only console, so there is
     // no ASCII glyph to fall back to: `null` is none.
     const guide = this.indentGuides ? drawable<typeof GUIDE | null>(options, GUIDE, null, (g) => g ?? "") : null;
@@ -806,7 +808,7 @@ export class Pretty implements Renderable, Measurable {
   }
 
   measure(_options: RenderOptions): { minimum: number; maximum: number } {
-    const formatted = this._format(this.data, rootFrame(_options.maxWidth)).text;
+    const formatted = this._format(this.data, rootFrame(_options)).text;
     const lines = formatted.split("\n");
     let max = 0;
     for (const line of lines) {
@@ -1168,9 +1170,11 @@ export class Pretty implements Renderable, Measurable {
     const room = (i: number, column: number): number =>
       at.maxWidth - column - (i === last ? at.reserve : 0);
 
-    const [first, ...rows] = lines.flatMap((line, i) => i === 0
-      ? rowsOf(line, stayingLength(line, room(0, at.column), at.column > hang), room(0, hang))
-      : rowsOf(line, stayingLength(line, room(i, hang), false), room(i, hang)));
+    const [first, ...rows] = lines.flatMap((line, i) => {
+      const start = i === 0 ? at.column : hang;
+      const stay = stayingLength(line, room(i, start), start > hang, at.wordSegmenter);
+      return rowsOf(line, stay, room(i, hang), at.wordSegmenter);
+    });
     // A row hangs past its slot's margin, not at a margin of its own: the
     // cells between are the value's, and a guide there would sit inside it.
     const hung = rows.map((row) => cat(newline(at.margin), flat(row === "" ? "" : " ".repeat(hang - at.margin) + row)));

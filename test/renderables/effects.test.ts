@@ -148,6 +148,26 @@ const subject = new RichText("a run of text under an effect", {
 const drawn = (effect: Effect, t: number): string =>
   bytes(new Effected(subject, effect, { key: "test" }).at(t));
 
+describe("authored lights", () => {
+  it.each(Object.keys(LOOP_LIGHTS) as LightLoopName[])("%s takes its light from the element", (name) => {
+    const make = EFFECT_CATALOGUE.loops[name];
+    const warm = make({ z: 7, light: new ColorRgba(255, 94, 30) });
+    const cool = make({ z: 7, light: new ColorRgba(10, 145, 255) });
+    const times = Array.from({ length: 16 }, (_, i) => i * EFFECT_CURVES[name].seconds / 16);
+    expect(times.some((t) => drawn(warm, t) !== drawn(cool, t))).toBe(true);
+  });
+
+  it("does not round alpha or borrow a blend from another weight under churn", () => {
+    const cast = light(sun);
+    const source = new ColorRgba(7, 8, 9, 0.50001);
+    const initial = cast(source, 0.375);
+    for (let n = 0; n < 600; n++) cast(new ColorRgba(n % 256, n >> 8, 9), n / 600);
+    expect(cast(new ColorRgba(7, 8, 9, 0.50002), 0.375).alpha).toBe(0.50002);
+    expect(cast(source, 0.375)).toEqual(initial);
+    expect(cast(source, 0.875).hex).not.toBe(initial.hex);
+  });
+});
+
 describe("each curve at rest draws the cells as they were, byte for byte", () => {
   const untouched = bytes(subject);
 

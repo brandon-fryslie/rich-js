@@ -27,7 +27,7 @@ import type { Highlighter } from "./highlighter.js";
 // orchestrator reaching down for `Rule`. `RuleOptions` rides the same edge
 // rather than being restated here; see `rule()`.
 import { Rule, type RuleOptions } from "../renderables/rule.js";
-import { segmentsToString, shownOn } from "./render.js";
+import { hostWords, segmentsToString, shownOn } from "./render.js";
 import { sealed } from "./seal.js";
 import { placeBlock, type Alignment } from "./place.js";
 import type {
@@ -95,6 +95,8 @@ export interface ConsoleEnvironment {
 }
 
 export interface ConsoleOptions {
+  /** The host dictionary by default. Pass null for portable line breaks. */
+  wordSegmenter?: RenderOptions["wordSegmenter"] | null;
   /**
    * Color encoding. Accepts a `ColorSystemName` (`"auto"`, `"truecolor"`,
    * `"256"`, `"ansi"`, `"none"`), a `ColorDepth` enum value (use this for
@@ -436,6 +438,7 @@ export class Console {
   // about an earlier call, so it is state this console owns, not order luck.
   private readonly _lastLogTime = new State<string | null>(null);
   private readonly _style: Style;
+  private readonly _wordSegmenter: RenderOptions["wordSegmenter"];
   private readonly _isTerminal: boolean;
   private readonly _attended: boolean;
   private readonly _features: TerminalFeatures;
@@ -477,6 +480,7 @@ export class Console {
     // what sits between: the text order below and every request to the
     // terminal derive from `_features`, declared or inferred.
     const inferred = inferCapabilities(identifyTerminal(environment.env));
+    this._wordSegmenter = hostWords(options?.wordSegmenter);
     this._features = {
       capabilities: {
         terminal: options?.terminalFeatures?.capabilities?.terminal ?? inferred.capabilities.terminal,
@@ -589,6 +593,7 @@ export class Console {
       // content keeps its natural height beneath it.
       height: { rows: height, exact: false },
       isTerminal: this.isTerminal,
+      wordSegmenter: this._wordSegmenter,
       asciiOnly: this._asciiOnly,
       reducedMotion: this._destination.reducedMotion,
       theme: this._theme,

@@ -119,8 +119,8 @@ describe("the published surface declares what it needs", () => {
  * breaking it would look like.
  */
 describe("what each published subpath costs to install", () => {
-  it("charges the main barrel nothing", () => {
-    expect(packagesFor(".")).toEqual([]);
+  it("requires only the pinned grapheme implementation on the main entry", () => {
+    expect(packagesFor(".")).toEqual(["unicode-segmenter"]);
   });
 
   /**

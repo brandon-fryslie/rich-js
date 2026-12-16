@@ -7,7 +7,7 @@ import { intersection, NEVER_CHANGES, type ValidityInterval } from "../core/styl
 type Callbacks = "onVisibility" | "onValidity" | "onReads" | "onStyleError" | "declare";
 const layoutOptions = {
   maxWidth: true, minWidth: true, height: true, isTerminal: true, asciiOnly: true,
-  justify: true, overflow: true, noWrap: true, markup: true, highlight: true,
+  justify: true, overflow: true, noWrap: true, wordSegmenter: true, markup: true, highlight: true,
   highlighter: true, colorSystem: true, textOrder: true, terminal: true, theme: true,
   reducedMotion: true, caret: true,
 } as const satisfies Record<Exclude<keyof RenderOptions, Callbacks | "frame">, true>;

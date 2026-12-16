@@ -622,7 +622,7 @@ export class JoinedCell {
   constructor(
     private readonly cell: JoinCell,
     private readonly parts: CellParts,
-    private readonly neighbours: { readonly left: object | null; readonly right: object | null },
+    readonly neighbours: JoinOwners,
     private readonly edges: Edges,
     private readonly options: RenderOptions,
   ) {
@@ -661,6 +661,25 @@ export class JoinedCell {
     const restamp = (level: Anchor): Anchor => ({ ...level, owner: level.owner === this ? next : level.owner, inner: level.inner && restamp(level.inner) });
     return { colors: next.style, style: style.withAnchor(style.anchor && restamp(style.anchor)) };
   }
+}
+
+/** Items a separator cell belongs to. End caps can have only one side. */
+export interface JoinOwners {
+  readonly left: object | null;
+  readonly right: object | null;
+}
+
+/**
+ * Resolve the items behind a fitted separator, even under nested anchors.
+ * [LAW:one-source-of-truth] A painted cap follows the edge it reads. A plain
+ * separator reads neither edge and belongs to its physical neighbours.
+ */
+export function joinOwners(anchor: Anchor | undefined): JoinOwners | undefined {
+  const join = joinedCell(anchor);
+  if (!join) return undefined;
+  return join.follows
+    ? { left: join.reads.left?.owner ?? null, right: join.reads.right?.owner ?? null }
+    : { ...join.neighbours };
 }
 
 /** The record a `CellSeparator` stamped on the cell `anchor` names, or none for a cell no `CellSeparator` drew. */

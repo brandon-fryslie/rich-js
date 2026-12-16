@@ -23,6 +23,8 @@ export {
   parseRgbaHex,
   parseHexColor,
   blendRgb,
+  explicitColorSystem,
+  explicitOutputTarget,
   resolveColorSystem,
   detectColorSystem,
   resolveOutputTarget,
@@ -166,6 +168,7 @@ export {
   ControlType,
 } from "./core/segment.js";
 export type { ControlCode } from "./core/segment.js";
+export { sealed } from "./core/seal.js";
 export type { Anchor } from "./core/anchor.js";
 
 export { Box } from "./core/box.js";
@@ -224,12 +227,14 @@ export { Measurement, measureRenderables } from "./core/measure.js";
 
 // Text
 export { Span, RichText, RichTextBuilder } from "./core/text.js";
+export type { WordSegmenter } from "./core/wrap.js";
 export type { Direction, RichTextOptions, WrapOptions } from "./core/text.js";
 
 // Strip + Separator
 export {
   Strip,
   CellSeparator,
+  joinOwners,
   SEAM_MIN_DELTA_E,
   SEPARATORS,
   END_CAPS,
@@ -241,6 +246,7 @@ export type {
   StyledRenderable,
   Separator,
   JoinContext,
+  JoinOwners,
   SeparatorSeam,
   EndCaps,
   SeamForm,

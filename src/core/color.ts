@@ -13,7 +13,6 @@ import type { Palette } from "../themes/palette.js";
 
 const HEX_BYTES: readonly string[] = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
 const hex2 = (byte: number): string => HEX_BYTES[byte]!;
-const hexOf = new WeakMemo<string, ColorRgba>();
 
 /** A terminal keeps a match only while the two immutable colours that produced it are in use. */
 type MoveMatches = WeakMemo<WeakMemo<{ readonly spec: ColorSpec | undefined }, ColorRgba>, ColorRgba>;
@@ -62,14 +61,17 @@ export class ColorRgba {
         `ColorRgba.alpha must be a finite number in [0, 1]; got ${alpha}`,
       );
     }
+    // [LAW:locality-or-seam] A frame can produce thousands of short-lived
+    // colors. The cached spelling lives and dies with the immutable value.
+    const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+    this.#hex = alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
   }
 
-  /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
+  readonly #hex: string;
+
+  /** Six hex digits for opaque colors, eight otherwise. */
   get hex(): string {
-    return hexOf.get(this, ({ red, green, blue, alpha }) => {
-      const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
-      return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
-    });
+    return this.#hex;
   }
 
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
@@ -538,6 +540,26 @@ export interface DestinationOptions extends DetectColorOptions {
 }
 
 /**
+ * A destination whose capabilities are already known. Plain offscreen text
+ * by default. The caller can state terminal features without probing a TTY.
+ * [LAW:effects-at-boundaries] No environment reads on this path.
+ */
+export function explicitOutputTarget(
+  spec: Exclude<ColorSystemName, "auto"> | ColorDepth | null,
+  options: Partial<Omit<OutputTarget, "colorSystem">> = {},
+): OutputTarget {
+  const isTerminal = options.isTerminal ?? false;
+  return {
+    colorSystem: typeof spec === "string" ? explicitColorSystem(spec) : spec,
+    hyperlinks: options.hyperlinks ?? true,
+    reducedMotion: options.reducedMotion ?? false,
+    textOrder: options.textOrder ?? "plain",
+    isTerminal,
+    underlines: options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES),
+  };
+}
+
+/**
  * Resolve a color spec into an `OutputTarget`.
  *
  * [LAW:single-enforcer] The one place a spec becomes both facts. A hyperlink is
@@ -551,31 +573,15 @@ export function resolveOutputTarget(
   spec: ColorSystemName | ColorDepth | null,
   options: DestinationOptions = {},
 ): OutputTarget {
-  const reducedMotion = options.reducedMotion ?? false;
-  // Ahead of both arms: a color spec says nothing about order.
-  const textOrder = options.textOrder ?? detectTextOrder(envOf(options), isTTYOf(options));
   const isTerminal = isTTYOf(options);
-  const underlines = options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES);
-  if (spec !== "auto") {
-    return {
-      colorSystem: typeof spec === "string" ? resolveColorSystem(spec) : spec,
-      hyperlinks: true,
-      reducedMotion,
-      textOrder,
-      isTerminal,
-      underlines,
-    };
-  }
-  return {
-    colorSystem: detectColorSystem(options),
-    hyperlinks:
-      (forcedColorSystem(envOf(options)) ?? null) !== null ||
-      terminalColorSystem(options) !== null,
-    reducedMotion,
-    textOrder,
-    isTerminal,
-    underlines,
-  };
+  const textOrder = options.textOrder ?? detectTextOrder(envOf(options), isTerminal);
+  const { reducedMotion, underlines } = options;
+  const destination = { reducedMotion, textOrder, isTerminal, underlines };
+  if (spec !== "auto") return explicitOutputTarget(spec, destination);
+  return explicitOutputTarget(detectColorSystem(options), {
+    ...destination,
+    hyperlinks: (forcedColorSystem(envOf(options)) ?? null) !== null || terminalColorSystem(options) !== null,
+  });
 }
 
 /**
@@ -591,10 +597,14 @@ export function resolveColorSystem(
   spec: ColorSystemName,
   options?: DetectColorOptions,
 ): ColorDepth | null {
-  if (spec === "auto") return detectColorSystem(options);
+  return spec === "auto" ? detectColorSystem(options) : explicitColorSystem(spec);
+}
+
+/** Resolve a fixed color name without environment or terminal detection. */
+export function explicitColorSystem(spec: Exclude<ColorSystemName, "auto">): ColorDepth | null {
   if (Object.hasOwn(COLOR_SYSTEM_DEPTHS, spec)) return COLOR_SYSTEM_DEPTHS[spec];
   throw new ColorParseError(
-    `Unknown color system name: ${JSON.stringify(spec)} (expected "auto", "truecolor", "256", "ansi", or "none")`,
+    `Unknown color system name: ${JSON.stringify(spec)} (expected "truecolor", "256", "ansi", or "none")`,
   );
 }
 

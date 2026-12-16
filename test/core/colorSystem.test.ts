@@ -3,6 +3,8 @@ import {
   ColorDepth,
   ColorParseError,
   type ColorSystemName,
+  explicitColorSystem,
+  explicitOutputTarget,
   resolveColorSystem,
   detectColorSystem,
   resolveOutputTarget,
@@ -14,6 +16,25 @@ import { RichText } from "../../src/core/text.js";
 import { Console } from "../../src/core/console.js";
 
 const EMPTY: Env = {};
+
+describe("explicit destinations", () => {
+  it("resolves a fixed depth, including colorless output with links", () => {
+    expect(explicitColorSystem("256")).toBe(ColorDepth.EIGHT_BIT);
+    expect(explicitOutputTarget("none")).toEqual({
+      colorSystem: null, hyperlinks: true, reducedMotion: false, textOrder: "plain",
+      isTerminal: false, underlines: ALL_UNDERLINES,
+    });
+    // @ts-expect-error An explicit target never runs auto-detection, including from JS.
+    expect(() => explicitOutputTarget("auto")).toThrow(ColorParseError);
+  });
+
+  it("honors a recorded terminal independently of depth", () => {
+    const known = { isTerminal: true, hyperlinks: false, reducedMotion: true, textOrder: "logical" } as const;
+    expect(explicitOutputTarget(ColorDepth.TRUECOLOR, known)).toEqual({
+      ...known, colorSystem: ColorDepth.TRUECOLOR, underlines: { styles: false, color: false },
+    });
+  });
+});
 
 describe("resolveColorSystem (string spec → ColorDepth)", () => {
   it("maps 'truecolor' → TRUECOLOR", () => {

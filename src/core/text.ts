@@ -933,7 +933,7 @@ export class RichText extends TextContent implements Renderable, Measurable {
     // and drops the indent, then wraps with it kept: a container sized by
     // that minimum cuts the word it was meant to hold whole. Text with no word
     // at all is all whitespace, and as in Rich its whole width is the minimum.
-    const widths = lines.flatMap(wordWidths);
+    const widths = lines.flatMap((line) => wordWidths(line, options.wordSegmenter));
     const maxWordWidth =
       widths.length > 0 ? widths.reduce((widest, w) => Math.max(widest, w), 0) : maxLineWidth;
 
@@ -1005,7 +1005,7 @@ export class RichText extends TextContent implements Renderable, Measurable {
     for (const raw of divided(whole, lineRanges(text))) {
       const directed = stated !== undefined || isBidi(raw.text);
       const line = directed ? without(raw, (character) => removes(order, character)) : raw;
-      const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
+      const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold", wordSegmenter: options.wordSegmenter });
       const ranges = rowRanges(line.text, breaks);
       // Under `visual` a row is ordered by levels resolved over the whole
       // line, which no row can find alone; under every other order a row is

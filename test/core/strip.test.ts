@@ -9,6 +9,7 @@ import {
   SEPARATORS,
   END_CAPS,
   joinedCell,
+  joinOwners,
   type JoinCell,
   type SeparatorSeam,
   type EndCaps,
@@ -116,6 +117,17 @@ describe("what each cell of a strip is drawn from", () => {
     });
   };
   const of = (what: string, cells: number): string[] => Array.from({ length: cells }, () => what);
+
+  it("returns the fitted owners of plain separators, arrows and facing caps", () => {
+    const owners = (style: keyof typeof SEPARATOR_STYLES, x: number) =>
+      joinOwners(Segment.anchorAt([render(new Strip([RED, BLUE], SEPARATOR_STYLES[style]))], x, 0));
+    expect(owners("plain", 6)).toEqual({ left: RED, right: BLUE });
+    expect(owners("powerline", 6)).toEqual({ left: RED, right: BLUE });
+    expect(owners("capsule", 6)).toEqual({ left: RED, right: null });
+    expect(owners("capsule", 8)).toEqual({ left: null, right: BLUE });
+    expect(owners("capsule", 1)).toBeUndefined();
+    expect(joinOwners(undefined)).toBeUndefined();
+  });
 
   it("reads a seam's arrow off the item it points out of and the item it points into, and a cap off the one item it ends", () => {
     // lead, " red ", the arrow, " blue ", tail
