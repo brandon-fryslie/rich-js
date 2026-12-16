@@ -170,8 +170,8 @@ export function renderToString(
   // its output is deterministic.
   const destinationOptions: DestinationOptions = { reducedMotion: options?.reducedMotion, textOrder: options?.textOrder ?? "plain" };
   if (options?.env !== undefined) destinationOptions.env = options.env;
-  if (options?.isTTY !== undefined) destinationOptions.isTTY = options.isTTY;
   const rawSpec = options?.colorSystem;
+  destinationOptions.isTTY = options?.isTTY ?? (rawSpec === "auto" ? undefined : false);
   const resolved = resolveOutputTarget(
     rawSpec === undefined ? ColorDepth.TRUECOLOR : rawSpec,
     destinationOptions,
@@ -190,7 +190,7 @@ export function renderToString(
   const renderOptions: RenderOptions = {
     maxWidth: width,
     wordSegmenter: hostWords(options?.wordSegmenter),
-    isTerminal: false,
+    isTerminal: destination.isTerminal,
     asciiOnly: options?.asciiOnly ?? false,
     // [LAW:one-source-of-truth] What is drawn and how it is encoded take one preference.
     reducedMotion: destination.reducedMotion,

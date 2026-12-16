@@ -64,15 +64,11 @@ export class ColorRgba {
     // [LAW:locality-or-seam] A frame can produce thousands of short-lived
     // colors. The cached spelling lives and dies with the immutable value.
     const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
-    this.#hex = alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+    Object.defineProperty(this, "hex", { value: alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255)) });
   }
-
-  readonly #hex: string;
 
   /** Six hex digits for opaque colors, eight otherwise. */
-  get hex(): string {
-    return this.#hex;
-  }
+  declare readonly hex: string;
 
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
   get rgb(): string {

@@ -21,7 +21,7 @@
  */
 
 import { advance, closersOf, lineLevels, mirroredCluster, opened, paragraph, visualOrder, withoutExplicit, type Open } from "./bidi.js";
-import { cellLen, endedPrepends, endsOnPrepend, EXTENDER, wireText, ZWJ_CHARACTER } from "./cells.js";
+import { cellLen, endedPrepends, endsCluster, isExtender, wireText, ZWJ_CHARACTER } from "./cells.js";
 import { pattern } from "./pattern.js";
 import { rowClusters, Segment } from "./segment.js";
 import type { LogicalStamp, TextOrder } from "./text-order.js";
@@ -30,14 +30,7 @@ const LRI = "\u2066";
 const RLI = "\u2067";
 const PDI = "\u2069";
 
-const STARTS_EXTENDED = pattern(new RegExp(`^${EXTENDER}`, "u"));
-const AN_EXTENDER = pattern(new RegExp(`^${EXTENDER}$`, "u"));
 const TRAILING_JOINERS = pattern(new RegExp(`${ZWJ_CHARACTER}+$`, "u"));
-// What ends a cluster for whatever follows it (UAX #29 GB4): a control, a line
-// or paragraph separator, a format character — a bidi control included. A
-// Prepend is beside it (`endsOnPrepend`): a mark after one sits on it, one cell
-// with it to Rich and to a terminal, so it is kept whatever its category.
-const ENDS_CLUSTER = pattern(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]$/u);
 
 /**
  * `text`, written after a glyph it could reach when `reaches`, without what
@@ -50,13 +43,12 @@ const ENDS_CLUSTER = pattern(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]$/u);
  * one and stays, and so does one with no glyph before it on the row.
  */
 function edged(text: string, reaches: boolean): string {
-  const opens = reaches && STARTS_EXTENDED.test(text);
-  if (!opens && !text.endsWith(ZWJ_CHARACTER)) return text;
   let opening = 0;
-  for (const character of opens ? text : "") {
-    if (!AN_EXTENDER.test(character) || cellLen(character) > 0) break;
+  for (const character of reaches ? text : "") {
+    if (!isExtender(character.codePointAt(0)!) || cellLen(character) > 0) break;
     opening += character.length;
   }
+  if (opening === 0 && !text.endsWith(ZWJ_CHARACTER)) return text;
   return text.slice(opening).replace(TRAILING_JOINERS, "");
 }
 
@@ -166,7 +158,7 @@ function* withEdges(segments: Iterable<Segment>): Iterable<Segment> {
       continue;
     }
     const text = edged(segment.text, reaches);
-    if (text !== "") reaches = !ENDS_CLUSTER.test(text) && !endsOnPrepend(text);
+    if (text !== "") reaches = !endsCluster(text);
     yield text === segment.text ? segment : new Segment(text, segment.style, segment.control);
   }
 }

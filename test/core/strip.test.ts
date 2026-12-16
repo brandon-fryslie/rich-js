@@ -335,6 +335,25 @@ describe("powerline no-bg edges paint nothing", () => {
   const FG_A = cell("a", "red"); // fg only — no bgcolor
   const FG_B = cell("b", "blue"); // fg only — no bgcolor
 
+  it("assigns a role-colored cap only to the item whose ground survived fitting", () => {
+    const mark: JoinCell = { glyph: "|", fg: { role: "strip.separator" }, bg: "ground" };
+    const caps = { lead: [mark], tail: [mark] };
+    const separator = new CellSeparator(SEPARATORS.powerline, { glyph: caps, ascii: caps });
+    const [lead, tail] = render(new Strip([FG_A, BLUE, FG_B], separator)).filter(s => s.text === "|");
+    expect(joinOwners(lead?.style?.anchor)).toEqual({ left: null, right: BLUE });
+    expect(joinOwners(tail?.style?.anchor)).toEqual({ left: BLUE, right: null });
+  });
+
+  it("keeps the separate owners of two embedded caps painted by the theme", () => {
+    const mark = (glyph: string): JoinCell => ({ glyph, fg: { role: "strip.separator" }, bg: "ground" });
+    const caps = { lead: [mark("[")], tail: [mark("]")] };
+    const separator = new CellSeparator(SEPARATORS.wrapper, { glyph: caps, ascii: caps });
+    const row = render(new Strip([FG_A, FG_B], separator));
+    expect(row.map(s => s.text).join("")).toBe("[a][b]");
+    expect(joinOwners(row[2]?.style?.anchor)).toEqual({ left: FG_A, right: null });
+    expect(joinOwners(row[3]?.style?.anchor)).toEqual({ left: null, right: FG_B });
+  });
+
   it("emits no separator anywhere when items are fg-only (no bg to bleed)", () => {
     const strip = new Strip([FG_A, FG_B], arrows());
     // start, mid and end each have no bg on either side, so all paint nothing

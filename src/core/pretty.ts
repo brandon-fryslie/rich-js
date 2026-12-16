@@ -787,7 +787,7 @@ export class Pretty implements Renderable, Measurable {
 
   /** The value laid out for `options.maxWidth` and highlighted: the text this renders. */
   toText(options: RenderOptions): RichText {
-    const laid = this._format(this.data, rootFrame(options));
+    const laid = this._format(() => this.data, rootFrame(options));
     // The reference draws no guide at all on an ASCII-only console, so there is
     // no ASCII glyph to fall back to: `null` is none.
     const guide = this.indentGuides ? drawable<typeof GUIDE | null>(options, GUIDE, null, (g) => g ?? "") : null;
@@ -808,7 +808,7 @@ export class Pretty implements Renderable, Measurable {
   }
 
   measure(_options: RenderOptions): { minimum: number; maximum: number } {
-    const formatted = this._format(this.data, rootFrame(_options)).text;
+    const formatted = this._format(() => this.data, rootFrame(_options)).text;
     const lines = formatted.split("\n");
     let max = 0;
     for (const line of lines) {
@@ -990,8 +990,17 @@ export class Pretty implements Renderable, Measurable {
   }
 
   /** The laid-out form of a value, expanded across lines wherever one line will not do. */
-  private _format(value: unknown, at: Frame): Laid {
-    const scalar = this._scalar(value);
+  private _format(read: () => unknown, at: Frame): Laid {
+    // A throwing property can be printed in its own slot. A layout failure
+    // (for example in a host dictionary) is never part of the user's data.
+    let value: unknown;
+    let scalar: string | null;
+    try {
+      value = read();
+      scalar = this._scalar(value);
+    } catch (error) {
+      return this._place(threw(error), at);
+    }
     if (scalar !== null) return this._place(scalar, at);
 
     const object = value as object;
@@ -999,11 +1008,6 @@ export class Pretty implements Renderable, Measurable {
     at.open.add(object);
     try {
       return this._formatObject(object, at);
-    } catch (error) {
-      // The container's *shape* would not be read — `Object.keys`, an iterator,
-      // `toString`. Nothing can be enumerated, so the whole container degrades;
-      // a value that merely would not be read degrades alone, in its own slot.
-      return this._place(threw(error), at);
     } finally {
       at.open.delete(object);
     }
@@ -1011,7 +1015,13 @@ export class Pretty implements Renderable, Measurable {
 
   /** The arms for a non-null object, with `value` already on the open path. */
   private _formatObject(value: object, from: Frame): Laid {
-    const shape = this._shape(value, from.level, Infinity);
+    let shape: Shape;
+    try {
+      shape = this._shape(value, from.level, Infinity);
+    } catch (error) {
+      // Object.keys, an iterator or toString failed for the whole container.
+      return this._place(threw(error), from);
+    }
     if (shape.kind === "text") return this._place(shape.text, from);
 
     // Chosen before the compact try, because the choice cannot change its
@@ -1122,12 +1132,7 @@ export class Pretty implements Renderable, Measurable {
       // that could be read.
       const reserve = cellLen(hole.tail.text) + (i === lastHole ? at.reserve : 0);
       const here: Frame = { ...this._onLine(at, inset), column: lineColumn(at.column, out.text), reserve };
-      let laid: Laid;
-      try {
-        laid = this._format(hole.read(), here);
-      } catch (error) {
-        laid = this._place(threw(error), here);
-      }
+      const laid = this._format(hole.read, here);
       out = follow(out, laid, hole.tail);
       inset = laid.inset;
     }

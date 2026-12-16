@@ -293,9 +293,10 @@ describe("App drawing options", () => {
       },
     };
 
-    void inline({ view: () => view, asciiOnly: true, theme, onStyleError, markup: false, highlighter }).run();
+    const wordSegmenter = { segment: () => [{ index: 0 }] };
+    void inline({ view: () => view, asciiOnly: true, theme, onStyleError, markup: false, highlighter, wordSegmenter }).run();
 
-    expect(seen).toMatchObject({ asciiOnly: true, theme, onStyleError, markup: false, highlighter });
+    expect(seen).toMatchObject({ asciiOnly: true, theme, onStyleError, markup: false, highlighter, wordSegmenter });
   });
 
   it("carry nothing else to the console, so the host alone sets the frame's size", () => {

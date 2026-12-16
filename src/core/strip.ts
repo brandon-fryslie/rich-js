@@ -271,13 +271,11 @@ export interface EndCaps {
 
 // A seam joined with its caps, every cap cell replaced by the cells it names:
 // the one shape a render reads.
-interface JoinShape {
-  readonly seam: readonly JoinCell[];
-  readonly lead: readonly JoinCell[];
-  readonly tail: readonly JoinCell[];
+type Part = "seam" | "lead" | "tail";
+interface FittedCell extends JoinCell {
+  readonly source: Part;
 }
-
-type Part = keyof JoinShape;
+type JoinShape = Readonly<Record<Part, readonly FittedCell[]>>;
 type FormName = keyof SeparatorSeam;
 const PARTS: readonly Part[] = ["seam", "lead", "tail"];
 
@@ -400,7 +398,15 @@ function parseCaps(raw: EndCaps): EndCaps {
 
 // One form of the seam joined with that form of the caps.
 function joinForms(seam: SeamForm, caps: CapsForm): JoinShape {
-  return { seam: seam.seam.flatMap((cell) => ("cap" in cell ? caps[cell.cap] : [cell])), lead: caps.lead, tail: caps.tail };
+  // A seam can close one item and open the next. Keep the origin of each
+  // cap even when its ink comes from the theme and reads neither edge.
+  const ends = {
+    lead: caps.lead.map((cell): FittedCell => ({ ...cell, source: "lead" })),
+    tail: caps.tail.map((cell): FittedCell => ({ ...cell, source: "tail" })),
+  };
+  const inside = seam.seam.flatMap<FittedCell>((cell) =>
+    "cap" in cell ? ends[cell.cap] : [{ ...cell, source: "seam" }]);
+  return { seam: inside, ...ends };
 }
 
 // The parts of `side`'s edge `cell` paints with: its ground (`bg`), its text (`fg`).
@@ -428,7 +434,7 @@ interface Form {
   readonly shape: JoinShape;
   readonly reads: { readonly seam: { readonly left: boolean; readonly right: boolean }; readonly lead: boolean; readonly tail: boolean };
   /** Each part's cells, with the parts of each neighbour's edge each paints with. */
-  readonly cells: Readonly<Record<Part, readonly { readonly cell: JoinCell; readonly parts: CellParts }[]>>;
+  readonly cells: Readonly<Record<Part, readonly { readonly cell: FittedCell; readonly parts: CellParts }[]>>;
 }
 
 function formOf(shape: JoinShape): Form {
@@ -730,10 +736,14 @@ export class CellSeparator<T extends StyledRenderable = StyledRenderable> implem
         const hasRight = right !== null && (!reads.seam.right || rightBg !== undefined);
         const leads = hasRight && (!reads.lead || rightBg !== undefined);
         const tails = hasLeft && (!reads.tail || leftBg !== undefined);
-        const neighbours = { left, right };
+        const neighbours = {
+          lead: { left: null, right },
+          tail: { left, right: null },
+          seam: { left, right },
+        };
         const styled = (part: Part) =>
           cells[part].map(({ cell, parts }, at) => {
-            const joined = new JoinedCell(cell, parts, neighbours, edges, options);
+            const joined = new JoinedCell(cell, parts, neighbours[cell.source], edges, options);
             return new Segment(pickGlyph(cell, part, index, at), joined.style.withAnchor({ owner: joined, row: 0, col: 0, inner: undefined }));
           });
         if (!hasLeft || !hasRight) {

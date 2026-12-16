@@ -68,6 +68,23 @@ describe("portable rendering", () => {
     expect(text.measure({ maxWidth: 4 }).minimum).toBe(4);
     expect(renderToString(text, { width: 4, wordSegmenter: null })).toBe("กขคง\nจฉ");
   });
+
+  it("reports a dictionary failure even inside a nested Pretty field", () => {
+    const wordSegmenter = { segment(): never { throw new Error("offline"); } };
+    const data = new Pretty({ x: { y: "กขคงจฉกขคงจฉ" } });
+    expect(() => renderToString(data, { width: 8, wordSegmenter })).toThrow("offline");
+  });
+
+  it("ignores dictionary breaks that would cut a grapheme", () => {
+    const wordSegmenter = { segment: () => [{ index: 0 }, { index: 1 }] };
+    const text = new RichText("กำข", { end: "" });
+    expect(renderToString(text, { width: 2, wordSegmenter })).toBe("กำ\nข");
+  });
+
+  it("does not reserve a hyphen before a trailing zero-cell mark", () => {
+    const text = new RichText("a b\u00ad\u0897", { end: "" });
+    expect(renderToString(text, { width: 3, wordSegmenter: null })).not.toContain("\n");
+  });
 });
 
 describe("joiners", () => {
@@ -503,6 +520,9 @@ describe("a span edge inside a sequence", () => {
   it("lets no segment reshape the glyph in the one before it", () => {
     const row = (...texts: string[]): string => drawn(segmentsToString(texts.map((text) => new Segment(text)), TRUECOLOR));
     expect(row("a", VS1, VS1)).toBe("a");
+    expect(row("a", "\u0897b")).toBe("ab");
+    expect(row("a", "\u{1e5ee}b")).toBe("ab");
+    expect(cellLen(row("👩\u200c", "\u200d💻"))).toBe(4);
     expect(row(HEART, "︎")).toBe(HEART);
     expect(row("e", `${COMBINING}x`)).toBe("ex");
   });

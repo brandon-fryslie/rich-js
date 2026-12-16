@@ -2,7 +2,7 @@
  * Terminal cell width calculation: Rich's `cell_len`, ported.
  */
 
-import { graphemeSegments } from "unicode-segmenter/grapheme";
+import { GraphemeCategory, graphemeSegments } from "unicode-segmenter/grapheme";
 import { codePointWidth, widensToEmoji } from "./cell-widths.js";
 import { controlClass, dispositionOf, SUBDIVISION_FLAG } from "./control-codes.js";
 import { isPrependCodePoint } from "./grapheme-data.js";
@@ -14,8 +14,16 @@ const cellLenMemo = new Memo<number>();
 const ZWJ = 0x200d;
 export const ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
 const VS16 = 0xfe0f;
-/** A code point that extends the glyph before it rather than starting one: a mark, a selector, a skin tone, a joiner. */
-export const EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
+/** Marks, selectors, skin tones and joiners under the same rules as clustersOf. */
+export function isExtender(cp: number): boolean {
+  if (cp < 0x300) return false;
+  return cp === ZWJ || categoryOf(cp) === GraphemeCategory.Extend;
+}
+
+function categoryOf(cp: number): number {
+  const [point] = graphemeSegments(String.fromCodePoint(cp));
+  return point!._catBegin;
+}
 const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 const PRINTABLE_ASCII = pattern(/^[ -~]*$/);
 /** Each byte is a printable ASCII character occupying one independent cell. */
@@ -48,10 +56,16 @@ function standsAlone(character: string, next: string): boolean {
   return next !== "" && isPrepend(character) && cellLen(next) > 0;
 }
 
-/** Whether `text` ends on a Prepend, whose cluster a mark after it extends. */
-export function endsOnPrepend(text: string): boolean {
-  const last = LAST_CHARACTER.exec(text)?.[0];
-  return last !== undefined && isPrepend(last);
+/**
+ * A new mark cannot reach past a control (GB4). A Prepend takes a mark
+ * as its own, so leave that mark in place too. ZWNJ and emoji tag characters
+ * are format controls in general Unicode data but Extend for grapheme breaks.
+ */
+export function endsCluster(text: string): boolean {
+  const cp = LAST_CHARACTER.exec(text)?.[0].codePointAt(0);
+  if (cp === undefined) return false;
+  if (cp < 128) return cp < 32 || cp === 127;
+  return isPrependCodePoint(cp) || categoryOf(cp) === GraphemeCategory.Control;
 }
 const LAST_CHARACTER = pattern(/[\s\S]$/u);
 
@@ -153,7 +167,6 @@ function selectsAGlyph(text: string, index: number): boolean {
 export function replaceZeroWidth(text: string, replacement: (character: string) => string): string {
   if (text.match(WITHHELD) === null) return text;
   const gone = new Set<number>();
-  const extended = new RegExp(`${EXTENDER}*`, "uy");
   // A run is scanned once, so a text that is one long run stays linear.
   let scanned = 0;
   const takeJoiners = (last: number): void => {
@@ -166,9 +179,12 @@ export function replaceZeroWidth(text: string, replacement: (character: string) 
     takeJoiners(match.index - 1);
     const end = match.index + found.length;
     if (end < scanned) continue;
-    extended.lastIndex = end;
-    extended.test(text);
-    scanned = extended.lastIndex;
+    scanned = end;
+    while (scanned < text.length) {
+      const cp = text.codePointAt(scanned)!;
+      if (!isExtender(cp)) break;
+      scanned += cp > 0xffff ? 2 : 1;
+    }
     const joiner = text.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
     if (joiner >= 0) takeJoiners(end + joiner);
   }
@@ -577,8 +593,7 @@ export function nextGrapheme(s: string, cu: CodePoint): CodePoint {
 
 /** `nextGrapheme` backwards: the start of the cluster ending at `cu`; 0 at the start. */
 export function prevGrapheme(s: string, cu: CodePoint): CodePoint {
-  const [cluster = ""] = clustersBefore(s, cu);
-  return asCodePoint(cu - cluster.length);
+  return cu === 0 ? cu : clusterStart(s, asCodeUnit(cu - 1));
 }
 
 /**
@@ -588,7 +603,14 @@ export function prevGrapheme(s: string, cu: CodePoint): CodePoint {
  * `nextGrapheme` and `prevGrapheme` step between.
  */
 export function graphemeBoundary(s: string, cu: CodeUnit): CodePoint {
-  return graphemeBoundaries(s)(cu);
+  if (cu < 0) return asCodePoint(cu);
+  if (cu >= s.length) return asCodePoint(s.length);
+  if (isPrintableAscii(s)) return asCodePoint(Math.ceil(cu));
+  for (const { index, segment } of clustersOf(s)) {
+    if (index === cu) return asCodePoint(index);
+    if (cu <= index + segment.length) return asCodePoint(index + segment.length);
+  }
+  return asCodePoint(s.length);
 }
 
 /** The start of the grapheme cluster holding the code unit at `cu`. */
@@ -605,17 +627,17 @@ export function clusterStart(s: string, cu: CodeUnit): CodePoint {
 export function graphemeBoundaries(s: string): (cu: CodeUnit) => CodePoint {
   if (isPrintableAscii(s)) return (cu) => asCodePoint(cu < 0 ? cu : Math.min(Math.ceil(cu), s.length));
   // [LAW:locality-or-seam] Only a caller walking offsets retains this index.
-  // The first boundary at or past an offset is its snapped cursor position.
-  const starts = Array.from(clustersOf(s), ({ index }) => index);
+  // A row's style and visual word walks visit offsets in either order. Build
+  // the answers together so both walks take linear time even on a bidi row.
+  const positions = new Uint32Array(s.length);
+  for (const { index, segment } of clustersOf(s)) {
+    positions[index] = index;
+    const end = index + segment.length;
+    if (segment.length > 1) positions.fill(end, index + 1, end);
+  }
   return (cu) => {
     if (cu < 0) return asCodePoint(cu);
-    let lo = 0, hi = starts.length;
-    while (lo < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (starts[mid]! < cu) lo = mid + 1;
-      else hi = mid;
-    }
-    return asCodePoint(starts[lo] ?? s.length);
+    return asCodePoint(positions[Math.ceil(cu)] ?? s.length);
   };
 }
 
