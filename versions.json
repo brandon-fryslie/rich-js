@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-654",
+      "ref": "refs/pull/654/merge",
+      "sha": "07f105e69536cdcc1605542d42cb8d26e4619746",
+      "timestamp": "2026-12-16T13:41:56.090Z",
+      "commits": [
+        {
+          "sha": "07f105e69536cdcc1605542d42cb8d26e4619746",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:38:22-07:00",
+          "message": "Merge 034c7ce7d537d30ea3127e6317971946bf7837ed into 9872db5f0eaeffe0ee77a959ad27517e414cb4be\n"
+        },
+        {
+          "sha": "034c7ce7d537d30ea3127e6317971946bf7837ed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T06:38:00-07:00",
+          "message": "Support portable rendering, fitted separator ownership and per-element lighting\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "9872db5f0eaeffe0ee77a959ad27517e414cb4be",
