@@ -171,8 +171,14 @@ const output = new Console({ width: 12 });
 output.print("incompre\u00adhensible");
 ```
 
-Word boundaries in those four scripts come from the engine's `Intl.Segmenter`, so
-they vary with its ICU. A word it misses is folded like any other.
+Cursor motion, fitting and drawing use the same pinned `unicode-segmenter`
+grapheme rules in Node and the browser. For word breaks in these four scripts,
+`Console`, `App` and `renderToString` also use the host dictionary by default.
+Pass `wordSegmenter: null` for portable line breaks. Low-level `render`, `measure`
+and `RichText.wrap` use explicit breaks and fold at grapheme boundaries unless
+you supply a dictionary, such as `new Intl.Segmenter("th", { granularity: "word" })`.
+Supply the same dictionary to measurement and rendering. When the rules change,
+pass a new object so cached layouts reflow.
 
 ## What terminals do
 

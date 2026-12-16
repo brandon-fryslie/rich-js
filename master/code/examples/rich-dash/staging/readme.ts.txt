@@ -76,6 +76,8 @@ Many class names and markup conventions will feel familiar. Method names are cam
 
 ## Entry points
 
+For a browser or recorded frame, see [portable wrapping](https://brandon-fryslie.github.io/rich-js/master/control-codes#wrapping), [output targets](https://brandon-fryslie.github.io/rich-js/master/console#recorded-frames) and [separator hit testing](https://brandon-fryslie.github.io/rich-js/master/strip#separator-hit-testing).
+
 Most of the library comes from \`@promptctl/rich-js\` itself. A few parts sit behind subpaths of their own, so a program that only prints a table never loads them: [interactive widgets](https://brandon-fryslie.github.io/rich-js/master/widgets) at \`@promptctl/rich-js/widgets\` and [template bindings](https://brandon-fryslie.github.io/rich-js/master/template-bindings) at \`@promptctl/rich-js/template-bindings\`, each with a peer dependency its page tells you to install, and the Node-only pieces under \`@promptctl/rich-js/node/\`, imported by the guide pages that use them.
 
 ## Demos

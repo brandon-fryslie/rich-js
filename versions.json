@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-654",
-      "ref": "refs/pull/654/merge",
-      "sha": "653fc0726e7c91dc498fac249d53545d97fe0116",
-      "timestamp": "2026-12-16T13:52:16.008Z",
-      "commits": [
-        {
-          "sha": "653fc0726e7c91dc498fac249d53545d97fe0116",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:49:10Z",
-          "message": "Merge 5bfaef93e897b4993b3010b82579e891795c529d into 9872db5f0eaeffe0ee77a959ad27517e414cb4be\n"
-        },
-        {
-          "sha": "5bfaef93e897b4993b3010b82579e891795c529d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:48:58-07:00",
-          "message": "Keep portable glyph boundaries, linear row walks and fitted cap ownership consistent\n"
-        },
-        {
-          "sha": "034c7ce7d537d30ea3127e6317971946bf7837ed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T06:38:00-07:00",
-          "message": "Support portable rendering, fitted separator ownership and per-element lighting\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "9872db5f0eaeffe0ee77a959ad27517e414cb4be",
-      "timestamp": "2026-12-14T15:49:05.767Z",
+      "sha": "bed62d5ec4708a795cd849d5d5290349be408d64",
+      "timestamp": "2026-12-16T14:08:06.327Z",
       "commits": [
         {
-          "sha": "9872db5f0eaeffe0ee77a959ad27517e414cb4be",
+          "sha": "bed62d5ec4708a795cd849d5d5290349be408d64",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T08:45:27-07:00",
-          "message": "Ship four terminal tools with live request analysis and browser exports (rich-docs-zppw.ldf) (#653)\n\nShare the inspector, session replay, theme editor and terminal debugger between Pages and standalone Node commands. Follow JSONL while keeping the visible evidence stable and provide complete copyable text exports for browser readers."
+          "timestamp": "2026-12-16T07:05:15-07:00",
+          "message": "Support portable rendering, fitted joins and per-element lights in 0.36.0 (#654)\n\n* Support portable rendering, fitted separator ownership and per-element lighting\n\n* Keep portable glyph boundaries, linear row walks and fitted cap ownership consistent"
         }
       ]
     },
