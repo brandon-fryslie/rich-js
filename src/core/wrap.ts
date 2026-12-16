@@ -26,7 +26,7 @@
  * a break, which here needs nothing but not being one.
  */
 
-import { asCellCol, asCodePoint, cellLen, chopCells, type CellCol, type CodePoint } from "./cells.js";
+import { asCellCol, asCodePoint, cellLen, chopCells, clustersFrom, type CellCol, type CodePoint } from "./cells.js";
 import { pattern } from "./pattern.js";
 
 const SOFT_HYPHEN = "\u00ad";
@@ -37,12 +37,13 @@ const ZWSP = "\u200b";
 // the width table is; a word it misses is folded like any other.
 const UNSPACED = "[\\p{Script_Extensions=Thai}\\p{Script_Extensions=Lao}\\p{Script_Extensions=Khmer}\\p{Script_Extensions=Myanmar}]+";
 const BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]|${UNSPACED}`, "u"));
-const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "word" });
-// A break needs a glyph on both sides of it: with none before, nothing breaks away
-// or takes a hyphen, and with none after, the word was already over.
-const UNDRAWN = "\\s\\p{Cf}\\p{Mn}";
-const OPENING = pattern(new RegExp(`^[${UNDRAWN}]*`, "u"));
-const THROUGH_LAST_GLYPH = pattern(new RegExp(`^[^]*[^${UNDRAWN}]`, "u"));
+/**
+ * An immutable dictionary for scripts without spaces. Supply a new object
+ * when its rules change so retained layouts can invalidate the old breaks.
+ */
+export interface WordSegmenter {
+  segment(text: string): Iterable<{ readonly index: number }>;
+}
 
 /** One place a line of text was cut. */
 export interface LineBreak {
@@ -93,26 +94,37 @@ function widthOf(word: string): number {
 }
 
 /** The offsets inside `word`, ascending, that it may break at. */
-function breaksIn(word: string): number[] {
+function breaksIn(word: string, dictionary?: WordSegmenter): number[] {
   if (word.match(BREAKABLE) === null) return [];
   const found = new Set<number>();
   // One break to a run of marks: a second would open a piece with nothing in it.
   for (const { 0: mark, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu"))) found.add(index + mark.length);
-  for (const { 0: run, index } of word.matchAll(new RegExp(UNSPACED, "gu"))) {
-    // A run's start is where the segmenter's input began, not a boundary it found:
-    // UAX #14 has these scripts break as letters do against what comes before them.
-    for (const { index: at } of WORD_SEGMENTER.segment(run)) if (at > 0) found.add(index + at);
+  if (dictionary) {
+    for (const { 0: run, index } of word.matchAll(new RegExp(UNSPACED, "gu"))) {
+      // The run begins where the script changed. A dictionary can add breaks inside it.
+      for (const { index: at } of dictionary.segment(run)) {
+        if (Number.isInteger(at) && at > 0 && at < run.length) found.add(index + at);
+      }
+    }
   }
-  const start = OPENING.exec(word)![0].length;
-  const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
-  return [...found].filter((at) => at > start && at < end).sort((a, b) => a - b);
+  if (found.size === 0) return [];
+  // A host may use a different Unicode version. Walk our own clusters in
+  // order, keeping only breaks with a visible glyph on either side.
+  const breaks: number[] = [];
+  let offset = 0, last = 0;
+  for (const glyph of clustersFrom(word, asCodePoint(0))) {
+    if (last > 0 && found.has(offset)) breaks.push(offset);
+    offset += glyph.length;
+    if (glyph.trim() !== "" && cellLen(glyph) > 0) last = offset;
+  }
+  return breaks.filter(at => at < last);
 }
 
 /** `text` as what wraps: its words, tiled further wherever one may break. */
-function* piecesOf(text: string): Iterable<Piece> {
+function* piecesOf(text: string, dictionary?: WordSegmenter): Iterable<Piece> {
   for (const word of words(text)) {
     let start = 0;
-    for (const at of breaksIn(word)) {
+    for (const at of breaksIn(word, dictionary)) {
       const piece = word.slice(start, at);
       const cells = widthOf(piece);
       yield { text: piece, cells, hyphenates: cells > 0 && piece.endsWith(SOFT_HYPHEN) };
@@ -128,8 +140,8 @@ function* piecesOf(text: string): Iterable<Piece> {
  * width `divideLine` can wrap it to without cutting a word. A hyphen is not in
  * them: where it does not fit, the break goes without it.
  */
-export function wordWidths(text: string): number[] {
-  return Array.from(piecesOf(text), (piece) => piece.cells);
+export function wordWidths(text: string, dictionary?: WordSegmenter): number[] {
+  return Array.from(piecesOf(text, dictionary), (piece) => piece.cells);
 }
 
 /**
@@ -179,7 +191,7 @@ function foldWord(word: string, width: CellCol): string[] {
 export function divideLine(
   text: string,
   width: CellCol,
-  options: { fold: boolean },
+  options: { fold: boolean; wordSegmenter?: WordSegmenter },
 ): LineBreak[] {
   if (width <= 0) return [];
 
@@ -196,7 +208,7 @@ export function divideLine(
   let offset = 0; // code units before the current word
   let softHyphen: CodePoint | undefined; // the one the line being filled ends in
 
-  for (const piece of piecesOf(text)) {
+  for (const piece of piecesOf(text, options.wordSegmenter)) {
     const word = piece.text;
     const wordWidth = piece.cells;
 

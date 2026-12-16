@@ -264,6 +264,12 @@ for (const t of [0, 0.69, 0.7, 0.99, 1]) {
 
 No effect is handed a seam painted from the items beside it, so it keeps the attributes its separator drew it with while the items either side of it blink: its ink is a neighbour's fill, which carries no attribute. A seam painted from a style name, such as `plain`'s, is painted as any cell and blinks with the element. To watch them blink, run `npm run attribute-effects` in a checkout of this repository.
 
+### Lighting one element
+
+Pass a `ColorRgba` alongside the depth to tint one element with its own
+theme, as in `EFFECT_CATALOGUE.loops.pulse({ z: 1, light })`.
+Omitting `light` keeps the loop's default lighting.
+
 ## Writing an effect
 
 `Effected` is any renderable under an effect over time: an [animation](/animation#placing-one) whose value at `t` is the element with its cells' looks — colors and attributes — passed through the effect at that moment. Placed in a view, it draws at the frame's time and stamps its cells with exactly when the effect's frame next changes at the output's depth, so a loop that cannot move at sixteen colors lets the host sleep. Here it is drawn at one moment, `.at(t)`:

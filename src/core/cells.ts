@@ -2,6 +2,7 @@
  * Terminal cell width calculation: Rich's `cell_len`, ported.
  */
 
+import { GraphemeCategory, graphemeSegments } from "unicode-segmenter/grapheme";
 import { codePointWidth, widensToEmoji } from "./cell-widths.js";
 import { controlClass, dispositionOf, SUBDIVISION_FLAG } from "./control-codes.js";
 import { isPrependCodePoint } from "./grapheme-data.js";
@@ -13,26 +14,26 @@ const cellLenMemo = new Memo<number>();
 const ZWJ = 0x200d;
 export const ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
 const VS16 = 0xfe0f;
-/** A code point that extends the glyph before it rather than starting one: a mark, a selector, a skin tone, a joiner. */
-export const EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
+/** Marks, selectors, skin tones and joiners under the same rules as clustersOf. */
+export function isExtender(cp: number): boolean {
+  if (cp < 0x300) return false;
+  return cp === ZWJ || categoryOf(cp) === GraphemeCategory.Extend;
+}
+
+function categoryOf(cp: number): number {
+  const [point] = graphemeSegments(String.fromCodePoint(cp));
+  return point!._catBegin;
+}
 const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 const PRINTABLE_ASCII = pattern(/^[ -~]*$/);
 /** Each byte is a printable ASCII character occupying one independent cell. */
 export const isPrintableAscii = (text: string): boolean => PRINTABLE_ASCII.test(text);
-// Segmented afresh on every call: a cursor's step costs a few microseconds
-// even in 10k code units, and a cache of segmentations would hold native
-// memory for every string it kept.
-const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const WORD_JOINER = "\u2060";
 
 /**
  * Whether `character` is a Prepend (UAX #29 GB9b), which a segmenter joins to
- * whatever follows it: one at any Unicode a supported Node segments at, read
- * off the vendored table. The engine still forms every cluster, so a Prepend
- * its ICU no longer joins is merely cut where it already ended, and one only an
- * older ICU joins is cut too: the set the library cuts and seals is the same on
- * every engine segmenting at a Unicode from 15 through the
- * pinned one, and a lookup costs no segmentation and fills no cache.
+ * whatever follows it. The vendored union also covers terminals that still
+ * join a character dropped from Prepend since Unicode 15.
  */
 function isPrepend(character: string): boolean {
   return isPrependCodePoint(character.codePointAt(0)!);
@@ -55,10 +56,16 @@ function standsAlone(character: string, next: string): boolean {
   return next !== "" && isPrepend(character) && cellLen(next) > 0;
 }
 
-/** Whether `text` ends on a Prepend, whose cluster a mark after it extends. */
-export function endsOnPrepend(text: string): boolean {
-  const last = LAST_CHARACTER.exec(text)?.[0];
-  return last !== undefined && isPrepend(last);
+/**
+ * A new mark cannot reach past a control (GB4). A Prepend takes a mark
+ * as its own, so leave that mark in place too. ZWNJ and emoji tag characters
+ * are format controls in general Unicode data but Extend for grapheme breaks.
+ */
+export function endsCluster(text: string): boolean {
+  const cp = LAST_CHARACTER.exec(text)?.[0].codePointAt(0);
+  if (cp === undefined) return false;
+  if (cp < 128) return cp < 32 || cp === 127;
+  return isPrependCodePoint(cp) || categoryOf(cp) === GraphemeCategory.Control;
 }
 const LAST_CHARACTER = pattern(/[\s\S]$/u);
 
@@ -81,23 +88,15 @@ function* ownCells({ index, segment }: Cluster): Generator<Cluster> {
   yield { index: index + at, segment: segment.slice(at) };
 }
 
-// Only a cluster a Prepend leads can be cut, so every other one passes as the
-// segmenter made it.
+// [LAW:one-source-of-truth] Use the same pinned grapheme rules for cursor
+// motion, fitting and drawing on every host. Only a leading Prepend can split.
 const leadsWithPrepend = (segment: string): boolean => isPrependCodePoint(segment.codePointAt(0)!);
 
 function* clustersOf(text: string): Generator<Cluster> {
-  for (const cluster of SEGMENTER.segment(text)) {
+  for (const cluster of graphemeSegments(text)) {
     if (leadsWithPrepend(cluster.segment)) yield* ownCells(cluster);
     else yield cluster;
   }
-}
-
-/** The cluster of `segments`, one segmentation of a text, holding code unit `at`. */
-function clusterContaining(segments: Intl.Segments, at: number): Cluster | undefined {
-  const raw = segments.containing(at);
-  if (raw === undefined || !leadsWithPrepend(raw.segment)) return raw;
-  for (const cluster of ownCells(raw)) if (at < cluster.index + cluster.segment.length) return cluster;
-  return undefined;
 }
 
 /**
@@ -168,7 +167,6 @@ function selectsAGlyph(text: string, index: number): boolean {
 export function replaceZeroWidth(text: string, replacement: (character: string) => string): string {
   if (text.match(WITHHELD) === null) return text;
   const gone = new Set<number>();
-  const extended = new RegExp(`${EXTENDER}*`, "uy");
   // A run is scanned once, so a text that is one long run stays linear.
   let scanned = 0;
   const takeJoiners = (last: number): void => {
@@ -181,9 +179,12 @@ export function replaceZeroWidth(text: string, replacement: (character: string) 
     takeJoiners(match.index - 1);
     const end = match.index + found.length;
     if (end < scanned) continue;
-    extended.lastIndex = end;
-    extended.test(text);
-    scanned = extended.lastIndex;
+    scanned = end;
+    while (scanned < text.length) {
+      const cp = text.codePointAt(scanned)!;
+      if (!isExtender(cp)) break;
+      scanned += cp > 0xffff ? 2 : 1;
+    }
     const joiner = text.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
     if (joiner >= 0) takeJoiners(end + joiner);
   }
@@ -493,23 +494,18 @@ export function graphemes(text: string): string[] {
 }
 
 /**
- * The clusters of `text` from code unit `start` on, lazily, so a walk that
- * stops early pays only for the clusters it reads.
+ * The clusters of `text` from code unit `start` on. A mid-cluster
+ * start keeps the remaining suffix. Segment from the beginning because
+ * e.g. regional indicators group in pairs relative to the start of a run.
  */
 export function* clustersFrom(text: string, start: CodePoint): Generator<string> {
   if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text)) {
     for (let i: number = start; i < text.length; i++) yield text[i]!;
     return;
   }
-  if (start === 0) {
-    for (const cluster of clustersOf(text)) yield cluster.segment;
-    return;
-  }
-  const segments = SEGMENTER.segment(text);
-  for (let at = start, s = clusterContaining(segments, at); s; s = clusterContaining(segments, at)) {
-    const end = s.index + s.segment.length;
-    yield text.slice(at, end);
-    at = asCodePoint(end);
+  for (const { index, segment } of clustersOf(text)) {
+    if (index >= start) yield segment;
+    else if (index + segment.length > start) yield text.slice(start, index + segment.length);
   }
 }
 
@@ -519,11 +515,15 @@ export function* clustersBefore(text: string, end: CodePoint): Generator<string>
     for (let i: number = end; i > 0; i--) yield text[i - 1]!;
     return;
   }
-  const segments = SEGMENTER.segment(text);
-  for (let at = end; at > 0; ) {
-    const { index } = clusterContaining(segments, at - 1)!;
-    yield text.slice(index, at);
-    at = asCodePoint(index);
+  const starts: number[] = [];
+  for (const { index } of clustersOf(text)) {
+    if (index >= end) break;
+    starts.push(index);
+  }
+  let until: number = end;
+  for (let i = starts.length - 1; i >= 0; i--) {
+    yield text.slice(starts[i]!, until);
+    until = starts[i]!;
   }
 }
 
@@ -593,8 +593,7 @@ export function nextGrapheme(s: string, cu: CodePoint): CodePoint {
 
 /** `nextGrapheme` backwards: the start of the cluster ending at `cu`; 0 at the start. */
 export function prevGrapheme(s: string, cu: CodePoint): CodePoint {
-  const [cluster = ""] = clustersBefore(s, cu);
-  return asCodePoint(cu - cluster.length);
+  return cu === 0 ? cu : clusterStart(s, asCodeUnit(cu - 1));
 }
 
 /**
@@ -604,25 +603,41 @@ export function prevGrapheme(s: string, cu: CodePoint): CodePoint {
  * `nextGrapheme` and `prevGrapheme` step between.
  */
 export function graphemeBoundary(s: string, cu: CodeUnit): CodePoint {
-  return graphemeBoundaries(s)(cu);
+  if (cu < 0) return asCodePoint(cu);
+  if (cu >= s.length) return asCodePoint(s.length);
+  if (isPrintableAscii(s)) return asCodePoint(Math.ceil(cu));
+  for (const { index, segment } of clustersOf(s)) {
+    if (index === cu) return asCodePoint(index);
+    if (cu <= index + segment.length) return asCodePoint(index + segment.length);
+  }
+  return asCodePoint(s.length);
 }
 
 /** The start of the grapheme cluster holding the code unit at `cu`. */
 export function clusterStart(s: string, cu: CodeUnit): CodePoint {
-  const cluster = clusterContaining(SEGMENTER.segment(s), cu);
-  return asCodePoint(cluster === undefined ? cu : cluster.index);
+  if (cu < 0 || cu >= s.length) return asCodePoint(cu);
+  if (isPrintableAscii(s)) return asCodePoint(Math.floor(cu));
+  for (const { index, segment } of clustersOf(s)) {
+    if (cu < index + segment.length) return asCodePoint(index);
+  }
+  return asCodePoint(cu);
 }
 
 /** `graphemeBoundary` over one text for many offsets, segmenting it once. */
 export function graphemeBoundaries(s: string): (cu: CodeUnit) => CodePoint {
-  // Printable ASCII is one cluster per character, so every whole offset is a boundary.
-  const ascii = isPrintableAscii(s);
-  const clusters = SEGMENTER.segment(s);
+  if (isPrintableAscii(s)) return (cu) => asCodePoint(cu < 0 ? cu : Math.min(Math.ceil(cu), s.length));
+  // [LAW:locality-or-seam] Only a caller walking offsets retains this index.
+  // A row's style and visual word walks visit offsets in either order. Build
+  // the answers together so both walks take linear time even on a bidi row.
+  const positions = new Uint32Array(s.length);
+  for (const { index, segment } of clustersOf(s)) {
+    positions[index] = index;
+    const end = index + segment.length;
+    if (segment.length > 1) positions.fill(end, index + 1, end);
+  }
   return (cu) => {
-    if (ascii && Number.isInteger(cu)) return asCodePoint(Math.min(cu, s.length));
-    const at = Math.min(cu, s.length);
-    const cluster = clusterContaining(clusters, at);
-    return asCodePoint(cluster === undefined || cluster.index === at ? at : cluster.index + cluster.segment.length);
+    if (cu < 0) return asCodePoint(cu);
+    return asCodePoint(positions[Math.ceil(cu)] ?? s.length);
   };
 }
 

@@ -81,6 +81,7 @@ import {
   asCodePoint,
   asCodeUnit,
   graphemeBoundary,
+  graphemeBoundaries,
   graphemes,
   nextGrapheme,
   prevGrapheme,
@@ -1366,7 +1367,9 @@ export class TextInput extends ThemedWidget {
     const before = rows[index - 1];
     const prev = before === undefined ? row.valueStart
       : endIsStop(rows, index - 1) ? asCodePoint(before.valueStart + before.content.length)
-      : prevGrapheme(this.value, row.valueStart);
+      // [LAW:locality-or-seam] The preceding row already ends at the wrap
+      // boundary. Rescanning the entire prefix per row makes layout quadratic.
+      : asCodePoint(before.valueStart + prevGrapheme(before.content, asCodePoint(before.content.length)));
     return { start: row.valueStart, text: row.content, level, endSlot: endIsStop(rows, index), next: rows[index + 1]?.valueStart ?? end, prev };
   }
 
@@ -1445,7 +1448,8 @@ export class TextInput extends ThemedWidget {
     const indexOf = new Map(screen.map((glyph, index) => [glyph.at, index]));
     const from = indexOf.get(stopIn(row, this.cursorPosition));
     if (from === undefined) throw new Error(`TextInput: the cursor at ${this.cursorPosition} is not a slot of the row it is drawn in`);
-    const glyphEnd = (at: number): number => nextGrapheme(row.text, asCodePoint(at));
+    const boundary = graphemeBoundaries(row.text);
+    const glyphEnd = (at: number): number => boundary(asCodeUnit(at + 1));
     const isWord = (index: number): boolean => {
       const { at } = screen[index]!;
       return at < row.text.length && isWordChar(row.text.slice(at, glyphEnd(at)));

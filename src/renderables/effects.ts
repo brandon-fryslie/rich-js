@@ -468,8 +468,10 @@ function blend(from: Oklch, to: Oklch, w: number, lightness = to.l): Oklch {
  */
 export function light(glow: ColorRgba): ColorModifier {
   const to = Oklch.fromRgba(glow);
-  const colors = new WeakMemo<Memo<ColorRgba, number>, ColorRgba>();
-  return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
+  // [LAW:single-enforcer] One bound per light, including when another effect
+  // supplies a new color each tick. Both alpha and weight remain exact.
+  const colors = new Memo<ColorRgba>(256);
+  return (color, w) => colors.get(`${colorKey(color)}/${w}`, () => {
     const from = Oklch.fromRgba(color);
     return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
   });
@@ -1858,6 +1860,8 @@ export const ATTRIBUTE_DEFAULTS = {
  */
 export interface EffectTarget {
   readonly z: number;
+  /** Light cast by this element's lighting loop. Defaults to the catalogue light. */
+  readonly light?: ColorRgba;
 }
 
 /** The names of the loops that light an element's colors, each casting its light in `LOOP_LIGHTS`. */
@@ -1868,6 +1872,13 @@ export type LoopName = LightLoopName | "wheel";
 
 /** The names of the effects that run once. */
 export type TransitionName = "fade" | "dissolve";
+
+// [LAW:one-source-of-truth] An authored light changes only the light source.
+// The catalogue still owns the loop's curve and how it reaches the colors.
+function lighting(name: LightLoopName, make: (curve: Curve, glow: ColorRgba, z: number) => Loop) {
+  return ({ z, light = EFFECT_LIGHTS[LOOP_LIGHTS[name]] }: EffectTarget, curve: Curve = EFFECT_CURVES[name]) =>
+    onColors(make(curve, light, z));
+}
 
 /**
  * Every effect in the catalogue by its name in `EFFECT_CURVES`, each made the
@@ -1886,13 +1897,13 @@ export const EFFECT_CATALOGUE: {
   readonly attributes: Readonly<Record<AttributeLoopName, (element: EffectTarget) => Effect>>;
 } = {
   loops: {
-    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
-    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
-    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
+    shimmer: lighting("shimmer", (curve, glow, z) => shimmer(curve, SHIMMER_WIDTH, glow, z)),
+    pulse: lighting("pulse", pulse),
+    sparkle: lighting("sparkle", sparkle),
     wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
-    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
-    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
-    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z)),
+    tide: lighting("tide", tide),
+    ember: lighting("ember", ember),
+    dapple: lighting("dapple", dapple),
   },
   transitions: {
     fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),

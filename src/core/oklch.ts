@@ -17,12 +17,11 @@
  * "adjustment" requires). Two types, mutual conversion, no hybrid.
  *
  * [LAW:one-way-deps] This module imports `ColorRgba` from core/color and
- * nothing else from inside the project. Nothing in core/ depends back on
- * this file.
+ * the bounded memo. The color module does not import Oklch.
  */
 
 import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
-import { Memo, WeakMemo } from "./memo.js";
+import { Memo } from "./memo.js";
 
 // ---------------------------------------------------------------------------
 // ColorAdjustment — the "key signature" applied during adjustment.
@@ -187,14 +186,10 @@ export class Oklch {
     this.#lab = labOf(c, h);
   }
 
-  /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
+  /** The polar coordinates of an immutable sRGB color. */
   static fromRgba(color: ColorRgba): Oklch {
     // Equal RGB bytes have equal coordinates even when successive animation
     // samples created different objects. Continuous alpha keeps its exact value.
-    return coordinates.get(color, Oklch.coordinatesOf);
-  }
-
-  private static coordinatesOf(color: ColorRgba): Oklch {
     return color.alpha === 1
       ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => Oklch.convert(color))
       : Oklch.convert(color);
@@ -393,7 +388,6 @@ export class Oklch {
 }
 
 const opaqueCoordinates = new Memo<Oklch, number>();
-const coordinates = new WeakMemo<Oklch, ColorRgba>();
 
 const LAB_TO_LMS = [
   [0.3963377774, 0.2158037573],

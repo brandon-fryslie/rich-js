@@ -1,6 +1,6 @@
 {
   "name": "@promptctl/rich-js",
-  "version": "0.35.3",
+  "version": "0.36.0",
   "description": "Independent TypeScript terminal library based on Python Rich with tables, panels, trees, progress bars, spinners, markdown, syntax highlighting and live displays in the terminal",
   "repository": {
     "type": "git",
@@ -170,7 +170,7 @@
     "vitest": "^5.0.0"
   },
   "peerDependencies": {
-    "@promptctl/go-template-js": "^0.16.0",
+    "@promptctl/go-template-js": "^0.16.0 || ^0.17.0",
     "mobx": "^7.0.3"
   },
   "peerDependenciesMeta": {
@@ -180,5 +180,8 @@
     "mobx": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "unicode-segmenter": "0.17.3"
   }
 }

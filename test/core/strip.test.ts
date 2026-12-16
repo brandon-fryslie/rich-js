@@ -9,6 +9,7 @@ import {
   SEPARATORS,
   END_CAPS,
   joinedCell,
+  joinOwners,
   type JoinCell,
   type SeparatorSeam,
   type EndCaps,
@@ -116,6 +117,17 @@ describe("what each cell of a strip is drawn from", () => {
     });
   };
   const of = (what: string, cells: number): string[] => Array.from({ length: cells }, () => what);
+
+  it("returns the fitted owners of plain separators, arrows and facing caps", () => {
+    const owners = (style: keyof typeof SEPARATOR_STYLES, x: number) =>
+      joinOwners(Segment.anchorAt([render(new Strip([RED, BLUE], SEPARATOR_STYLES[style]))], x, 0));
+    expect(owners("plain", 6)).toEqual({ left: RED, right: BLUE });
+    expect(owners("powerline", 6)).toEqual({ left: RED, right: BLUE });
+    expect(owners("capsule", 6)).toEqual({ left: RED, right: null });
+    expect(owners("capsule", 8)).toEqual({ left: null, right: BLUE });
+    expect(owners("capsule", 1)).toBeUndefined();
+    expect(joinOwners(undefined)).toBeUndefined();
+  });
 
   it("reads a seam's arrow off the item it points out of and the item it points into, and a cap off the one item it ends", () => {
     // lead, " red ", the arrow, " blue ", tail
@@ -322,6 +334,25 @@ describe("powerline same-bg structural join", () => {
 describe("powerline no-bg edges paint nothing", () => {
   const FG_A = cell("a", "red"); // fg only — no bgcolor
   const FG_B = cell("b", "blue"); // fg only — no bgcolor
+
+  it("assigns a role-colored cap only to the item whose ground survived fitting", () => {
+    const mark: JoinCell = { glyph: "|", fg: { role: "strip.separator" }, bg: "ground" };
+    const caps = { lead: [mark], tail: [mark] };
+    const separator = new CellSeparator(SEPARATORS.powerline, { glyph: caps, ascii: caps });
+    const [lead, tail] = render(new Strip([FG_A, BLUE, FG_B], separator)).filter(s => s.text === "|");
+    expect(joinOwners(lead?.style?.anchor)).toEqual({ left: null, right: BLUE });
+    expect(joinOwners(tail?.style?.anchor)).toEqual({ left: BLUE, right: null });
+  });
+
+  it("keeps the separate owners of two embedded caps painted by the theme", () => {
+    const mark = (glyph: string): JoinCell => ({ glyph, fg: { role: "strip.separator" }, bg: "ground" });
+    const caps = { lead: [mark("[")], tail: [mark("]")] };
+    const separator = new CellSeparator(SEPARATORS.wrapper, { glyph: caps, ascii: caps });
+    const row = render(new Strip([FG_A, FG_B], separator));
+    expect(row.map(s => s.text).join("")).toBe("[a][b]");
+    expect(joinOwners(row[2]?.style?.anchor)).toEqual({ left: FG_A, right: null });
+    expect(joinOwners(row[3]?.style?.anchor)).toEqual({ left: null, right: FG_B });
+  });
 
   it("emits no separator anywhere when items are fg-only (no bg to bleed)", () => {
     const strip = new Strip([FG_A, FG_B], arrows());

@@ -328,6 +328,12 @@ Items in a Strip implement `StyledRenderable` — a `Renderable` plus `edgeStyle
 
 Every cell an item draws in a strip is stamped with that item as its owner, so an effect can pick out one item with [`confined`](./effects#one-element-of-many). A cell a `CellSeparator` paints from its neighbours is no item's: it records what it was drawn from, so under an effect it is drawn again from the item cells beside it as the effect left them, its lift included, and a seam follows its neighbours wherever an effect takes them. A cell painted from a style name alone, such as `plain`'s seam, and any other separator's cells belong to the join alone, and an effect paints them as it paints any cell.
 
+## Separator hit testing
+
+`joinOwners(segment.style?.anchor)` returns the left and right items behind
+a separator, or `undefined` for other cells. A cap has a single owner, even when
+two caps sit between the same items. The missing side is `null`.
+
 ## Edge styles are the protocol
 
 Separators read only the two edge columns. `SEPARATOR_STYLES.powerline` between items `L` and `R`, rendered with `options`, paints its arrow with:

@@ -14,6 +14,10 @@ import {
   cutCells,
   cellColToCodeUnitOffset,
   graphemeBoundary,
+  graphemeBoundaries,
+  clustersBefore,
+  clustersFrom,
+  clusterStart,
   nextGrapheme,
   prevGrapheme,
   asCodeUnit,
@@ -512,6 +516,23 @@ describe("every width walk cuts between grapheme clusters", () => {
 });
 
 describe("graphemeBoundary", () => {
+  it("uses the same boundaries for forward, reverse and indexed walks", () => {
+    const parts = ["a", "👨‍👩‍👧", "🇺🇸", "🇬🇧", "\u0600", "ب", "e\u0301"];
+    const text = parts.join("");
+    const boundary = graphemeBoundaries(text);
+    let start = 0;
+    for (const [i, part] of parts.entries()) {
+      expect([...clustersFrom(text, asCodePoint(start))]).toEqual(parts.slice(i));
+      expect([...clustersBefore(text, asCodePoint(start))]).toEqual(parts.slice(0, i).reverse());
+      for (let j = 0; j < part.length; j++) {
+        const cu = asCodeUnit(start + j);
+        expect(clusterStart(text, cu)).toBe(start);
+        expect(boundary(cu)).toBe(j === 0 ? start : start + part.length);
+      }
+      start += part.length;
+    }
+  });
+
   it("keeps a boundary, moves an offset inside a glyph to its end, and stops at the string's end", () => {
     const s = "a👍🏽b";
     expect([0, 1, 2, 3, 4, 5, 6, 40].map((cu) => graphemeBoundary(s, asCodeUnit(cu)))).toEqual([0, 1, 5, 5, 5, 5, 6, 6]);

@@ -933,7 +933,7 @@ export class RichText extends TextContent implements Renderable, Measurable {
     // and drops the indent, then wraps with it kept: a container sized by
     // that minimum cuts the word it was meant to hold whole. Text with no word
     // at all is all whitespace, and as in Rich its whole width is the minimum.
-    const widths = lines.flatMap(wordWidths);
+    const widths = lines.flatMap((line) => wordWidths(line, options.wordSegmenter));
     const maxWordWidth =
       widths.length > 0 ? widths.reduce((widest, w) => Math.max(widest, w), 0) : maxLineWidth;
 
@@ -1005,7 +1005,7 @@ export class RichText extends TextContent implements Renderable, Measurable {
     for (const raw of divided(whole, lineRanges(text))) {
       const directed = stated !== undefined || isBidi(raw.text);
       const line = directed ? without(raw, (character) => removes(order, character)) : raw;
-      const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
+      const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold", wordSegmenter: options.wordSegmenter });
       const ranges = rowRanges(line.text, breaks);
       // Under `visual` a row is ordered by levels resolved over the whole
       // line, which no row can find alone; under every other order a row is
@@ -1032,14 +1032,14 @@ export class RichText extends TextContent implements Renderable, Measurable {
         const [start, end] = ranges[index]!;
         const last = index === ranges.length - 1;
         const hyphen = breaks[index]?.hyphen;
-        const hyphenated = hyphen === undefined ? cut : spliced(cut, hyphen - start, hyphen - start + 1, "-", INHERIT);
+        const hyphenated = hyphen === undefined ? cut : spliced(cut, hyphen - start, hyphen - start + 1, "-");
         const fit = fitted(hyphenated, edge, overflow, ellipsis);
         // Rule L1 would stand the whitespace a wrap left hanging at a
         // right-to-left row's left edge, so a directed row a wrap closed loses
         // it; the last row keeps what the author wrote.
         const closedRow = order === "logical" && directed && !last ? cropped(fit, cellLen(fit.text) - hangingCells(fit.text)) : fit;
         const placed = justify === "full" && !last ? filled(closedRow, maxWidth, base, options) : closedRow;
-        const opened = order === "logical" && directed ? spliced(placed, 0, 0, openersAt(start), INHERIT) : placed;
+        const opened = order === "logical" && directed ? spliced(placed, 0, 0, openersAt(start)) : placed;
         const source = line.text.slice(start, end);
         rows.push({
           // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
@@ -1351,10 +1351,6 @@ interface Layout {
   readonly justify: Justify | undefined;
 }
 
-/** What covers characters `spliced` writes: the spans over what they replace, or one style alone. */
-const INHERIT = Symbol("inherit");
-type Cover = typeof INHERIT | Style;
-
 /**
  * A row as it is drawn: its segments, oriented, then placed in a canvas
  * `maxWidth` wide. A `full` row's gaps are already in its text, so it is
@@ -1507,25 +1503,15 @@ function without(draft: Draft, drops: (character: string) => boolean): Draft {
 }
 
 /**
- * `draft` with `start`..`end` replaced by `insert`. Under `INHERIT` a span
- * covers what was written exactly when it covered something replaced, so a
- * character written over one keeps its style, and one written between two —
- * `start` equal to `end` — is covered by neither. Under a style, that style
- * alone covers it, as the reference builds a widened gap from a `Text` of its
- * own.
+ * Replace a range, inheriting its spans. A character written between two
+ * spans inherits neither.
  */
-function spliced(draft: Draft, start: number, end: number, insert: string, cover: Cover): Draft {
+function spliced(draft: Draft, start: number, end: number, insert: string): Draft {
   const delta = insert.length - (end - start);
   const written = start + insert.length;
   const opening = (at: number): number => (at < start ? at : at >= end ? at + delta : start);
   const closing = (at: number): number => (at <= start ? at : at >= end ? at + delta : written);
-  const moved = draft.spans.map((span) => new Span(opening(span.start), closing(span.end), span.style));
-  const spans = cover === INHERIT
-    ? moved
-    : [
-        ...moved.flatMap((span) => [new Span(span.start, Math.min(span.end, start), span.style), new Span(Math.max(span.start, written), span.end, span.style)]),
-        new Span(start, written, cover),
-      ];
+  const spans = draft.spans.map((span) => new Span(opening(span.start), closing(span.end), span.style));
   return {
     text: draft.text.slice(0, start) + insert + draft.text.slice(end),
     spans: spans.filter((span) => span.hasLength),
@@ -1620,34 +1606,30 @@ function filled(draft: Draft, maxWidth: number, base: Style, options: RenderOpti
     filledTo += 1;
   }
 
-  // Where each separator sits, and where the last word ends: what follows it is
-  // the gap a trailing separator left, and a filled row does not keep it.
-  const separators: number[] = [];
+  // Resolve cluster ownership once, then split the spans across the words
+  // once. Splicing each new gap into the row would copy all earlier gaps.
   let end = 0;
-  words.forEach((word, index) => {
-    end += word.length;
-    if (index < gaps) separators.push(end);
-    end += index < gaps ? 1 : 0;
-  });
-
-  // A widened gap takes the style the words either side of it agree on, and
-  // the row's own where they disagree — the reference reads that off the
-  // character each side turns towards the gap. A word with no characters
-  // turns none and answers with the row's style, which is what two adjacent
-  // separators leave between them.
-  // A cluster is drawn in the styles covering its first code point (`clustered`).
-  const styleAt = (offset: number): Style => {
-    const at = clusterStart(draft.text, asCodeUnit(offset));
-    return draft.spans.reduce((style, span) => (span.start <= at && at < span.end ? style.add(resolveStyle(options, span.style)) : style), base);
-  };
-  let result = spliced(draft, end, draft.text.length, "", INHERIT);
-  for (let gap = gaps - 1; gap >= 0; gap -= 1) {
-    const at = separators[gap]!;
-    const before = words[gap]!.length > 0 ? styleAt(at - 1) : base;
-    const after = words[gap + 1]!.length > 0 ? styleAt(at + 1) : base;
-    result = spliced(result, at, at + 1, " ".repeat(spaces[gap]!), before.equals(after) ? before : base);
+  const pieces = divided(clustered(draft), words.map((word) => {
+    const start = end;
+    end += word.length + 1;
+    return [start, start + word.length];
+  }));
+  // An empty word answers with the base style, as do two edges that disagree.
+  const styleAt = (word: Draft, offset: number): Style =>
+    word.spans.reduce((style, span) => span.start <= offset && offset < span.end ? style.add(resolveStyle(options, span.style)) : style, base);
+  let text = "";
+  const spans: Span[] = [];
+  for (const [index, word] of pieces.entries()) {
+    for (const span of word.spans) spans.push(span.move(text.length));
+    text += word.text;
+    if (index >= gaps) break;
+    const before = styleAt(word, word.text.length - 1);
+    const after = styleAt(pieces[index + 1]!, 0);
+    const start = text.length;
+    text += " ".repeat(spaces[index]!);
+    spans.push(new Span(start, text.length, before.equals(after) ? before : base));
   }
-  return result;
+  return { text, spans };
 }
 
 /**

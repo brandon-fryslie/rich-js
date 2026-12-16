@@ -14,7 +14,8 @@ import { Segment } from "../../src/core/segment.js";
 import { RichText } from "../../src/core/text.js";
 import { render } from "../../src/core/protocol.js";
 import type { Renderable, RenderOptions } from "../../src/core/protocol.js";
-import { segmentsToString } from "../../src/core/render.js";
+import { sealed } from "../../src/index.js";
+import { renderToString, segmentsToString } from "../../src/core/render.js";
 import { Style } from "../../src/core/style.js";
 import type { TextOrder } from "../../src/core/text-order.js";
 import { JSONRenderable } from "../../src/core/json.js";
@@ -50,6 +51,41 @@ function wire(renderable: string | Renderable, width: number, colorSystem?: "tru
 
 const rows = (renderable: string | Renderable, width: number): string[] =>
   wire(renderable, width).split("\n").slice(0, -1).map((row) => row.trimEnd());
+
+describe("portable rendering", () => {
+  it("keeps a run per input when projecting plain output, including an empty one", () => {
+    const runs = ["a", SHY, COMBINING + "b", PDF + "c"].map((s) => new Segment(s));
+    expect(Array.from(sealed(runs, "plain", false), (s) => s.text)).toEqual(["a", "", "b", "c"]);
+  });
+
+  it("uses the same dictionary for measurement and wrapping, or folds without it", () => {
+    const text = new RichText("กขคงจฉ", { end: "" });
+    const wordSegmenter = { segment: () => [{ index: 0 }, { index: 3 }] };
+    const opts = { maxWidth: 4, wordSegmenter };
+    expect(text.measure(opts).minimum).toBe(3);
+    expect(text.wrap(opts).map((row) => row.plain)).toEqual(["กขค", "งจฉ"]);
+    expect(renderToString(text, { width: 4, wordSegmenter })).toBe("กขค\nงจฉ");
+    expect(text.measure({ maxWidth: 4 }).minimum).toBe(4);
+    expect(renderToString(text, { width: 4, wordSegmenter: null })).toBe("กขคง\nจฉ");
+  });
+
+  it("reports a dictionary failure even inside a nested Pretty field", () => {
+    const wordSegmenter = { segment(): never { throw new Error("offline"); } };
+    const data = new Pretty({ x: { y: "กขคงจฉกขคงจฉ" } });
+    expect(() => renderToString(data, { width: 8, wordSegmenter })).toThrow("offline");
+  });
+
+  it("ignores dictionary breaks that would cut a grapheme", () => {
+    const wordSegmenter = { segment: () => [{ index: 0 }, { index: 1 }] };
+    const text = new RichText("กำข", { end: "" });
+    expect(renderToString(text, { width: 2, wordSegmenter })).toBe("กำ\nข");
+  });
+
+  it("does not reserve a hyphen before a trailing zero-cell mark", () => {
+    const text = new RichText("a b\u00ad\u0897", { end: "" });
+    expect(renderToString(text, { width: 3, wordSegmenter: null })).not.toContain("\n");
+  });
+});
 
 describe("joiners", () => {
   it("writes a Persian word with its ZWNJ, whole", () => {
@@ -484,6 +520,9 @@ describe("a span edge inside a sequence", () => {
   it("lets no segment reshape the glyph in the one before it", () => {
     const row = (...texts: string[]): string => drawn(segmentsToString(texts.map((text) => new Segment(text)), TRUECOLOR));
     expect(row("a", VS1, VS1)).toBe("a");
+    expect(row("a", "\u0897b")).toBe("ab");
+    expect(row("a", "\u{1e5ee}b")).toBe("ab");
+    expect(cellLen(row("👩\u200c", "\u200d💻"))).toBe(4);
     expect(row(HEART, "︎")).toBe(HEART);
     expect(row("e", `${COMBINING}x`)).toBe("ex");
   });

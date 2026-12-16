@@ -53,11 +53,31 @@ import type { Renderable, RenderOptions } from "./protocol.js";
 import { render } from "./protocol.js";
 import { OSC8_CLOSE, osc8Open } from "./osc8.js";
 import { sealed } from "./seal.js";
+import { Memo } from "./memo.js";
+import type { WordSegmenter } from "./wrap.js";
+
+// [LAW:effects-at-boundaries] Only the host-facing entry points supply a
+// dictionary. A bundle using render() directly has no dependency on ICU.
+// [LAW:no-shared-mutable-globals] Cache only the immutable native dictionary,
+// privately, so hosts that bring their own never load it.
+const dictionaries = new Memo<Intl.Segmenter>(1);
+const nativeWords: WordSegmenter = /* @__PURE__ */ Object.freeze({
+  segment(text: string) {
+    const dictionary = dictionaries.get("word", () => new Intl.Segmenter(undefined, { granularity: "word" }));
+    return dictionary.segment(text);
+  },
+});
+
+export function hostWords(selected: WordSegmenter | null = nativeWords): WordSegmenter | undefined {
+  return selected ?? undefined;
+}
 
 // [LAW:one-source-of-truth] Handed to the render unchanged, so their contract is
 // `RenderOptions`' and is not restated here.
 export interface RenderToStringOptions
   extends Pick<RenderOptions, "asciiOnly" | "reducedMotion" | "textOrder" | "terminal" | "theme" | "onStyleError" | "highlight" | "highlighter" | "frame"> {
+  /** The host dictionary by default. Pass null for portable line breaks. */
+  wordSegmenter?: WordSegmenter | null;
   /** Cell width to render into. Default 80. */
   width?: number;
   /**
@@ -150,8 +170,8 @@ export function renderToString(
   // its output is deterministic.
   const destinationOptions: DestinationOptions = { reducedMotion: options?.reducedMotion, textOrder: options?.textOrder ?? "plain" };
   if (options?.env !== undefined) destinationOptions.env = options.env;
-  if (options?.isTTY !== undefined) destinationOptions.isTTY = options.isTTY;
   const rawSpec = options?.colorSystem;
+  destinationOptions.isTTY = options?.isTTY ?? (rawSpec === "auto" ? undefined : false);
   const resolved = resolveOutputTarget(
     rawSpec === undefined ? ColorDepth.TRUECOLOR : rawSpec,
     destinationOptions,
@@ -169,7 +189,8 @@ export function renderToString(
   };
   const renderOptions: RenderOptions = {
     maxWidth: width,
-    isTerminal: false,
+    wordSegmenter: hostWords(options?.wordSegmenter),
+    isTerminal: destination.isTerminal,
     asciiOnly: options?.asciiOnly ?? false,
     // [LAW:one-source-of-truth] What is drawn and how it is encoded take one preference.
     reducedMotion: destination.reducedMotion,

@@ -9,6 +9,7 @@
 
 import {
   Console,
+  Segment,
   Strip,
   CellSeparator,
   SEPARATOR_STYLES,
@@ -17,6 +18,9 @@ import {
   separatorNamed,
   SEAM_MIN_DELTA_E,
   gradientSeam,
+  explicitOutputTarget,
+  sealed,
+  joinOwners,
   Style,
   RichText,
   FlexStrip,
@@ -84,10 +88,17 @@ export function runDemo(host: TerminalHost): void {
   const RIGHT_ANCHOR = new RichText(" #00ccff ", { style: Style.parse("white on #00ccff"), end: "", noWrap: true });
   const anchorWidth = " #ff0066 ".length + " #00ccff ".length;
   const fillSteps = Math.max(1, consoleOut.width - anchorWidth);
-  showcase(
-    `gradientSeam(${fillSteps}) + END_CAPS.flat, full-width fill`,
-    new Strip([LEFT_ANCHOR, RIGHT_ANCHOR], new CellSeparator(gradientSeam(fillSteps), END_CAPS.flat)),
-  );
+  const gradient = new Strip([LEFT_ANCHOR, RIGHT_ANCHOR], new CellSeparator(gradientSeam(fillSteps), END_CAPS.flat));
+  // Count the cells a pointer can actually hit between the two anchors. The
+  // output filter and the fitted join determine this even for a narrow window.
+  const preview = explicitOutputTarget("truecolor");
+  const row = gradient.render({ maxWidth: cols, colorSystem: preview.colorSystem });
+  let joinWidth = 0;
+  for (const run of sealed(Segment.cropLines(row, cols), preview.textOrder, preview.isTerminal)) {
+    const owners = joinOwners(run.style?.anchor);
+    if (owners?.left === LEFT_ANCHOR && owners.right === RIGHT_ANCHOR) joinWidth += run.cellLength;
+  }
+  showcase(`gradientSeam(${fillSteps}) + END_CAPS.flat, ${joinWidth} cells between anchors`, gradient);
 
   const PALETTE = [
     "#1e3a8a", "#0e7490", "#15803d", "#b45309", "#7c2d12",

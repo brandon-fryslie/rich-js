@@ -109,6 +109,14 @@ for (const colorSystem of ["truecolor", "256", "ansi", "none"] as const) {
 It is one ramp printed at each depth: the fewer colors a depth has, the fewer
 of its steps survive, and `"none"` drops the color altogether.
 
+## Recorded frames
+
+Use `explicitOutputTarget("truecolor")` for a known destination or
+`explicitColorSystem("256")` for just the depth. Both skip terminal detection.
+`sealed(segments, "plain", false)` yields the runs after output filtering,
+including empty runs. Use those runs to place hit targets on the text
+that will reach the screen.
+
 ## Printing
 
 `print()` is the primary output method:

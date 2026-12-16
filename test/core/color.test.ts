@@ -40,6 +40,9 @@ describe("ColorRgba", () => {
   });
 
   it(".hex returns zero-padded lowercase hex string", () => {
+    const color = new ColorRgba(1, 2, 3);
+    expect(new Proxy(color, {}).hex).toBe("#010203");
+    expect(Object.keys(color)).not.toContain("hex");
     expect(new ColorRgba(255, 0, 0).hex).toBe("#ff0000");
     expect(new ColorRgba(0, 255, 0).hex).toBe("#00ff00");
     expect(new ColorRgba(0, 0, 255).hex).toBe("#0000ff");

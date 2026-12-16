@@ -23,7 +23,9 @@ describe("Oklch.fromRgba — reference values", () => {
       expect([next.l, next.c, next.h, next.alpha]).toEqual([first.l, first.c, first.h, alpha]);
     }
     for (let i = 0; i <= MEMO_MAX; i++) Oklch.fromRgba(new ColorRgba(0, i >> 8, i & 255));
-    expect(Oklch.fromRgba(retained)).toBe(first);
+    // [LAW:behavior-not-structure] A bounded cache can evict a color even if
+    // the caller retains its input. Recomputing must preserve its coordinates.
+    expect(Oklch.fromRgba(retained)).toEqual(first);
     expect(Oklch.fromRgba(color(1))).toEqual(first);
   });
 

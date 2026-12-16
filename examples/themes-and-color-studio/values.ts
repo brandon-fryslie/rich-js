@@ -12,6 +12,7 @@ import {
   EIGHT_BIT_TABLE,
   parseRgbaHex,
   parseRgbHex,
+  explicitColorSystem,
   resolveColorSystem,
   resolveOutputTarget,
   RichText,
@@ -272,10 +273,10 @@ export function section3ColorSystem(out: Console): void {
 
   // resolveColorSystem: same enum from a ColorSystemName. "auto" falls
   // through to detection; every other name is a fixed depth.
-  out.print(dim("    resolveColorSystem(spec):"));
+  out.print(dim("    explicitColorSystem(spec) and automatic detection"));
   const names: readonly ColorSystemName[] = ["truecolor", "256", "ansi", "none", "auto"];
   for (const spec of names) {
-    const depth = resolveColorSystem(spec, cases[1]!.opts);
+    const depth = spec === "auto" ? resolveColorSystem(spec, cases[1]!.opts) : explicitColorSystem(spec);
     const label = depth === null ? "null" : ColorDepth[depth];
     out.print(new RichText(`      "${spec.padEnd(9)}"  →  ${label}`));
   }

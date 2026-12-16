@@ -3,6 +3,7 @@
  * [LAW:one-source-of-truth] These interfaces are the single authority for the rendering contract.
  */
 
+import type { WordSegmenter } from "./wrap.js";
 import type { Segment } from "./segment.js";
 import { cellCount } from "./cells.js";
 import { DEFAULT_THEME, NEVER_CHANGES, Style, type ValidityInterval, type StyleSyntaxError, type Theme } from "./style.js";
@@ -93,6 +94,12 @@ export interface RenderOptions {
   justify?: Justify;
   overflow?: OverflowMethod;
   noWrap?: boolean;
+  /**
+   * Dictionary word breaks for Thai, Lao, Khmer and Myanmar. Console and
+   * renderToString supply the host dictionary. Without one, the low-level
+   * renderer uses explicit break characters and folds at grapheme boundaries.
+   */
+  wordSegmenter?: WordSegmenter;
   /**
    * Whether a string handed to a renderable — a cell, a label, a pane — is
    * read as markup when it is drawn. Absent, it is, as a `Console`'s is unless
