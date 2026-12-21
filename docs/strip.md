@@ -401,6 +401,31 @@ Options:
 
 If an item is wider than `maxWidth`, it gets its own line, drawn at whatever width the item renders to — graceful overflow rather than a hard crash. A `noWrap` cell cuts itself at `maxWidth` by its `overflow` method. A cell with `overflow: "ignore"` renders at full width, and `console.print(strip)` then [crops](./console#cropping) that line at the console width, as it does every line it prints; pass `{ crop: false }` to keep the item whole.
 
+### Find a control after wrapping
+
+Use `FlexStrip.fit` when a host needs both the drawing and the cells to make clickable. Give each placement a unique key. Here two jobs share one status label. Try changing `maxWidth` to `12` to see the second job move to the next row.
+
+```typescript
+import { Console, FlexStrip, RichText, SEPARATOR_STYLES } from "@promptctl/rich-js";
+
+const console = new Console();
+const ready = new RichText(" Ready ", { style: "white on blue", end: "" });
+const fit = FlexStrip.fit(
+  [{ key: "build", content: ready }, { key: "deploy", content: ready }],
+  { maxWidth: 30, separator: SEPARATOR_STYLES.powerline },
+);
+console.print({ render: () => fit.segments });
+for (const { row, start, end } of fit.spansByKey.get("deploy")!) {
+  console.print(`Deploy on row ${row + 1}, columns ${start + 1}–${end}`);
+}
+```
+
+`segments` is the original drawing, ready for `segmentsToString`. Each run in `lines` has a segment, a zero-based row and a half-open cell range `[start, end)`. Its `part` identifies an item's body, a join or unowned spacing. A join names the keys that own that cell. Even between two items, a cell that follows only the left edge has `right: null`. The space in a capsule separator is one example.
+
+`spansByKey` groups an item's styled runs by row. A key with no cells has an empty list. Ranges are local to the strip. If a container moves or crops it, use `fit.partAt(Segment.anchorAt(frame, x, y))` on the final frame to find the body or join at a pointer. This returns `undefined` outside the fitted items and joins.
+
+Fitting draws a frame. Pass the usual render options, including `frame` and `onValidity`, alongside the strip options for animated content. Reuse that fit for pointer events.
+
 ## Out of scope
 
 - Vertical strips (column layouts) — same pattern transposed; defer until a use case shows up.
