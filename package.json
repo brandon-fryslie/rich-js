@@ -1,6 +1,6 @@
 {
   "name": "@promptctl/rich-js",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Independent TypeScript terminal library based on Python Rich with tables, panels, trees, progress bars, spinners, markdown, syntax highlighting and live displays in the terminal",
   "repository": {
     "type": "git",
