@@ -391,7 +391,7 @@ export type { TreeNodeOptions, TreeOptions } from "./renderables/tree.js";
 export { Columns } from "./renderables/columns.js";
 export type { ColumnsOptions } from "./renderables/columns.js";
 export { FlexStrip } from "./renderables/flexStrip.js";
-export type { FlexStripOptions, FlexAlign } from "./renderables/flexStrip.js";
+export type { FlexStripOptions, FlexAlign, FlexStripFit, StripPart, StripRun, StripSpan } from "./renderables/flexStrip.js";
 export { Live } from "./renderables/live.js";
 export type { LiveOptions } from "./renderables/live.js";
 export { Status } from "./renderables/status.js";
