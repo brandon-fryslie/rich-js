@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-656",
+      "ref": "refs/pull/656/merge",
+      "sha": "5ea9d72a94f60c5987032a0daeaf39e61496c445",
+      "timestamp": "2026-12-27T04:43:48.949Z",
+      "commits": [
+        {
+          "sha": "5ea9d72a94f60c5987032a0daeaf39e61496c445",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:41:12-07:00",
+          "message": "Merge 3656c1d6de0a8b488ed8d0dc1e7be4c77ec7f392 into 2a8098070dc975afd357c9c752d7032060e2b31e\n"
+        },
+        {
+          "sha": "3656c1d6de0a8b488ed8d0dc1e7be4c77ec7f392",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-26T21:41:02-07:00",
+          "message": "Fit explicit rows and unowned gaps between keyed strips in 0.38.0\n"
+        }
+      ]
+    },
+    {
       "version": "master",
       "ref": "refs/heads/master",
       "sha": "2a8098070dc975afd357c9c752d7032060e2b31e",
