@@ -424,6 +424,22 @@ for (const { row, start, end } of fit.spansByKey.get("deploy")!) {
 
 `spansByKey` groups an item's styled runs by row. A key with no cells has an empty list. Ranges are local to the strip. If a container moves or crops it, use `fit.partAt(Segment.anchorAt(frame, x, y))` on the final frame to find the body or join at a pointer. This returns `undefined` outside the fitted items and joins.
 
+### Leave space between groups of controls
+
+Use `FlexStrip.fitRows` when the application chooses the rows. Each row draws at natural width. A positive `spaceBefore` closes the preceding strip, leaves that many unowned cells and starts a new strip with its own cap. An empty array leaves a blank row.
+
+```typescript
+const jobs = FlexStrip.fitRows([
+  [{ key: "build", content: ready }, { key: "test", content: ready },
+   { key: "deploy", content: ready, spaceBefore: 3 }],
+  [],
+  [{ key: "logs", content: ready, spaceBefore: 2 }],
+], { separator: SEPARATOR_STYLES.powerline });
+console.print({ render: () => jobs.segments });
+```
+
+The same keys, spans and hit testing work across every row. The gap between Test and Deploy has no key and returns `undefined` on a click.
+
 Fitting draws a frame. Pass the usual render options, including `frame` and `onValidity`, alongside the strip options for animated content. Reuse that fit for pointer events.
 
 ## Out of scope
