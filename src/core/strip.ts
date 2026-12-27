@@ -111,6 +111,33 @@ export function drawItem(item: StyledRenderable): Renderable {
 
 // --- Strip ---
 
+/** Draw adjacent items and their caps. The surrounding layout ends the line. */
+export function* drawStrip<T extends StyledRenderable>(
+  items: readonly T[],
+  separator: Separator<T> | undefined,
+  options: RenderOptions,
+): Iterable<Segment> {
+  if (items.length === 0) return;
+
+  // [LAW:dataflow-not-control-flow] The walk is the same shape every render:
+  // start-cap, item, mid-join, item, ..., item, end-cap. Variability lives
+  // in `items` and in what the separator emits at each position — never in
+  // whether a join runs.
+  //
+  // The row sits its items side by side, so none is handed a justify: a
+  // `left` fills the canvas, and the first item would pad over the rest of
+  // the row. Where the row sits in the width is its container's to say.
+  const row: RenderOptions = { ...options, justify: undefined };
+  if (separator) yield* render(drawJoin(separator, null, items[0]!, { index: 0 }), row);
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!;
+    // An item stands where the strip sets it, not where a filler would stand a lone right-to-left row.
+    yield* Segment.settled(render(drawItem(item), row));
+    const next = i + 1 < items.length ? items[i + 1]! : null;
+    if (separator) yield* render(drawJoin(separator, item, next, { index: i + 1 }), row);
+  }
+}
+
 export class Strip<T extends StyledRenderable = StyledRenderable> implements Renderable, Measurable {
   readonly items: readonly T[];
   readonly separator: Separator<T>;
@@ -125,26 +152,8 @@ export class Strip<T extends StyledRenderable = StyledRenderable> implements Ren
   }
 
   *render(options: RenderOptions): Iterable<Segment> {
-    const items = this.items;
-    if (items.length === 0) return;
-
-    // [LAW:dataflow-not-control-flow] The walk is the same shape every render:
-    // start-cap, item, mid-join, item, ..., item, end-cap. Variability lives
-    // in `items` and in what the separator emits at each position — never in
-    // whether a join runs.
-    //
-    // The row sits its items side by side, so none is handed a justify: a
-    // `left` fills the canvas, and the first item would pad over the rest of
-    // the row. Where the row sits in the width is its container's to say.
-    const row: RenderOptions = { ...options, justify: undefined };
-    yield* render(drawJoin(this.separator, null, items[0]!, { index: 0 }), row);
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]!;
-      // An item stands where the strip sets it, not where a filler would stand a lone right-to-left row.
-      yield* Segment.settled(render(drawItem(item), row));
-      const next = i + 1 < items.length ? items[i + 1]! : null;
-      yield* render(drawJoin(this.separator, item, next, { index: i + 1 }), row);
-    }
+    if (this.items.length === 0) return;
+    yield* drawStrip(this.items, this.separator, options);
 
     // [LAW:one-source-of-truth] `Strip`'s sibling `FlexStrip` ends every line
     // it emits, including the last, and the other block-level renderables

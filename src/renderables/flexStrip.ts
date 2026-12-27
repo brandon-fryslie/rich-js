@@ -15,7 +15,7 @@ import type { Anchor } from "../core/anchor.js";
 import { cellCount } from "../core/cells.js";
 import { Segment } from "../core/segment.js";
 import { render, withBoundedWidth, withCellWidth, type Measurable, type Renderable, type RenderOptions } from "../core/protocol.js";
-import { drawItem, drawJoin, joinOwners, stripSnapshot, type Separator, type StyledRenderable } from "../core/strip.js";
+import { drawItem, drawJoin, drawStrip, joinOwners, stripSnapshot, type Separator, type StyledRenderable } from "../core/strip.js";
 
 export type FlexAlign = "left" | "center" | "right" | "justify";
 
@@ -136,10 +136,7 @@ export class FlexStrip<T extends StyledRenderable = StyledRenderable>
   constructor(items: readonly T[], options?: FlexStripOptions<T>) {
     this.items = items;
     this.separator = options?.separator;
-    // [LAW:parse-dont-validate] A gap is a quantity of cells to emit.
-    // Only the width offered by the host can be unbounded.
-    const gap = options?.gap ?? 0;
-    this.gap = Number.isFinite(gap) ? cellCount(gap) : 0;
+    this.gap = spacing(options?.gap);
     this.align = options?.align ?? "left";
   }
 
@@ -152,65 +149,42 @@ export class FlexStrip<T extends StyledRenderable = StyledRenderable>
    * when several share the same content. The separator sees the original items.
    */
   static fit<K extends PropertyKey, T extends StyledRenderable>(
-    entries: readonly { readonly key: K; readonly content: T }[],
+    entries: readonly Entry<K, T>[],
     { separator, gap, align, ...options }: FlexStripOptions<T> & RenderOptions,
   ): FlexStripFit<K> {
-    const spansByKey = new Map<K, StripSpan[]>();
-    const parts = new WeakMap<object, StripPart<K>>();
-    // [LAW:composability] A placement owns its own anchor level. Keep the
-    // item beneath it for effects confined to the original content.
-    const items = entries.map(({ key, content }) => {
-      if (spansByKey.has(key)) throw new Error(`Duplicate FlexStrip key: ${String(key)}`);
-      spansByKey.set(key, []);
-      const item = { key, content, ...drawItem(content), edgeStyle: content.edgeStyle.bind(content) };
-      parts.set(item, { kind: "body", key });
-      return item;
-    });
-    const joins: Separator<typeof items[number]> | undefined = separator && {
-      join(left, right, context) {
-        const join = separator.join(left?.content ?? null, right?.content ?? null, context);
-        const owner = {};
-        parts.set(owner, { kind: "join", left: left?.key ?? null, right: right?.key ?? null });
-        return { render: under => Segment.anchorLines([[...render(join, under)]], owner)[0]! };
+    const keyed = keyedStrip<K, T>(separator);
+    const strip = new FlexStrip(entries.map(keyed.item), { separator: keyed.joins, gap, align });
+    return keyed.fit(strip, options);
+  }
+
+  /**
+   * Draw explicit rows at natural width. A positive spaceBefore starts a
+   * new strip after that many unowned cells. Each strip has its own caps.
+   */
+  static fitRows<K extends PropertyKey, T extends StyledRenderable>(
+    rows: readonly (readonly (Entry<K, T> & { readonly spaceBefore?: number })[])[],
+    { separator, ...options }: Omit<RenderOptions, "maxWidth"> & { separator?: Separator<T> } = {},
+  ): FlexStripFit<K> {
+    const keyed = keyedStrip<K, T>(separator);
+    const drawing: Renderable = {
+      *render(under) {
+        for (const row of rows) {
+          let strip: ReturnType<typeof keyed.item>[] = [];
+          for (const entry of row) {
+            const offset = spacing(entry.spaceBefore);
+            if (offset) {
+              yield* drawStrip(strip, keyed.joins, under);
+              yield* spaces(offset);
+              strip = [];
+            }
+            strip.push(keyed.item(entry));
+          }
+          yield* drawStrip(strip, keyed.joins, under);
+          yield Segment.line();
+        }
       },
     };
-
-    function partAt(anchor: Anchor | undefined): StripPart<K> | undefined {
-      for (let a = anchor; a; a = a.inner) {
-        const part = parts.get(a.owner);
-        if (!part) continue;
-        if (part.kind !== "join") return part;
-        // A single join can draw two independent caps. The separator
-        // determines which sides survived, even if both items are identical.
-        const sides = joinOwners(a.inner);
-        return {
-          kind: "join",
-          left: sides?.left === null ? null : part.left,
-          right: sides?.right === null ? null : part.right,
-        };
-      }
-      return undefined;
-    }
-
-    // [LAW:one-source-of-truth] Both indexes come from the visible drawing.
-    // A hidden strip still reports layout validity through the normal pass.
-    const segments = [...render(new FlexStrip(items, { separator: joins, gap, align }), options)];
-    const lines = Segment.splitLines(segments).map((line, row) => {
-      let end = 0;
-      return line.map((segment): StripRun<K> => {
-        const start = end;
-        end += segment.cellLength;
-        const part = partAt(segment.style?.anchor) ?? { kind: "space" };
-        if (part.kind === "body" && end > start) {
-          const spans = spansByKey.get(part.key)!;
-          const last = spans.at(-1);
-          if (last?.row === row) spans[spans.length - 1] = { ...last, end };
-          else spans.push({ row, start, end });
-        }
-        return { row, start, end, part, segment };
-      });
-    });
-    return { segments, lines, spansByKey, partAt };
+    return keyed.fit(drawing, { ...options, maxWidth: Infinity });
   }
 
   *render(options: RenderOptions): Iterable<Segment> {
@@ -266,4 +240,77 @@ export class FlexStrip<T extends StyledRenderable = StyledRenderable>
     }
     return { minimum, maximum };
   }
+}
+
+interface Entry<K, T> {
+  readonly key: K;
+  readonly content: T;
+}
+
+// A gap is a quantity of cells to emit. Only the host width can be unbounded.
+function spacing(width = 0): number {
+  return Number.isFinite(width) ? cellCount(width) : 0;
+}
+
+function keyedStrip<K extends PropertyKey, T extends StyledRenderable>(separator?: Separator<T>) {
+  const spansByKey = new Map<K, StripSpan[]>();
+  const parts = new WeakMap<object, StripPart<K>>();
+  // [LAW:composability] A placement owns its own anchor level. Keep the
+  // item beneath it for effects confined to the original content.
+  function item({ key, content }: Entry<K, T>) {
+    if (spansByKey.has(key)) throw new Error(`Duplicate FlexStrip key: ${String(key)}`);
+    spansByKey.set(key, []);
+    const item = { key, content, ...drawItem(content), edgeStyle: content.edgeStyle.bind(content) };
+    parts.set(item, { kind: "body", key });
+    return item;
+  }
+  const joins: Separator<ReturnType<typeof item>> | undefined = separator && {
+    join(left, right, context) {
+      const join = separator.join(left?.content ?? null, right?.content ?? null, context);
+      const owner = {};
+      parts.set(owner, { kind: "join", left: left?.key ?? null, right: right?.key ?? null });
+      return { render: under => Segment.anchorLines([[...render(join, under)]], owner)[0]! };
+    },
+  };
+
+  function partAt(anchor: Anchor | undefined): StripPart<K> | undefined {
+    for (let a = anchor; a; a = a.inner) {
+      const part = parts.get(a.owner);
+      if (!part) continue;
+      if (part.kind !== "join") return part;
+      // A single join can draw two independent caps. The separator
+      // determines which sides survived, even if both items are identical.
+      const sides = joinOwners(a.inner);
+      return {
+        kind: "join",
+        left: sides?.left === null ? null : part.left,
+        right: sides?.right === null ? null : part.right,
+      };
+    }
+    return undefined;
+  }
+
+  function fit(drawing: Renderable, options: RenderOptions): FlexStripFit<K> {
+    // [LAW:one-source-of-truth] Both indexes come from the visible drawing.
+    // A hidden strip still reports layout validity through the normal pass.
+    const segments = [...render(drawing, options)];
+    const lines = Segment.splitLines(segments).map((line, row) => {
+      let end = 0;
+      return line.map((segment): StripRun<K> => {
+        const start = end;
+        end += segment.cellLength;
+        const part = partAt(segment.style?.anchor) ?? { kind: "space" };
+        if (part.kind === "body" && end > start) {
+          const spans = spansByKey.get(part.key)!;
+          const last = spans.at(-1);
+          if (last?.row === row) spans[spans.length - 1] = { ...last, end };
+          else spans.push({ row, start, end });
+        }
+        return { row, start, end, part, segment };
+      });
+    });
+    return { segments, lines, spansByKey, partAt };
+  }
+
+  return { item, joins, fit };
 }

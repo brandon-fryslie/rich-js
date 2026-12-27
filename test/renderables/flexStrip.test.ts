@@ -122,6 +122,49 @@ describe("FlexStrip", () => {
   });
 });
 
+describe("FlexStrip.fitRows", () => {
+  it("ends strips at gaps and keeps the gap and empty row out of hit testing", () => {
+    const content = cell("OK", "white on blue");
+    const fit = FlexStrip.fitRows([
+      [{ key: "build", content }, { key: "test", content }, { key: "deploy", content, spaceBefore: 3 }],
+      [],
+      [{ key: "logs", content, spaceBefore: 2 }],
+    ], { separator: SEPARATOR_STYLES.powerline });
+    expect([...fit.spansByKey]).toEqual([
+      ["build", [{ row: 0, start: 1, end: 3 }]],
+      ["test", [{ row: 0, start: 4, end: 6 }]],
+      ["deploy", [{ row: 0, start: 11, end: 13 }]],
+      ["logs", [{ row: 2, start: 3, end: 5 }]],
+    ]);
+    const frame = Segment.splitLines(fit.segments);
+    const at = (x: number, y = 0) => fit.partAt(Segment.anchorAt(frame, x, y));
+    expect(at(3)).toEqual({ kind: "join", left: "build", right: "test" });
+    expect(at(6)).toEqual({ kind: "join", left: "test", right: null });
+    expect(fit.lines[0]).toContainEqual(expect.objectContaining({
+      start: 7, end: 10, part: { kind: "space" }, segment: new Segment("   "),
+    }));
+    expect(at(8)).toBeUndefined();
+    expect(at(10)).toEqual({ kind: "join", left: null, right: "deploy" });
+    expect(at(11)).toEqual({ kind: "body", key: "deploy" });
+    expect(fit.lines[1]).toEqual([]);
+    expect(at(1, 2)).toBeUndefined();
+    expect(at(3, 2)).toEqual({ kind: "body", key: "logs" });
+  });
+
+  it("keeps natural cell widths and trailing empty rows without a separator", () => {
+    const content = cell("東");
+    const fit = FlexStrip.fitRows([[{ key: 1, content }, { key: 2, content, spaceBefore: 1 }], []]);
+    expect(fit.segments.map(s => s.text).join("")).toBe("東 東\n\n");
+    expect(fit.spansByKey.get(2)).toEqual([{ row: 0, start: 3, end: 5 }]);
+    expect(fit.lines[1]).toEqual([]);
+  });
+
+  it("requires unique keys across all rows", () => {
+    const entry = { key: "build", content: cell("OK") };
+    expect(() => FlexStrip.fitRows([[entry], [entry]])).toThrow(/Duplicate.*build/);
+  });
+});
+
 describe("FlexStrip.fit", () => {
   const separator = SEPARATOR_STYLES.powerline;
   const repeated = (content: RichText) => [{ key: "left", content }, { key: "right", content }];
