@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-656",
-      "ref": "refs/pull/656/merge",
-      "sha": "d28d59f50d8868d01327117d465a63592eb2a52d",
-      "timestamp": "2026-12-27T04:50:44.780Z",
-      "commits": [
-        {
-          "sha": "d28d59f50d8868d01327117d465a63592eb2a52d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-27T04:47:29Z",
-          "message": "Merge 1eabbe6eacde1517af220b83a400fc88615ed248 into 2a8098070dc975afd357c9c752d7032060e2b31e\n"
-        },
-        {
-          "sha": "1eabbe6eacde1517af220b83a400fc88615ed248",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:47:19-07:00",
-          "message": "Register every row before reading live content\n"
-        },
-        {
-          "sha": "3656c1d6de0a8b488ed8d0dc1e7be4c77ec7f392",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-26T21:41:02-07:00",
-          "message": "Fit explicit rows and unowned gaps between keyed strips in 0.38.0\n"
-        }
-      ]
-    },
-    {
       "version": "master",
       "ref": "refs/heads/master",
-      "sha": "2a8098070dc975afd357c9c752d7032060e2b31e",
-      "timestamp": "2026-12-21T11:28:18.149Z",
+      "sha": "036cb74ec53a42043257e9bdaffcec14e5dfe750",
+      "timestamp": "2026-12-27T05:07:47.609Z",
       "commits": [
         {
-          "sha": "2a8098070dc975afd357c9c752d7032060e2b31e",
+          "sha": "036cb74ec53a42043257e9bdaffcec14e5dfe750",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:24:31-07:00",
-          "message": "Expose keyed FlexStrip layouts and hit testing in 0.37.0 (#655)\n\n* Expose keyed FlexStrip placements through the existing render pass\n\nGive each occurrence an anchor so hosts can identify the fitted item even after composition. Derive row ranges and join ownership from the actual drawing. Keep the packing and measurement rules together and reuse the pending end cap when wrapping.\n\n* Prepare @promptctl/rich-js 0.37.0 for release"
+          "timestamp": "2026-12-26T22:04:00-07:00",
+          "message": "Fit explicit rows and unowned gaps between keyed strips in 0.38.0 (#656)\n\n* Fit explicit rows and unowned gaps between keyed strips in 0.38.0\n\n* Register every row before reading live content"
         }
       ]
     },
