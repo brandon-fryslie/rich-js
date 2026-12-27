@@ -166,20 +166,24 @@ export class FlexStrip<T extends StyledRenderable = StyledRenderable>
     { separator, ...options }: Omit<RenderOptions, "maxWidth"> & { separator?: Separator<T> } = {},
   ): FlexStripFit<K> {
     const keyed = keyedStrip<K, T>(separator);
+    // Register every key before entering the render pass. A duplicate in a
+    // later row must not advance animated content in an earlier one.
+    const groups = rows.map(row => {
+      const strips: { gap: number; items: ReturnType<typeof keyed.item>[] }[] = [];
+      for (const entry of row) {
+        const gap = spacing(entry.spaceBefore);
+        if (gap || !strips.length) strips.push({ gap, items: [] });
+        strips.at(-1)!.items.push(keyed.item(entry));
+      }
+      return strips;
+    });
     const drawing: Renderable = {
       *render(under) {
-        for (const row of rows) {
-          let strip: ReturnType<typeof keyed.item>[] = [];
-          for (const entry of row) {
-            const offset = spacing(entry.spaceBefore);
-            if (offset) {
-              yield* drawStrip(strip, keyed.joins, under);
-              yield* spaces(offset);
-              strip = [];
-            }
-            strip.push(keyed.item(entry));
+        for (const row of groups) {
+          for (const { gap, items } of row) {
+            yield* spaces(gap);
+            yield* drawStrip(items, keyed.joins, under);
           }
-          yield* drawStrip(strip, keyed.joins, under);
           yield Segment.line();
         }
       },
@@ -247,7 +251,8 @@ interface Entry<K, T> {
   readonly content: T;
 }
 
-// A gap is a quantity of cells to emit. Only the host width can be unbounded.
+// [LAW:parse-dont-validate] Like Padding, both gaps and offsets occupy
+// finite whole cells. Only the width offered by a host can be unbounded.
 function spacing(width = 0): number {
   return Number.isFinite(width) ? cellCount(width) : 0;
 }

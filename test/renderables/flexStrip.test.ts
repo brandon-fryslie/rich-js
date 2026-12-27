@@ -159,9 +159,26 @@ describe("FlexStrip.fitRows", () => {
     expect(fit.lines[1]).toEqual([]);
   });
 
-  it("requires unique keys across all rows", () => {
-    const entry = { key: "build", content: cell("OK") };
+  it("checks every key before drawing and commits all rows in one pass", () => {
+    const log: string[] = [];
+    const content = {
+      edgeStyle: () => Style.null(),
+      render(options: RenderOptions) {
+        log.push("draw");
+        afterPass(() => log.push("commit"));
+        options.onValidity?.({ validFrom: 0, validUntil: 3 });
+        return [new Segment("OK")];
+      },
+    };
+    const entry = { key: "build", content };
     expect(() => FlexStrip.fitRows([[entry], [entry]])).toThrow(/Duplicate.*build/);
+    expect(log).toEqual([]);
+    const deadlines: number[] = [];
+    FlexStrip.fitRows([[entry], [{ key: "deploy", content }]], {
+      onValidity: ({ validUntil }) => deadlines.push(validUntil),
+    });
+    expect(log).toEqual(["draw", "draw", "commit", "commit"]);
+    expect(deadlines).toEqual([3, 3]);
   });
 });
 

@@ -119,10 +119,8 @@ export function* drawStrip<T extends StyledRenderable>(
 ): Iterable<Segment> {
   if (items.length === 0) return;
 
-  // [LAW:dataflow-not-control-flow] The walk is the same shape every render:
-  // start-cap, item, mid-join, item, ..., item, end-cap. Variability lives
-  // in `items` and in what the separator emits at each position — never in
-  // whether a join runs.
+  // [LAW:dataflow-not-control-flow] Give a separator every boundary,
+  // including both endpoints. It chooses what each one draws.
   //
   // The row sits its items side by side, so none is handed a justify: a
   // `left` fills the canvas, and the first item would pad over the rest of
